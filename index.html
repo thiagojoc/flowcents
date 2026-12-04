@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#080c14">
   <title>FlowFinance</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -183,6 +185,22 @@ const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','A
 const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'history',icon:'📋',label:'Histórico'},{id:'charts',icon:'📊',label:'Gráficos'},{id:'settings',icon:'⚙️',label:'Config'}];
 const DEFAULT_BUDGETS = {alimentacao:0,transporte:0,saude:0,lazer:0,moradia:0,educacao:0,vestuario:0,servicos:0,outros:0};
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzWQluTeirtK_wayHi8NZ64IOEsCZXFSQDm5VbNQR0M4RAr-8PB5bD7bn2BbGj7dHOm/exec";
+
+// ═══════════════════════════════════════════════════
+// FIREBASE / PUSH CONFIG
+// ═══════════════════════════════════════════════════
+// Mesmo projeto Firebase usado no app de produtividade (flowbody-30162).
+// Os tokens FCM do FlowFinance ficam no documento ff_app/main do Firestore.
+const FB_CONFIG = {
+  apiKey: "AIzaSyBTqzj-9-AOI181sPCKvRsVGDujkWogIGI",
+  authDomain: "flowbody-30162.firebaseapp.com",
+  projectId: "flowbody-30162",
+  storageBucket: "flowbody-30162.firebasestorage.app",
+  messagingSenderId: "440511544358",
+  appId: "1:440511544358:web:00dc29d16295ed23f3fae7"
+};
+// Chave pública VAPID do projeto Firebase (a mesma do produtividade).
+const VAPID_KEY = "BDPEdXdJXBM_ZTT8fbrMMqntRUq27SY_UKIDjT39tL9HMnGPSO7Z_Dsyjuw8wdDL1n0RaH8banWmm3pnybQM5j4";
 
 // ═══════════════════════════════════════════════════
 // STATE
@@ -1308,8 +1326,23 @@ async function handleDelete(id){
 function resetLaunch(){state.lastResult=null;_launchTab='quick';_qPlace='';_qPay='';render();}
 
 // ═══════════════════════════════════════════════════
-// NOTIFICATION SYSTEM — lembretes de gastos fixos
+// NOTIFICATION SYSTEM — lembretes de gastos fixos via FCM
 // ═══════════════════════════════════════════════════
+// Firebase Firestore (lazy import)
+let _fbApp = null, _fbDb = null, _pushSetupDone = false;
+
+async function _fbInit(){
+  if(_fbDb) return _fbDb;
+  const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+  const { getFirestore, doc, setDoc, arrayUnion, arrayRemove } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+  if(!_fbApp){
+    const existing = getApps().find(a => a.options.projectId === FB_CONFIG.projectId);
+    _fbApp = existing || initializeApp(FB_CONFIG, 'flowfinance');
+  }
+  _fbDb = { db: getFirestore(_fbApp), doc, setDoc, arrayUnion, arrayRemove };
+  return _fbDb;
+}
+
 function renderNotifStatus(){
   if(!('Notification' in window)) return '<span style="color:#f59e0b;font-size:12px;">⚠️ Notificações não suportadas neste navegador.</span>';
   const p = Notification.permission;
@@ -1325,51 +1358,111 @@ async function requestNotifPermission(){
   const el = document.getElementById('notifStatus');
   if(el) el.innerHTML = renderNotifStatus();
   if(result==='granted'){
-    scheduleFixedReminders();
-    new Notification('FlowFinance 💚', {body:'Lembretes ativados! Você será avisado sobre gastos fixos.', icon:'/favicon.ico'});
+    await setupPushNotifications();
+    try{
+      new Notification('FlowFinance 💚', {body:'Lembretes ativados! Você será avisado sobre gastos fixos.', icon:'icon-192.png'});
+    }catch(e){}
   }
 }
 
+// Registra service worker FCM, pega token deste aparelho e salva no
+// Firestore (documento ff_app/main). O GitHub Actions lê esses tokens
+// de manhã e manda push para os gastos que vencem hoje ou amanhã.
+async function setupPushNotifications(){
+  if(_pushSetupDone) return;
+  if(!('serviceWorker' in navigator)) return;
+  try{
+    const { isSupported } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js');
+    const supported = await isSupported();
+    if(!supported) return;
+
+    const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+    const { getMessaging, getToken, onMessage } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js');
+    if(!_fbApp){
+      const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+      const existing = getApps().find(a => a.options.projectId === FB_CONFIG.projectId);
+      _fbApp = existing || initializeApp(FB_CONFIG, 'flowfinance');
+    }
+    const messaging = getMessaging(_fbApp);
+    const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+    if(token){
+      const fb = await _fbInit();
+      const docRef = fb.doc(fb.db, 'ff_app', 'main');
+      let prevToken = null;
+      try{ prevToken = localStorage.getItem('ff_fcm_token'); }catch(e){}
+      await fb.setDoc(docRef, { fcmTokens: fb.arrayUnion(token) }, { merge: true });
+      if(prevToken && prevToken !== token){
+        await fb.setDoc(docRef, { fcmTokens: fb.arrayRemove(prevToken) }, { merge: true }).catch(()=>{});
+      }
+      try{ localStorage.setItem('ff_fcm_token', token); }catch(e){}
+
+      // Salva também os gastos fixos atuais no Firestore para o GitHub
+      // Actions poder consultar sem precisar acessar a planilha Google.
+      await saveFixedToFirestore();
+    }
+    // Notificação chegando com o app aberto em primeiro plano
+    onMessage(messaging, (payload) => {
+      const n = payload.notification || {};
+      try{ new Notification(n.title || 'FlowFinance', { body: n.body || '', icon: 'icon-192.png' }); }catch(e){}
+    });
+    _pushSetupDone = true;
+  }catch(err){
+    console.warn('[FlowFinance] Push não disponível neste navegador:', err && (err.code || err.message) || err);
+  }
+}
+
+// Salva os gastos fixos no Firestore para o GitHub Actions acessar.
+// Chamado ao ativar notificações e ao salvar qualquer alteração nos fixos.
+async function saveFixedToFirestore(){
+  try{
+    const fb = await _fbInit();
+    const docRef = fb.doc(fb.db, 'ff_app', 'main');
+    await fb.setDoc(docRef, { fixedExpenses: state.settings.fixedExpenses || [] }, { merge: true });
+  }catch(e){
+    console.warn('[FlowFinance] Não salvou gastos no Firestore:', e);
+  }
+}
+
+// Inicializa notificações ao carregar o app: se já tinha permissão,
+// renova o token FCM sem pedir permissão de novo.
+function initNotifications(){
+  if(!('Notification' in window)) return;
+  if(Notification.permission === 'granted') setupPushNotifications();
+}
+
 function scheduleFixedReminders(){
+  // Mantida por compatibilidade, agora o push vem do GitHub Actions.
+  // Funciona como fallback quando o app está aberto.
   if(Notification.permission !== 'granted') return;
   const fixed = state.settings?.fixedExpenses || [];
   if(!fixed.length) return;
   const today = new Date();
   const todayDay = today.getDate();
-  const tomorrowDay = todayDay + 1;
-
   fixed.forEach(f => {
     if(!f.dueDay) return;
     const dueDay = parseInt(f.dueDay);
     if(isNaN(dueDay)) return;
-
-    const isToday    = dueDay === todayDay;
-    const isTomorrow = dueDay === tomorrowDay;
-    if(!isToday && !isTomorrow) return;
-
-    // Evita disparar duas vezes no mesmo dia
+    const diff = dueDay - todayDay;
+    if(diff !== 0 && diff !== 1) return;
     const storageKey = `ff_notif_${f.name}_${state.month}_${dueDay}`;
     if(localStorage.getItem(storageKey)) return;
     localStorage.setItem(storageKey, '1');
-
-    const when = isToday ? 'HOJE' : 'AMANHÃ';
-    const valor = f.amount ? ` (R$ ${f.amount.toFixed(2)})` : '';
-    new Notification(`🔔 Vence ${when}: ${f.name}`, {
-      body: `${f.name}${valor} vence ${isToday?'hoje':'amanhã'}. Já pagou?`,
-      icon: '/favicon.ico',
-      tag: storageKey
-    });
+    const when = diff === 0 ? 'HOJE' : 'AMANHÃ';
+    const valor = f.amount ? ` · R$ ${f.amount.toFixed(2)}` : '';
+    try{
+      new Notification(`🔔 Vence ${when}: ${f.name}`, {
+        body: `${f.name}${valor}. Já pagou?`,
+        icon: 'icon-192.png',
+        tag: storageKey
+      });
+    }catch(e){}
   });
 }
 
 function checkRemindersNow(){
-  if(Notification.permission !== 'granted'){
-    requestNotifPermission();
-    return;
-  }
+  if(Notification.permission !== 'granted'){ requestNotifPermission(); return; }
   const fixed = state.settings?.fixedExpenses || [];
   if(!fixed.length){ alert('Nenhum gasto fixo cadastrado ainda.'); return; }
-  // Força disparo ignorando o cache de "já notificado"
   const today = new Date();
   const todayDay = today.getDate();
   fixed.forEach(f => {
@@ -1378,11 +1471,13 @@ function checkRemindersNow(){
     if(isNaN(dueDay)) return;
     const diff = dueDay - todayDay;
     const when = diff===0?'HOJE':diff===1?'AMANHÃ':`em ${diff} dias (dia ${dueDay})`;
-    new Notification(`🧪 Teste: ${f.name}`, {
-      body:`Vence ${when} · R$ ${(f.amount||0).toFixed(2)} · ${f.paymentMethod||''}`,
-      icon:'/favicon.ico',
-      tag:`test_${f.name}`
-    });
+    try{
+      new Notification(`🔔 ${f.name}`, {
+        body:`Vence ${when} · R$ ${(f.amount||0).toFixed(2)} · ${f.paymentMethod||''}`,
+        icon:'icon-192.png',
+        tag:`test_${f.name}`
+      });
+    }catch(e){}
   });
 }
 function toggleCardFields(prefix){
@@ -1419,11 +1514,13 @@ function addFixed(){
   state.settings.fixedExpenses.push({name,category:cat,amount,dueDay,paymentMethod:payment,active:true});
   saveSettings();document.getElementById('fixedList').innerHTML=renderFixedList();
   ['fName','fAmount','fDay'].forEach(id=>{const el=document.getElementById(id);if(el) el.value='';});
+  if(Notification.permission==='granted') saveFixedToFirestore();
 }
 
 function removeFixed(idx){
   if(!confirm('Remover este gasto fixo?')) return;
   state.settings.fixedExpenses.splice(idx,1);saveSettings();document.getElementById('fixedList').innerHTML=renderFixedList();
+  if(Notification.permission==='granted') saveFixedToFirestore();
 }
 
 function editFixed(idx){
@@ -1456,6 +1553,7 @@ function saveEditFixed(){
   saveSettings();
   document.getElementById('fixedList').innerHTML=renderFixedList();
   closeEditFixed();
+  if(Notification.permission==='granted') saveFixedToFirestore();
 }
 
 async function syncNow(){
@@ -1649,8 +1747,11 @@ loadState();
 // Retry any pending transactions first
 retryPending().catch(()=>{});
 
-// Disparar lembretes de gastos fixos se permissão já foi concedida
-setTimeout(()=>{ try{ scheduleFixedReminders(); }catch(e){} }, 1500);
+// Inicializa notificações push: renova token FCM se já tinha permissão
+setTimeout(()=>{
+  try{ initNotifications(); }catch(e){}
+  try{ scheduleFixedReminders(); }catch(e){}
+}, 1500);
 
 // Always fetch from Sheets on load — this is the source of truth
 // Shows loading state while fetching, then renders with full data

@@ -1,0 +1,42 @@
+name: Lembretes de gastos fixos
+
+# Roda todo dia às 8h horário de Brasília (11h UTC).
+# Verifica gastos fixos que vencem hoje ou amanhã e manda push
+# para os aparelhos cadastrados no app.
+on:
+  schedule:
+    - cron: '0 11 * * *'
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'teste_push manda notificação agora; limpar_tokens apaga todos os tokens salvos'
+        type: choice
+        default: normal
+        options:
+          - normal
+          - teste_push
+          - limpar_tokens
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixa o repositório
+        uses: actions/checkout@v4
+
+      - name: Configura Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instala dependências
+        working-directory: scripts
+        run: npm install --no-audit --no-fund
+
+      - name: Verifica gastos fixos vencendo e notifica
+        working-directory: scripts
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TEST_PUSH: ${{ github.event.inputs.modo == 'teste_push' && 'true' || 'false' }}
+          CLEAR_TOKENS: ${{ github.event.inputs.modo == 'limpar_tokens' && 'true' || 'false' }}
+        run: node check-and-notify.mjs
