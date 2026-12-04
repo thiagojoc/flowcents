@@ -112,6 +112,26 @@
     @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
     @keyframes pop{0%{transform:scale(.92)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
     @keyframes shimmer{0%{opacity:.6}50%{opacity:1}100%{opacity:.6}}
+
+    /* ── Launch Tabs ── */
+    .launch-tabs{display:flex;gap:0;background:#0d1525;border-radius:14px;padding:4px;margin-bottom:20px;border:1px solid rgba(255,255,255,0.06);}
+    .launch-tab{flex:1;padding:10px 8px;border:none;background:none;color:#6b7a92;font-size:13px;font-weight:600;cursor:pointer;border-radius:10px;transition:all .2s;font-family:'Sora',sans-serif;}
+    .launch-tab.active{background:linear-gradient(135deg,#00e09e22,#4f9eff22);color:#fff;box-shadow:0 0 0 1px rgba(0,224,158,0.25);}
+
+    /* ── Quick Amount ── */
+    .amount-big{font-size:48px;font-weight:800;background:none;border:none;border-bottom:2px solid rgba(0,224,158,0.4);color:#fff;width:100%;text-align:center;padding:8px 0 12px;letter-spacing:-2px;caret-color:#00e09e;font-family:'Sora',sans-serif;}
+    .amount-big:focus{outline:none;border-bottom-color:#00e09e;}
+    .amount-big::placeholder{color:#1e2e42;}
+
+    /* ── Chips ── */
+    .chips-wrap{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
+    .chip{padding:9px 14px;border-radius:99px;border:1px solid rgba(255,255,255,0.1);background:#0d1525;color:#8892a4;font-size:13px;font-weight:600;cursor:pointer;transition:all .18s;white-space:nowrap;font-family:'Sora',sans-serif;}
+    .chip:active{transform:scale(.95);}
+    .chip.selected{background:rgba(0,224,158,0.12);border-color:#00e09e;color:#00e09e;}
+    .chip.pay-selected{background:rgba(79,158,255,0.12);border-color:#4f9eff;color:#4f9eff;}
+
+    /* ── Quick section label ── */
+    .qlabel{font-size:11px;font-weight:700;color:#4a5a6e;letter-spacing:.6px;margin-bottom:8px;margin-top:18px;}
   </style>
 </head>
 <body>
@@ -637,35 +657,111 @@ function renderDashboard(){
 // ═══════════════════════════════════════════════════
 // LAUNCH VIEW
 // ═══════════════════════════════════════════════════
+// Estado da aba de lançamento (persiste enquanto na view)
+let _launchTab = 'quick'; // 'quick' | 'text'
+// Estado do formulário rápido
+let _qPlace = '';   // local selecionado
+let _qPay   = '';   // pagamento selecionado
+
+const Q_PLACES = [
+  {id:'padaria',    label:'Padaria',     icon:'🍞'},
+  {id:'feira',      label:'Feira',       icon:'🥬'},
+  {id:'acougue',    label:'Açougue',     icon:'🥩'},
+  {id:'lanchonete', label:'Lanchonete',  icon:'🍔'},
+  {id:'oficina',    label:'Oficina',     icon:'🔧'},
+  {id:'restaurante',label:'Restaurante', icon:'🍽️'},
+  {id:'supermercado',label:'Supermercado',icon:'🛒'},
+];
+const Q_PAYS = [
+  {id:'dinheiro', label:'Dinheiro', icon:'💵'},
+  {id:'pix',      label:'Pix',      icon:'⚡'},
+  {id:'débito',   label:'Débito',   icon:'💳'},
+  {id:'crédito',  label:'Crédito',  icon:'💰'},
+];
+
+function selectQPlace(id){
+  _qPlace = (_qPlace===id) ? '' : id;
+  document.querySelectorAll('.chip-place').forEach(el=>{
+    el.classList.toggle('selected', el.dataset.id===_qPlace);
+  });
+}
+function selectQPay(id){
+  _qPay = (_qPay===id) ? '' : id;
+  document.querySelectorAll('.chip-pay').forEach(el=>{
+    el.classList.toggle('pay-selected', el.dataset.id===_qPay);
+  });
+  // Crédito: exibir campos de cartão
+  const cardBlock = document.getElementById('qCreditFields');
+  if(cardBlock) cardBlock.style.display = (_qPay==='crédito') ? 'block' : 'none';
+}
+function switchLaunchTab(tab){
+  _launchTab = tab;
+  render();
+}
+
 function renderLaunch(){
   const r=state.lastResult;
-  const hasVoice=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
-  let html=`<div style="display:flex;flex-direction:column;align-items:center;gap:20px;padding-top:8px;">
-    <div style="text-align:center;">
-      <h2 style="font-size:22px;font-weight:700;margin-bottom:6px;">${state.processing?'Processando...':r?.ok?'✓ Lançado!':r?'Ops...':'Lançar Transação'}</h2>
-      <p class="muted small">${state.processing?'Interpretando seu comando':r?.ok?'Salvo e sincronizado':r?r.msg||'Não reconheci. Tente de novo.':'Escreva ou use o ditado de voz'}</p>
-    </div>`;
-  if(state.processing){html+=`<div class="spinner"></div>`;}
+  let html=`<div style="display:flex;flex-direction:column;gap:4px;padding-top:4px;">`;
+
+  // Título contextual
+  html+=`<div style="text-align:center;margin-bottom:8px;">
+    <h2 style="font-size:21px;font-weight:700;">${state.processing?'Processando...':r?.ok?'✓ Lançado!':r?'Ops...':'Lançar'}</h2>
+    <p class="muted small">${state.processing?'Salvando...':r?.ok?'Salvo e sincronizado':r?r.msg||'Não reconheci.':'Registre um gasto ou receita'}</p>
+  </div>`;
+
+  if(state.processing){ html+=`<div style="display:flex;justify-content:center;padding:30px 0;"><div class="spinner"></div></div>`; }
   else if(!r){
-    html+=`<div style="width:100%;">
-      <textarea id="cmdInput" class="textarea" placeholder='Ex: "Gastei 89 reais no mercado no Nubank 3x" ou "Recebi 3500 de freela"' rows="3" oninput="detectCreditInText(this.value)"></textarea>
-      <div id="quickCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
-        <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO — confirme:</div>
+    // Abas
+    html+=`<div class="launch-tabs">
+      <button class="launch-tab ${_launchTab==='quick'?'active':''}" onclick="switchLaunchTab('quick')">⚡ Gastei</button>
+      <button class="launch-tab ${_launchTab==='text'?'active':''}" onclick="switchLaunchTab('text')">✏️ Texto livre</button>
+      <button class="launch-tab ${_launchTab==='manual'?'active':''}" onclick="switchLaunchTab('manual')">🗂 Manual</button>
+    </div>`;
+
+    if(_launchTab==='quick'){
+      html+=`<div style="text-align:center;margin-bottom:4px;"><span class="qlabel">QUANTO GASTEI?</span></div>
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:4px;">
+        <span style="font-size:22px;font-weight:700;color:#4a5a6e;padding-top:4px;">R$</span>
+        <input id="qAmount" type="number" inputmode="decimal" class="amount-big" placeholder="0,00" step="0.01" min="0" style="width:220px;">
+      </div>
+      <div class="qlabel" style="margin-top:10px;">LOCAL</div>
+      <div class="chips-wrap">
+        ${Q_PLACES.map(p=>`<button class="chip chip-place ${_qPlace===p.id?'selected':''}" data-id="${p.id}" onclick="selectQPlace('${p.id}')">${p.icon} ${p.label}</button>`).join('')}
+      </div>
+      <div class="qlabel">PAGAMENTO</div>
+      <div class="chips-wrap">
+        ${Q_PAYS.map(p=>`<button class="chip chip-pay ${_qPay===p.id?'pay-selected':''}" data-id="${p.id}" onclick="selectQPay('${p.id}')">${p.icon} ${p.label}</button>`).join('')}
+      </div>
+      <div id="qCreditFields" style="display:${_qPay==='crédito'?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
+        <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 CRÉDITO — confirme:</div>
         <div class="grid2">
-          <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input"><option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option></select></div>
-          <div><div class="input-label">PARCELAS</div><select id="quickInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
+          <div><div class="input-label">CARTÃO</div><select id="qCard" class="input"><option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option></select></div>
+          <div><div class="input-label">PARCELAS</div><select id="qInst" class="input"><option value="1">À vista</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
         </div>
       </div>
-      <div style="display:flex;gap:10px;margin-top:10px;">
-        <button class="btn btn-primary" style="flex:1;" onclick="handleTextSubmit()">Lançar →</button>
-        <button id="voiceBtn" class="btn btn-secondary btn-sm" ontouchstart="handleVoiceStart(event)" ontouchend="handleVoiceEnd(event)" onmousedown="handleVoiceStart(event)" onmouseup="handleVoiceEnd(event)" style="width:auto;padding:0 18px;user-select:none;">🎤 Segure</button>
-      </div>
+      <button class="btn btn-primary" style="margin-top:18px;" onclick="handleQuickSubmit()">Registrar gasto →</button>`;
+    }
 
-    </div>`;
+    if(_launchTab==='text'){
+      html+=`<div>
+        <textarea id="cmdInput" class="textarea" placeholder='Ex: "Gastei 89 reais no mercado no Nubank 3x" ou "Recebi 3500 de freela"' rows="3" oninput="detectCreditInText(this.value)"></textarea>
+        <div id="quickCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
+          <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO — confirme:</div>
+          <div class="grid2">
+            <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input"><option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option></select></div>
+            <div><div class="input-label">PARCELAS</div><select id="quickInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:10px;">
+          <button class="btn btn-primary" style="flex:1;" onclick="handleTextSubmit()">Lançar →</button>
+          <button id="voiceBtn" class="btn btn-secondary btn-sm" ontouchstart="handleVoiceStart(event)" ontouchend="handleVoiceEnd(event)" onmousedown="handleVoiceStart(event)" onmouseup="handleVoiceEnd(event)" style="width:auto;padding:0 18px;user-select:none;">🎤 Segure</button>
+        </div>
+      </div>`;
+    }
 
-
-
-    html+=`<div style="width:100%;"><button class="btn btn-secondary btn-sm" onclick="toggleManual()" id="manualToggle" style="width:100%;margin-bottom:10px;">+ Lançamento manual (sem IA)</button><div id="manualForm" style="display:none;">${renderManualForm()}</div></div>`;
+    if(_launchTab==='manual'){
+      html+=renderManualForm();
+    }
   }
 
   if(r?.ok){
@@ -692,6 +788,48 @@ function renderLaunch(){
   }
   html+='</div>';
   return html;
+}
+
+// Handler do modo rápido "Gastei"
+async function handleQuickSubmit(){
+  const amountEl = document.getElementById('qAmount');
+  const value = parseFloat(amountEl?.value?.replace(',','.')) || 0;
+  if(!value || value <= 0){ amountEl?.focus(); return; }
+  if(!_qPlace){ alert('Selecione o local onde gastou.'); return; }
+  if(!_qPay){  alert('Selecione a forma de pagamento.'); return; }
+
+  // Monta a descrição a partir do local
+  const placeObj = Q_PLACES.find(p=>p.id===_qPlace);
+  const description = placeObj ? placeObj.label : _qPlace;
+
+  // Detecta categoria pelo local
+  const catMap = {
+    padaria:'alimentacao', feira:'alimentacao', acougue:'alimentacao',
+    supermercado:'alimentacao', lanchonete:'alimentacao', restaurante:'alimentacao',
+    oficina:'transporte'
+  };
+  const category = catMap[_qPlace] || 'alimentacao';
+
+  // Crédito
+  const cardName = _qPay==='crédito' ? (document.getElementById('qCard')?.value||null) : null;
+  const installments = _qPay==='crédito' ? (parseInt(document.getElementById('qInst')?.value)||1) : 1;
+
+  state.processing = true;
+  state.lastResult = null;
+  render();
+
+  const parsed = {
+    type:'expense', value, description, category,
+    paymentMethod: _qPay, cardName, installments,
+    date: todayStr(), time: nowTimeStr(), valid: true
+  };
+  const savedTx = await saveTx(parsed);
+  state.lastResult = {ok:true, tx:savedTx};
+  state.processing = false;
+  // Reset selects para próximo lançamento
+  _qPlace = '';
+  _qPay = '';
+  render();
 }
 
 function renderManualForm(){
@@ -850,6 +988,14 @@ function renderSettings(){
       </div>
       <button class="btn btn-secondary" onclick="addFixed()">+ Adicionar gasto fixo</button>
     </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">🔔 LEMBRETES DE GASTOS FIXOS</div>
+    <p class="muted small" style="margin-bottom:14px;">Receba uma notificação no celular quando um gasto fixo estiver vencendo hoje ou amanhã.</p>
+    <div id="notifStatus" style="margin-bottom:12px;">${renderNotifStatus()}</div>
+    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="requestNotifPermission()">🔔 Ativar lembretes</button>
+    <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="checkRemindersNow()">🧪 Testar agora</button>
   </div>
 
   <div class="card">
@@ -1022,7 +1168,86 @@ async function handleDelete(id){
   saveTxLocally();deleteTxFromSheets(id).catch(()=>{});render();
 }
 
-function resetLaunch(){state.lastResult=null;render();}
+function resetLaunch(){state.lastResult=null;_launchTab='quick';_qPlace='';_qPay='';render();}
+
+// ═══════════════════════════════════════════════════
+// NOTIFICATION SYSTEM — lembretes de gastos fixos
+// ═══════════════════════════════════════════════════
+function renderNotifStatus(){
+  if(!('Notification' in window)) return '<span style="color:#f59e0b;font-size:12px;">⚠️ Notificações não suportadas neste navegador.</span>';
+  const p = Notification.permission;
+  if(p==='granted') return '<span style="color:#00e09e;font-size:12px;">✅ Lembretes ativados</span>';
+  if(p==='denied')  return '<span style="color:#ff4d6d;font-size:12px;">🚫 Permissão bloqueada. Libere nas configurações do navegador.</span>';
+  return '<span style="color:#f59e0b;font-size:12px;">⏳ Permissão não concedida ainda</span>';
+}
+
+async function requestNotifPermission(){
+  if(!('Notification' in window)){ alert('Seu navegador não suporta notificações.'); return; }
+  if(Notification.permission==='denied'){ alert('Permissão bloqueada. Libere nas configurações do seu navegador.'); return; }
+  const result = await Notification.requestPermission();
+  const el = document.getElementById('notifStatus');
+  if(el) el.innerHTML = renderNotifStatus();
+  if(result==='granted'){
+    scheduleFixedReminders();
+    new Notification('FlowFinance 💚', {body:'Lembretes ativados! Você será avisado sobre gastos fixos.', icon:'/favicon.ico'});
+  }
+}
+
+function scheduleFixedReminders(){
+  if(Notification.permission !== 'granted') return;
+  const fixed = state.settings?.fixedExpenses || [];
+  if(!fixed.length) return;
+  const today = new Date();
+  const todayDay = today.getDate();
+  const tomorrowDay = todayDay + 1;
+
+  fixed.forEach(f => {
+    if(!f.dueDay) return;
+    const dueDay = parseInt(f.dueDay);
+    if(isNaN(dueDay)) return;
+
+    const isToday    = dueDay === todayDay;
+    const isTomorrow = dueDay === tomorrowDay;
+    if(!isToday && !isTomorrow) return;
+
+    // Evita disparar duas vezes no mesmo dia
+    const storageKey = `ff_notif_${f.name}_${state.month}_${dueDay}`;
+    if(localStorage.getItem(storageKey)) return;
+    localStorage.setItem(storageKey, '1');
+
+    const when = isToday ? 'HOJE' : 'AMANHÃ';
+    const valor = f.amount ? ` (R$ ${f.amount.toFixed(2)})` : '';
+    new Notification(`🔔 Vence ${when}: ${f.name}`, {
+      body: `${f.name}${valor} vence ${isToday?'hoje':'amanhã'}. Já pagou?`,
+      icon: '/favicon.ico',
+      tag: storageKey
+    });
+  });
+}
+
+function checkRemindersNow(){
+  if(Notification.permission !== 'granted'){
+    requestNotifPermission();
+    return;
+  }
+  const fixed = state.settings?.fixedExpenses || [];
+  if(!fixed.length){ alert('Nenhum gasto fixo cadastrado ainda.'); return; }
+  // Força disparo ignorando o cache de "já notificado"
+  const today = new Date();
+  const todayDay = today.getDate();
+  fixed.forEach(f => {
+    if(!f.dueDay) return;
+    const dueDay = parseInt(f.dueDay);
+    if(isNaN(dueDay)) return;
+    const diff = dueDay - todayDay;
+    const when = diff===0?'HOJE':diff===1?'AMANHÃ':`em ${diff} dias (dia ${dueDay})`;
+    new Notification(`🧪 Teste: ${f.name}`, {
+      body:`Vence ${when} · R$ ${(f.amount||0).toFixed(2)} · ${f.paymentMethod||''}`,
+      icon:'/favicon.ico',
+      tag:`test_${f.name}`
+    });
+  });
+}
 function toggleCardFields(prefix){
   const pay = document.getElementById(prefix+'Payment')?.value || document.getElementById(prefix+'mPayment')?.value;
   const fields = document.getElementById(prefix+'CardFields');
@@ -1254,6 +1479,9 @@ loadState();
 
 // Retry any pending transactions first
 retryPending().catch(()=>{});
+
+// Disparar lembretes de gastos fixos se permissão já foi concedida
+setTimeout(()=>{ try{ scheduleFixedReminders(); }catch(e){} }, 1500);
 
 // Always fetch from Sheets on load — this is the source of truth
 // Shows loading state while fetching, then renders with full data
