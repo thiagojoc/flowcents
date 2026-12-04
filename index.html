@@ -89,6 +89,29 @@
     .number-input{background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:8px 10px;color:#fff;font-size:14px;width:100%;font-family:'Sora',sans-serif;}
     .number-input:focus{outline:none;border-color:#00e09e;}
     .fixed-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04);}
+    .fixed-card{background:#111b2e;border-radius:14px;padding:14px 16px;margin-bottom:10px;border:1px solid rgba(255,255,255,0.07);display:flex;align-items:center;gap:14px;transition:opacity .2s;}
+    .fixed-card.paid{opacity:0.5;}
+    .fixed-card-icon{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}
+    .fixed-card-body{flex:1;min-width:0;}
+    .fixed-card-name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .fixed-card-name.striked{text-decoration:line-through;color:#6b7a92;}
+    .fixed-card-meta{font-size:11px;color:#6b7a92;margin-top:3px;}
+    .fixed-card-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;}
+    .fixed-card-amount{font-size:15px;font-weight:700;color:#fff;}
+    .fixed-card-actions{display:flex;gap:6px;}
+    .fixed-btn{background:none;border:none;cursor:pointer;font-size:11px;padding:4px 8px;border-radius:6px;font-family:'Sora',sans-serif;}
+    .fixed-btn-edit{color:#4f9eff;background:rgba(79,158,255,0.08);}
+    .fixed-btn-del{color:#ff4d6d;background:rgba(255,77,109,0.08);}
+    .fixed-badge{font-size:10px;font-weight:600;padding:2px 7px;border-radius:99px;display:inline-block;}
+    .badge-today{background:rgba(255,77,109,0.15);color:#ff4d6d;}
+    .badge-soon{background:rgba(245,158,11,0.15);color:#f59e0b;}
+    .badge-paid{background:rgba(0,224,158,0.12);color:#00e09e;}
+    .fixed-progress{background:rgba(255,255,255,0.05);border-radius:99px;height:4px;overflow:hidden;margin:10px 0 4px;}
+    .fixed-progress-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#00e09e,#4f9eff);transition:width .4s;}
+    .fixed-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:1200;align-items:flex-end;justify-content:center;}
+    .fixed-modal.open{display:flex;}
+    .fixed-modal-box{background:#0d1525;border-radius:20px 20px 0 0;padding:24px 20px 36px;width:100%;max-width:480px;border-top:1px solid rgba(255,255,255,0.1);}
+    .fixed-modal-title{font-size:16px;font-weight:700;margin-bottom:18px;}
     .sync-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 10px;border-radius:99px;}
     .sync-ok{background:rgba(0,224,158,0.1);color:#00e09e;}
     .sync-err{background:rgba(255,77,109,0.1);color:#ff4d6d;}
@@ -1055,19 +1078,19 @@ function renderSettings(){
     <div class="section-title">📅 GASTOS FIXOS — ${MONTHS[parseInt(state.month.split('-')[1])-1]}</div>
     <p class="muted small" style="margin-bottom:10px;">Marque os que já foram pagos este mês. Isso abate visualmente do saldo no Dashboard, sem alterar a planilha.</p>
     <div id="fixedList">${renderFixedList()}</div>
-    <div class="divider"></div>
-    <div class="section-title">+ NOVO GASTO FIXO</div>
-    <div style="display:flex;flex-direction:column;gap:8px;">
+    <div style="height:1px;background:rgba(255,255,255,0.06);margin:16px 0;"></div>
+    <div class="section-title" style="margin-bottom:12px;">+ NOVO GASTO FIXO</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
       <input id="fName" class="input" placeholder="Nome (ex: Escola Nicolas, Netflix, Aluguel)">
       <div class="grid2">
         <select id="fCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${k}</option>`).join('')}</select>
-        <input id="fAmount" type="number" class="input" placeholder="Valor R$" step="0.01">
+        <input id="fAmount" type="text" inputmode="numeric" class="input" placeholder="0,00" oninput="maskMoney(this)">
       </div>
       <div class="grid2">
         <input id="fDay" type="number" class="input" placeholder="Vence dia..." min="1" max="31">
         <select id="fPayment" class="input"><option value="pix">Pix</option><option value="débito">Débito</option><option value="crédito">Crédito</option><option value="dinheiro">Dinheiro</option></select>
       </div>
-      <button class="btn btn-secondary" onclick="addFixed()">+ Adicionar gasto fixo</button>
+      <button class="btn btn-primary" style="margin-top:2px;" onclick="addFixed()">+ Adicionar gasto fixo</button>
     </div>
   </div>
 
@@ -1099,27 +1122,60 @@ function renderFixedList(){
   const paidIdx=getPaidFixed();
   const activeIndices=list.map((f,i)=>f.active!==false?i:null).filter(i=>i!==null);
   const paidTotal=activeIndices.filter(i=>paidIdx.includes(i)).reduce((s,i)=>s+(list[i].amount||0),0);
+  const pendingTotal=activeIndices.filter(i=>!paidIdx.includes(i)).reduce((s,i)=>s+(list[i].amount||0),0);
   const paidCount=activeIndices.filter(i=>paidIdx.includes(i)).length;
-  let out=list.map((f,i)=>{
-    const isPaid=paidIdx.includes(i);
-    return`<div class="fixed-item" style="${isPaid?'opacity:0.6;':''}">
-      <div style="display:flex;align-items:center;gap:10px;flex:1;">
-        <input type="checkbox" ${isPaid?'checked':''} onchange="toggleFixedPaid(${i})"
-          style="width:19px;height:19px;accent-color:#00e09e;cursor:pointer;flex-shrink:0;">
-        <div>
-          <div style="font-size:13px;font-weight:500;${isPaid?'text-decoration:line-through;':''}">${CATS[f.category]?.icon||'📦'} ${f.name}</div>
-          <div class="small muted">${f.category} · dia ${f.dueDay||'—'} · ${BRL(f.amount)} · ${f.paymentMethod||'—'}</div>
-        </div>
+  const totalCount=activeIndices.length;
+  const todayDay=new Date().getDate();
+
+  let out='';
+
+  // Progress bar
+  if(totalCount>0){
+    const pct=Math.round((paidCount/totalCount)*100);
+    out+=`<div style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:#6b7a92;margin-bottom:6px;">
+        <span>${paidCount} de ${totalCount} pagos</span>
+        <span style="color:#00e09e;font-weight:600;">${pct}%</span>
       </div>
-      <button class="tx-delete" onclick="removeFixed(${i})">excluir</button>
-    </div>`;
-  }).join('');
-  if(activeIndices.length>0){
-    out+=`<div style="display:flex;justify-content:space-between;padding:10px 0 2px;margin-top:6px;border-top:1px solid rgba(255,255,255,0.06);font-size:12px;color:#6b7a92;">
-      <span>Pagos este mês: ${paidCount}/${activeIndices.length}</span>
-      <span style="font-weight:600;color:#00e09e;">-${BRL(paidTotal)}</span>
+      <div class="fixed-progress"><div class="fixed-progress-fill" style="width:${pct}%"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:6px;">
+        <span style="color:#6b7a92;">Pago: <span style="color:#00e09e;font-weight:600;">${BRL(paidTotal)}</span></span>
+        <span style="color:#6b7a92;">Pendente: <span style="color:#ff4d6d;font-weight:600;">${BRL(pendingTotal)}</span></span>
+      </div>
     </div>`;
   }
+
+  out+=list.map((f,i)=>{
+    const isPaid=paidIdx.includes(i);
+    const icon=CATS[f.category]?.icon||'📦';
+    const dueDay=f.dueDay||null;
+    const diff=dueDay?dueDay-todayDay:null;
+    let badge='';
+    if(!isPaid && diff!==null){
+      if(diff===0) badge=`<span class="fixed-badge badge-today">Vence hoje!</span>`;
+      else if(diff===1) badge=`<span class="fixed-badge badge-soon">Vence amanhã</span>`;
+      else if(diff>0 && diff<=3) badge=`<span class="fixed-badge badge-soon">Vence em ${diff} dias</span>`;
+      else if(diff<0) badge=`<span class="fixed-badge badge-today">Vencido há ${Math.abs(diff)}d</span>`;
+    }
+    if(isPaid) badge=`<span class="fixed-badge badge-paid">✓ Pago</span>`;
+    return`<div class="fixed-card${isPaid?' paid':''}">
+      <input type="checkbox" ${isPaid?'checked':''} onchange="toggleFixedPaid(${i})"
+        style="width:20px;height:20px;accent-color:#00e09e;cursor:pointer;flex-shrink:0;">
+      <div class="fixed-card-icon">${icon}</div>
+      <div class="fixed-card-body">
+        <div class="fixed-card-name${isPaid?' striked':''}">${f.name}</div>
+        <div class="fixed-card-meta">Dia ${dueDay||'—'} · ${f.paymentMethod||'—'}</div>
+        ${badge?`<div style="margin-top:5px;">${badge}</div>`:''}
+      </div>
+      <div class="fixed-card-right">
+        <div class="fixed-card-amount">${BRL(f.amount)}</div>
+        <div class="fixed-card-actions">
+          <button class="fixed-btn fixed-btn-edit" onclick="editFixed(${i})">✏️</button>
+          <button class="fixed-btn fixed-btn-del" onclick="removeFixed(${i})">🗑️</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
   return out;
 }
 
@@ -1358,7 +1414,7 @@ function saveBudgets(){
 }
 
 function addFixed(){
-  const name=document.getElementById('fName')?.value?.trim(),cat=document.getElementById('fCat')?.value,amount=parseFloat(document.getElementById('fAmount')?.value)||0,dueDay=parseInt(document.getElementById('fDay')?.value)||null,payment=document.getElementById('fPayment')?.value;
+  const name=document.getElementById('fName')?.value?.trim(),cat=document.getElementById('fCat')?.value,amount=parseMaskedMoney(document.getElementById('fAmount')?.value)||0,dueDay=parseInt(document.getElementById('fDay')?.value)||null,payment=document.getElementById('fPayment')?.value;
   if(!name||!amount){alert('Preencha nome e valor.');return;}
   state.settings.fixedExpenses.push({name,category:cat,amount,dueDay,paymentMethod:payment,active:true});
   saveSettings();document.getElementById('fixedList').innerHTML=renderFixedList();
@@ -1366,8 +1422,40 @@ function addFixed(){
 }
 
 function removeFixed(idx){
-  if(!confirm('Remover?')) return;
+  if(!confirm('Remover este gasto fixo?')) return;
   state.settings.fixedExpenses.splice(idx,1);saveSettings();document.getElementById('fixedList').innerHTML=renderFixedList();
+}
+
+function editFixed(idx){
+  const f=state.settings.fixedExpenses[idx];if(!f) return;
+  document.getElementById('efIdx').value=idx;
+  document.getElementById('efName').value=f.name||'';
+  document.getElementById('efAmount').value=f.amount||'';
+  document.getElementById('efDay').value=f.dueDay||'';
+  document.getElementById('efPayment').value=f.paymentMethod||'pix';
+  document.getElementById('efCat').value=f.category||'outros';
+  const modal=document.getElementById('fixedEditModal');
+  if(modal){modal.classList.add('open');}
+}
+
+function closeEditFixed(){
+  const modal=document.getElementById('fixedEditModal');
+  if(modal){modal.classList.remove('open');}
+}
+
+function saveEditFixed(){
+  const idx=parseInt(document.getElementById('efIdx').value);
+  const f=state.settings.fixedExpenses[idx];if(!f) return;
+  const name=document.getElementById('efName').value.trim();
+  const amount=parseFloat(document.getElementById('efAmount').value)||0;
+  const dueDay=parseInt(document.getElementById('efDay').value)||null;
+  const payment=document.getElementById('efPayment').value;
+  const cat=document.getElementById('efCat').value;
+  if(!name||!amount){alert('Preencha nome e valor.');return;}
+  state.settings.fixedExpenses[idx]={...f,name,amount,dueDay,paymentMethod:payment,category:cat};
+  saveSettings();
+  document.getElementById('fixedList').innerHTML=renderFixedList();
+  closeEditFixed();
 }
 
 async function syncNow(){
@@ -1580,6 +1668,48 @@ if(state.settings.person && state.settings.scriptUrl && !state.settings.scriptUr
 } else {
   render();
 }
+</script>
+
+<!-- Modal edição gasto fixo -->
+<div id="fixedEditModal" class="fixed-modal" onclick="if(event.target===this)closeEditFixed()">
+  <div class="fixed-modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+      <div class="fixed-modal-title">✏️ Editar gasto fixo</div>
+      <button onclick="closeEditFixed()" style="background:none;border:none;color:#6b7a92;font-size:22px;cursor:pointer;line-height:1;">×</button>
+    </div>
+    <input type="hidden" id="efIdx">
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <input id="efName" class="input" placeholder="Nome">
+      <div class="grid2">
+        <select id="efCat" class="input"></select>
+        <input id="efAmount" type="number" class="input" placeholder="Valor R$" step="0.01">
+      </div>
+      <div class="grid2">
+        <input id="efDay" type="number" class="input" placeholder="Vence dia..." min="1" max="31">
+        <select id="efPayment" class="input">
+          <option value="pix">Pix</option>
+          <option value="débito">Débito</option>
+          <option value="crédito">Crédito</option>
+          <option value="dinheiro">Dinheiro</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="saveEditFixed()" style="margin-top:4px;">Salvar</button>
+      <button class="btn btn-secondary" onclick="closeEditFixed()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Preenche select de categoria no modal de edição
+(function(){
+  const sel=document.getElementById('efCat');
+  if(!sel) return;
+  Object.entries(CATS).forEach(([k,v])=>{
+    const o=document.createElement('option');
+    o.value=k;o.textContent=v.icon+' '+k;
+    sel.appendChild(o);
+  });
+})();
 </script>
 </body>
 </html>
