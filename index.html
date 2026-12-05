@@ -651,14 +651,8 @@ async function fetchFromSheets(){
       fetch(`${url}?action=getBudget`),
       fetch(`${url}?action=getFixed`).catch(()=>null)
     ]);
-    // Update fixed expenses from Sheets
-    if(fixedRes && fixedRes.ok){
-      const fd = await fixedRes.json();
-      if(fd.fixedExpenses && Array.isArray(fd.fixedExpenses)){
-        state.settings.fixedExpenses = fd.fixedExpenses;
-        saveSettings();
-      }
-    }
+    // Gastos fixos vêm do Firestore (users/{uid}), não do Sheets.
+    // O fetchFromSheets nunca sobrescreve state.settings.fixedExpenses.
     // Update budget from Sheets
     if(budgetRes.ok){
       const bd = await budgetRes.json();
