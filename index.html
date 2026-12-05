@@ -1587,9 +1587,12 @@ async function setupPushNotifications(){
 // Chamado ao ativar notificações e ao salvar qualquer alteração nos fixos.
 async function saveFixedToFirestore(){
   try{
+    const uid = _currentUser?.uid;
     const fb = await _fbInit();
-    const docRef = fb.doc(fb.db, 'ff_app', 'main');
-    await fb.setDoc(docRef, { fixedExpenses: state.settings.fixedExpenses || [] }, { merge: true });
+    // Salva por uid (separado por usuário) + ff_app/main (legado/GitHub Actions)
+    const data = { fixedExpenses: state.settings.fixedExpenses || [] };
+    if(uid) await fb.setDoc(fb.doc(fb.db, 'users', uid), data, { merge: true });
+    await fb.setDoc(fb.doc(fb.db, 'ff_app', 'main'), data, { merge: true });
   }catch(e){
     console.warn('[FlowFinance] Não salvou gastos no Firestore:', e);
   }
@@ -1926,9 +1929,15 @@ retryPending().catch(()=>{});
 // Recupera gastos fixos do Firestore (fonte de verdade) e sobrescreve o localStorage
 async function loadFixedFromFirestore(){
   try{
+    const uid = _currentUser?.uid;
+    if(!uid) return;
     const fb = await _fbInit();
     const { getDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
-    const snap = await getDoc(fb.doc(fb.db, 'ff_app', 'main'));
+    // Tenta documento por uid primeiro (correto); fallback para ff_app/main (legado)
+    let snap = await getDoc(fb.doc(fb.db, 'users', uid));
+    if(!snap.exists() || !snap.data()?.fixedExpenses){
+      snap = await getDoc(fb.doc(fb.db, 'ff_app', 'main'));
+    }
     if(snap.exists()){
       const d = snap.data();
       if(d.fixedExpenses && Array.isArray(d.fixedExpenses)){
