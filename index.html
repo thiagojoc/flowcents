@@ -188,7 +188,7 @@
     #profile-screen{position:fixed;inset:0;z-index:9000;background:#080c14;display:flex;flex-direction:column;overflow-y:auto;}
     #profile-screen.hidden{display:none;}
     .prf-header{padding:calc(env(safe-area-inset-top,14px)+10px) 20px 14px;display:flex;align-items:center;gap:14px;border-bottom:1px solid rgba(255,255,255,0.07);}
-    .prf-back{background:none;border:none;color:#6b7a92;font-size:22px;cursor:pointer;padding:0 4px;}
+    .prf-back{background:none;border:none;color:#fff;font-size:28px;cursor:pointer;padding:8px 12px 8px 0;line-height:1;min-width:44px;min-height:44px;display:flex;align-items:center;}
     .prf-title{font-size:17px;font-weight:700;}
     .prf-body{padding:24px 20px 60px;max-width:480px;margin:0 auto;width:100%;}
     .prf-avatar-wrap{display:flex;flex-direction:column;align-items:center;margin-bottom:28px;}
@@ -211,8 +211,8 @@
     .prf-logout:active{opacity:.8;}
 
     /* modal de edição */
-    .edit-modal-bg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;}
-    .edit-modal-bg.hidden{display:none;}
+    .edit-modal-bg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;pointer-events:all;}
+    .edit-modal-bg.hidden{display:none!important;pointer-events:none;}
     .edit-modal{background:#0d1525;border-radius:24px 24px 0 0;padding:28px 24px calc(28px + env(safe-area-inset-bottom,0px));width:100%;max-width:480px;}
     .edit-modal-title{font-size:17px;font-weight:700;margin-bottom:20px;}
     .edit-modal input{width:100%;background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px 16px;color:#fff;font-size:16px;font-family:'Sora',sans-serif;margin-bottom:12px;}
@@ -270,6 +270,7 @@
   <div class="prf-header">
     <button class="prf-back" onclick="closeProfile()">‹</button>
     <span class="prf-title">Perfil</span>
+    <button onclick="closeProfile()" style="margin-left:auto;background:rgba(255,255,255,0.07);border:none;border-radius:20px;padding:6px 14px;color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:'Sora',sans-serif;">Voltar</button>
   </div>
   <div class="prf-body">
     <div class="prf-avatar-wrap">
