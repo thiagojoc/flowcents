@@ -541,7 +541,38 @@ function callAI(text){
       }).join(' ');
     }
     if(!description||description.length<3) description=text.trim().slice(0,40);
-    resolve({type,value,category,description,person,paymentMethod,cardName,installments,date:todayStr(),time:nowTimeStr(),valid:value>0});
+    // ── DATAS RELATIVAS ──────────────────────────────────────
+    let txDate = todayStr();
+    const tDate = text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+    const today = new Date();
+    if(/ontem/.test(tDate)){
+      const y = new Date(today); y.setDate(y.getDate()-1);
+      txDate = y.toISOString().slice(0,10);
+    } else if(/anteontem|antes de ontem/.test(tDate)){
+      const y = new Date(today); y.setDate(y.getDate()-2);
+      txDate = y.toISOString().slice(0,10);
+    } else {
+      const diasSem = {segunda:1,'segunda-feira':1,terca:2,'terca-feira':2,quarta:3,'quarta-feira':3,quinta:4,'quinta-feira':4,sexta:5,'sexta-feira':5,sabado:6,'sabado':6,domingo:0};
+      for(const [nome, diaNum] of Object.entries(diasSem)){
+        if(tDate.includes(nome)){
+          const diff = (today.getDay() - diaNum + 7) % 7;
+          if(diff > 0){
+            const y = new Date(today); y.setDate(y.getDate()-diff);
+            txDate = y.toISOString().slice(0,10);
+          }
+          break;
+        }
+      }
+      // "dia 15", "15 de dezembro", etc
+      const diaM = tDate.match(/\bdia\s+(\d{1,2})\b/);
+      if(diaM){
+        const dia = parseInt(diaM[1]);
+        const y = today.getFullYear(), mo = today.getMonth()+1;
+        txDate = `${y}-${String(mo).padStart(2,'0')}-${String(dia).padStart(2,'0')}`;
+      }
+    }
+    // ────────────────────────────────────────────────────────
+    resolve({type,value,category,description,person,paymentMethod,cardName,installments,date:txDate,time:nowTimeStr(),valid:value>0});
   });
 }
 
@@ -867,6 +898,37 @@ function renderDashboard(){
     html+=`<div class="card"><div class="section-title">ÚLTIMAS TRANSAÇÕES</div>${recent.map(t=>`<div class="tx-item"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${t.description}</div><div class="tx-meta">${CATS[t.category]?.label||t.category} · ${t.person==='eu'?'👑 Patrão':'👸 Patroa'}</div></div><span class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</span></div>`).join('')}</div>`;
   }
 
+  // ── VISÃO PREDITIVA ─────────────────────────────
+  const today = new Date();
+  const isCurrMonth = (y === today.getFullYear() && m === today.getMonth()+1);
+  if(isCurrMonth && allFixed.length > 0){
+    const todayDay = today.getDate();
+    const unpaidFixed = allFixed.filter((f,i) => f.active!==false && !paidIdx.includes(i));
+    const stillComingFixed = unpaidFixed.filter(f => (f.dueDay||1) >= todayDay);
+    const overdueFixed = unpaidFixed.filter(f => (f.dueDay||1) < todayDay);
+    const stillComingTotal = stillComingFixed.reduce((s,f)=>s+(f.amount||0),0);
+    const overdueTotal = overdueFixed.reduce((s,f)=>s+(f.amount||0),0);
+    if(unpaidFixed.length > 0){
+      html+=`<div class="card" style="border:1px solid rgba(79,158,255,0.18);background:linear-gradient(135deg,rgba(79,158,255,0.05),rgba(13,21,37,1));">
+        <div class="section-title" style="color:#4f9eff;">📅 AINDA VAI SAIR ESTE MÊS</div>
+        ${overdueFixed.length>0?`<div style="background:rgba(255,77,109,0.08);border-radius:10px;padding:10px 12px;margin-bottom:10px;border:1px solid rgba(255,77,109,0.15);">
+          <div style="font-size:11px;color:#ff4d6d;font-weight:700;margin-bottom:6px;">⚠️ EM ATRASO (${overdueFixed.length})</div>
+          ${overdueFixed.map(f=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;"><span style="color:#8892a4;">${CATS[normCat(f.category)]?.icon||'💸'} ${f.name}</span><span style="font-weight:600;color:#ff4d6d;">${BRL(f.amount)}</span></div>`).join('')}
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.05);display:flex;justify-content:space-between;font-size:13px;"><span style="color:#6b7a92;">Total em atraso</span><span style="font-weight:700;color:#ff4d6d;">${BRL(overdueTotal)}</span></div>
+        </div>`:''}
+        ${stillComingFixed.length>0?`<div style="margin-bottom:10px;">
+          ${stillComingFixed.map(f=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.04);"><span style="font-size:13px;color:#8892a4;">${CATS[normCat(f.category)]?.icon||'💸'} ${f.name}</span><div style="text-align:right;"><div style="font-size:13px;font-weight:600;">${BRL(f.amount)}</div><div style="font-size:10px;color:#6b7a92;">Vence dia ${f.dueDay||1}</div></div></div>`).join('')}
+        </div>`:''}
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);">
+          <span style="font-size:13px;color:#6b7a92;">Total a pagar</span>
+          <span style="font-size:18px;font-weight:800;color:#4f9eff;">${BRL(stillComingTotal + overdueTotal)}</span>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:#6b7a92;text-align:right;">Saldo após pagar: <span style="font-weight:700;color:${balance-(stillComingTotal+overdueTotal)>=0?'#00e09e':'#ff4d6d'}">${BRL(balance-(stillComingTotal+overdueTotal))}</span></div>
+      </div>`;
+    }
+  }
+  // ── FIM VISÃO PREDITIVA ─────────────────────────
+
   if(mt.length===0){html+=`<div style="text-align:center;padding:52px 0;color:#6b7a92;"><div style="font-size:52px;margin-bottom:14px;">📊</div><p style="font-size:16px;margin-bottom:6px;">Sem lançamentos em ${MONTHS[m-1]}</p><p style="font-size:13px;">Toque em Lançar para começar</p></div>`;}
   return html;
 }
@@ -1102,11 +1164,24 @@ function renderManualForm(){
 // ═══════════════════════════════════════════════════
 // HISTORY VIEW
 // ═══════════════════════════════════════════════════
-let _histFilter = 'month';   // 'month' | 'period' | 'all'
+let _histFilter = 'month';   // 'month' | 'period' | 'all' | 'monthly'
 let _histFrom = '';
 let _histTo = '';
 
 function setHistFilter(f){ _histFilter=f; render(); }
+
+function navToMonth(mk){
+  // mk = 'YYYY-MM' — navega para o filtro desse mês específico
+  const [y,m] = mk.split('-').map(Number);
+  const first = `${y}-${String(m).padStart(2,'0')}-01`;
+  const last = new Date(y, m, 0);
+  const lastStr = `${y}-${String(m).padStart(2,'0')}-${String(last.getDate()).padStart(2,'0')}`;
+  _histFilter = 'period';
+  _histFrom = first;
+  _histTo = lastStr;
+  document.getElementById('tab-history')?.click();
+  render();
+}
 function applyHistPeriod(){
   _histFrom = document.getElementById('hFrom')?.value || '';
   _histTo   = document.getElementById('hTo')?.value   || '';
@@ -1143,6 +1218,7 @@ function renderHistory(){
   // Selector de filtro
   html+=`<div style="display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px;">
     <button onclick="setHistFilter('month')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='month'?'#00e09e':'rgba(255,255,255,0.1)'};background:${_histFilter==='month'?'rgba(0,224,158,0.12)':'transparent'};color:${_histFilter==='month'?'#00e09e':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">Este mês</button>
+    <button onclick="setHistFilter('monthly')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='monthly'?'#f59e0b':'rgba(255,255,255,0.1)'};background:${_histFilter==='monthly'?'rgba(245,158,11,0.12)':'transparent'};color:${_histFilter==='monthly'?'#f59e0b':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">📅 Por mês</button>
     <button onclick="setHistFilter('period')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='period'?'#4f9eff':'rgba(255,255,255,0.1)'};background:${_histFilter==='period'?'rgba(79,158,255,0.12)':'transparent'};color:${_histFilter==='period'?'#4f9eff':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">Período</button>
     <button onclick="setHistFilter('all')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='all'?'#c084fc':'rgba(255,255,255,0.1)'};background:${_histFilter==='all'?'rgba(192,132,252,0.12)':'transparent'};color:${_histFilter==='all'?'#c084fc':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">Todos</button>
   </div>`;
@@ -1156,6 +1232,53 @@ function renderHistory(){
       <input type="date" id="hTo"   class="input" value="${_histTo}"   style="flex:1;min-width:130px;" placeholder="Até">
       <button class="btn btn-primary btn-sm" onclick="applyHistPeriod()">Filtrar</button>
     </div>`;
+  } else if(_histFilter==='monthly'){
+    // ── RESUMO POR MÊS ────────────────────────────
+    // Agrupa todas as transações por mês e mostra comparativo
+    const allTx = state.transactions;
+    const byMonth = {};
+    allTx.forEach(t=>{
+      if(!t.date) return;
+      const key = t.date.substring(0,7); // YYYY-MM
+      if(!byMonth[key]) byMonth[key]={income:0,expense:0,count:0};
+      if(t.type==='income') byMonth[key].income+=t.value;
+      else byMonth[key].expense+=t.value;
+      byMonth[key].count++;
+    });
+    const months = Object.keys(byMonth).sort().reverse();
+    if(months.length===0){
+      html+=`<div style="text-align:center;padding:40px 0;color:#6b7a92;"><div style="font-size:40px;margin-bottom:10px;">📅</div><p>Sem dados ainda</p></div>`;
+    } else {
+      months.forEach((mk,idx)=>{
+        const [my,mm] = mk.split('-').map(Number);
+        const d = byMonth[mk];
+        const bal = d.income - d.expense;
+        const prevMk = months[idx+1];
+        const prev = prevMk ? byMonth[prevMk] : null;
+        const expDiff = prev ? d.expense - prev.expense : null;
+        const diffColor = expDiff===null ? '' : expDiff<=0 ? '#00e09e' : '#ff4d6d';
+        const diffSign = expDiff===null ? '' : expDiff<=0 ? '▼' : '▲';
+        html+=`<div class="card" style="padding:16px;margin-bottom:10px;cursor:pointer;" onclick="navToMonth('${mk}')">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <div>
+              <div style="font-size:15px;font-weight:700;">${MONTHS[mm-1]} ${my}</div>
+              <div style="font-size:11px;color:#6b7a92;margin-top:2px;">${d.count} lançamentos</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:17px;font-weight:800;color:${bal>=0?'#00e09e':'#ff4d6d'}">${BRL(bal)}</div>
+              ${expDiff!==null?`<div style="font-size:11px;color:${diffColor};margin-top:2px;">${diffSign} ${BRL(Math.abs(expDiff))} vs mês anterior</div>`:''}
+            </div>
+          </div>
+          <div class="grid2">
+            <div style="font-size:12px;color:#8892a4;"><span style="color:#00e09e;">↑</span> ${BRL(d.income)}</div>
+            <div style="font-size:12px;color:#8892a4;text-align:right;"><span style="color:#ff4d6d;">↓</span> ${BRL(d.expense)}</div>
+          </div>
+        </div>`;
+      });
+    }
+    html+=`</div>`;
+    return html;
+    // ── FIM RESUMO POR MÊS ────────────────────────
   } else {
     html+=`<div style="margin-bottom:12px;font-size:13px;color:#6b7a92;">${mt.length} lançamentos no total</div>`;
   }
@@ -1480,6 +1603,8 @@ async function saveTx(parsed){
   state.transactions.unshift(tx);
   saveTxLocally();
   syncTx(tx).catch(()=>{});
+  // Verifica alertas de orçamento após salvar
+  if(tx.type === 'expense') setTimeout(checkBudgetAlertsPush, 500);
   return tx;
 }
 
@@ -1588,11 +1713,11 @@ async function setupPushNotifications(){
 async function saveFixedToFirestore(){
   try{
     const uid = _currentUser?.uid;
+    if(!uid) return;
     const fb = await _fbInit();
-    // Salva por uid (separado por usuário) + ff_app/main (legado/GitHub Actions)
+    // Salva apenas no documento do usuário atual (separado por uid)
     const data = { fixedExpenses: state.settings.fixedExpenses || [] };
-    if(uid) await fb.setDoc(fb.doc(fb.db, 'users', uid), data, { merge: true });
-    await fb.setDoc(fb.doc(fb.db, 'ff_app', 'main'), data, { merge: true });
+    await fb.setDoc(fb.doc(fb.db, 'users', uid), data, { merge: true });
   }catch(e){
     console.warn('[FlowFinance] Não salvou gastos no Firestore:', e);
   }
@@ -1631,6 +1756,44 @@ function scheduleFixedReminders(){
         tag: storageKey
       });
     }catch(e){}
+  });
+}
+
+// ── ALERTA DE ORÇAMENTO INTELIGENTE ───────────────────────────────
+function checkBudgetAlertsPush(){
+  if(Notification.permission !== 'granted') return;
+  const s = state.settings;
+  if(!s.budgets || Object.keys(s.budgets).length === 0) return;
+  const y = parseInt(state.month.split('-')[0]);
+  const m = parseInt(state.month.split('-')[1]);
+  const mt = state.transactions.filter(t=>{
+    if(t.type !== 'expense') return false;
+    const [ty,tm] = (t.date||'').split('-').map(Number);
+    return ty===y && tm===m;
+  });
+  const catTotals = getCatTotals(mt);
+  catTotals.forEach(c=>{
+    const b = budgetProgress(c.name, c.value);
+    if(!b) return;
+    // Dispara ao cruzar 80% e 100% — cada threshold, uma vez por mês
+    const thresholds = [80, 100];
+    thresholds.forEach(thr=>{
+      if(b.pct < thr) return;
+      const storKey = `ff_budgAlert_${c.name}_${state.month}_${thr}`;
+      if(localStorage.getItem(storKey)) return; // já disparou
+      localStorage.setItem(storKey, '1');
+      const icon = c.icon || '📊';
+      const msg = thr >= 100
+        ? `${icon} ${c.name} estourou o orçamento! ${BRL(c.value)} de ${BRL(b.budget)} (${b.pct}%)`
+        : `${icon} ${c.name} atingiu ${b.pct}% do orçamento (${BRL(c.value)} de ${BRL(b.budget)})`;
+      try{
+        new Notification('💸 Alerta de Orçamento', {
+          body: msg,
+          icon: 'icon-192.png',
+          tag: storKey
+        });
+      }catch(e){}
+    });
   });
 }
 
@@ -1933,11 +2096,9 @@ async function loadFixedFromFirestore(){
     if(!uid) return;
     const fb = await _fbInit();
     const { getDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
-    // Tenta documento por uid primeiro (correto); fallback para ff_app/main (legado)
-    let snap = await getDoc(fb.doc(fb.db, 'users', uid));
-    if(!snap.exists() || !snap.data()?.fixedExpenses){
-      snap = await getDoc(fb.doc(fb.db, 'ff_app', 'main'));
-    }
+    // Lê apenas o documento do usuário atual (separado por uid)
+    // Sem fallback para ff_app/main: cada usuário tem seus próprios gastos fixos
+    const snap = await getDoc(fb.doc(fb.db, 'users', uid));
     if(snap.exists()){
       const d = snap.data();
       if(d.fixedExpenses && Array.isArray(d.fixedExpenses)){
@@ -1946,6 +2107,11 @@ async function loadFixedFromFirestore(){
         const el = document.getElementById('fixedList');
         if(el) el.innerHTML = renderFixedList();
       }
+    }
+    // Se não existir documento no Firestore, mantém o que está no localStorage
+    // e salva para criar o documento do usuário com os dados locais
+    else {
+      await saveFixedToFirestore();
     }
   }catch(e){ console.warn('[FlowFinance] loadFixedFromFirestore:', e); }
 }
