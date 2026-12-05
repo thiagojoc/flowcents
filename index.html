@@ -187,7 +187,6 @@
     /* ── PERFIL ── */
     #profile-screen{position:fixed;inset:0;z-index:9000;background:#080c14;overflow-y:auto;}
     #profile-screen.hidden{display:none;}
-    .prf-back{position:fixed;top:0;left:0;z-index:9001;padding:calc(env(safe-area-inset-top,44px)+10px) 20px 14px 20px;background:none;border:none;color:#fff;font-size:36px;cursor:pointer;line-height:1;}
     .prf-title{display:none;}
     .prf-header{display:none;}
     .prf-body{padding:calc(env(safe-area-inset-top,44px)+64px) 20px 60px;max-width:480px;margin:0 auto;width:100%;}
@@ -265,9 +264,11 @@
   <div class="login-footer">Criado por Thiago Caetano</div>
 </div>
 
+<!-- Botão voltar do perfil — fora do #profile-screen para evitar overflow trap -->
+<button id="prf-back-btn" onclick="closeProfile()" style="display:none;position:fixed;top:0;left:0;z-index:9999;padding:calc(env(safe-area-inset-top,44px) + 8px) 20px 14px 20px;background:none;border:none;color:#fff;font-size:42px;cursor:pointer;line-height:1;-webkit-tap-highlight-color:transparent;">‹</button>
+
 <!-- ══ TELA DE PERFIL ══ -->
 <div id="profile-screen" class="hidden">
-  <button class="prf-back" onclick="closeProfile()">‹</button>
   <div class="prf-body">
     <div class="prf-avatar-wrap">
       <div id="prfAvatarWrap" onclick="triggerAvatarUpload()">
@@ -1940,8 +1941,7 @@ async function loadFixedFromFirestore(){
   }catch(e){ console.warn('[FlowFinance] loadFixedFromFirestore:', e); }
 }
 
-// Carrega gastos fixos do Firestore imediatamente (fonte de verdade)
-loadFixedFromFirestore().catch(()=>{});
+// loadFixedFromFirestore() é chamado dentro do onAuthStateChanged, após login
 
 // Inicializa notificações push: renova token FCM se já tinha permissão
 setTimeout(()=>{
@@ -1979,6 +1979,8 @@ async function initAuth(){
       appEl.style.display = '';
       // Popula perfil com dados do usuário
       _populateProfileUI(user);
+      // Carrega gastos fixos do Firestore (usuário autenticado, pode ler)
+      loadFixedFromFirestore().catch(()=>{});
       // Carrega app normalmente
       if(state.settings.person && state.settings.scriptUrl && !state.settings.scriptUrl.includes('SEU_SCRIPT')){
         render();
@@ -2129,9 +2131,11 @@ function handleLogout(){
 function openProfile(){
   if(_currentUser) _populateProfileUI(_currentUser);
   document.getElementById('profile-screen').classList.remove('hidden');
+  document.getElementById('prf-back-btn').style.display = '';
 }
 function closeProfile(){
   document.getElementById('profile-screen').classList.add('hidden');
+  document.getElementById('prf-back-btn').style.display = 'none';
 }
 
 // Upload de foto
