@@ -1769,11 +1769,13 @@ async function loadFixedFromFirestore(){
   }catch(e){ console.warn('[FlowFinance] loadFixedFromFirestore:', e); }
 }
 
+// Carrega gastos fixos do Firestore imediatamente (fonte de verdade)
+loadFixedFromFirestore().catch(()=>{});
+
 // Inicializa notificações push: renova token FCM se já tinha permissão
 setTimeout(()=>{
   try{ initNotifications(); }catch(e){}
   try{ scheduleFixedReminders(); }catch(e){}
-  loadFixedFromFirestore().catch(()=>{});
 }, 1500);
 
 // Always fetch from Sheets on load — this is the source of truth
