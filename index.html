@@ -157,9 +157,177 @@
 
     /* ── Quick section label ── */
     .qlabel{font-size:11px;font-weight:700;color:#4a5a6e;letter-spacing:.6px;margin-bottom:8px;margin-top:18px;}
+
+    /* ── Login Screen ── */
+    #login-screen{position:fixed;inset:0;z-index:9999;background:#080c14;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;}
+    #login-screen.hidden{display:none;}
+    .login-logo{display:flex;align-items:center;gap:14px;margin-bottom:48px;}
+    .login-logo-icon{width:64px;height:64px;}
+    .login-logo-text{display:flex;flex-direction:column;line-height:1.1;}
+    .login-logo-text span:first-child{font-size:28px;font-weight:800;color:#fff;}
+    .login-logo-text span:last-child{font-size:28px;font-weight:300;color:#2BC598;}
+    .login-card{width:100%;max-width:360px;background:#0d1525;border-radius:24px;padding:28px;border:1px solid rgba(255,255,255,0.08);}
+    .login-title{font-size:20px;font-weight:700;color:#fff;margin-bottom:6px;}
+    .login-sub{font-size:13px;color:#6b7a92;margin-bottom:24px;}
+    .login-input-wrap{position:relative;margin-bottom:14px;}
+    .login-input{width:100%;background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px 16px;color:#fff;font-size:16px;transition:border-color .2s;font-family:'Sora',sans-serif;}
+    .login-input:focus{outline:none;border-color:#2BC598;}
+    .login-eye{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:18px;color:#6b7a92;padding:0;}
+    .login-btn{width:100%;padding:16px;border:none;border-radius:12px;background:linear-gradient(135deg,#2BC598,#4f9eff);color:#070b12;font-size:16px;font-weight:700;cursor:pointer;transition:opacity .2s;font-family:'Sora',sans-serif;margin-top:4px;}
+    .login-btn:active{opacity:.85;}
+    .login-btn:disabled{opacity:.5;cursor:not-allowed;}
+    .login-forgot{background:none;border:none;color:#6b7a92;font-size:13px;cursor:pointer;margin-top:16px;width:100%;text-align:center;font-family:'Sora',sans-serif;padding:4px;}
+    .login-forgot:hover{color:#2BC598;}
+    .login-error{background:rgba(255,77,109,0.1);border:1px solid rgba(255,77,109,0.25);border-radius:10px;padding:10px 14px;font-size:13px;color:#ff4d6d;margin-bottom:14px;display:none;}
+    .login-error.show{display:block;}
+    .login-success{background:rgba(43,197,152,0.1);border:1px solid rgba(43,197,152,0.25);border-radius:10px;padding:10px 14px;font-size:13px;color:#2BC598;margin-bottom:14px;display:none;}
+    .login-success.show{display:block;}
+    .login-footer{margin-top:32px;color:rgba(255,255,255,0.18);font-size:11px;text-align:center;letter-spacing:.3px;}
+
+    /* ── PERFIL ── */
+    #profile-screen{position:fixed;inset:0;z-index:9000;background:#080c14;display:flex;flex-direction:column;overflow-y:auto;}
+    #profile-screen.hidden{display:none;}
+    .prf-header{padding:calc(env(safe-area-inset-top,14px)+10px) 20px 14px;display:flex;align-items:center;gap:14px;border-bottom:1px solid rgba(255,255,255,0.07);}
+    .prf-back{background:none;border:none;color:#6b7a92;font-size:22px;cursor:pointer;padding:0 4px;}
+    .prf-title{font-size:17px;font-weight:700;}
+    .prf-body{padding:24px 20px 60px;max-width:480px;margin:0 auto;width:100%;}
+    .prf-avatar-wrap{display:flex;flex-direction:column;align-items:center;margin-bottom:28px;}
+    .prf-avatar{width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid #2BC598;background:#0d1525;cursor:pointer;position:relative;}
+    .prf-avatar-default{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,#0e2540,#091a2e);border:3px solid #2BC598;display:flex;align-items:center;justify-content:center;font-size:36px;cursor:pointer;}
+    .prf-avatar-label{margin-top:10px;font-size:13px;color:#2BC598;cursor:pointer;font-weight:600;}
+    .prf-name{font-size:20px;font-weight:700;margin-top:4px;}
+    .prf-email{font-size:13px;color:#6b7a92;margin-top:2px;}
+    .prf-section{margin-bottom:8px;font-size:11px;color:#6b7a92;letter-spacing:.8px;text-transform:uppercase;font-weight:600;padding:0 2px;}
+    .prf-card{background:#0d1525;border-radius:16px;border:1px solid rgba(255,255,255,0.06);margin-bottom:12px;overflow:hidden;}
+    .prf-row{display:flex;align-items:center;gap:14px;padding:15px 18px;cursor:pointer;transition:background .15s;}
+    .prf-row:active{background:rgba(255,255,255,0.03);}
+    .prf-row+.prf-row{border-top:1px solid rgba(255,255,255,0.05);}
+    .prf-row-icon{font-size:20px;width:28px;text-align:center;flex-shrink:0;}
+    .prf-row-text{flex:1;}
+    .prf-row-label{font-size:14px;font-weight:500;}
+    .prf-row-value{font-size:12px;color:#6b7a92;margin-top:1px;}
+    .prf-row-arrow{color:#3a4a5e;font-size:16px;}
+    .prf-logout{width:100%;margin-top:8px;padding:16px;border:none;border-radius:14px;background:rgba(255,77,109,0.1);border:1px solid rgba(255,77,109,0.2);color:#ff4d6d;font-size:16px;font-weight:600;cursor:pointer;font-family:'Sora',sans-serif;}
+    .prf-logout:active{opacity:.8;}
+
+    /* modal de edição */
+    .edit-modal-bg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;}
+    .edit-modal-bg.hidden{display:none;}
+    .edit-modal{background:#0d1525;border-radius:24px 24px 0 0;padding:28px 24px calc(28px + env(safe-area-inset-bottom,0px));width:100%;max-width:480px;}
+    .edit-modal-title{font-size:17px;font-weight:700;margin-bottom:20px;}
+    .edit-modal input{width:100%;background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px 16px;color:#fff;font-size:16px;font-family:'Sora',sans-serif;margin-bottom:12px;}
+    .edit-modal input:focus{outline:none;border-color:#2BC598;}
+    .edit-modal-actions{display:flex;gap:10px;margin-top:4px;}
+    .edit-modal-actions button{flex:1;padding:14px;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:'Sora',sans-serif;}
+    .edit-modal-cancel{background:rgba(255,255,255,0.07);color:#fff;}
+    .edit-modal-save{background:linear-gradient(135deg,#2BC598,#4f9eff);color:#070b12;}
+    .edit-modal-err{font-size:13px;color:#ff4d6d;margin-bottom:10px;display:none;}
+    .edit-modal-err.show{display:block;}
   </style>
 </head>
 <body>
+
+<!-- ══ TELA DE LOGIN ══ -->
+<div id="login-screen">
+  <div class="login-logo">
+    <svg class="login-logo-icon" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <rect width="120" height="120" rx="26" fill="#0B1F33"/>
+      <circle cx="60" cy="60" r="45" fill="none" stroke="#ffffff" stroke-width="6.5"/>
+      <clipPath id="lc"><circle cx="60" cy="60" r="41.75"/></clipPath>
+      <g clip-path="url(#lc)">
+        <path d="M18 65 C 36 48,52 80,70 62 S 102 48,118 60 L118 118 L18 118 Z" fill="#2BC598"/>
+      </g>
+    </svg>
+    <div class="login-logo-text">
+      <span>Flow</span>
+      <span>Finance</span>
+    </div>
+  </div>
+
+  <div class="login-card">
+    <div class="login-title">Bem-vindo de volta</div>
+    <div class="login-sub">Entre com seu e-mail e senha</div>
+
+    <div id="loginError" class="login-error"></div>
+    <div id="loginSuccess" class="login-success"></div>
+
+    <div class="login-input-wrap">
+      <input id="loginEmail" class="login-input" type="email" placeholder="E-mail" autocomplete="email" autocapitalize="none">
+    </div>
+    <div class="login-input-wrap">
+      <input id="loginPassword" class="login-input" type="password" placeholder="Senha" autocomplete="current-password">
+      <button class="login-eye" onclick="toggleLoginPwd()" id="loginEyeBtn">👁</button>
+    </div>
+
+    <button class="login-btn" id="loginBtn" onclick="doLogin()">Entrar</button>
+    <button class="login-forgot" onclick="doForgotPassword()">Esqueci minha senha</button>
+  </div>
+  <div class="login-footer">Criado por Thiago Caetano</div>
+</div>
+
+<!-- ══ TELA DE PERFIL ══ -->
+<div id="profile-screen" class="hidden">
+  <div class="prf-header">
+    <button class="prf-back" onclick="closeProfile()">‹</button>
+    <span class="prf-title">Perfil</span>
+  </div>
+  <div class="prf-body">
+    <div class="prf-avatar-wrap">
+      <div id="prfAvatarWrap" onclick="triggerAvatarUpload()">
+        <div class="prf-avatar-default" id="prfAvatarDefault"><span>👤</span></div>
+        <img id="prfAvatarImg" class="prf-avatar" style="display:none;" src="" alt="foto">
+      </div>
+      <span class="prf-avatar-label" onclick="triggerAvatarUpload()">Alterar foto</span>
+      <input type="file" id="avatarInput" accept="image/*" style="display:none;" onchange="handleAvatarChange(this)">
+      <div class="prf-name" id="prfName"></div>
+      <div class="prf-email" id="prfEmail"></div>
+    </div>
+
+    <div class="prf-section">Conta</div>
+    <div class="prf-card">
+      <div class="prf-row" onclick="openEditModal('name')">
+        <span class="prf-row-icon">✏️</span>
+        <div class="prf-row-text">
+          <div class="prf-row-label">Nome</div>
+          <div class="prf-row-value" id="prfNameVal">—</div>
+        </div>
+        <span class="prf-row-arrow">›</span>
+      </div>
+      <div class="prf-row" onclick="openEditModal('email')">
+        <span class="prf-row-icon">📧</span>
+        <div class="prf-row-text">
+          <div class="prf-row-label">E-mail</div>
+          <div class="prf-row-value" id="prfEmailVal">—</div>
+        </div>
+        <span class="prf-row-arrow">›</span>
+      </div>
+      <div class="prf-row" onclick="openEditModal('password')">
+        <span class="prf-row-icon">🔒</span>
+        <div class="prf-row-text">
+          <div class="prf-row-label">Alterar senha</div>
+          <div class="prf-row-value">••••••••</div>
+        </div>
+        <span class="prf-row-arrow">›</span>
+      </div>
+    </div>
+
+    <button class="prf-logout" onclick="doLogout()">Sair da conta</button>
+  </div>
+</div>
+
+<!-- ══ MODAL DE EDIÇÃO ══ -->
+<div class="edit-modal-bg hidden" id="editModalBg" onclick="closeEditModalBg(event)">
+  <div class="edit-modal">
+    <div class="edit-modal-title" id="editModalTitle"></div>
+    <div class="edit-modal-err" id="editModalErr"></div>
+    <div id="editModalFields"></div>
+    <div class="edit-modal-actions">
+      <button class="edit-modal-cancel" onclick="closeEditModal()">Cancelar</button>
+      <button class="edit-modal-save" id="editModalSaveBtn" onclick="saveEditModal()">Salvar</button>
+    </div>
+  </div>
+</div>
+
 <div id="app"></div>
 <script>
 // ═══════════════════════════════════════════════════
@@ -521,10 +689,16 @@ function render(){
   const app=document.getElementById('app');
   if(state.view==='setup'){app.innerHTML=renderSetup();return;}
   const personLabel=state.settings.person==='patrão'?'👑 Patrão':'👸 Patroa';
+  const avatarSaved = localStorage.getItem('ff_avatar');
+  const avatarHtml = avatarSaved
+    ? `<img src="${avatarSaved}" style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #2BC598;cursor:pointer;" onclick="openProfile()">`
+    : `<button class="header-badge" onclick="openProfile()" style="display:flex;align-items:center;gap:6px;">
+        <span style="font-size:16px;">👤</span><span style="font-size:12px;">${personLabel}</span>
+       </button>`;
   app.innerHTML=`
     <div class="header">
       <span class="logo">💸 FlowFinance</span>
-      <button class="header-badge" onclick="handleLogout()">${personLabel}</button>
+      ${avatarHtml}
     </div>
     <div class="content" id="content">${renderView()}</div>
     <nav class="nav">${NAV.map(n=>`
@@ -1778,22 +1952,309 @@ setTimeout(()=>{
   try{ scheduleFixedReminders(); }catch(e){}
 }, 1500);
 
+// ═══════════════════════════════════════════════════
+// FIREBASE AUTH — LOGIN / PERFIL
+// ═══════════════════════════════════════════════════
+let _fbAuth = null;
+let _currentUser = null;
+let _editModalType = null;
+
+async function _getAuth(){
+  if(_fbAuth) return _fbAuth;
+  const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+  const { getAuth } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+  const existing = getApps().find(a=>a.options.projectId===FB_CONFIG.projectId);
+  const app = existing || initializeApp(FB_CONFIG,'flowfinance-auth');
+  _fbAuth = getAuth(app);
+  return _fbAuth;
+}
+
+// Inicializa auth — mostra login ou app conforme estado
+async function initAuth(){
+  const auth = await _getAuth();
+  const { onAuthStateChanged } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+  onAuthStateChanged(auth, user => {
+    _currentUser = user;
+    const loginEl = document.getElementById('login-screen');
+    const appEl   = document.getElementById('app');
+    if(user){
+      loginEl.classList.add('hidden');
+      appEl.style.display = '';
+      // Popula perfil com dados do usuário
+      _populateProfileUI(user);
+      // Carrega app normalmente
+      if(state.settings.person && state.settings.scriptUrl && !state.settings.scriptUrl.includes('SEU_SCRIPT')){
+        render();
+        state.syncStatus='syncing';
+        fetchFromSheets().then(()=>render()).catch(()=>{ state.syncStatus='error'; render(); });
+      } else {
+        render();
+      }
+    } else {
+      loginEl.classList.remove('hidden');
+      appEl.style.display = 'none';
+    }
+  });
+}
+
+function _populateProfileUI(user){
+  const name  = user.displayName || '';
+  const email = user.email || '';
+  const photo = user.photoURL || '';
+  const nameEl  = document.getElementById('prfName');
+  const emailEl = document.getElementById('prfEmail');
+  const nVal    = document.getElementById('prfNameVal');
+  const eVal    = document.getElementById('prfEmailVal');
+  if(nameEl)  nameEl.textContent  = name  || 'Sem nome';
+  if(emailEl) emailEl.textContent = email;
+  if(nVal)    nVal.textContent    = name  || '—';
+  if(eVal)    eVal.textContent    = email || '—';
+  const img = document.getElementById('prfAvatarImg');
+  const def = document.getElementById('prfAvatarDefault');
+  if(photo && img){
+    img.src = photo;
+    img.style.display = '';
+    if(def) def.style.display='none';
+  } else if(img){
+    img.style.display='none';
+    if(def) def.style.display='';
+  }
+  // Avatar salvo no localStorage
+  const saved = localStorage.getItem('ff_avatar');
+  if(saved && img){
+    img.src = saved;
+    img.style.display = '';
+    if(def) def.style.display='none';
+  }
+}
+
+// Toggle olhinho
+function toggleLoginPwd(){
+  const inp = document.getElementById('loginPassword');
+  const btn = document.getElementById('loginEyeBtn');
+  if(!inp) return;
+  if(inp.type==='password'){
+    inp.type='text';
+    btn.textContent='🙈';
+  } else {
+    inp.type='password';
+    btn.textContent='👁';
+  }
+}
+
+// Login
+async function doLogin(){
+  const email = document.getElementById('loginEmail').value.trim();
+  const pwd   = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  const sucEl = document.getElementById('loginSuccess');
+  const btn   = document.getElementById('loginBtn');
+  errEl.classList.remove('show');
+  sucEl.classList.remove('show');
+  if(!email || !pwd){ _showLoginErr('Preencha e-mail e senha.'); return; }
+  btn.disabled = true;
+  btn.textContent = 'Entrando...';
+  try{
+    const auth = await _getAuth();
+    const { signInWithEmailAndPassword } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+    await signInWithEmailAndPassword(auth, email, pwd);
+    // onAuthStateChanged cuida do resto
+  } catch(e){
+    btn.disabled=false; btn.textContent='Entrar';
+    const msg = _authErrMsg(e.code);
+    _showLoginErr(msg);
+  }
+}
+
+// Tecla Enter faz login
+document.getElementById('loginPassword').addEventListener('keydown', e=>{
+  if(e.key==='Enter') doLogin();
+});
+document.getElementById('loginEmail').addEventListener('keydown', e=>{
+  if(e.key==='Enter') document.getElementById('loginPassword').focus();
+});
+
+function _showLoginErr(msg){
+  const el = document.getElementById('loginError');
+  if(!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+}
+
+function _authErrMsg(code){
+  if(!code) return 'Erro desconhecido.';
+  if(code.includes('user-not-found')||code.includes('invalid-credential')||code.includes('wrong-password'))
+    return 'E-mail ou senha incorretos.';
+  if(code.includes('invalid-email')) return 'E-mail inválido.';
+  if(code.includes('too-many-requests')) return 'Muitas tentativas. Aguarde um pouco.';
+  if(code.includes('network')) return 'Sem conexão. Verifique sua internet.';
+  return 'Erro ao entrar. Tente novamente.';
+}
+
+// Esqueci senha
+async function doForgotPassword(){
+  const email = document.getElementById('loginEmail').value.trim();
+  const errEl = document.getElementById('loginError');
+  const sucEl = document.getElementById('loginSuccess');
+  errEl.classList.remove('show');
+  sucEl.classList.remove('show');
+  if(!email){ _showLoginErr('Digite seu e-mail primeiro.'); return; }
+  try{
+    const auth = await _getAuth();
+    const { sendPasswordResetEmail } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+    await sendPasswordResetEmail(auth, email);
+    sucEl.textContent = 'E-mail enviado! Verifique sua caixa de entrada.';
+    sucEl.classList.add('show');
+  } catch(e){
+    _showLoginErr(_authErrMsg(e.code));
+  }
+}
+
+// Logout
+async function doLogout(){
+  if(!confirm('Sair da conta?')) return;
+  try{
+    const auth = await _getAuth();
+    const { signOut } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+    await signOut(auth);
+    closeProfile();
+  } catch(e){ alert('Erro ao sair.'); }
+}
+
+// handleLogout já existe? Sobrescreve para usar Firebase
+function handleLogout(){
+  if(_currentUser){
+    doLogout();
+  } else {
+    // fallback antigo: reset person
+    state.settings.person=null;
+    saveSettings();
+    render();
+  }
+}
+
+// ── PERFIL UI ──
+function openProfile(){
+  if(_currentUser) _populateProfileUI(_currentUser);
+  document.getElementById('profile-screen').classList.remove('hidden');
+}
+function closeProfile(){
+  document.getElementById('profile-screen').classList.add('hidden');
+}
+
+// Upload de foto
+function triggerAvatarUpload(){
+  document.getElementById('avatarInput').click();
+}
+function handleAvatarChange(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e=>{
+    const data = e.target.result;
+    localStorage.setItem('ff_avatar', data);
+    const img = document.getElementById('prfAvatarImg');
+    const def = document.getElementById('prfAvatarDefault');
+    img.src = data;
+    img.style.display='';
+    if(def) def.style.display='none';
+  };
+  reader.readAsDataURL(file);
+}
+
+// ── MODAL DE EDIÇÃO ──
+function openEditModal(type){
+  _editModalType = type;
+  const bg    = document.getElementById('editModalBg');
+  const title = document.getElementById('editModalTitle');
+  const fields= document.getElementById('editModalFields');
+  const err   = document.getElementById('editModalErr');
+  err.classList.remove('show');
+  bg.classList.remove('hidden');
+
+  if(type==='name'){
+    title.textContent = 'Alterar nome';
+    fields.innerHTML = `<input id="emField1" placeholder="Seu nome completo" value="${_currentUser?.displayName||''}">`;
+  } else if(type==='email'){
+    title.textContent = 'Alterar e-mail';
+    fields.innerHTML = `
+      <input id="emField1" type="email" placeholder="Novo e-mail">
+      <input id="emField2" type="password" placeholder="Sua senha atual (para confirmar)">`;
+  } else if(type==='password'){
+    title.textContent = 'Alterar senha';
+    fields.innerHTML = `
+      <input id="emField1" type="password" placeholder="Senha atual">
+      <input id="emField2" type="password" placeholder="Nova senha">
+      <input id="emField3" type="password" placeholder="Confirmar nova senha">`;
+  }
+  setTimeout(()=>{ const f=document.getElementById('emField1'); if(f) f.focus(); },150);
+}
+function closeEditModal(){
+  document.getElementById('editModalBg').classList.add('hidden');
+  _editModalType=null;
+}
+function closeEditModalBg(e){
+  if(e.target===document.getElementById('editModalBg')) closeEditModal();
+}
+
+async function saveEditModal(){
+  const btn = document.getElementById('editModalSaveBtn');
+  const err = document.getElementById('editModalErr');
+  err.classList.remove('show');
+  btn.disabled=true; btn.textContent='Salvando...';
+
+  try{
+    const auth = await _getAuth();
+    const mods = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+
+    if(_editModalType==='name'){
+      const val = document.getElementById('emField1').value.trim();
+      if(!val){ _showEditErr('Digite seu nome.'); return; }
+      await mods.updateProfile(auth.currentUser, { displayName: val });
+      _populateProfileUI(auth.currentUser);
+      closeEditModal();
+
+    } else if(_editModalType==='email'){
+      const newEmail = document.getElementById('emField1').value.trim();
+      const pwd      = document.getElementById('emField2').value;
+      if(!newEmail||!pwd){ _showEditErr('Preencha todos os campos.'); return; }
+      const cred = mods.EmailAuthProvider.credential(auth.currentUser.email, pwd);
+      await mods.reauthenticateWithCredential(auth.currentUser, cred);
+      await mods.updateEmail(auth.currentUser, newEmail);
+      _populateProfileUI(auth.currentUser);
+      closeEditModal();
+
+    } else if(_editModalType==='password'){
+      const oldPwd  = document.getElementById('emField1').value;
+      const newPwd  = document.getElementById('emField2').value;
+      const confPwd = document.getElementById('emField3').value;
+      if(!oldPwd||!newPwd||!confPwd){ _showEditErr('Preencha todos os campos.'); return; }
+      if(newPwd!==confPwd){ _showEditErr('As senhas novas não coincidem.'); return; }
+      if(newPwd.length<6){ _showEditErr('A nova senha precisa ter no mínimo 6 caracteres.'); return; }
+      const cred = mods.EmailAuthProvider.credential(auth.currentUser.email, oldPwd);
+      await mods.reauthenticateWithCredential(auth.currentUser, cred);
+      await mods.updatePassword(auth.currentUser, newPwd);
+      closeEditModal();
+      alert('Senha alterada com sucesso!');
+    }
+  } catch(e){
+    _showEditErr(_authErrMsg(e.code)||'Erro ao salvar.');
+  } finally {
+    btn.disabled=false; btn.textContent='Salvar';
+  }
+}
+function _showEditErr(msg){
+  const el = document.getElementById('editModalErr');
+  el.textContent=msg; el.classList.add('show');
+}
+
+// Inicia Auth — NÃO renderiza o app diretamente, onAuthStateChanged faz isso
+document.getElementById('app').style.display='none';
+initAuth().catch(e=>console.warn('[Auth]',e));
+
 // Always fetch from Sheets on load — this is the source of truth
 // Shows loading state while fetching, then renders with full data
-if(state.settings.person && state.settings.scriptUrl && !state.settings.scriptUrl.includes('SEU_SCRIPT')){
-  // Show app immediately with cached data
-  render();
-  // Then sync from Sheets in background
-  state.syncStatus = 'syncing';
-  fetchFromSheets().then(function(){
-    render(); // Re-render with fresh data from Sheets
-  }).catch(function(){
-    state.syncStatus = 'error';
-    render();
-  });
-} else {
-  render();
-}
+// (Movido para dentro do onAuthStateChanged)
 </script>
 
 <!-- Modal edição gasto fixo -->
