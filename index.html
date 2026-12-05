@@ -1979,16 +1979,16 @@ async function initAuth(){
       appEl.style.display = '';
       // Popula perfil com dados do usuário
       _populateProfileUI(user);
-      // Carrega gastos fixos do Firestore (usuário autenticado, pode ler)
-      loadFixedFromFirestore().catch(()=>{});
-      // Carrega app normalmente
-      if(state.settings.person && state.settings.scriptUrl && !state.settings.scriptUrl.includes('SEU_SCRIPT')){
-        render();
-        state.syncStatus='syncing';
-        fetchFromSheets().then(()=>render()).catch(()=>{ state.syncStatus='error'; render(); });
-      } else {
-        render();
-      }
+      // Carrega gastos fixos do Firestore ANTES de renderizar
+      loadFixedFromFirestore().catch(()=>{}).finally(()=>{
+        if(state.settings.person && state.settings.scriptUrl && !state.settings.scriptUrl.includes('SEU_SCRIPT')){
+          render();
+          state.syncStatus='syncing';
+          fetchFromSheets().then(()=>render()).catch(()=>{ state.syncStatus='error'; render(); });
+        } else {
+          render();
+        }
+      });
     } else {
       loginEl.classList.remove('hidden');
       appEl.style.display = 'none';
