@@ -1465,20 +1465,24 @@ function checkRemindersNow(){
   if(!fixed.length){ alert('Nenhum gasto fixo cadastrado ainda.'); return; }
   const today = new Date();
   const todayDay = today.getDate();
+  let sent = 0;
   fixed.forEach(f => {
     if(!f.dueDay) return;
     const dueDay = parseInt(f.dueDay);
     if(isNaN(dueDay)) return;
     const diff = dueDay - todayDay;
-    const when = diff===0?'HOJE':diff===1?'AMANHÃ':`em ${diff} dias (dia ${dueDay})`;
+    if(diff !== 0 && diff !== 1) return;
+    const when = diff===0?'HOJE':'AMANHÃ';
     try{
       new Notification(`🔔 ${f.name}`, {
         body:`Vence ${when} · R$ ${(f.amount||0).toFixed(2)} · ${f.paymentMethod||''}`,
         icon:'icon-192.png',
         tag:`test_${f.name}`
       });
+      sent++;
     }catch(e){}
   });
+  if(sent===0) alert('Nenhum gasto vence hoje ou amanhã. As notificações estão configuradas corretamente!');
 }
 function toggleCardFields(prefix){
   const pay = document.getElementById(prefix+'Payment')?.value || document.getElementById(prefix+'mPayment')?.value;
@@ -1747,16 +1751,15 @@ loadState();
 // Retry any pending transactions first
 retryPending().catch(()=>{});
 
-// Recupera gastos fixos do Firestore se o localStorage estiver vazio
+// Recupera gastos fixos do Firestore (fonte de verdade) e sobrescreve o localStorage
 async function loadFixedFromFirestore(){
   try{
-    if((state.settings.fixedExpenses||[]).length > 0) return; // já tem dados locais
     const fb = await _fbInit();
     const { getDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
     const snap = await getDoc(fb.doc(fb.db, 'ff_app', 'main'));
     if(snap.exists()){
       const d = snap.data();
-      if(d.fixedExpenses && d.fixedExpenses.length > 0){
+      if(d.fixedExpenses && Array.isArray(d.fixedExpenses)){
         state.settings.fixedExpenses = d.fixedExpenses;
         saveSettings();
         const el = document.getElementById('fixedList');
