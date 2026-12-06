@@ -353,6 +353,120 @@ const DEFAULT_BUDGETS = {alimentacao:0,transporte:0,saude:0,lazer:0,moradia:0,ed
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzWQluTeirtK_wayHi8NZ64IOEsCZXFSQDm5VbNQR0M4RAr-8PB5bD7bn2BbGj7dHOm/exec";
 
 // ═══════════════════════════════════════════════════
+// FRASES DO DIA
+// ═══════════════════════════════════════════════════
+const DAILY_QUOTES = [
+  {q:"O dinheiro é um bom servo, mas um péssimo amo.",a:"Francis Bacon"},
+  {q:"Não poupe o que sobra depois de gastar; gaste o que sobra depois de poupar.",a:"Warren Buffett"},
+  {q:"Uma investimento em conhecimento paga o melhor juros.",a:"Benjamin Franklin"},
+  {q:"Enriquecer não é uma questão de sorte, é uma questão de decisões.",a:"T. Harv Eker"},
+  {q:"A riqueza consiste muito mais em usufruir do que em possuir.",a:"Aristóteles"},
+  {q:"O preço de qualquer coisa é a quantidade de vida que você troca por ela.",a:"Henry David Thoreau"},
+  {q:"Quem controla seus gastos, controla seu destino.",a:"Gustavo Cerbasi"},
+  {q:"Poupar é a chave que abre a porta da prosperidade.",a:"Luiz Barsi"},
+  {q:"Dinheiro não compra felicidade, mas a falta dele compra infelicidade.",a:"Millôr Fernandes"},
+  {q:"Toda grande fortuna começa com uma pequena economia.",a:"Og Mandino"},
+  {q:"Disciplina financeira é o alicerce da liberdade.",a:"Robert Kiyosaki"},
+  {q:"Nunca gaste seu dinheiro antes de tê-lo.",a:"Thomas Jefferson"},
+  {q:"A maior conquista não é nunca cair, mas se levantar depois de cada queda.",a:"Confúcio"},
+  {q:"Orçamento não é sobre limitar seu prazer, é sobre dar liberdade ao seu futuro.",a:"Rachel Cruz"},
+  {q:"O sucesso financeiro não vem da sorte, vem de hábitos.",a:"Dave Ramsey"},
+  {q:"Cuide dos centavos que os reais cuidarão de si mesmos.",a:"Provérbio Escocês"},
+  {q:"Quem não planeja está planejando fracassar.",a:"Benjamin Franklin"},
+  {q:"A liberdade financeira é disponível para aqueles que aprendem sobre ela e trabalham para conquistá-la.",a:"Robert Kiyosaki"},
+  {q:"Poupar é ganhar.",a:"Benjamin Franklin"},
+  {q:"Investir é plantar hoje para colher amanhã.",a:"Warren Buffett"},
+  {q:"O maior risco é não correr nenhum.",a:"Mark Zuckerberg"},
+  {q:"Regra número um: nunca perca dinheiro. Regra número dois: nunca esqueça a regra número um.",a:"Warren Buffett"},
+  {q:"Seja avaro com o presente para ser generoso com o futuro.",a:"Gustavo Cerbasi"},
+  {q:"O dinheiro que você não gasta é o dinheiro que você tem.",a:"Luiz Barsi"},
+  {q:"Não trabalhe para o dinheiro, faça o dinheiro trabalhar para você.",a:"Robert Kiyosaki"},
+  {q:"Economizar não é uma privação, é uma priorização.",a:"Jean Chatzky"},
+  {q:"A paz financeira não é um presente que chega até você. Você deve aprender e criar isso.",a:"Dave Ramsey"},
+  {q:"Comece com pouco, mas comece.",a:"T. Harv Eker"},
+  {q:"Quem poupa tem mais para gastar amanhã.",a:"Provérbio Português"},
+  {q:"Conhecimento financeiro é o novo capital.",a:"Rich Dad"},
+  {q:"O primeiro passo para a riqueza é parar de ser pobre de mentalidade.",a:"T. Harv Eker"},
+  {q:"Pessoas ricas pensam em longo prazo. Pessoas pobres pensam em curto prazo.",a:"Robert Kiyosaki"},
+  {q:"O juro composto é a oitava maravilha do mundo.",a:"Albert Einstein"},
+  {q:"Diversifique seus investimentos, não suas dívidas.",a:"Luiz Barsi"},
+  {q:"Um orçamento te diz para onde vai seu dinheiro, em vez de você se perguntar para onde foi.",a:"John C. Maxwell"},
+  {q:"Consciência financeira é o pré-requisito da prosperidade.",a:"Gustavo Cerbasi"},
+  {q:"A diferença entre ricos e pobres é a maneira como usam seu tempo livre.",a:"Robert Kiyosaki"},
+  {q:"Tranquilidade financeira é o resultado de boas decisões consistentes.",a:"Dave Ramsey"},
+  {q:"Quem tem dívidas vive para os outros. Quem poupa vive para si.",a:"Flávio Augusto"},
+  {q:"Comece a investir com o que você tem, onde você está.",a:"Arthur Ashe"},
+  {q:"Ativos colocam dinheiro no seu bolso. Passivos tiram dinheiro do seu bolso.",a:"Robert Kiyosaki"},
+  {q:"A maior conquista financeira é dormir tranquilo.",a:"Gustavo Cerbasi"},
+  {q:"Mais do que ganhar muito, o segredo é gastar bem.",a:"Nathalia Arcuri"},
+  {q:"Todo milionário começou do zero.",a:"Flávio Augusto"},
+  {q:"Quem não investe em si mesmo não investe em nada.",a:"Warren Buffett"},
+  {q:"O dinheiro segue a energia. Cuide da sua.",a:"T. Harv Eker"},
+  {q:"Prosperidade é o resultado de hábitos cultivados com disciplina.",a:"Luiz Barsi"},
+  {q:"Não adie o que pode economizar hoje.",a:"Gustavo Cerbasi"},
+  {q:"Quanto mais você aprende, mais você ganha.",a:"Warren Buffett"},
+  {q:"A liberdade não se compra, mas é adquirida pela independência financeira.",a:"Flávio Augusto"},
+  {q:"Pessoas ricas têm grandes bibliotecas. Pessoas pobres têm grandes televisões.",a:"Robert Kiyosaki"},
+  {q:"O sucesso é a soma de pequenos esforços repetidos dia após dia.",a:"Robert Collier"},
+  {q:"Não é quanto você ganha, é quanto você guarda.",a:"Robert Kiyosaki"},
+  {q:"Dinheiro na mão é vendaval. Planejamento é o que sobra.",a:"Nathalia Arcuri"},
+  {q:"O melhor momento para investir foi ontem. O segundo melhor momento é agora.",a:"Provérbio Chinês"},
+  {q:"Enriquecer lentamente é o único jeito seguro de enriquecer.",a:"Luiz Barsi"},
+  {q:"Disciplina é a ponte entre metas e realizações.",a:"Jim Rohn"},
+  {q:"Quem controla seus impulsos controla seu saldo.",a:"Dave Ramsey"},
+  {q:"Um real hoje vale mais do que um real amanhã.",a:"Conceito de Valor do Dinheiro"},
+  {q:"Economizar não é um sacrifício, é um estilo de vida.",a:"Gustavo Cerbasi"},
+  {q:"A paz de espírito que vem da independência financeira não tem preço.",a:"Suze Orman"},
+  {q:"Nunca confunda movimento com progresso financeiro.",a:"Denzel Washington"},
+  {q:"Priorize investir antes de gastar, não o contrário.",a:"Warren Buffett"},
+  {q:"A sua riqueza pode ser medida não pelo que você tem, mas pelo que você pode dar.",a:"Rumi"},
+  {q:"Transforme suas dívidas em memórias e seus sonhos em planos.",a:"Flávio Augusto"},
+  {q:"O controle financeiro começa com a consciência de cada gasto.",a:"Nathalia Arcuri"},
+  {q:"Pessoas de sucesso têm hábitos que as pessoas comuns não têm.",a:"Brian Tracy"},
+  {q:"A riqueza está em não precisar da aprovação de ninguém.",a:"Nassim Taleb"},
+  {q:"Simplifique sua vida, complexifique seus investimentos.",a:"T. Harv Eker"},
+  {q:"O problema não é quanto você ganha, é como você pensa sobre dinheiro.",a:"Robert Kiyosaki"},
+  {q:"Poupar é um ato de amor pelo seu futuro.",a:"Gustavo Cerbasi"},
+  {q:"A riqueza sem propósito é apenas acúmulo. Com propósito, é liberdade.",a:"Flávio Augusto"},
+  {q:"Cuide do seu dinheiro ou ele cuida de você.",a:"Provérbio Financeiro"},
+  {q:"O sucesso deixa pistas. A prosperidade financeira também.",a:"Tony Robbins"},
+  {q:"Cada centavo economizado é um tijolo na sua muralha de liberdade.",a:"Luiz Barsi"},
+  {q:"Comece pequeno, pense grande.",a:"Richard Branson"},
+  {q:"A diferença entre ricos e pobres é que ricos constroem redes. Pobres procuram emprego.",a:"Robert Kiyosaki"},
+  {q:"Investir é a arte de fazer o dinheiro trabalhar enquanto você dorme.",a:"Conceito de Renda Passiva"},
+  {q:"Reduza suas necessidades ou aumente seus ganhos, e de preferência os dois.",a:"Gustavo Cerbasi"},
+  {q:"Quem vive de salário é escravo de quem paga o salário.",a:"Flávio Augusto"},
+  {q:"O seu nível financeiro é determinado pelo seu nível de consciência.",a:"T. Harv Eker"},
+  {q:"A prosperidade é consequência, não objetivo.",a:"Gustavo Cerbasi"},
+  {q:"Pare de comprar o que não precisa com o dinheiro que não tem para impressionar quem não conhece.",a:"Dave Ramsey"},
+  {q:"O primeiro passo é o mais difícil. Depois, é hábito.",a:"Tony Robbins"},
+  {q:"Quem entende de juros os recebe. Quem não entende os paga.",a:"Albert Einstein"},
+  {q:"Dinheiro parado perde poder. Dinheiro investido multiplica.",a:"Luiz Barsi"},
+  {q:"Viva abaixo do seu padrão e invista a diferença.",a:"Warren Buffett"},
+  {q:"A paz financeira não é ausência de problemas, é presença de recursos.",a:"Gustavo Cerbasi"},
+  {q:"Quanto mais você espera para começar a poupar, mais caro fica.",a:"Nathalia Arcuri"},
+  {q:"O verdadeiro luxo é ter escolha.",a:"Nassim Taleb"},
+  {q:"Enriqueça devagar para não empobrecer rápido.",a:"Luiz Barsi"},
+  {q:"Transforme cada crise em aprendizado e cada aprendizado em riqueza.",a:"Flávio Augusto"},
+  {q:"Orçamento é liberdade vestida de números.",a:"Rachel Cruz"},
+  {q:"O dinheiro que você poupa hoje é a segurança que você terá amanhã.",a:"Dave Ramsey"},
+  {q:"Consciência é o primeiro ativo do investidor.",a:"Gustavo Cerbasi"},
+  {q:"Quem sabe para onde vai o dinheiro, sabe para onde vai a vida.",a:"Nathalia Arcuri"},
+  {q:"Felicidade financeira é proporcional à clareza dos seus objetivos.",a:"T. Harv Eker"},
+  {q:"Economize primeiro, gaste o restante. Nunca o contrário.",a:"Warren Buffett"},
+  {q:"O melhor investimento é aquele que você entende.",a:"Peter Lynch"},
+  {q:"Tranquilidade é o maior dividendo que o dinheiro pode pagar.",a:"Gustavo Cerbasi"},
+  {q:"Não existem atalhos para a riqueza genuína.",a:"Robert Kiyosaki"}
+];
+
+function getDailyQuote(){
+  const today = new Date();
+  const seed = today.getFullYear()*10000 + (today.getMonth()+1)*100 + today.getDate();
+  const idx = seed % DAILY_QUOTES.length;
+  return DAILY_QUOTES[idx];
+}
+
+// ═══════════════════════════════════════════════════
 // FIREBASE / PUSH CONFIG
 // ═══════════════════════════════════════════════════
 // Mesmo projeto Firebase usado no app de produtividade (flowbody-30162).
@@ -572,7 +686,7 @@ function callAI(text){
       }
     }
     // ────────────────────────────────────────────────────────
-    resolve({type,value,category,description,person,paymentMethod,cardName,installments,date:txDate,time:nowTimeStr(),valid:value>0});
+    resolve({type,value,category,description,person,paymentMethod,cardName,installments,date:txDate,time:nowTimeStr(),obs:null,valid:value>0});
   });
 }
 
@@ -823,10 +937,16 @@ function renderDashboard(){
   const alerts=catTotals.filter(c=>{const b=budgetProgress(c.name,c.value);return b&&b.pct>=80;});
   const syncOk=state.settings.scriptUrl&&!state.settings.scriptUrl.includes("SEU_SCRIPT");
 
+  const dq=getDailyQuote();
   let html=`<div class="month-nav">
     <button onclick="navMonth(-1)">‹</button>
     <h2>${MONTHS[m-1]} ${y}</h2>
     <button onclick="navMonth(1)">›</button>
+  </div>
+  <div style="background:linear-gradient(135deg,rgba(79,158,255,0.08),rgba(0,224,158,0.06));border:1px solid rgba(79,158,255,0.15);border-radius:14px;padding:14px 16px;margin-bottom:14px;">
+    <div style="font-size:10px;color:#4f9eff;font-weight:700;letter-spacing:.6px;margin-bottom:8px;">💡 FRASE DO DIA</div>
+    <div style="font-size:13px;color:#c8d4e8;line-height:1.5;font-style:italic;">"${dq.q}"</div>
+    <div style="font-size:11px;color:#6b7a92;margin-top:7px;text-align:right;">— ${dq.a}</div>
   </div>`;
 
   // Sync badge
@@ -1052,6 +1172,7 @@ function renderLaunch(){
         <div><div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:3px;">${tx.type==='income'?'Receita':'Despesa'} registrada</div><div style="font-size:26px;font-weight:800;">${BRL(tx.value)}</div></div>
       </div>
       <div class="grid2">${[['Descrição',tx.description],['Categoria',CATS[tx.category]?.label||tx.category],['Quem',tx.person==='eu'?'👑 Patrão':'👸 Patroa'],['Pagamento',tx.paymentMethod||'—'],['Cartão',tx.cardName||(tx.paymentMethod==='crédito'?'—':'N/A')],['Parcelas',tx.paymentMethod==='crédito'?(tx.installments>1?tx.installments+'x':'À vista'):'—'],['Data',tx.date+(tx.time?' · '+tx.time:'')],['Sheets',state.settings.scriptUrl&&!state.settings.scriptUrl.includes('SEU_SCRIPT')?'✓ Enviado':'—']].map(([l,v])=>`<div class="stat-box"><div style="font-size:10px;color:#6b7a92;margin-bottom:2px;">${l}</div><div style="font-size:13px;font-weight:600;text-transform:capitalize;">${v}</div></div>`).join('')}</div>
+      ${tx.obs?`<div style="margin-top:12px;font-size:12px;color:#8892a4;font-style:italic;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${tx.obs}</div>`:''}
       <div style="display:flex;gap:10px;margin-top:16px;">
         <button class="btn btn-secondary" style="flex:1;" onclick="openEditFromResult()">✏️ Editar</button>
         <button class="btn btn-secondary" style="flex:1;" onclick="resetLaunch()">Novo lançamento</button>
@@ -1150,6 +1271,10 @@ function renderManualForm(){
         <div><div class="input-label">CARTÃO</div><select id="mCard" class="input"><option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option></select></div>
         <div><div class="input-label">PARCELAS</div><select id="mInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
       </div>
+    </div>
+    <div>
+      <div class="input-label">OBSERVAÇÃO <span style="color:#4a5a6e;font-weight:400;">(opcional)</span></div>
+      <textarea id="mObs" class="textarea" placeholder="Alguma nota sobre este lançamento..." rows="2" style="min-height:60px;"></textarea>
     </div>
     <button class="btn btn-primary" onclick="handleManualSubmit()">Salvar transação</button>
   </div>`;
@@ -1282,7 +1407,7 @@ function renderHistory(){
     <div style="background:rgba(255,77,109,0.06);border-radius:12px;padding:12px 14px;border:1px solid rgba(255,77,109,0.1);"><div style="font-size:11px;color:#ff4d6d;font-weight:600;margin-bottom:4px;">↓ DESPESAS</div><div style="font-weight:700;font-size:17px;">${BRL(expense)}</div><div class="small muted">${mt.filter(t=>t.type==='expense').length} lançamentos</div></div>
   </div>`;
   if(mt.length===0){html+=`<div style="text-align:center;padding:52px 0;color:#6b7a92;"><div style="font-size:52px;margin-bottom:14px;">📋</div><p>Sem transações neste período</p></div>`;}
-  html+=mt.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${t.description}</div><div class="tx-meta">${t.date}${t.time?' · '+t.time:''} · ${t.person==='eu'?'👑 Patrão':'👸 Patroa'}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div></div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;"><button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button></div></div></div></div>`).join('');
+  html+=mt.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${t.description}</div><div class="tx-meta">${t.date}${t.time?' · '+t.time:''} · ${t.person==='eu'?'👑 Patrão':'👸 Patroa'}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${t.obs}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;"><button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button></div></div></div></div>`).join('');
   // Edit modal
   html+=`<div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:999;align-items:center;justify-content:center;padding:20px;">
     <div style="background:#0d1525;border-radius:20px;padding:24px;width:100%;max-width:400px;border:1px solid rgba(255,255,255,0.1);">
@@ -1313,6 +1438,45 @@ function renderHistory(){
 // ═══════════════════════════════════════════════════
 // CHARTS VIEW
 // ═══════════════════════════════════════════════════
+// Normaliza um nome de lugar/descrição para agrupamento
+function normPlace(str){
+  if(!str) return '';
+  const stopwords = ['no','na','em','de','do','da','com','para','por','pelo','pela','um','uma','uns','umas','o','a','os','as'];
+  return str.toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g,'')
+    .replace(/[^a-z0-9\s]/g,' ')
+    .split(/\s+/)
+    .filter(w=>w.length>1&&!stopwords.includes(w))
+    .join(' ')
+    .trim();
+}
+
+// Calcula top-N lugares/descrições com agrupamento por similaridade
+function getPlaceTotals(txList, topN=10){
+  const expenses = txList.filter(t=>t.type==='expense');
+  // Mapeia normalized -> { label, total }
+  const map = {};
+  for(const t of expenses){
+    const norm = normPlace(t.description);
+    if(!norm) continue;
+    // Tenta agrupar por substring: se já existe chave que contém ou está contida em norm
+    let matched = null;
+    for(const key of Object.keys(map)){
+      if(key.includes(norm)||norm.includes(key)){
+        matched = key; break;
+      }
+    }
+    if(matched){
+      map[matched].total += t.value;
+    } else {
+      map[norm] = { label: t.description, total: t.value };
+    }
+  }
+  return Object.values(map)
+    .sort((a,b)=>b.total-a.total)
+    .slice(0, topN);
+}
+
 function renderCharts(){
   const [y,m]=state.month.split('-').map(Number);
   const mt=getMonthTx();
@@ -1324,6 +1488,7 @@ function renderCharts(){
   }
   html+=`<div class="card"><div class="section-title">DESPESAS POR CATEGORIA</div><canvas id="catChart" height="220"></canvas></div>
   <div class="card"><div class="section-title">GASTOS DIÁRIOS</div><canvas id="dailyChart" height="170"></canvas></div>
+  <div class="card"><div class="section-title">ONDE MAIS GASTO</div><canvas id="placesChart" height="260"></canvas></div>
   <div class="card"><div class="section-title">ÚLTIMOS 6 MESES</div><canvas id="trendChart" height="170"></canvas></div>`;
   if(mt.length===0){html+=`<div style="text-align:center;padding:20px 0;color:#6b7a92;"><p>Sem dados para exibir neste mês</p></div>`;}
   return html;
@@ -1350,6 +1515,50 @@ function initCharts(){
   const last6=Array.from({length:6},(_,i)=>{const dt=new Date(y,m-1-i,1),mk=getYM(dt),mTxs=state.transactions.filter(t=>t.date?.startsWith(mk));return{name:MONTHS[dt.getMonth()].slice(0,3),exp:calcExpense(mTxs),inc:calcIncome(mTxs)};}).reverse();
   const trendCtx=document.getElementById('trendChart');
   if(trendCtx){chartInstances.trend=new Chart(trendCtx,{type:'bar',data:{labels:last6.map(m=>m.name),datasets:[{label:'Receita',data:last6.map(m=>m.inc),backgroundColor:'rgba(0,224,158,0.7)',borderRadius:3},{label:'Despesa',data:last6.map(m=>m.exp),backgroundColor:'rgba(255,77,109,0.7)',borderRadius:3}]},options:{...cOpts,plugins:{...cOpts.plugins,legend:{display:true,position:'bottom',labels:{color:'#8892a4',font:{size:11},padding:12}}}}});}
+
+  // Gráfico "Onde mais gasto"
+  const places=getPlaceTotals(mt);
+  const placesCtx=document.getElementById('placesChart');
+  if(placesCtx){
+    if(places.length===0){
+      placesCtx.parentElement.innerHTML+='<p style="text-align:center;padding:20px;color:#6b7a92;font-size:13px;">Sem despesas neste mês</p>';
+    } else {
+      // Trunca labels longos
+      const placeLabels=places.map(p=>{const l=p.label;return l.length>22?l.slice(0,20)+'…':l;});
+      const placeVals=places.map(p=>p.total);
+      const maxVal=Math.max(...placeVals);
+      const placeColors=placeVals.map(v=>{
+        const pct=v/maxVal;
+        if(pct>=0.75) return 'rgba(255,77,109,0.8)';
+        if(pct>=0.4) return 'rgba(255,158,11,0.8)';
+        return 'rgba(79,158,255,0.7)';
+      });
+      chartInstances.places=new Chart(placesCtx,{
+        type:'bar',
+        data:{
+          labels:placeLabels,
+          datasets:[{
+            label:'Gasto total',
+            data:placeVals,
+            backgroundColor:placeColors,
+            borderRadius:4,
+          }]
+        },
+        options:{
+          indexAxis:'y',
+          responsive:true,
+          plugins:{
+            legend:{display:false},
+            tooltip:{callbacks:{label:ctx=>` ${BRL(ctx.parsed.x)}`}}
+          },
+          scales:{
+            x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#6b7a92',font:{size:10},callback:v=>BRL(v)}},
+            y:{grid:{display:false},ticks:{color:'#c8d4e8',font:{size:11}}}
+          }
+        }
+      });
+    }
+  }
 }
 
 // ═══════════════════════════════════════════════════
@@ -1577,7 +1786,8 @@ function handleManualSubmit(){
   if(!desc||!value||value<=0){alert('Preencha descrição e valor.');return;}
   const cardName=payment==='crédito'?(document.getElementById('mCard')?.value||null):null;
   const installments=payment==='crédito'?parseInt(document.getElementById('mInstallments')?.value||'1'):1;
-  saveTx({type,value,description:desc,category:cat,person,paymentMethod:payment,cardName,installments,date,time:nowTimeStr(),valid:true}).then(savedTx=>{
+  const obs=(document.getElementById('mObs')?.value||'').trim()||null;
+  saveTx({type,value,description:desc,category:cat,person,paymentMethod:payment,cardName,installments,date,time:nowTimeStr(),obs,valid:true}).then(savedTx=>{
     state.lastResult={ok:true,tx:savedTx};render();
   });
 }
