@@ -1052,6 +1052,27 @@ function setSomLigado(on){
   try{ localStorage.setItem('ff_som', on ? 'on' : 'off'); }catch(e){}
 }
 
+// iOS só libera áudio dentro de um toque na tela. Sem isto, o primeiro som
+// do app é engolido em silêncio: o contexto nasce suspenso e nada avisa.
+// Destravamos no primeiro toque, uma única vez, com um som mudo.
+let _audioDestravado = false;
+function destravarAudio(){
+  if(_audioDestravado) return;
+  try{
+    if(!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(_audioCtx.state === 'suspended') _audioCtx.resume();
+    const o = _audioCtx.createOscillator();
+    const g = _audioCtx.createGain();
+    g.gain.value = 0;
+    o.connect(g); g.connect(_audioCtx.destination);
+    o.start(); o.stop(_audioCtx.currentTime + 0.01);
+    _audioDestravado = true;
+  }catch(e){}
+}
+['touchstart','pointerdown','click'].forEach(ev =>
+  document.addEventListener(ev, destravarAudio, { once:false, passive:true, capture:true })
+);
+
 function tocarNotas(notas){
   if(!somLigado()) return;
   try{
@@ -1139,7 +1160,7 @@ const SERVICOS = [
   { rotulo:'Claro',                       url:'https://www.claro.com.br',       chaves:['claro'] },
   { rotulo:'Vivo',                        url:'https://www.vivo.com.br',        chaves:['vivo'] },
   { rotulo:'Renner',                      url:'https://www.lojasrenner.com.br', chaves:['renner'] },
-  { rotulo:'Atalho do iPhone (sempre funciona)', url:'shortcuts://run-shortcut?name=NOME%20DO%20ATALHO', chaves:[] }
+  { rotulo:'📲 Atalho do iPhone (abre o app de verdade)', url:'__ATALHO__', chaves:[] }
 ];
 
 function semAcento(s){
@@ -1167,7 +1188,17 @@ function sugerirServico(nome){
 
 function aplicarServico(valor){
   const campo = document.getElementById('efUrl');
-  if(campo && valor) campo.value = valor;
+  if(!campo || !valor) return;
+  if(valor === '__ATALHO__'){
+    const nome = prompt('Qual o nome exato do atalho que você criou no app Atalhos?\n\nEx.: Abrir BB');
+    const sel = document.getElementById('efServico');
+    if(!nome || !nome.trim()){ if(sel) sel.value=''; return; }
+    // encodeURIComponent cuida de espaço e acento, que quebram o link na mão
+    campo.value = 'shortcuts://run-shortcut?name=' + encodeURIComponent(nome.trim());
+    if(sel) sel.value = '';
+    return;
+  }
+  campo.value = valor;
 }
 
 // Abre o app do banco ou da operadora. O link é configurado por gasto fixo,
@@ -1179,6 +1210,15 @@ function abrirAppDoGasto(ev, url){
     if(/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener');
     else window.location.href = url; // esquema próprio, ex.: atalhos do iPhone
   }catch(e){ mostrarAviso('Não consegui abrir esse link', '#ff4d6d'); }
+}
+
+function testarSons(){
+  if(!somLigado()){ mostrarAviso('O som está desligado', '#f59e0b'); return; }
+  destravarAudio();
+  somReceita();
+  mostrarAviso('👑 +R$ 100,00 · exemplo de receita', '#00e09e');
+  setTimeout(()=>{ somDespesa(); mostrarAviso('👸 -R$ 42,90 · exemplo de despesa', '#ff4d6d'); }, 1300);
+  setTimeout(()=>{ somPago(); mostrarAviso('✅ exemplo de gasto fixo quitado', '#4f9eff'); }, 2600);
 }
 
 function toggleSom(){
@@ -1970,6 +2010,7 @@ function renderSettings(){
     <div class="section-title">🔊 SOM DO APP</div>
     <p class="muted small" style="margin-bottom:14px;">Toca um aviso curto a cada lançamento e quando um gasto fixo é quitado.</p>
     <button id="btnSom" class="btn btn-secondary btn-sm" style="width:100%;" onclick="toggleSom()">${somLigado()?'🔊 Som ligado':'🔇 Som desligado'}</button>
+    <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="testarSons()">🎵 Ouvir os três sons</button>
   </div>
 
   <div class="card">
@@ -3196,7 +3237,7 @@ initAuth().catch(e=>console.warn('[Auth]',e));
         <option value="">Abrir app: escolha o serviço...</option>
       </select>
       <input id="efUrl" class="input" placeholder="Nenhum link configurado">
-      <p class="muted small" style="margin:-4px 0 2px;line-height:1.45;">Toque na setinha ao lado do nome para abrir. Se abrir o site em vez do app, troque pelo atalho do iPhone: crie um atalho chamado "Abrir BB" e troque NOME%20DO%20ATALHO por Abrir%20BB.</p>
+      <p class="muted small" style="margin:-4px 0 2px;line-height:1.45;">Site do banco abre o app só se a empresa configurou isso. Para abrir sempre: no app Atalhos do iPhone, crie um atalho com a ação "Abrir app", dê um nome e escolha aqui a opção Atalho do iPhone.</p>
       <button class="btn btn-primary" onclick="saveEditFixed()" style="margin-top:4px;">Salvar</button>
       <button class="btn btn-secondary" onclick="closeEditFixed()">Cancelar</button>
     </div>
