@@ -350,7 +350,11 @@ function normCat(c){ return String(c||'').toLowerCase().normalize('NFD').replace
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'history',icon:'📋',label:'Histórico'},{id:'charts',icon:'📊',label:'Gráficos'},{id:'settings',icon:'⚙️',label:'Config'}];
 const DEFAULT_BUDGETS = {alimentacao:0,transporte:0,saude:0,lazer:0,moradia:0,educacao:0,vestuario:0,servicos:0,outros:0};
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzWQluTeirtK_wayHi8NZ64IOEsCZXFSQDm5VbNQR0M4RAr-8PB5bD7bn2BbGj7dHOm/exec";
+// Planilha do Google é OPCIONAL e individual: cada conta guarda a sua em
+// users/{uid}.scriptUrl. Conta nova nasce sem planilha e usa só o Firestore.
+// A constante abaixo existe só para migrar a conta original, que já tinha
+// esta planilha antes da separação por usuário. Não é mais padrão de ninguém.
+const LEGACY_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzWQluTeirtK_wayHi8NZ64IOEsCZXFSQDm5VbNQR0M4RAr-8PB5bD7bn2BbGj7dHOm/exec";
 
 // ═══════════════════════════════════════════════════
 // FRASES DO DIA
@@ -488,7 +492,7 @@ const VAPID_KEY = "BDPEdXdJXBM_ZTT8fbrMMqntRUq27SY_UKIDjT39tL9HMnGPSO7Z_Dsyjuw8w
 const state = {
   view:'setup', month:getYM(new Date()), transactions:[], processing:false,
   listening:false, lastResult:null, syncStatus:'idle',
-  settings:{person:'',scriptUrl:SCRIPT_URL,budgets:{...DEFAULT_BUDGETS},fixedExpenses:[]}
+  settings:{person:'',scriptUrl:'',budgets:{...DEFAULT_BUDGETS},fixedExpenses:[]}
 };
 let chartInstances = {};
 
@@ -519,8 +523,6 @@ function loadState(){
     const t=localStorage.getItem('ff_transactions');
     if(s) Object.assign(state.settings,JSON.parse(s));
     if(t) state.transactions=JSON.parse(t);
-    // Always force the current script URL regardless of what localStorage has
-    state.settings.scriptUrl = SCRIPT_URL;
     if(state.settings.person) state.view='dashboard';
   }catch(e){}
 }
@@ -909,9 +911,65 @@ function handleSetup(){
 // ═══════════════════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════════════════
+// Mapa de gastos fixos pagos, por mês: { "2026-12": [0,3,5] }.
+// Vive no Firestore (users/{uid}.paidFixed) para sincronizar entre aparelhos.
+// O localStorage continua como cache local, para o render ser instantâneo e
+// o app funcionar offline.
+let _paidFixedCloud = null;
+
 function getPaidFixedKey(){ return 'ff_paidfixed_'+state.month; }
-function getPaidFixed(){ try{return JSON.parse(localStorage.getItem(getPaidFixedKey())||'[]');}catch(e){return [];} }
-function setPaidFixed(arr){ try{localStorage.setItem(getPaidFixedKey(), JSON.stringify(arr));}catch(e){} }
+
+function getPaidFixed(){
+  if(_paidFixedCloud && Array.isArray(_paidFixedCloud[state.month])) return _paidFixedCloud[state.month];
+  try{ return JSON.parse(localStorage.getItem(getPaidFixedKey())||'[]'); }catch(e){ return []; }
+}
+
+function setPaidFixed(arr){
+  try{ localStorage.setItem(getPaidFixedKey(), JSON.stringify(arr)); }catch(e){}
+  if(!_paidFixedCloud) _paidFixedCloud = {};
+  _paidFixedCloud[state.month] = arr;
+  savePaidFixedToFirestore();
+}
+
+async function savePaidFixedToFirestore(){
+  try{
+    const uid = _currentUser?.uid;
+    if(!uid || !_paidFixedCloud) return;
+    const fb = await _fbInit();
+    await fb.setDoc(fb.doc(fb.db, 'users', uid), { paidFixed: _paidFixedCloud }, { merge: true });
+  }catch(e){
+    console.warn('[FlowFinance] Não salvou os pagos no Firestore:', e);
+  }
+}
+
+// Lê o mapa da nuvem e incorpora o que só existe neste aparelho, para quem
+// já vinha marcando pagamentos antes da sincronização existir.
+async function loadPaidFixedFromFirestore(){
+  try{
+    const uid = _currentUser?.uid;
+    if(!uid) return;
+    const fb = await _fbInit();
+    const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid));
+    const cloud = (snap.exists() && snap.data().paidFixed) || {};
+
+    let migrou = false;
+    try{
+      for(let i=0; i<localStorage.length; i++){
+        const k = localStorage.key(i);
+        if(!k || !k.startsWith('ff_paidfixed_')) continue;
+        const mes = k.replace('ff_paidfixed_','');
+        if(cloud[mes]) continue; // nuvem manda
+        const local = JSON.parse(localStorage.getItem(k)||'[]');
+        if(Array.isArray(local) && local.length){ cloud[mes] = local; migrou = true; }
+      }
+    }catch(e){}
+
+    _paidFixedCloud = cloud;
+    if(migrou) await savePaidFixedToFirestore();
+  }catch(e){
+    console.warn('[FlowFinance] Não carregou os pagos do Firestore:', e);
+  }
+}
 function toggleFixedPaid(fixedIndex){
   const paid = getPaidFixed();
   const idx = paid.indexOf(fixedIndex);
@@ -1903,12 +1961,12 @@ let _fbApp = null, _fbDb = null, _pushSetupDone = false;
 async function _fbInit(){
   if(_fbDb) return _fbDb;
   const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
-  const { getFirestore, doc, setDoc, arrayUnion, arrayRemove } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+  const { getFirestore, doc, getDoc, setDoc, arrayUnion, arrayRemove } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
   if(!_fbApp){
     const existing = getApps().find(a => a.options.projectId === FB_CONFIG.projectId);
     _fbApp = existing || initializeApp(FB_CONFIG, 'flowfinance');
   }
-  _fbDb = { db: getFirestore(_fbApp), doc, setDoc, arrayUnion, arrayRemove };
+  _fbDb = { db: getFirestore(_fbApp), doc, getDoc, setDoc, arrayUnion, arrayRemove };
   return _fbDb;
 }
 
@@ -1934,9 +1992,10 @@ async function requestNotifPermission(){
   }
 }
 
-// Registra service worker FCM, pega token deste aparelho e salva no
-// Firestore (documento ff_app/main). O GitHub Actions lê esses tokens
-// de manhã e manda push para os gastos que vencem hoje ou amanhã.
+// Registra service worker FCM, pega o token deste aparelho e salva no
+// documento do PRÓPRIO usuário (users/{uid}.fcmTokens). O GitHub Actions
+// percorre os usuários de manhã e manda, para cada um, só os gastos fixos
+// dele. Nenhum token é compartilhado entre contas.
 async function setupPushNotifications(){
   if(_pushSetupDone) return;
   if(!('serviceWorker' in navigator)) return;
@@ -1954,20 +2013,20 @@ async function setupPushNotifications(){
     }
     const messaging = getMessaging(_fbApp);
     const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
-    if(token){
+    const uid = _currentUser?.uid;
+    if(token && uid){
       const fb = await _fbInit();
-      const docRef = fb.doc(fb.db, 'ff_app', 'main');
+      // Token vai para o documento do usuário, nunca para um array global
+      const userRef = fb.doc(fb.db, 'users', uid);
       let prevToken = null;
       try{ prevToken = localStorage.getItem('ff_fcm_token'); }catch(e){}
-      const uid = _currentUser?.uid;
-      await fb.setDoc(docRef, { fcmTokens: fb.arrayUnion(token), uid: uid || null }, { merge: true });
+      await fb.setDoc(userRef, { fcmTokens: fb.arrayUnion(token) }, { merge: true });
       if(prevToken && prevToken !== token){
-        await fb.setDoc(docRef, { fcmTokens: fb.arrayRemove(prevToken) }, { merge: true }).catch(()=>{});
+        await fb.setDoc(userRef, { fcmTokens: fb.arrayRemove(prevToken) }, { merge: true }).catch(()=>{});
       }
       try{ localStorage.setItem('ff_fcm_token', token); }catch(e){}
 
-      // Salva também os gastos fixos atuais no Firestore para o GitHub
-      // Actions poder consultar sem precisar acessar a planilha Google.
+      // Garante que os gastos fixos estejam salvos para o GitHub Actions ler
       await saveFixedToFirestore();
     }
     // Notificação chegando com o app aberto em primeiro plano
@@ -1989,10 +2048,9 @@ async function saveFixedToFirestore(){
     if(!uid) return;
     const fb = await _fbInit();
     const data = { fixedExpenses: state.settings.fixedExpenses || [] };
-    // Salva no documento do usuário (fonte de verdade)
+    // Documento do usuário é a única fonte de verdade. O GitHub Actions
+    // lê daqui, por usuário, ao disparar as notificações.
     await fb.setDoc(fb.doc(fb.db, 'users', uid), data, { merge: true });
-    // Salva também em ff_app/main para o GitHub Actions ler ao disparar notificações
-    await fb.setDoc(fb.doc(fb.db, 'ff_app', 'main'), data, { merge: true });
   }catch(e){
     console.warn('[FlowFinance] Não salvou gastos no Firestore:', e);
   }
@@ -2450,6 +2508,16 @@ async function loadFixedFromFirestore(){
         const el = document.getElementById('fixedList');
         if(el) el.innerHTML = renderFixedList();
       }
+      // Planilha do Google é opcional e individual. Quem tem uma salva na
+      // nuvem continua sincronizando; quem não tem usa só o Firestore.
+      if(typeof d.scriptUrl === 'string'){
+        state.settings.scriptUrl = d.scriptUrl;
+        saveSettings();
+      } else if(state.settings.scriptUrl){
+        // Primeira vez após a mudança: sobe a planilha que já estava neste
+        // aparelho, para ela não se perder ao trocar de dispositivo.
+        await fb.setDoc(fb.doc(fb.db, 'users', uid), { scriptUrl: state.settings.scriptUrl }, { merge: true });
+      }
     }
     // Se não existir documento no Firestore, mantém o que está no localStorage
     // e salva para criar o documento do usuário com os dados locais
@@ -2497,8 +2565,11 @@ async function initAuth(){
       appEl.style.display = '';
       // Popula perfil com dados do usuário
       _populateProfileUI(user);
-      // Carrega gastos fixos do Firestore ANTES de renderizar
-      loadFixedFromFirestore().catch(()=>{}).finally(()=>{
+      // Carrega gastos fixos e marcações de pago do Firestore ANTES de renderizar
+      Promise.all([
+        loadFixedFromFirestore().catch(()=>{}),
+        loadPaidFixedFromFirestore().catch(()=>{})
+      ]).finally(()=>{
         // Verifica se veio da notificação "Paguei"
         const urlParams = new URLSearchParams(window.location.search);
         const markIdx = urlParams.get('markFixedPaid');

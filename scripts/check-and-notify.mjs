@@ -1,12 +1,13 @@
 // Roda fora do navegador, agendado pelo GitHub Actions
 // (.github/workflows/check-fixed.yml), toda manhã às 8h (horário de Brasília).
-// Lê os gastos fixos salvos no Firestore (ff_app/main) e manda push via
-// Firebase Cloud Messaging para todos os aparelhos cadastrados, avisando
-// sobre gastos que vencem hoje ou amanhã.
 //
-// O app FlowFinance salva os gastos fixos no Firestore sempre que o
-// usuário ativa as notificações ou altera algum gasto fixo. Assim esse
-// script não precisa acessar a planilha Google Sheets.
+// Percorre TODOS os usuários (coleção `users`) e, para cada um, manda push
+// via Firebase Cloud Messaging apenas para os aparelhos daquele usuário,
+// avisando só sobre os gastos fixos dele que vencem hoje ou amanhã.
+//
+// Nada é compartilhado entre contas: tokens e gastos vivem em users/{uid}.
+// O app salva os gastos fixos sempre que o usuário ativa notificações ou
+// altera algum gasto, então este script não precisa da planilha Google.
 import admin from 'firebase-admin';
 
 const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT;
@@ -20,14 +21,41 @@ admin.initializeApp({
 });
 
 const db = admin.firestore();
-const docRef = db.doc('ff_app/main');
 
 // Modo de teste: manda notificação agora sem checar vencimentos.
 const TEST_PUSH = process.env.TEST_PUSH === 'true';
-// Modo de limpeza: apaga todos os tokens salvos.
+// Modo de limpeza: apaga os tokens salvos de todos os usuários.
 const CLEAR_TOKENS = process.env.CLEAR_TOKENS === 'true';
 
-async function sendPush(tokens, title, body){
+// Quantos dias faltam até o vencimento, tratando virada de mês e meses
+// curtos (dia 31 em fevereiro cai no último dia do mês).
+function daysUntilDue(dueDay, now){
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const today = now.getDate();
+
+  const lastDayThisMonth = new Date(y, m + 1, 0).getDate();
+  const effectiveThisMonth = Math.min(dueDay, lastDayThisMonth);
+  if(effectiveThisMonth >= today) return effectiveThisMonth - today;
+
+  const lastDayNextMonth = new Date(y, m + 2, 0).getDate();
+  const effectiveNextMonth = Math.min(dueDay, lastDayNextMonth);
+  return (lastDayThisMonth - today) + effectiveNextMonth;
+}
+
+function monthKey(now){
+  return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+}
+
+function formatBRL(value){
+  const n = parseFloat(value);
+  if(isNaN(n)) return '';
+  return ' · R$ ' + n.toFixed(2).replace('.', ',');
+}
+
+// Manda uma notificação para os tokens de UM usuário.
+// Devolve os tokens que o Firebase marcou como inválidos.
+async function sendPush(tokens, title, body, label){
   if(!tokens.length) return new Set();
   const res = await admin.messaging().sendEachForMulticast({
     tokens,
@@ -36,100 +64,104 @@ async function sendPush(tokens, title, body){
   });
   const invalid = new Set();
   res.responses.forEach((r, i) => {
-    if(!r.success){
-      const code = r.error && r.error.code;
-      if(code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token'){
-        invalid.add(tokens[i]);
-      }
-      console.warn('Falha no token ...' + tokens[i].slice(-8) + ':', code || (r.error && r.error.message));
-    } else {
-      console.log('Enviado para ...' + tokens[i].slice(-8));
+    if(r.success) return;
+    const code = r.error && r.error.code;
+    if(code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token'){
+      invalid.add(tokens[i]);
     }
+    console.warn(`  [${label}] falha no token ...${tokens[i].slice(-8)}: ${code || (r.error && r.error.message)}`);
   });
-  console.log('"' + title + '": ' + res.successCount + '/' + tokens.length + ' entregues.');
+  console.log(`  [${label}] "${title}": ${res.successCount}/${tokens.length} entregues.`);
   return invalid;
 }
 
-async function main(){
-  const snap = await docRef.get();
-  if(!snap.exists){
-    console.log('Documento ff_app/main ainda não existe. Nenhuma notificação enviada.');
-    return;
-  }
-  const data = snap.data() || {};
-  const tokens = Array.isArray(data.fcmTokens) ? data.fcmTokens : [];
+async function removeInvalidTokens(uid, invalid){
+  if(!invalid.size) return;
+  console.log(`  [${uid}] removendo ${invalid.size} token(s) inválido(s).`);
+  await db.doc(`users/${uid}`).set(
+    { fcmTokens: admin.firestore.FieldValue.arrayRemove(...invalid) },
+    { merge: true }
+  );
+}
 
-  // Busca gastos fixos: primeiro tenta ff_app/main, depois users/{uid}
-  let fixedExpenses = Array.isArray(data.fixedExpenses) ? data.fixedExpenses : [];
-  if(!fixedExpenses.length && data.uid){
-    const userSnap = await db.doc(`users/${data.uid}`).get();
-    if(userSnap.exists){
-      const ud = userSnap.data() || {};
-      fixedExpenses = Array.isArray(ud.fixedExpenses) ? ud.fixedExpenses : [];
-      console.log(`Gastos fixos carregados de users/${data.uid}: ${fixedExpenses.length} item(s).`);
-    }
-  }
+async function processUser(uid, data, now){
+  const tokens = Array.isArray(data.fcmTokens) ? data.fcmTokens : [];
+  if(!tokens.length) return;
+
+  const label = uid.slice(0, 6);
 
   if(CLEAR_TOKENS){
-    console.log('Limpando ' + tokens.length + ' token(s). Reative as notificações no app depois.');
-    await docRef.set({ fcmTokens: [] }, { merge: true });
+    console.log(`  [${label}] limpando ${tokens.length} token(s).`);
+    await db.doc(`users/${uid}`).set({ fcmTokens: [] }, { merge: true });
     return;
   }
-
-  if(!tokens.length){
-    console.log('Nenhum token salvo ainda (ninguém ativou notificações no app).');
-    return;
-  }
-  console.log(tokens.length + ' token(s) · ' + fixedExpenses.length + ' gasto(s) fixo(s).');
 
   if(TEST_PUSH){
-    console.log('Modo de teste: mandando notificação agora.');
-    const invalid = await sendPush(tokens, '🔔 FlowFinance', 'Notificações funcionando! Seus lembretes de gastos fixos estão ativos.');
-    if(invalid.size) await docRef.set({ fcmTokens: admin.firestore.FieldValue.arrayRemove(...invalid) }, { merge: true });
+    const invalid = await sendPush(
+      tokens,
+      '🔔 FlowFinance',
+      'Notificações funcionando! Seus lembretes de gastos fixos estão ativos.',
+      label
+    );
+    await removeInvalidTokens(uid, invalid);
     return;
   }
 
+  const fixedExpenses = Array.isArray(data.fixedExpenses) ? data.fixedExpenses : [];
   if(!fixedExpenses.length){
-    console.log('Nenhum gasto fixo cadastrado no Firestore ainda.');
+    console.log(`  [${label}] nenhum gasto fixo cadastrado.`);
     return;
   }
 
-  // Calcula o dia de hoje e amanhã no horário de Brasília (UTC-3)
-  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
-  const todayDay = now.getDate();
-  const tomorrowDay = todayDay + 1; // simplificado; trata virada de mês
+  // Gastos já marcados como pagos neste mês não geram lembrete
+  const paidMap = data.paidFixed || {};
+  const paidThisMonth = Array.isArray(paidMap[monthKey(now)]) ? paidMap[monthKey(now)] : [];
 
   const toNotify = [];
-  fixedExpenses.forEach(f => {
-    if(!f.dueDay) return;
+  fixedExpenses.forEach((f, idx) => {
+    if(paidThisMonth.includes(idx)) return;
     const due = parseInt(f.dueDay);
-    if(isNaN(due)) return;
-    const diff = due - todayDay;
-    if(diff === 0 || diff === 1) toNotify.push({ ...f, diff });
+    if(isNaN(due) || due < 1 || due > 31) return;
+    const diff = daysUntilDue(due, now);
+    if(diff === 0 || diff === 1) toNotify.push({ ...f, diff, idx });
   });
 
   if(!toNotify.length){
-    console.log('Nenhum gasto vencendo hoje ou amanhã.');
+    console.log(`  [${label}] nada vencendo hoje ou amanhã.`);
     return;
   }
 
-  let invalid = new Set();
+  const invalid = new Set();
   for(const f of toNotify){
-    const when = f.diff === 0 ? 'hoje' : 'amanhã';
-    const valor = f.amount ? ` · R$ ${parseFloat(f.amount).toFixed(2).replace('.', ',')}` : '';
-    const title = `🔔 Vence ${f.diff === 0 ? 'HOJE' : 'AMANHÃ'}: ${f.name}`;
-    const body = `${f.name}${valor} vence ${when}. Já pagou?`;
-    const batch = await sendPush(tokens, title, body);
+    const hoje = f.diff === 0;
+    const title = `🔔 Vence ${hoje ? 'HOJE' : 'AMANHÃ'}: ${f.name}`;
+    const body = `${f.name}${formatBRL(f.amount)} vence ${hoje ? 'hoje' : 'amanhã'}. Já pagou?`;
+    const batch = await sendPush(tokens, title, body, label);
     batch.forEach(t => invalid.add(t));
   }
 
-  // Remove tokens inválidos do Firestore
-  if(invalid.size){
-    console.log('Removendo ' + invalid.size + ' token(s) inválido(s).');
-    await docRef.set(
-      { fcmTokens: admin.firestore.FieldValue.arrayRemove(...invalid) },
-      { merge: true }
-    );
+  await removeInvalidTokens(uid, invalid);
+}
+
+async function main(){
+  const snap = await db.collection('users').get();
+  if(snap.empty){
+    console.log('Nenhum usuário na coleção `users`. Nada a fazer.');
+    return;
+  }
+
+  // Data de hoje no horário de Brasília
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  console.log(`${snap.size} usuário(s) · ${now.toLocaleDateString('pt-BR')}`);
+
+  for(const doc of snap.docs){
+    console.log(`Usuário ${doc.id.slice(0, 6)}:`);
+    try{
+      await processUser(doc.id, doc.data() || {}, now);
+    }catch(err){
+      // Falha em um usuário não pode derrubar os outros
+      console.error(`  [${doc.id.slice(0, 6)}] erro:`, err && err.message || err);
+    }
   }
 }
 
