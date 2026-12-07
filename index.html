@@ -1123,6 +1123,53 @@ function avisarMovimentacao(tx){
   mostrarAviso(`${quem} ${sinal}${BRL(tx.value)} · ${tx.description||'lançamento'}`, receita ? '#00e09e' : '#ff4d6d');
 }
 
+// Atalhos prontos. São sites oficiais, não esquemas de URL privados: no
+// iPhone, site de empresa que configurou link universal abre o app direto;
+// quem não configurou abre o site, que ainda resolve. Esquema inventado do
+// tipo banco:// daria endereço inválido mesmo com o app instalado.
+const SERVICOS = [
+  { rotulo:'Banco do Brasil / Ourocard', url:'https://www.bb.com.br',          chaves:['banco do brasil','ourocard','bb'] },
+  { rotulo:'Itaú',                        url:'https://www.itau.com.br',        chaves:['itau','itaú'] },
+  { rotulo:'Inter',                       url:'https://www.inter.co',           chaves:['inter'] },
+  { rotulo:'Nubank',                      url:'https://www.nubank.com.br',      chaves:['nubank','nu '] },
+  { rotulo:'Bradesco',                    url:'https://www.bradesco.com.br',    chaves:['bradesco'] },
+  { rotulo:'Caixa',                       url:'https://www.caixa.gov.br',       chaves:['caixa'] },
+  { rotulo:'Santander',                   url:'https://www.santander.com.br',   chaves:['santander'] },
+  { rotulo:'TIM',                         url:'https://www.tim.com.br',         chaves:['tim'] },
+  { rotulo:'Claro',                       url:'https://www.claro.com.br',       chaves:['claro'] },
+  { rotulo:'Vivo',                        url:'https://www.vivo.com.br',        chaves:['vivo'] },
+  { rotulo:'Renner',                      url:'https://www.lojasrenner.com.br', chaves:['renner'] },
+  { rotulo:'Atalho do iPhone (sempre funciona)', url:'shortcuts://run-shortcut?name=NOME%20DO%20ATALHO', chaves:[] }
+];
+
+function semAcento(s){
+  return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+}
+
+// Procura um serviço pelo nome do gasto fixo. "Tim Ise" acha a TIM,
+// "Acordo Itaú" acha o Itaú, "Ourocard" acha o Banco do Brasil.
+// Casa PALAVRA INTEIRA de propósito: busca por pedaço faria "Internet"
+// virar banco Inter e "Claro Figueiredo" virar operadora.
+function sugerirServico(nome){
+  const limpo = semAcento(nome).replace(/[^a-z0-9\s]/g,' ').trim();
+  if(!limpo) return null;
+  const palavras = limpo.split(/\s+/);
+  for(const s of SERVICOS){
+    for(const c of s.chaves){
+      const chave = semAcento(c).trim();
+      if(!chave) continue;
+      if(chave.includes(' ')){ if(limpo.includes(chave)) return s; }
+      else if(palavras.includes(chave)) return s;
+    }
+  }
+  return null;
+}
+
+function aplicarServico(valor){
+  const campo = document.getElementById('efUrl');
+  if(campo && valor) campo.value = valor;
+}
+
 // Abre o app do banco ou da operadora. O link é configurado por gasto fixo,
 // porque esquema de URL de banco não é documentado e chutar dá erro.
 function abrirAppDoGasto(ev, url){
@@ -2456,7 +2503,19 @@ function editFixed(idx){
   document.getElementById('efDay').value=f.dueDay||'';
   document.getElementById('efPayment').value=f.paymentMethod||'pix';
   document.getElementById('efCat').value=f.category||'outros';
-  const u=document.getElementById('efUrl'); if(u) u.value=f.appUrl||'';
+  // Monta a lista de serviços e já sugere um pelo nome do gasto
+  const sel=document.getElementById('efServico');
+  if(sel){
+    sel.innerHTML='<option value="">Abrir app: escolha o serviço...</option>'+
+      SERVICOS.map(s=>`<option value="${s.url}">${s.rotulo}</option>`).join('');
+    sel.value='';
+  }
+  const u=document.getElementById('efUrl');
+  if(u){
+    const sugestao = f.appUrl ? null : sugerirServico(f.name);
+    u.value = f.appUrl || (sugestao ? sugestao.url : '');
+    if(sugestao && sel) sel.value = sugestao.url;
+  }
   const modal=document.getElementById('fixedEditModal');
   if(modal){modal.classList.add('open');}
 }
@@ -2719,7 +2778,19 @@ async function loadFixedFromFirestore(){
 async function migrarGastosFixosParaIds(){
   try{
     const ganhouId = ensureFixedIds();
-    if(ganhouId){
+
+    // Preenche o link do app uma única vez, por nome, em quem ainda não tem.
+    // `appUrl` vira string vazia depois, então quem limpar de propósito não
+    // tem o link de volta no próximo carregamento.
+    let ganhouLink = false;
+    (state.settings.fixedExpenses||[]).forEach(f => {
+      if(f.appUrl !== undefined) return;
+      const s = sugerirServico(f.name);
+      f.appUrl = s ? s.url : '';
+      ganhouLink = true;
+    });
+
+    if(ganhouId || ganhouLink){
       saveSettings();
       await saveFixedToFirestore();
     }
@@ -3121,8 +3192,11 @@ initAuth().catch(e=>console.warn('[Auth]',e));
           <option value="dinheiro">Dinheiro</option>
         </select>
       </div>
-      <input id="efUrl" class="input" placeholder="Link para abrir o app (opcional)">
-      <p class="muted small" style="margin:-4px 0 2px;line-height:1.45;">Cole o site do banco ou um link de atalho do iPhone. Aparece um ícone ao lado do nome para abrir direto.</p>
+      <select id="efServico" class="input" onchange="aplicarServico(this.value)">
+        <option value="">Abrir app: escolha o serviço...</option>
+      </select>
+      <input id="efUrl" class="input" placeholder="Nenhum link configurado">
+      <p class="muted small" style="margin:-4px 0 2px;line-height:1.45;">Toque na setinha ao lado do nome para abrir. Se abrir o site em vez do app, troque pelo atalho do iPhone: crie um atalho chamado "Abrir BB" e troque NOME%20DO%20ATALHO por Abrir%20BB.</p>
       <button class="btn btn-primary" onclick="saveEditFixed()" style="margin-top:4px;">Salvar</button>
       <button class="btn btn-secondary" onclick="closeEditFixed()">Cancelar</button>
     </div>
