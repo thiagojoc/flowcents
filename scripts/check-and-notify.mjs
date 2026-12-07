@@ -58,7 +58,17 @@ async function main(){
   }
   const data = snap.data() || {};
   const tokens = Array.isArray(data.fcmTokens) ? data.fcmTokens : [];
-  const fixedExpenses = Array.isArray(data.fixedExpenses) ? data.fixedExpenses : [];
+
+  // Busca gastos fixos: primeiro tenta ff_app/main, depois users/{uid}
+  let fixedExpenses = Array.isArray(data.fixedExpenses) ? data.fixedExpenses : [];
+  if(!fixedExpenses.length && data.uid){
+    const userSnap = await db.doc(`users/${data.uid}`).get();
+    if(userSnap.exists){
+      const ud = userSnap.data() || {};
+      fixedExpenses = Array.isArray(ud.fixedExpenses) ? ud.fixedExpenses : [];
+      console.log(`Gastos fixos carregados de users/${data.uid}: ${fixedExpenses.length} item(s).`);
+    }
+  }
 
   if(CLEAR_TOKENS){
     console.log('Limpando ' + tokens.length + ' token(s). Reative as notificações no app depois.');
