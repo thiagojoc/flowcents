@@ -1123,6 +1123,17 @@ function avisarMovimentacao(tx){
   mostrarAviso(`${quem} ${sinal}${BRL(tx.value)} · ${tx.description||'lançamento'}`, receita ? '#00e09e' : '#ff4d6d');
 }
 
+// Abre o app do banco ou da operadora. O link é configurado por gasto fixo,
+// porque esquema de URL de banco não é documentado e chutar dá erro.
+function abrirAppDoGasto(ev, url){
+  if(ev){ ev.preventDefault(); ev.stopPropagation(); }
+  if(!url) return;
+  try{
+    if(/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener');
+    else window.location.href = url; // esquema próprio, ex.: atalhos do iPhone
+  }catch(e){ mostrarAviso('Não consegui abrir esse link', '#ff4d6d'); }
+}
+
 function toggleSom(){
   const novo = !somLigado();
   setSomLigado(novo);
@@ -1227,7 +1238,7 @@ function renderDashboard(){
             const quando = f.faltam === 0 ? 'Vence hoje' : 'Vence amanhã';
             return `<div style="display:flex;align-items:center;gap:9px;padding:9px 12px;margin-bottom:6px;background:rgba(255,255,255,0.025);border-left:2px solid ${cor};border-radius:8px;">
               <span style="font-size:11px;color:${cor};font-weight:600;flex-shrink:0;">${quando}</span>
-              <span style="font-size:13px;color:#c8d4e8;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.name}</span>
+              <span style="font-size:13px;color:#c8d4e8;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.name}${f.appUrl?`<span onclick="abrirAppDoGasto(event,'${(f.appUrl||'').replace(/'/g,"\\'")}')" style="margin-left:5px;cursor:pointer;opacity:.75;">↗</span>`:''}</span>
               <span style="font-size:13px;font-weight:700;flex-shrink:0;">${BRL(f.amount)}</span>
               <button onclick="toggleFixedPaid('${f.id}')" style="flex-shrink:0;background:none;color:#00e09e;border:none;padding:2px 0 2px 4px;font-size:12px;font-weight:600;cursor:pointer;">Paguei</button>
             </div>`;
@@ -1975,7 +1986,7 @@ function renderFixedList(){
         style="width:20px;height:20px;accent-color:#00e09e;cursor:pointer;flex-shrink:0;">
       <div class="fixed-card-icon">${icon}</div>
       <div class="fixed-card-body">
-        <div class="fixed-card-name${isPaid?' striked':''}">${f.name}</div>
+        <div class="fixed-card-name${isPaid?' striked':''}">${f.name}${f.appUrl?`<span onclick="abrirAppDoGasto(event,'${(f.appUrl||'').replace(/'/g,"\\'")}')" style="margin-left:6px;cursor:pointer;color:#4f9eff;font-size:13px;">↗</span>`:''}</div>
         <div class="fixed-card-meta">Dia ${dueDay||'—'} · ${f.paymentMethod||'—'}</div>
         ${badge?`<div style="margin-top:5px;">${badge}</div>`:''}
       </div>
@@ -2425,7 +2436,7 @@ function saveBudgets(){
 function addFixed(){
   const name=document.getElementById('fName')?.value?.trim(),cat=document.getElementById('fCat')?.value,amount=parseMaskedMoney(document.getElementById('fAmount')?.value)||0,dueDay=parseInt(document.getElementById('fDay')?.value)||null,payment=document.getElementById('fPayment')?.value;
   if(!name||!amount){alert('Preencha nome e valor.');return;}
-  state.settings.fixedExpenses.push({name,category:cat,amount,dueDay,paymentMethod:payment,active:true});
+  state.settings.fixedExpenses.push({id:novoFixedId(),name,category:cat,amount,dueDay,paymentMethod:payment,active:true,appUrl:''});
   saveSettings();document.getElementById('fixedList').innerHTML=renderFixedList();
   ['fName','fAmount','fDay'].forEach(id=>{const el=document.getElementById(id);if(el) el.value='';});
   saveFixedToFirestore();
@@ -2445,6 +2456,7 @@ function editFixed(idx){
   document.getElementById('efDay').value=f.dueDay||'';
   document.getElementById('efPayment').value=f.paymentMethod||'pix';
   document.getElementById('efCat').value=f.category||'outros';
+  const u=document.getElementById('efUrl'); if(u) u.value=f.appUrl||'';
   const modal=document.getElementById('fixedEditModal');
   if(modal){modal.classList.add('open');}
 }
@@ -2463,7 +2475,8 @@ function saveEditFixed(){
   const payment=document.getElementById('efPayment').value;
   const cat=document.getElementById('efCat').value;
   if(!name||!amount){alert('Preencha nome e valor.');return;}
-  state.settings.fixedExpenses[idx]={...f,name,amount,dueDay,paymentMethod:payment,category:cat};
+  const appUrl=(document.getElementById('efUrl')?.value||'').trim();
+  state.settings.fixedExpenses[idx]={...f,name,amount,dueDay,paymentMethod:payment,category:cat,appUrl};
   saveSettings();
   document.getElementById('fixedList').innerHTML=renderFixedList();
   closeEditFixed();
@@ -3108,6 +3121,8 @@ initAuth().catch(e=>console.warn('[Auth]',e));
           <option value="dinheiro">Dinheiro</option>
         </select>
       </div>
+      <input id="efUrl" class="input" placeholder="Link para abrir o app (opcional)">
+      <p class="muted small" style="margin:-4px 0 2px;line-height:1.45;">Cole o site do banco ou um link de atalho do iPhone. Aparece um ícone ao lado do nome para abrir direto.</p>
       <button class="btn btn-primary" onclick="saveEditFixed()" style="margin-top:4px;">Salvar</button>
       <button class="btn btn-secondary" onclick="closeEditFixed()">Cancelar</button>
     </div>
