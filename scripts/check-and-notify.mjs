@@ -143,7 +143,39 @@ async function processUser(uid, data, now){
   await removeInvalidTokens(uid, invalid);
 }
 
+// Migração única: antes da separação por usuário, todos os tokens ficavam
+// num array global em ff_app/main. Move o que sobrou para o dono registrado
+// e esvazia o array. Vira no-op assim que rodar uma vez.
+async function migrarTokensAntigos(){
+  const legacyRef = db.doc('ff_app/main');
+  const snap = await legacyRef.get();
+  if(!snap.exists) return;
+
+  const d = snap.data() || {};
+  const tokens = Array.isArray(d.fcmTokens) ? d.fcmTokens : [];
+  if(!tokens.length) return;
+
+  if(!d.uid){
+    console.log(`ff_app/main tem ${tokens.length} token(s) sem dono registrado. Descartando.`);
+    await legacyRef.set({ fcmTokens: [] }, { merge: true });
+    return;
+  }
+
+  console.log(`Migrando ${tokens.length} token(s) de ff_app/main para users/${d.uid.slice(0,6)}.`);
+  await db.doc(`users/${d.uid}`).set(
+    { fcmTokens: admin.firestore.FieldValue.arrayUnion(...tokens) },
+    { merge: true }
+  );
+  await legacyRef.set({ fcmTokens: [] }, { merge: true });
+}
+
 async function main(){
+  try{
+    await migrarTokensAntigos();
+  }catch(err){
+    console.warn('Migração de tokens antigos falhou (seguindo mesmo assim):', err && err.message || err);
+  }
+
   const snap = await db.collection('users').get();
   if(snap.empty){
     console.log('Nenhum usuário na coleção `users`. Nada a fazer.');
