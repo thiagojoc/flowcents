@@ -2529,9 +2529,10 @@ async function loadFixedFromFirestore(){
 
 // loadFixedFromFirestore() é chamado dentro do onAuthStateChanged, após login
 
-// Inicializa notificações push: renova token FCM se já tinha permissão
+// Lembretes locais não dependem de login. O registro do token FCM saiu
+// daqui e passou a rodar dentro do onAuthStateChanged, porque o token
+// precisa de um usuário para ser gravado em users/{uid}.
 setTimeout(()=>{
-  try{ initNotifications(); }catch(e){}
   try{ scheduleFixedReminders(); }catch(e){}
 }, 1500);
 
@@ -2593,6 +2594,9 @@ async function initAuth(){
         } else {
           render();
         }
+        // Só agora, com o login resolvido, o token FCM tem um dono para ser
+        // gravado em users/{uid}. Registrar antes disso perdia o token.
+        try{ initNotifications(); }catch(e){}
       });
     } else {
       loginEl.classList.remove('hidden');
