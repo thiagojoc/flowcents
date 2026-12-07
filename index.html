@@ -834,10 +834,17 @@ function render(){
     : `<button class="header-badge" onclick="openProfile()" style="display:flex;align-items:center;gap:6px;">
         <span style="font-size:16px;">👤</span><span style="font-size:12px;">${personLabel}</span>
        </button>`;
+  const naoLidas = contarNaoLidas();
+  const sinoHtml = `<button onclick="abrirNotificacoes()" style="position:relative;background:none;border:none;cursor:pointer;padding:4px 2px;font-size:19px;line-height:1;">
+      🔔${naoLidas>0?`<span id="notifBadge" style="position:absolute;top:0;right:-3px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#ff4d6d;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #0a1120;">${naoLidas>9?'9+':naoLidas}</span>`:''}
+    </button>`;
   app.innerHTML=`
     <div class="header">
       <span class="logo">💸 FlowFinance</span>
-      ${avatarHtml}
+      <div style="display:flex;align-items:center;gap:10px;">
+        ${sinoHtml}
+        ${avatarHtml}
+      </div>
     </div>
     <div class="content" id="content">${renderView()}</div>
     <nav class="nav">${NAV.map(n=>`
@@ -1219,6 +1226,121 @@ function testarSons(){
   mostrarAviso('👑 +R$ 100,00 · exemplo de receita', '#00e09e');
   setTimeout(()=>{ somDespesa(); mostrarAviso('👸 -R$ 42,90 · exemplo de despesa', '#ff4d6d'); }, 1300);
   setTimeout(()=>{ somPago(); mostrarAviso('✅ exemplo de gasto fixo quitado', '#4f9eff'); }, 2600);
+}
+
+// ═══════════════════════════════════════════════════
+// CENTRAL DE NOTIFICAÇÕES (o sino do cabeçalho)
+// ═══════════════════════════════════════════════════
+// As notificações são DERIVADAS do estado atual, não guardadas numa lista.
+// Assim nunca ficam desatualizadas: pagou a conta, o aviso some sozinho.
+function gerarNotificacoes(){
+  const out = [];
+  const hoje = new Date();
+  const hojeZero = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();
+  const todayDay = hoje.getDate();
+  const pagos = getPaidFixed();
+
+  (state.settings.fixedExpenses||[]).forEach(f => {
+    if(f.active === false || fixedPago(f, pagos)) return;
+    const dia = parseInt(f.dueDay);
+    if(isNaN(dia)) return;
+    const falta = daysUntilDue(dia, hoje);
+    const atrasado = dia < todayDay;
+
+    if(atrasado){
+      out.push({ id:'atraso_'+f.id, icone:'⚠️', cor:'#ff4d6d',
+        titulo:`${f.name} está em atraso`,
+        texto:`${BRL(f.amount)} · venceu dia ${dia}`,
+        quando: hojeZero, fid: f.id });
+    } else if(falta === 0){
+      out.push({ id:'hoje_'+f.id, icone:'🔴', cor:'#ff4d6d',
+        titulo:`${f.name} vence hoje`,
+        texto:`${BRL(f.amount)}`,
+        quando: hojeZero, fid: f.id });
+    } else if(falta === 1){
+      out.push({ id:'amanha_'+f.id, icone:'🟡', cor:'#f59e0b',
+        titulo:`${f.name} vence amanhã`,
+        texto:`${BRL(f.amount)} · dia ${dia}`,
+        quando: hojeZero, fid: f.id });
+    }
+  });
+
+  // Movimentações dos últimos 7 dias
+  const limite = hojeZero - 7*24*60*60*1000;
+  (state.transactions||[]).forEach(t => {
+    if(!t.date) return;
+    const [ay,am,ad] = String(t.date).split('-').map(Number);
+    if(!ay) return;
+    const ts = new Date(ay, (am||1)-1, ad||1).getTime();
+    if(ts < limite) return;
+    const receita = t.type === 'income';
+    out.push({
+      id:'tx_'+(t.id||ts+t.description),
+      icone: receita ? '💚' : '💸',
+      cor: receita ? '#00e09e' : '#8892a4',
+      titulo: `${t.person==='esposa'?'👸':'👑'} ${receita?'+':'-'}${BRL(t.value)}`,
+      texto: `${t.description||'lançamento'} · ${CATS[normCat(t.category)]?.label||t.category||''}`,
+      quando: ts + (t.time ? 1 : 0)
+    });
+  });
+
+  return out.sort((a,b) => b.quando - a.quando);
+}
+
+function notifVistoEm(){
+  try{ return parseInt(localStorage.getItem('ff_notif_visto')||'0') || 0; }catch(e){ return 0; }
+}
+function marcarNotifVistas(){
+  try{ localStorage.setItem('ff_notif_visto', String(Date.now())); }catch(e){}
+}
+function contarNaoLidas(){
+  const visto = notifVistoEm();
+  return gerarNotificacoes().filter(n => n.quando >= visto).length;
+}
+
+function abrirNotificacoes(){
+  const lista = gerarNotificacoes();
+  const visto = notifVistoEm();
+  const painel = document.createElement('div');
+  painel.id = 'painelNotif';
+  painel.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.5);display:flex;align-items:flex-start;justify-content:center;padding:62px 12px 12px;';
+  painel.onclick = (e) => { if(e.target === painel) fecharNotificacoes(); };
+
+  const corpo = lista.length
+    ? lista.map(n => {
+        const novo = n.quando >= visto;
+        const clicavel = n.fid ? `onclick="toggleFixedPaid('${n.fid}');fecharNotificacoes();"` : '';
+        return `<div style="display:flex;gap:10px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid rgba(255,255,255,0.05);">
+          <span style="font-size:15px;flex-shrink:0;line-height:1.3;">${n.icone}</span>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:600;color:${n.cor};display:flex;align-items:center;gap:6px;">
+              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${n.titulo}</span>
+              ${novo?'<span style="width:6px;height:6px;border-radius:50%;background:#4f9eff;flex-shrink:0;"></span>':''}
+            </div>
+            <div style="font-size:11px;color:#8892a4;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${n.texto}</div>
+          </div>
+          ${n.fid?`<button ${clicavel} style="flex-shrink:0;background:none;border:none;color:#00e09e;font-size:11px;font-weight:700;cursor:pointer;padding:2px 0;">Paguei</button>`:''}
+        </div>`;
+      }).join('')
+    : '<div style="text-align:center;padding:30px 0;color:#6b7a92;font-size:13px;">Nada por aqui. Tudo em dia.</div>';
+
+  painel.innerHTML = `<div style="background:#0d1525;border:1px solid rgba(255,255,255,0.09);border-radius:14px;width:100%;max-width:420px;max-height:76vh;display:flex;flex-direction:column;box-shadow:0 16px 48px rgba(0,0,0,0.6);">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 15px 10px;border-bottom:1px solid rgba(255,255,255,0.07);">
+      <span style="font-size:13px;font-weight:700;letter-spacing:.4px;color:#c8d4e8;">🔔 NOTIFICAÇÕES</span>
+      <button onclick="fecharNotificacoes()" style="background:none;border:none;color:#6b7a92;font-size:19px;cursor:pointer;line-height:1;padding:0 2px;">×</button>
+    </div>
+    <div style="overflow-y:auto;padding:2px 15px 12px;">${corpo}</div>
+  </div>`;
+
+  document.body.appendChild(painel);
+  marcarNotifVistas();
+  const b = document.getElementById('notifBadge');
+  if(b) b.style.display = 'none';
+}
+
+function fecharNotificacoes(){
+  const p = document.getElementById('painelNotif');
+  if(p) p.remove();
 }
 
 function toggleSom(){
