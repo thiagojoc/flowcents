@@ -55,11 +55,12 @@ function formatBRL(value){
 
 // Manda uma notificação para os tokens de UM usuário.
 // Devolve os tokens que o Firebase marcou como inválidos.
-async function sendPush(tokens, title, body, label){
+async function sendPush(tokens, title, body, label, extra){
   if(!tokens.length) return new Set();
   const res = await admin.messaging().sendEachForMulticast({
     tokens,
     notification: { title, body },
+    ...(extra ? { data: extra } : {}),
     webpush: { fcmOptions: { link: 'https://thiagojoc.github.io/flowfinance/' } }
   });
   const invalid = new Set();
@@ -113,13 +114,15 @@ async function processUser(uid, data, now){
     return;
   }
 
-  // Gastos já marcados como pagos neste mês não geram lembrete
+  // Gastos já marcados como pagos neste mês não geram lembrete.
+  // As marcações são ids; versões antigas gravavam a posição na lista.
   const paidMap = data.paidFixed || {};
   const paidThisMonth = Array.isArray(paidMap[monthKey(now)]) ? paidMap[monthKey(now)] : [];
 
   const toNotify = [];
   fixedExpenses.forEach((f, idx) => {
-    if(paidThisMonth.includes(idx)) return;
+    const pago = (f.id && paidThisMonth.includes(f.id)) || paidThisMonth.includes(idx);
+    if(pago) return;
     const due = parseInt(f.dueDay);
     if(isNaN(due) || due < 1 || due > 31) return;
     const diff = daysUntilDue(due, now);
@@ -136,7 +139,9 @@ async function processUser(uid, data, now){
     const hoje = f.diff === 0;
     const title = `🔔 Vence ${hoje ? 'HOJE' : 'AMANHÃ'}: ${f.name}`;
     const body = `${f.name}${formatBRL(f.amount)} vence ${hoje ? 'hoje' : 'amanhã'}. Já pagou?`;
-    const batch = await sendPush(tokens, title, body, label);
+    // O botão "Paguei" precisa do id do gasto, não da posição na lista
+    const extra = f.id ? { fixedId: String(f.id), month: monthKey(now) } : null;
+    const batch = await sendPush(tokens, title, body, label, extra);
     batch.forEach(t => invalid.add(t));
   }
 

@@ -932,9 +932,47 @@ let _paidFixedCloud = null;
 
 function getPaidFixedKey(){ return 'ff_paidfixed_'+state.month; }
 
+// Todo gasto fixo precisa de um id próprio. Antes o "pago" era gravado pela
+// POSIÇÃO na lista, então excluir um gasto deslizava todos os seguintes e as
+// marcações passavam a apontar para a conta errada, em silêncio.
+function novoFixedId(){
+  try{ if(crypto.randomUUID) return 'f_' + crypto.randomUUID().slice(0,12); }catch(e){}
+  return 'f_' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+}
+
+// Garante id em todo gasto fixo. Devolve true se algo mudou.
+function ensureFixedIds(){
+  const list = state.settings.fixedExpenses || [];
+  let mudou = false;
+  list.forEach(f => { if(!f.id){ f.id = novoFixedId(); mudou = true; } });
+  return mudou;
+}
+
+// Converte um array de pagos no formato antigo (posições) para ids.
+// Posição que não existe mais vira lixo e é descartada.
+function migrarPagosParaIds(arr){
+  const list = state.settings.fixedExpenses || [];
+  const out = [];
+  (arr||[]).forEach(v => {
+    if(typeof v === 'string'){ out.push(v); return; }
+    const f = list[v];
+    if(f && f.id) out.push(f.id);
+  });
+  return [...new Set(out)];
+}
+
 function getPaidFixed(){
-  if(_paidFixedCloud && Array.isArray(_paidFixedCloud[state.month])) return _paidFixedCloud[state.month];
-  try{ return JSON.parse(localStorage.getItem(getPaidFixedKey())||'[]'); }catch(e){ return []; }
+  let arr;
+  if(_paidFixedCloud && Array.isArray(_paidFixedCloud[state.month])) arr = _paidFixedCloud[state.month];
+  else { try{ arr = JSON.parse(localStorage.getItem(getPaidFixedKey())||'[]'); }catch(e){ arr = []; } }
+  // Formato antigo chegando de um aparelho desatualizado
+  if(arr.some(v => typeof v !== 'string')) arr = migrarPagosParaIds(arr);
+  return arr;
+}
+
+// Um gasto fixo está pago neste mês?
+function fixedPago(f, pagos){
+  return !!(f && f.id && (pagos || getPaidFixed()).includes(f.id));
 }
 
 function setPaidFixed(arr){
@@ -983,14 +1021,21 @@ async function loadPaidFixedFromFirestore(){
     console.warn('[FlowFinance] Não carregou os pagos do Firestore:', e);
   }
 }
-function toggleFixedPaid(fixedIndex){
+function toggleFixedPaid(fixedId){
+  // Aceita posição numérica vinda de código antigo, por segurança
+  if(typeof fixedId === 'number'){
+    const f = (state.settings.fixedExpenses||[])[fixedId];
+    if(!f) return;
+    fixedId = f.id;
+  }
+  if(!fixedId) return;
   const paid = getPaidFixed();
-  const idx = paid.indexOf(fixedIndex);
-  const paying = idx < 0; // true = está marcando como pago agora
-  if(idx>=0) paid.splice(idx,1); else paid.push(fixedIndex);
+  const pos = paid.indexOf(fixedId);
+  const paying = pos < 0; // true = está marcando como pago agora
+  if(pos>=0) paid.splice(pos,1); else paid.push(fixedId);
   setPaidFixed(paid);
   render();
-  if(paying) celebratePaid(fixedIndex);
+  if(paying) celebratePaid(fixedId);
 }
 
 // ═══════════════════════════════════════════════════
@@ -1086,12 +1131,11 @@ function toggleSom(){
   if(novo) somReceita(); // amostra do som ao religar
 }
 
-function celebratePaid(fixedIndex){
+function celebratePaid(fixedId){
   somPago();
 
-  // Confetes a partir do card que foi pago
-  const cards = document.querySelectorAll('.fixed-card');
-  const card = cards[fixedIndex];
+  // Confetes saindo do card que foi pago, achado pelo id
+  const card = document.querySelector(`[data-fid="${fixedId}"]`);
   const rect = card ? card.getBoundingClientRect() : { left: window.innerWidth/2, top: window.innerHeight/2, width: 0, height: 0 };
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
@@ -1143,7 +1187,7 @@ function renderDashboard(){
   const income=calcIncome(mt),expense=calcExpense(mt);
   const allFixed=state.settings.fixedExpenses||[];
   const paidIdx=getPaidFixed();
-  const paidFixedTotal=allFixed.reduce((s,f,i)=>(f.active!==false&&paidIdx.includes(i))?s+(f.amount||0):s,0);
+  const paidFixedTotal=allFixed.reduce((s,f)=>(f.active!==false&&fixedPago(f,paidIdx))?s+(f.amount||0):s,0);
   const effectiveIncome=income-paidFixedTotal;
   const balance=effectiveIncome-expense;
   const savRate=income>0?Math.round((income-expense-paidFixedTotal)/income*100):null;
@@ -1171,32 +1215,23 @@ function renderDashboard(){
     if(noMesCorrente){
       const urgentes = allFixed
         .map((f,i) => ({...f, i}))
-        .filter(f => f.active!==false && !paidIdx.includes(f.i))
+        .filter(f => f.active!==false && !fixedPago(f,paidIdx))
         .map(f => ({...f, faltam: daysUntilDue(parseInt(f.dueDay)||1, hoje)}))
         .filter(f => f.faltam === 0 || f.faltam === 1)
         .sort((a,b) => a.faltam - b.faltam);
 
       if(urgentes.length){
-        const totalUrgente = urgentes.reduce((s,f)=>s+(f.amount||0),0);
-        html += `<div class="card" style="border:1px solid rgba(255,77,109,0.3);background:linear-gradient(135deg,rgba(255,77,109,0.07),rgba(13,21,37,1));margin-bottom:14px;">
-          <div class="section-title" style="color:#ff4d6d;">⏰ PRECISA DE ATENÇÃO AGORA</div>
+        html += `<div style="margin-bottom:14px;">
           ${urgentes.map(f=>{
-            const hojeMesmo = f.faltam === 0;
-            const cor = hojeMesmo ? '#ff4d6d' : '#f59e0b';
-            const selo = hojeMesmo ? 'VENCE HOJE' : 'VENCE AMANHÃ';
-            return `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
-              <div style="flex:1;min-width:0;">
-                <div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${CATS[normCat(f.category)]?.icon||'💸'} ${f.name}</div>
-                <div style="font-size:10px;font-weight:700;color:${cor};letter-spacing:.4px;margin-top:3px;">${selo}</div>
-              </div>
-              <div style="font-size:15px;font-weight:700;flex-shrink:0;">${BRL(f.amount)}</div>
-              <button onclick="toggleFixedPaid(${f.i})" style="flex-shrink:0;background:rgba(0,224,158,0.14);color:#00e09e;border:1px solid rgba(0,224,158,0.3);border-radius:9px;padding:8px 13px;font-size:12px;font-weight:700;cursor:pointer;">Paguei</button>
+            const cor = f.faltam === 0 ? '#ff4d6d' : '#f59e0b';
+            const quando = f.faltam === 0 ? 'Vence hoje' : 'Vence amanhã';
+            return `<div style="display:flex;align-items:center;gap:9px;padding:9px 12px;margin-bottom:6px;background:rgba(255,255,255,0.025);border-left:2px solid ${cor};border-radius:8px;">
+              <span style="font-size:11px;color:${cor};font-weight:600;flex-shrink:0;">${quando}</span>
+              <span style="font-size:13px;color:#c8d4e8;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.name}</span>
+              <span style="font-size:13px;font-weight:700;flex-shrink:0;">${BRL(f.amount)}</span>
+              <button onclick="toggleFixedPaid('${f.id}')" style="flex-shrink:0;background:none;color:#00e09e;border:none;padding:2px 0 2px 4px;font-size:12px;font-weight:600;cursor:pointer;">Paguei</button>
             </div>`;
           }).join('')}
-          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;">
-            <span style="font-size:12px;color:#6b7a92;">Total imediato</span>
-            <span style="font-size:17px;font-weight:800;color:#ff4d6d;">${BRL(totalUrgente)}</span>
-          </div>
         </div>`;
       }
     }
@@ -1276,7 +1311,7 @@ function renderDashboard(){
   const isCurrMonth = (y === today.getFullYear() && m === today.getMonth()+1);
   if(isCurrMonth && allFixed.length > 0){
     const todayDay = today.getDate();
-    const unpaidFixed = allFixed.filter((f,i) => f.active!==false && !paidIdx.includes(i));
+    const unpaidFixed = allFixed.filter(f => f.active!==false && !fixedPago(f,paidIdx));
     const stillComingFixed = unpaidFixed.filter(f => (f.dueDay||1) >= todayDay);
     const overdueFixed = unpaidFixed.filter(f => (f.dueDay||1) < todayDay);
     const stillComingTotal = stillComingFixed.reduce((s,f)=>s+(f.amount||0),0);
@@ -1897,11 +1932,11 @@ function renderFixedList(){
   const list=state.settings.fixedExpenses;
   if(list.length===0) return'<p class="muted small" style="padding:8px 0;">Nenhum gasto fixo cadastrado.</p>';
   const paidIdx=getPaidFixed();
-  const activeIndices=list.map((f,i)=>f.active!==false?i:null).filter(i=>i!==null);
-  const paidTotal=activeIndices.filter(i=>paidIdx.includes(i)).reduce((s,i)=>s+(list[i].amount||0),0);
-  const pendingTotal=activeIndices.filter(i=>!paidIdx.includes(i)).reduce((s,i)=>s+(list[i].amount||0),0);
-  const paidCount=activeIndices.filter(i=>paidIdx.includes(i)).length;
-  const totalCount=activeIndices.length;
+  const ativos=list.filter(f=>f.active!==false);
+  const paidTotal=ativos.filter(f=>fixedPago(f,paidIdx)).reduce((s,f)=>s+(f.amount||0),0);
+  const pendingTotal=ativos.filter(f=>!fixedPago(f,paidIdx)).reduce((s,f)=>s+(f.amount||0),0);
+  const paidCount=ativos.filter(f=>fixedPago(f,paidIdx)).length;
+  const totalCount=ativos.length;
   const todayDay=new Date().getDate();
 
   let out='';
@@ -1923,7 +1958,7 @@ function renderFixedList(){
   }
 
   out+=list.map((f,i)=>{
-    const isPaid=paidIdx.includes(i);
+    const isPaid=fixedPago(f,paidIdx);
     const icon=CATS[f.category]?.icon||'📦';
     const dueDay=f.dueDay||null;
     const diff=dueDay?dueDay-todayDay:null;
@@ -1935,8 +1970,8 @@ function renderFixedList(){
       else if(diff<0) badge=`<span class="fixed-badge badge-today">Vencido há ${Math.abs(diff)}d</span>`;
     }
     if(isPaid) badge=`<span class="fixed-badge badge-paid">✓ Pago</span>`;
-    return`<div class="fixed-card${isPaid?' paid':''}">
-      <input type="checkbox" ${isPaid?'checked':''} onchange="toggleFixedPaid(${i})"
+    return`<div class="fixed-card${isPaid?' paid':''}" data-fid="${f.id}">
+      <input type="checkbox" ${isPaid?'checked':''} onchange="toggleFixedPaid('${f.id}')"
         style="width:20px;height:20px;accent-color:#00e09e;cursor:pointer;flex-shrink:0;">
       <div class="fixed-card-icon">${icon}</div>
       <div class="fixed-card-body">
@@ -2268,7 +2303,7 @@ function scheduleFixedReminders(){
     if(!f.dueDay) return;
     const dueDay = parseInt(f.dueDay);
     if(isNaN(dueDay)) return;
-    const diff = dueDay - todayDay;
+    const diff = daysUntilDue(dueDay, today);
     if(diff !== 0 && diff !== 1) return;
     const storageKey = `ff_notif_${f.name}_${state.month}_${dueDay}`;
     if(localStorage.getItem(storageKey)) return;
@@ -2280,7 +2315,7 @@ function scheduleFixedReminders(){
         body: `${getFunnyReminder()}`,
         icon: 'icon-192.png',
         tag: storageKey,
-        data: { fixedIndex: fi, month: state.month }
+        data: { fixedId: f.id, month: state.month }
       };
       // Tenta adicionar actions (suporte varia por browser/OS)
       if('actions' in Notification.prototype || (typeof ServiceWorkerRegistration !== 'undefined')){
@@ -2340,7 +2375,7 @@ function checkRemindersNow(){
     if(!f.dueDay) return;
     const dueDay = parseInt(f.dueDay);
     if(isNaN(dueDay)) return;
-    const diff = dueDay - todayDay;
+    const diff = daysUntilDue(dueDay, today);
     if(diff !== 0 && diff !== 1) return;
     const when = diff===0?'HOJE':'AMANHÃ';
     try{
@@ -2348,7 +2383,7 @@ function checkRemindersNow(){
         body:`${getFunnyReminder()}`,
         icon:'icon-192.png',
         tag:`test_${f.name}`,
-        data:{ fixedIndex: fi, month: state.month }
+        data:{ fixedId: f.id, month: state.month }
       };
       if('actions' in Notification.prototype || (typeof ServiceWorkerRegistration !== 'undefined')){
         notifOpts.actions = [{action:'paid',title:'✅ Paguei'}];
@@ -2665,6 +2700,31 @@ async function loadFixedFromFirestore(){
 
 // loadFixedFromFirestore() é chamado dentro do onAuthStateChanged, após login
 
+// Roda uma vez por carregamento, depois que gastos fixos e marcações de pago
+// já chegaram: dá id a quem não tem e converte as marcações antigas, que
+// eram posições na lista, para os ids. Posição órfã é descartada.
+async function migrarGastosFixosParaIds(){
+  try{
+    const ganhouId = ensureFixedIds();
+    if(ganhouId){
+      saveSettings();
+      await saveFixedToFirestore();
+    }
+
+    if(!_paidFixedCloud) _paidFixedCloud = {};
+    let mudouPagos = false;
+    Object.keys(_paidFixedCloud).forEach(mes => {
+      const antes = _paidFixedCloud[mes] || [];
+      if(!antes.some(v => typeof v !== 'string')) return;
+      const depois = migrarPagosParaIds(antes);
+      _paidFixedCloud[mes] = depois;
+      mudouPagos = true;
+      try{ localStorage.setItem('ff_paidfixed_'+mes, JSON.stringify(depois)); }catch(e){}
+    });
+    if(mudouPagos) await savePaidFixedToFirestore();
+  }catch(e){ console.warn('[FlowFinance] migração de ids:', e); }
+}
+
 // Lembretes locais não dependem de login. O registro do token FCM saiu
 // daqui e passou a rodar dentro do onAuthStateChanged, porque o token
 // precisa de um usuário para ser gravado em users/{uid}.
@@ -2706,18 +2766,20 @@ async function initAuth(){
       Promise.all([
         loadFixedFromFirestore().catch(()=>{}),
         loadPaidFixedFromFirestore().catch(()=>{})
-      ]).finally(()=>{
+      ]).then(()=>migrarGastosFixosParaIds()).finally(()=>{
         // Verifica se veio da notificação "Paguei"
         const urlParams = new URLSearchParams(window.location.search);
         const markIdx = urlParams.get('markFixedPaid');
         const markMonth = urlParams.get('month');
-        if(markIdx !== null){
-          const idx = parseInt(markIdx);
-          if(!isNaN(idx)){
-            // Muda para o mês correto se necessário
-            if(markMonth && markMonth !== state.month) state.month = markMonth;
+        if(markIdx){
+          // Muda para o mês correto se necessário
+          if(markMonth && markMonth !== state.month) state.month = markMonth;
+          // Aceita id novo ou posição antiga, de notificação já na fila
+          let fid = markIdx;
+          if(/^\d+$/.test(markIdx)) fid = (state.settings.fixedExpenses||[])[parseInt(markIdx)]?.id;
+          if(fid){
             const paid = getPaidFixed();
-            if(!paid.includes(idx)){ paid.push(idx); setPaidFixed(paid); }
+            if(!paid.includes(fid)){ paid.push(fid); setPaidFixed(paid); }
           }
           // Limpa os parâmetros da URL
           const cleanUrl = window.location.pathname;

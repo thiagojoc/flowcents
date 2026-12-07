@@ -44,9 +44,9 @@ self.addEventListener('notificationclick', (event) => {
   const notifData = event.notification.data || {};
 
   let targetUrl = './';
-  if (action === 'paid' && notifData.fixedIndex !== undefined) {
-    // Passa o índice do gasto fixo como parâmetro para marcar como pago
-    targetUrl = `./?markFixedPaid=${notifData.fixedIndex}&month=${notifData.month || ''}`;
+  if (action === 'paid' && notifData.fixedId) {
+    // Passa o id do gasto fixo (não a posição na lista, que muda ao excluir)
+    targetUrl = `./?markFixedPaid=${encodeURIComponent(notifData.fixedId)}&month=${notifData.month || ''}`;
   }
 
   event.waitUntil(
