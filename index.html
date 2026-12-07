@@ -911,6 +911,19 @@ function handleSetup(){
 // ═══════════════════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════════════════
+// Quantos dias faltam até o vencimento, tratando virada de mês e meses
+// curtos (dia 31 em fevereiro cai no último dia do mês). Mesma lógica usada
+// pelo script de notificações, para app e push nunca discordarem.
+function daysUntilDue(dueDay, now){
+  now = now || new Date();
+  const y = now.getFullYear(), mo = now.getMonth(), today = now.getDate();
+  const lastDayThisMonth = new Date(y, mo+1, 0).getDate();
+  const effectiveThis = Math.min(dueDay, lastDayThisMonth);
+  if(effectiveThis >= today) return effectiveThis - today;
+  const lastDayNextMonth = new Date(y, mo+2, 0).getDate();
+  return (lastDayThisMonth - today) + Math.min(dueDay, lastDayNextMonth);
+}
+
 // Mapa de gastos fixos pagos, por mês: { "2026-12": [0,3,5] }.
 // Vive no Firestore (users/{uid}.paidFixed) para sincronizar entre aparelhos.
 // O localStorage continua como cache local, para o render ser instantâneo e
@@ -980,26 +993,101 @@ function toggleFixedPaid(fixedIndex){
   if(paying) celebratePaid(fixedIndex);
 }
 
-function celebratePaid(fixedIndex){
-  // Som de moeda via Web Audio API
+// ═══════════════════════════════════════════════════
+// SONS E AVISOS DO APP
+// ═══════════════════════════════════════════════════
+// Um único AudioContext reaproveitado: criar um por toque estoura o limite
+// do navegador depois de algumas dezenas de sons.
+let _audioCtx = null;
+
+function somLigado(){
+  try{ return localStorage.getItem('ff_som') !== 'off'; }catch(e){ return true; }
+}
+function setSomLigado(on){
+  try{ localStorage.setItem('ff_som', on ? 'on' : 'off'); }catch(e){}
+}
+
+function tocarNotas(notas){
+  if(!somLigado()) return;
   try{
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const playTone = (freq, start, dur, vol=0.3) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.connect(g); g.connect(ctx.destination);
-      o.frequency.value = freq;
-      o.type = 'sine';
-      g.gain.setValueAtTime(0, ctx.currentTime + start);
-      g.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + dur);
-      o.start(ctx.currentTime + start);
-      o.stop(ctx.currentTime + start + dur + 0.05);
-    };
-    playTone(880, 0,    0.08);
-    playTone(1320, 0.07, 0.08);
-    playTone(1760, 0.14, 0.12);
+    if(!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // iOS suspende o contexto até um gesto do usuário
+    if(_audioCtx.state === 'suspended') _audioCtx.resume();
+    const t0 = _audioCtx.currentTime;
+    notas.forEach(n => {
+      const o = _audioCtx.createOscillator();
+      const g = _audioCtx.createGain();
+      o.connect(g); g.connect(_audioCtx.destination);
+      o.type = n.tipo || 'sine';
+      o.frequency.value = n.freq;
+      g.gain.setValueAtTime(0, t0 + n.start);
+      g.gain.linearRampToValueAtTime(n.vol ?? 0.25, t0 + n.start + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + n.start + n.dur);
+      o.start(t0 + n.start);
+      o.stop(t0 + n.start + n.dur + 0.05);
+    });
   }catch(e){}
+}
+
+// Moedinha subindo: gasto fixo quitado
+function somPago(){
+  tocarNotas([
+    {freq:880,  start:0,    dur:0.08},
+    {freq:1320, start:0.07, dur:0.08},
+    {freq:1760, start:0.14, dur:0.12}
+  ]);
+}
+// Dois toques curtos subindo: dinheiro entrou
+function somReceita(){
+  tocarNotas([
+    {freq:659, start:0,    dur:0.09, vol:0.2},
+    {freq:988, start:0.08, dur:0.14, vol:0.2}
+  ]);
+}
+// Toque único e seco: dinheiro saiu, sem drama
+function somDespesa(){
+  tocarNotas([
+    {freq:523, start:0,    dur:0.07, vol:0.16},
+    {freq:392, start:0.06, dur:0.12, vol:0.16}
+  ]);
+}
+
+// Aviso visual que desliza do topo e some sozinho
+function mostrarAviso(texto, cor){
+  try{
+    cor = cor || '#4f9eff';
+    const el = document.createElement('div');
+    el.style.cssText = `position:fixed;top:14px;left:50%;transform:translate(-50%,-120%);z-index:10000;background:rgba(13,21,37,0.97);border:1px solid ${cor}55;border-left:3px solid ${cor};border-radius:12px;padding:11px 16px;font-size:13px;font-weight:600;color:#e8eef9;box-shadow:0 8px 28px rgba(0,0,0,0.5);transition:transform .32s cubic-bezier(.2,.9,.3,1.2);max-width:90vw;`;
+    el.textContent = texto;
+    document.body.appendChild(el);
+    requestAnimationFrame(()=>{ el.style.transform = 'translate(-50%,0)'; });
+    setTimeout(()=>{
+      el.style.transform = 'translate(-50%,-120%)';
+      setTimeout(()=>el.remove(), 350);
+    }, 2600);
+  }catch(e){}
+}
+
+// Chamado a cada lançamento: som + aviso na tela
+function avisarMovimentacao(tx){
+  if(!tx) return;
+  const receita = tx.type === 'income';
+  if(receita) somReceita(); else somDespesa();
+  const quem = tx.person === 'esposa' ? '👸' : '👑';
+  const sinal = receita ? '+' : '-';
+  mostrarAviso(`${quem} ${sinal}${BRL(tx.value)} · ${tx.description||'lançamento'}`, receita ? '#00e09e' : '#ff4d6d');
+}
+
+function toggleSom(){
+  const novo = !somLigado();
+  setSomLigado(novo);
+  const b = document.getElementById('btnSom');
+  if(b) b.textContent = novo ? '🔊 Som ligado' : '🔇 Som desligado';
+  if(novo) somReceita(); // amostra do som ao religar
+}
+
+function celebratePaid(fixedIndex){
+  somPago();
 
   // Confetes a partir do card que foi pago
   const cards = document.querySelectorAll('.fixed-card');
@@ -1072,8 +1160,49 @@ function renderDashboard(){
     <button onclick="navMonth(-1)">‹</button>
     <h2>${MONTHS[m-1]} ${y}</h2>
     <button onclick="navMonth(1)">›</button>
-  </div>
-  <div style="background:linear-gradient(135deg,rgba(79,158,255,0.08),rgba(0,224,158,0.06));border:1px solid rgba(79,158,255,0.15);border-radius:14px;padding:14px 16px;margin-bottom:14px;">
+  </div>`;
+
+  // ── O QUE VENCE HOJE OU AMANHÃ ──────────────────
+  // Fica no topo, acima de tudo, com botão de pagar direto. Só aparece
+  // no mês corrente e some sozinho quando tudo estiver pago.
+  {
+    const hoje = new Date();
+    const noMesCorrente = (y === hoje.getFullYear() && m === hoje.getMonth()+1);
+    if(noMesCorrente){
+      const urgentes = allFixed
+        .map((f,i) => ({...f, i}))
+        .filter(f => f.active!==false && !paidIdx.includes(f.i))
+        .map(f => ({...f, faltam: daysUntilDue(parseInt(f.dueDay)||1, hoje)}))
+        .filter(f => f.faltam === 0 || f.faltam === 1)
+        .sort((a,b) => a.faltam - b.faltam);
+
+      if(urgentes.length){
+        const totalUrgente = urgentes.reduce((s,f)=>s+(f.amount||0),0);
+        html += `<div class="card" style="border:1px solid rgba(255,77,109,0.3);background:linear-gradient(135deg,rgba(255,77,109,0.07),rgba(13,21,37,1));margin-bottom:14px;">
+          <div class="section-title" style="color:#ff4d6d;">⏰ PRECISA DE ATENÇÃO AGORA</div>
+          ${urgentes.map(f=>{
+            const hojeMesmo = f.faltam === 0;
+            const cor = hojeMesmo ? '#ff4d6d' : '#f59e0b';
+            const selo = hojeMesmo ? 'VENCE HOJE' : 'VENCE AMANHÃ';
+            return `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${CATS[normCat(f.category)]?.icon||'💸'} ${f.name}</div>
+                <div style="font-size:10px;font-weight:700;color:${cor};letter-spacing:.4px;margin-top:3px;">${selo}</div>
+              </div>
+              <div style="font-size:15px;font-weight:700;flex-shrink:0;">${BRL(f.amount)}</div>
+              <button onclick="toggleFixedPaid(${f.i})" style="flex-shrink:0;background:rgba(0,224,158,0.14);color:#00e09e;border:1px solid rgba(0,224,158,0.3);border-radius:9px;padding:8px 13px;font-size:12px;font-weight:700;cursor:pointer;">Paguei</button>
+            </div>`;
+          }).join('')}
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;">
+            <span style="font-size:12px;color:#6b7a92;">Total imediato</span>
+            <span style="font-size:17px;font-weight:800;color:#ff4d6d;">${BRL(totalUrgente)}</span>
+          </div>
+        </div>`;
+      }
+    }
+  }
+
+  html += `<div style="background:linear-gradient(135deg,rgba(79,158,255,0.08),rgba(0,224,158,0.06));border:1px solid rgba(79,158,255,0.15);border-radius:14px;padding:14px 16px;margin-bottom:14px;">
     <div style="font-size:10px;color:#4f9eff;font-weight:700;letter-spacing:.6px;margin-bottom:8px;">💡 FRASE DO DIA</div>
     <div style="font-size:13px;color:#c8d4e8;line-height:1.5;font-style:italic;">"${dq.q}"</div>
     <div style="font-size:11px;color:#6b7a92;margin-top:7px;text-align:right;">— ${dq.a}</div>
@@ -1745,6 +1874,12 @@ function renderSettings(){
   </div>
 
   <div class="card">
+    <div class="section-title">🔊 SOM DO APP</div>
+    <p class="muted small" style="margin-bottom:14px;">Toca um aviso curto a cada lançamento e quando um gasto fixo é quitado.</p>
+    <button id="btnSom" class="btn btn-secondary btn-sm" style="width:100%;" onclick="toggleSom()">${somLigado()?'🔊 Som ligado':'🔇 Som desligado'}</button>
+  </div>
+
+  <div class="card">
     <div class="section-title">⚙️ DADOS</div>
     <button class="btn btn-secondary btn-sm" onclick="syncNow()" style="width:100%;margin-bottom:8px;">↕️ Sincronizar com Sheets agora</button>
     <button class="btn btn-secondary btn-sm" onclick="exportCSV()" style="width:100%;margin-bottom:8px;">📤 Exportar CSV</button>
@@ -1932,6 +2067,7 @@ async function saveTx(parsed){
   }
   state.transactions.unshift(tx);
   saveTxLocally();
+  avisarMovimentacao(tx);
   syncTx(tx).catch(()=>{});
   // Verifica alertas de orçamento após salvar
   if(tx.type === 'expense') setTimeout(checkBudgetAlertsPush, 500);
