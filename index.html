@@ -927,8 +927,9 @@ function renderDashboard(){
   const allFixed=state.settings.fixedExpenses||[];
   const paidIdx=getPaidFixed();
   const paidFixedTotal=allFixed.reduce((s,f,i)=>(f.active!==false&&paidIdx.includes(i))?s+(f.amount||0):s,0);
-  const balance=income-expense-paidFixedTotal;
-  const savRate=income>0?Math.round((income-expense)/income*100):null;
+  const effectiveIncome=income-paidFixedTotal;
+  const balance=effectiveIncome-expense;
+  const savRate=income>0?Math.round((income-expense-paidFixedTotal)/income*100):null;
   const catTotals=getCatTotals(mt);
   const meExp=mt.filter(t=>t.type==='expense'&&t.person==='eu').reduce((s,t)=>s+t.value,0);
   const herExp=mt.filter(t=>t.type==='expense'&&t.person==='esposa').reduce((s,t)=>s+t.value,0);
@@ -978,8 +979,8 @@ function renderDashboard(){
     ${savRate!==null?`<div style="margin-top:14px;"><div style="display:flex;justify-content:space-between;font-size:12px;color:#6b7a92;margin-bottom:5px;"><span>Taxa de poupança</span><span style="color:${savRate>=20?'#00e09e':'#ff4d6d'};font-weight:600;">${savRate}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,Math.max(0,savRate))}%;background:${savRate>=20?'#00e09e':'#ff4d6d'};"></div></div></div>`:''}
     <div class="grid2" style="margin-top:16px;">
       <div style="background:rgba(0,224,158,0.07);border-radius:12px;padding:12px 14px;">
-        <div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:4px;">↑ RECEITAS</div>
-        <div style="font-weight:700;font-size:17px;">${BRL(income)}</div>
+        <div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:4px;">↑ RECEITAS${paidFixedTotal>0?` <span style="font-size:9px;opacity:.6;">(após fixos pagos)</span>`:''}</div>
+        <div style="font-weight:700;font-size:17px;">${BRL(effectiveIncome)}</div>
       </div>
       <div style="background:rgba(255,77,109,0.07);border-radius:12px;padding:12px 14px;">
         <div style="font-size:11px;color:#ff4d6d;font-weight:600;margin-bottom:4px;">↓ DESPESAS</div>
@@ -1527,12 +1528,8 @@ function initCharts(){
       const placeLabels=places.map(p=>{const l=p.label;return l.length>22?l.slice(0,20)+'…':l;});
       const placeVals=places.map(p=>p.total);
       const maxVal=Math.max(...placeVals);
-      const placeColors=placeVals.map(v=>{
-        const pct=v/maxVal;
-        if(pct>=0.75) return 'rgba(255,77,109,0.8)';
-        if(pct>=0.4) return 'rgba(255,158,11,0.8)';
-        return 'rgba(79,158,255,0.7)';
-      });
+      const PLACE_PALETTE=['rgba(79,158,255,0.82)','rgba(0,224,158,0.82)','rgba(255,77,109,0.82)','rgba(245,158,11,0.82)','rgba(167,139,250,0.82)','rgba(52,211,153,0.82)','rgba(251,113,133,0.82)','rgba(96,165,250,0.82)','rgba(251,191,36,0.82)','rgba(192,132,252,0.82)'];
+      const placeColors=placeVals.map((_,i)=>PLACE_PALETTE[i%PLACE_PALETTE.length]);
       chartInstances.places=new Chart(placesCtx,{
         type:'bar',
         data:{
@@ -1934,6 +1931,63 @@ function initNotifications(){
   if(Notification.permission === 'granted') setupPushNotifications();
 }
 
+const FUNNY_REMINDERS = [
+  "Ei, sua carteira ligou. Ela quer uma conversa séria 💸",
+  "Alerta vermelho! Conta chegou mais rápido que encomenda dos Correios 🚨",
+  "O boleto não falha. Diferente de dieta e academia 💪",
+  "Seu dinheiro tem compromisso marcado. Ele vai comparecer 📅",
+  "Lembra quando você disse 'mês que vem tá melhor'? O mês que vem chegou 🗓️",
+  "Essa conta tá aqui mais fiel que WhatsApp de segunda 🫡",
+  "Todo mês, sem falta, igual ressaca de segunda-feira 🥴",
+  "Sua conta não tem férias. Inveja, né? 🏖️",
+  "Boleto na área! Mais pontual que você nunca foi 🎯",
+  "Dinheiro vai embora, mas a conta fica. Amor verdadeiro ❤️",
+  "Aviso: seu saldo vai sentir um aperto carinhoso 🤗",
+  "O vencimento tá chegando mais rápido que segunda-feira 😱",
+  "Você lembrou de tudo hoje. Mas essa conta não te esquece 🧠",
+  "Essa conta é tipo ex: sempre aparece na hora errada 📲",
+  "Ei! Seu futuro eu agradece por você pagar isso em dia 🙏",
+  "Conta chegou. Finja surpresa 🎭",
+  "Mais um boleto no cinto, parceiro 🤠",
+  "Saiu do zero a R$ 0,00 em pagamentos hoje. Começando bem! 🎉",
+  "O serviço não avisa quando vai cortar. Você avisa? 😅",
+  "Sua conta de luz não tem senso de humor. Mas você tem 💡",
+  "Pagar em dia é autocuidado financeiro. Ou algo assim 🧘",
+  "Essa fatura não se resolve com boa vontade. Infelizmente 😤",
+  "Vencimento bateu. Seu cartão está esperando na sala 👛",
+  "Mais um desafio do mês desbloqueado: sobreviver às contas 🎮",
+  "Lembrete amigável de que a vida adulta é ininterrupta 📢",
+  "Seu fintech te manda um beijo e um boleto 😘💸",
+  "Conta à vista: quem não paga, leva juros e vergonha 😬",
+  "Olha, pelo menos essa conta você sabe quanto vai chegar 🤷",
+  "Todo mês a mesma história. Pelo menos é previsível, né? 📖",
+  "Alerta financeiro ativado. Modo economia: obrigatório 🚦",
+  "Seu orçamento pediu socorro silenciosamente 🆘",
+  "Conta chegou mais rápido que a inflação. E já é dizer 📈",
+  "Hoje é dia de fazer o cofrinho chorar 🐷😢",
+  "Você batalhou o mês todo. Parabéns, o boleto chegou primeiro 🏆",
+  "Lembra do 13º? Ele passou voando por aqui uma vez 👋",
+  "A conta quer ser paga antes do happy hour 🍻",
+  "Alô, reserva de emergência? Pode deixar, não é com você ainda 😅",
+  "Essa conta existe desde antes da inflação subir. É veterana 🎖️",
+  "Pagou? Você oficialmente venceu o mês 🥳",
+  "Não deixa pra amanhã o que o juros pode cobrar hoje ⚡",
+  "O cartão tá aqui, calmo. Mas tá de olho em você 👀",
+  "Seja a mudança que você quer ver no seu saldo 🌱",
+  "Esta notificação foi paga com suor e horas trabalhadas. Aproveite 😂",
+  "Conta cheia de personalidade. E de valor também 💁",
+  "Mais um round nessa luta chamada vida financeira 🥊",
+  "Sua conta agradece a pontualidade. Ou vai agradecer 😇",
+  "Vence logo. Como toda coisa boa e toda coisa ruim também 🌀",
+  "Isso aqui não é aviso, é oportunidade de ser responsável 🤓",
+  "Pague logo que a terapia financeira custa mais caro 💆",
+  "Conta chegou. Respira. Paga. Repete 🔁",
+];
+
+function getFunnyReminder(){
+  return FUNNY_REMINDERS[Math.floor(Math.random()*FUNNY_REMINDERS.length)];
+}
+
 function scheduleFixedReminders(){
   // Mantida por compatibilidade, agora o push vem do GitHub Actions.
   // Funciona como fallback quando o app está aberto.
@@ -1942,7 +1996,7 @@ function scheduleFixedReminders(){
   if(!fixed.length) return;
   const today = new Date();
   const todayDay = today.getDate();
-  fixed.forEach(f => {
+  fixed.forEach((f,fi) => {
     if(!f.dueDay) return;
     const dueDay = parseInt(f.dueDay);
     if(isNaN(dueDay)) return;
@@ -1952,13 +2006,19 @@ function scheduleFixedReminders(){
     if(localStorage.getItem(storageKey)) return;
     localStorage.setItem(storageKey, '1');
     const when = diff === 0 ? 'HOJE' : 'AMANHÃ';
-    const valor = f.amount ? ` · R$ ${f.amount.toFixed(2)}` : '';
+    const valor = f.amount ? `R$ ${f.amount.toFixed(2)}` : '';
     try{
-      new Notification(`🔔 Vence ${when}: ${f.name}`, {
-        body: `${f.name}${valor}. Já pagou?`,
+      const notifOpts = {
+        body: `${getFunnyReminder()}`,
         icon: 'icon-192.png',
-        tag: storageKey
-      });
+        tag: storageKey,
+        data: { fixedIndex: fi, month: state.month }
+      };
+      // Tenta adicionar actions (suporte varia por browser/OS)
+      if('actions' in Notification.prototype || (typeof ServiceWorkerRegistration !== 'undefined')){
+        notifOpts.actions = [{action:'paid',title:'✅ Paguei'}];
+      }
+      new Notification(`🔔 Vence ${when}: ${f.name} · ${valor}`, notifOpts);
     }catch(e){}
   });
 }
@@ -2008,7 +2068,7 @@ function checkRemindersNow(){
   const today = new Date();
   const todayDay = today.getDate();
   let sent = 0;
-  fixed.forEach(f => {
+  fixed.forEach((f,fi) => {
     if(!f.dueDay) return;
     const dueDay = parseInt(f.dueDay);
     if(isNaN(dueDay)) return;
@@ -2016,11 +2076,16 @@ function checkRemindersNow(){
     if(diff !== 0 && diff !== 1) return;
     const when = diff===0?'HOJE':'AMANHÃ';
     try{
-      new Notification(`🔔 ${f.name}`, {
-        body:`Vence ${when} · R$ ${(f.amount||0).toFixed(2)} · ${f.paymentMethod||''}`,
+      const notifOpts = {
+        body:`${getFunnyReminder()}`,
         icon:'icon-192.png',
-        tag:`test_${f.name}`
-      });
+        tag:`test_${f.name}`,
+        data:{ fixedIndex: fi, month: state.month }
+      };
+      if('actions' in Notification.prototype || (typeof ServiceWorkerRegistration !== 'undefined')){
+        notifOpts.actions = [{action:'paid',title:'✅ Paguei'}];
+      }
+      new Notification(`🔔 Vence ${when}: ${f.name} · R$ ${(f.amount||0).toFixed(2)}`, notifOpts);
       sent++;
     }catch(e){}
   });
@@ -2360,6 +2425,22 @@ async function initAuth(){
       _populateProfileUI(user);
       // Carrega gastos fixos do Firestore ANTES de renderizar
       loadFixedFromFirestore().catch(()=>{}).finally(()=>{
+        // Verifica se veio da notificação "Paguei"
+        const urlParams = new URLSearchParams(window.location.search);
+        const markIdx = urlParams.get('markFixedPaid');
+        const markMonth = urlParams.get('month');
+        if(markIdx !== null){
+          const idx = parseInt(markIdx);
+          if(!isNaN(idx)){
+            // Muda para o mês correto se necessário
+            if(markMonth && markMonth !== state.month) state.month = markMonth;
+            const paid = getPaidFixed();
+            if(!paid.includes(idx)){ paid.push(idx); setPaidFixed(paid); }
+          }
+          // Limpa os parâmetros da URL
+          const cleanUrl = window.location.pathname;
+          window.history.replaceState({}, '', cleanUrl);
+        }
         if(state.settings.person && state.settings.scriptUrl && !state.settings.scriptUrl.includes('SEU_SCRIPT')){
           render();
           state.syncStatus='syncing';

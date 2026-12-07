@@ -26,22 +26,40 @@ const messaging = firebase.messaging();
 // script de verificação.
 messaging.onBackgroundMessage((payload) => {
   const data = payload.notification || {};
+  const extraData = payload.data || {};
   self.registration.showNotification(data.title || 'FlowFinance', {
     body: data.body || '',
     icon: 'icon-192.png',
-    badge: 'icon-192.png'
+    badge: 'icon-192.png',
+    actions: [{ action: 'paid', title: '✅ Paguei' }],
+    data: extraData
   });
 });
 
-// Clicar na notificação abre (ou foca) a aba do app.
+// Clicar na notificação (ou na action "Paguei") abre o app.
+// Se clicou em "Paguei", passa o índice do fixo via URL para o app processar.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const action = event.action;
+  const notifData = event.notification.data || {};
+
+  let targetUrl = './';
+  if (action === 'paid' && notifData.fixedIndex !== undefined) {
+    // Passa o índice do gasto fixo como parâmetro para marcar como pago
+    targetUrl = `./?markFixedPaid=${notifData.fixedIndex}&month=${notifData.month || ''}`;
+  }
+
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      // Se já tem uma janela aberta, navega para ela com o parâmetro
       for (const client of list) {
+        if ('navigate' in client) {
+          client.navigate(targetUrl);
+          return client.focus();
+        }
         if ('focus' in client) return client.focus();
       }
-      if (clients.openWindow) return clients.openWindow('./');
+      if (clients.openWindow) return clients.openWindow(targetUrl);
     })
   );
 });
