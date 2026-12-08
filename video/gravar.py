@@ -12,7 +12,7 @@ Narração: voz sintética gratuita e local (Piper, voz pt_BR "faber", dados
 em CC0). Aponte FF_VOZ para o arquivo .onnx. Sem ele, o vídeo sai só com
 legenda. Cada cena dura o que a fala dela durar, então o ritmo acompanha a
 narração em vez de correr na frente.
-Trilha: video/trilha.mp3 (Mixkit, "Motivating Mornings", licença gratuita).
+Trilha: video/trilha.mp3 (Mixkit, "Curiosity", licença gratuita).
 
 Mudou a tela do app? Rode de novo: o vídeo sai atualizado.
 """
@@ -38,7 +38,7 @@ FALAS = [
     'Conta vencendo? O aplicativo avisa antes. E quando você paga, ele comemora com você.',
     'Compras no cartão e parcelas caem no mês certo. Você vê hoje o que já está comprometido lá na frente.',
     'Todo mês, uma auditoria em português claro. Onde o gasto subiu, e onde dá para cortar.',
-    'Mora com alguém? No plano casal, vocês dois veem a mesma coisa, cada um no seu celular!',
+    'Divide as contas com alguém? No plano casal, vocês dois veem a mesma coisa, cada um no seu celular!',
     'Flow Finance! A partir de quarenta e sete reais, uma vez só. Sem mensalidade, e sem conectar no seu banco!',
 ]
 
@@ -226,7 +226,7 @@ async def main():
         n = len(sons) + 1
         entradas += ['-stream_loop', '-1', '-i', str(TRILHA)]
         # Baixa sob a voz, com entrada e saída suaves.
-        filtros.append(f'[{n}:a]aresample=44100,volume=0.11,afade=t=in:d=1.2,afade=t=out:st={max(0, fim-2.2):.2f}:d=2.2[trilha]')
+        filtros.append(f'[{n}:a]aresample=44100,volume=0.065,afade=t=in:d=1.2,afade=t=out:st={max(0, fim-2.2):.2f}:d=2.2[trilha]')
         rotulos.append('[trilha]')
     filtros.append(''.join(rotulos) + f'amix=inputs={len(rotulos)}:normalize=0:duration=longest,alimiter=limit=0.95[aud]')
     cmd = ['ffmpeg', '-y', *entradas, '-filter_complex', ';'.join(filtros),
