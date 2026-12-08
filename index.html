@@ -163,6 +163,30 @@
     #login-screen.hidden{display:none;}
     @keyframes girar{to{transform:rotate(360deg);}}
     .login-logo{display:flex;align-items:center;gap:14px;margin-bottom:48px;}
+
+    /* ── SPLASH DE ABERTURA ─────────────────────────────
+       Fica no HTML, não é renderizado por JS: tem que aparecer antes de
+       qualquer módulo carregar, senão o usuário vê tela preta primeiro. */
+    #splash{position:fixed;inset:0;z-index:100000;background:#080c14;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .45s ease;}
+    #splash.saindo{opacity:0;pointer-events:none;}
+    #splash .marca{display:flex;flex-direction:column;align-items:center;gap:14px;}
+    #splash .nome{display:flex;gap:7px;font-size:25px;line-height:1;opacity:0;animation:splashNome .7s ease .35s forwards;}
+    #splash .nome b{font-weight:800;color:#fff;}
+    #splash .nome i{font-weight:300;font-style:normal;color:#2BC598;}
+    #splash .barra{width:116px;height:3px;border-radius:3px;background:rgba(255,255,255,0.07);overflow:hidden;}
+    #splash .barra span{display:block;height:100%;width:40%;border-radius:3px;background:linear-gradient(90deg,transparent,#2BC598,transparent);animation:splashBarra 1.25s ease-in-out infinite;}
+    @keyframes splashNome{to{opacity:1;}}
+    @keyframes splashBarra{0%{transform:translateX(-120%);}100%{transform:translateX(360%);}}
+    /* A onda sobe enchendo o círculo e balança de lado, como líquido */
+    @keyframes encher{0%{transform:translateY(54px);}100%{transform:translateY(-6px);}}
+    @keyframes balanco{0%{transform:translateX(0);}100%{transform:translateX(-100px);}}
+    #splash .onda{animation:encher 2.1s cubic-bezier(.33,.1,.36,1) forwards;}
+    #splash .onda .faixa{animation:balanco 2.4s linear infinite;}
+    #splash .onda .faixa.lenta{animation-duration:3.6s;opacity:.45;}
+    @media (prefers-reduced-motion: reduce){
+      #splash .onda,#splash .onda .faixa,#splash .barra span,#splash .nome{animation-duration:.01ms;animation-iteration-count:1;}
+      #splash .onda{transform:translateY(-6px);} #splash .nome{opacity:1;}
+    }
     .login-logo-icon{width:64px;height:64px;}
     .login-logo-text{display:flex;flex-direction:column;line-height:1.1;}
     .login-logo-text span:first-child{font-size:28px;font-weight:800;color:#fff;}
@@ -226,6 +250,28 @@
   </style>
 </head>
 <body>
+<div id="splash">
+  <div class="marca">
+    <svg width="92" height="92" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <rect width="120" height="120" rx="26" fill="#0B1F33"/>
+      <circle cx="60" cy="60" r="45" fill="none" stroke="#ffffff" stroke-width="6.5"/>
+      <clipPath id="sp"><circle cx="60" cy="60" r="41.75"/></clipPath>
+      <g clip-path="url(#sp)">
+        <g class="onda">
+          <g class="faixa lenta">
+            <path d="M-100 62 C -75 50,-50 74,-25 62 S 25 50,50 62 S 100 74,125 62 S 175 50,200 62 L200 130 L-100 130 Z" fill="#2BC598"/>
+          </g>
+          <g class="faixa">
+            <path d="M-100 66 C -75 54,-50 78,-25 66 S 25 54,50 66 S 100 78,125 66 S 175 54,200 66 L200 130 L-100 130 Z" fill="#2BC598"/>
+          </g>
+        </g>
+      </g>
+    </svg>
+    <div class="nome"><b>Flow</b><i>Finance</i></div>
+  </div>
+  <div class="barra"><span></span></div>
+</div>
+
 
 <!-- ══ TELA DE LOGIN ══ -->
 <div id="login-screen">
@@ -1060,6 +1106,33 @@ function toggleFixedPaid(fixedId){
     }
   }
 }
+
+// ═══════════════════════════════════════════════════
+// SPLASH DE ABERTURA
+// ═══════════════════════════════════════════════════
+// Some quando o app terminou de carregar E o tempo mínimo passou, o que
+// vier por último. Se os dados demoram mais, ele espera; se vêm antes, o
+// mínimo garante que a animação da moeda não corte no meio.
+// Um número só para ajustar a duração:
+const SPLASH_MIN_MS = 3000;
+const _splashNasceuEm = Date.now();
+let _splashSumiu = false;
+
+function esconderSplash(){
+  if(_splashSumiu) return;
+  _splashSumiu = true;
+  const faltam = Math.max(0, SPLASH_MIN_MS - (Date.now() - _splashNasceuEm));
+  setTimeout(() => {
+    const el = document.getElementById('splash');
+    if(!el) return;
+    el.classList.add('saindo');
+    setTimeout(() => el.remove(), 500);
+  }, faltam);
+}
+
+// Rede fora do ar ou Firebase travado não podem deixar o usuário preso
+// numa tela de abertura eterna.
+setTimeout(esconderSplash, 9000);
 
 // ═══════════════════════════════════════════════════
 // SONS E AVISOS DO APP
@@ -3387,6 +3460,7 @@ async function initAuth(){
         }
         // Só agora, com o login resolvido, o token FCM tem um dono para ser
         // gravado em users/{uid}. Registrar antes disso perdia o token.
+        esconderSplash();
         try{ initNotifications(); }catch(e){}
         try{ verificarValidadeComprovantes(); }catch(e){}
       });
@@ -3398,6 +3472,7 @@ async function initAuth(){
       const card = document.getElementById('loginCard');
       if(chk) chk.style.display = 'none';
       if(card) card.style.display = '';
+      esconderSplash();
     }
   });
 }
