@@ -1099,10 +1099,8 @@ function toggleFixedPaid(fixedId){
     // Oferece anexar o comprovante logo depois dos confetes, que é quando
     // a pessoa ainda está com o comprovante na mão.
     if(!temComprovante(fixedId)){
-      setTimeout(() => {
-        const f = (state.settings.fixedExpenses||[]).find(x => x.id === fixedId);
-        if(f && confirm(`${f.name} pago. Quer anexar o comprovante agora?`)) anexarComprovante(fixedId, state.month);
-      }, 900);
+      const f = (state.settings.fixedExpenses||[]).find(x => x.id === fixedId);
+      if(f) perguntarComprovante(f, fixedId);
     }
   }
 }
@@ -1961,12 +1959,42 @@ function toggleSom(){
   if(novo) somReceita(); // amostra do som ao religar
 }
 
+// Convite para anexar o comprovante. Não usa confirm() de propósito: ele
+// bloqueia a thread principal e congelaria a chuva de cifrões no meio.
+function perguntarComprovante(f, fixedId){
+  const antigo = document.getElementById('convConvite');
+  if(antigo) antigo.remove();
+
+  const el = document.createElement('div');
+  el.id = 'convConvite';
+  el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9998;background:rgba(13,21,37,0.98);border:1px solid rgba(0,224,158,0.28);border-radius:14px;padding:13px 15px;box-shadow:0 12px 36px rgba(0,0,0,0.55);transform:translateY(140%);transition:transform .38s cubic-bezier(.2,.9,.3,1.15);';
+  el.innerHTML = `
+    <div style="font-size:13px;font-weight:700;color:#e8eef9;margin-bottom:2px;">${f.name} pago ✅</div>
+    <div style="font-size:11px;color:#8892a4;margin-bottom:11px;">Quer anexar o comprovante agora?</div>
+    <div style="display:flex;gap:8px;">
+      <button onclick="fecharConvite();anexarComprovante('${fixedId}','${state.month}')" style="flex:1;background:rgba(0,224,158,0.16);color:#00e09e;border:1px solid rgba(0,224,158,0.35);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">📎 Anexar</button>
+      <button onclick="fecharConvite()" style="flex:1;background:rgba(255,255,255,0.05);color:#8892a4;border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Agora não</button>
+    </div>`;
+  document.body.appendChild(el);
+
+  // Entra junto com o fim da chuva, não por cima dela
+  setTimeout(() => { el.style.transform = 'translateY(0)'; }, 1900);
+  // Some sozinho se a pessoa ignorar
+  setTimeout(fecharConvite, 14000);
+}
+
+function fecharConvite(){
+  const el = document.getElementById('convConvite');
+  if(!el) return;
+  el.style.transform = 'translateY(140%)';
+  setTimeout(() => el.remove(), 420);
+}
+
 function celebratePaid(fixedId){
   somPago();
 
-  // Chuva de cifrões: caem do alto cobrindo a tela inteira, devagar o
-  // bastante para dar tempo de ler. A explosão a partir do card era rápida
-  // demais e concentrada num ponto só.
+  // Cifrões alados fugindo pelo topo: é o que acontece de fato quando a
+  // conta é paga. Sobem em vez de cair, batendo asa, e cobrem a tela toda.
   const colors = ['#00e09e','#2BC598','#f5c842','#f59e0b','#34d399','#7ee8c0'];
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999';
@@ -1975,47 +2003,62 @@ function celebratePaid(fixedId){
   document.body.appendChild(canvas);
   const c = canvas.getContext('2d');
 
-  // Espalhados por faixas verticais, para não aglomerar num canto
-  const QTD = 90;
+  const QTD = 34;
   const particles = Array.from({length: QTD}, (_, i) => ({
-    x: ((i % 12) / 12) * L + Math.random() * (L / 12),
-    y: -40 - Math.random() * A * 1.1,          // começam acima da tela, escalonados
-    vy: 2.4 + Math.random() * 2.6,             // queda calma, dá para ler
-    vx: (Math.random() - 0.5) * 0.9,
-    balanco: Math.random() * Math.PI * 2,      // vai e vem lateral, como papel caindo
-    amp: 0.5 + Math.random() * 1.3,
-    r: 22 + Math.random() * 20,                // bem maior que antes
+    // Em faixas verticais para espalhar, começando abaixo da tela em alturas variadas
+    x: ((i % 7) / 7) * L + Math.random() * (L / 7),
+    y: A + 50 + Math.random() * A * 0.9,
+    vy: -(3.2 + Math.random() * 3.4),          // sobem
+    vx: (Math.random() - 0.5) * 0.7,
+    balanco: Math.random() * Math.PI * 2,      // zigue-zague de voo
+    amp: 0.9 + Math.random() * 1.7,
+    r: 24 + Math.random() * 18,
     color: colors[Math.floor(Math.random() * colors.length)],
-    rot: (Math.random() - 0.5) * 0.7,
-    rotV: (Math.random() - 0.5) * 0.045,
-    alpha: 0.75 + Math.random() * 0.25
+    asa: Math.random() * Math.PI * 2,          // fase da batida de asa
+    asaV: 0.28 + Math.random() * 0.22,         // cada um bate num ritmo
+    alpha: 0.8 + Math.random() * 0.2
   }));
 
+  // Duas asas que abrem e fecham, com o cifrão no meio
+  function desenharAlado(p){
+    const r = p.r;
+    const abertura = 0.22 + Math.abs(Math.sin(p.asa)) * 0.78; // 0 fechada, 1 aberta
+    const aw = r * 0.60, ah = r * 0.46 * abertura;
+    c.fillStyle = p.color;
+    c.beginPath();
+    c.ellipse(-r * 0.58, -r * 0.12, aw, ah, -0.38, 0, Math.PI * 2);
+    c.fill();
+    c.beginPath();
+    c.ellipse( r * 0.58, -r * 0.12, aw, ah,  0.38, 0, Math.PI * 2);
+    c.fill();
+    c.font = `900 ${r}px Sora, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('$', 0, 0);
+  }
+
   const inicio = performance.now();
-  const DURACAO = 2600;
+  const DURACAO = 2200;
   let frame;
   const animate = (agora) => {
     const t = (agora || performance.now()) - inicio;
     c.clearRect(0, 0, L, A);
     let vivos = false;
-    const sumindo = t > DURACAO - 600 ? Math.max(0, (DURACAO - t) / 600) : 1;
+    const sumindo = t > DURACAO - 420 ? Math.max(0, (DURACAO - t) / 420) : 1;
 
     particles.forEach(p => {
-      p.balanco += 0.045;
+      p.asa += p.asaV;
+      p.balanco += 0.075;
       p.y += p.vy;
       p.x += p.vx + Math.sin(p.balanco) * p.amp;
-      p.rot += p.rotV;
-      if(p.y > A + 60) return;
+      if(p.y < -70) return;
       vivos = true;
       c.save();
       c.globalAlpha = p.alpha * sumindo;
       c.translate(p.x, p.y);
-      c.rotate(p.rot);
-      c.fillStyle = p.color;
-      c.font = `900 ${p.r}px Sora, sans-serif`;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText('$', 0, 0);
+      // Inclina para o lado que está indo, como bicho em voo
+      c.rotate(Math.sin(p.balanco) * 0.22);
+      desenharAlado(p);
       c.restore();
     });
 
