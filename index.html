@@ -4050,6 +4050,8 @@ async function resolverCasa(){
     dadosDoLogin = snap.exists() ? snap.data() : {};
     if(dadosDoLogin.casaId){
       _casaId = dadosDoLogin.casaId;
+      // Conserta sozinho o caso de a casa ter nascido sem a carteirinha.
+      try{ await fb.setDoc(fb.doc(fb.db, 'casas', _casaId, 'membros', uid), { desde: new Date().toISOString() }, { merge: true }); }catch(e){}
       await carregarCasa();
       return _casaId;
     }
@@ -4073,6 +4075,10 @@ async function resolverCasa(){
     await fb.setDoc(fb.doc(fb.db, 'casas', cid), {
       membros: [uid], codigo, criadaEm: new Date().toISOString(), ...herdado
     });
+    // A carteirinha de membro é um documento próprio. É ela que as regras do
+    // Firestore consultam, e não a lista dentro da casa: assim entrar numa
+    // casa é criar o próprio registro, sem precisar poder mexer na casa toda.
+    await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() });
     await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: cid });
     await fb.setDoc(fb.doc(fb.db, 'users', uid), { casaId: cid }, { merge: true });
   }catch(e){
@@ -4120,7 +4126,12 @@ async function entrarNaCasa(codigoBruto){
   if(!cid) throw new Error('Esse convite esta quebrado.');
   if(cid === _casaId) throw new Error('Voce ja esta nessa casa.');
 
-  await fb.updateDoc(fb.doc(fb.db, 'casas', cid), { membros: fb.arrayUnion(uid) });
+  // Primeiro a carteirinha: é ela que torna esta pessoa membro aos olhos das
+  // regras. Só depois dá para encostar no documento da casa.
+  await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() });
+  // A lista dentro da casa é só para mostrar quantos são na tela. Se falhar,
+  // não impede ninguém de nada.
+  try{ await fb.updateDoc(fb.doc(fb.db, 'casas', cid), { membros: fb.arrayUnion(uid) }); }catch(e){}
   await fb.setDoc(fb.doc(fb.db, 'users', uid), { casaId: cid }, { merge: true });
   _casaId = cid;
   await carregarCasa();
