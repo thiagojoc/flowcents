@@ -1625,6 +1625,218 @@ function avisarMovimentacao(tx){
 
 
 
+
+// ═══════════════════════════════════════════════════
+// COMPARAÇÕES E AUDITORIA
+// ═══════════════════════════════════════════════════
+// Tudo calculado no próprio aparelho, sem chamar serviço nenhum: é
+// instantâneo, funciona offline, não custa por uso e não quebra quando
+// uma chave expira. O texto da auditoria é escrito a partir dos números,
+// não gerado por modelo de linguagem.
+
+function _diaISO(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function _mesAnterior(mes, quantos){
+  const [y,m] = mes.split('-').map(Number);
+  const d = new Date(y, m-1-(quantos||1), 1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+}
+// Segunda-feira da semana de uma data
+function _inicioSemana(d){
+  const x = new Date(d);
+  const dow = (x.getDay()+6)%7;          // segunda = 0
+  x.setDate(x.getDate()-dow); x.setHours(0,0,0,0);
+  return x;
+}
+function txEntre(ini, fim){
+  const a = _diaISO(ini), b = _diaISO(fim);
+  return (state.transactions||[]).filter(t => t.date && t.date >= a && t.date <= b);
+}
+
+// Variação percentual protegida contra divisão por zero
+function variacao(atual, anterior){
+  if(!anterior) return atual ? null : 0;   // null = não havia base de comparação
+  return ((atual - anterior) / anterior) * 100;
+}
+
+function compararSemanas(){
+  const hoje = new Date();
+  const iniEsta = _inicioSemana(hoje);
+  const iniPassada = new Date(iniEsta); iniPassada.setDate(iniPassada.getDate()-7);
+  const fimPassada = new Date(iniEsta);  fimPassada.setDate(fimPassada.getDate()-1);
+
+  const esta = txEntre(iniEsta, hoje);
+  const passada = txEntre(iniPassada, fimPassada);
+  // Compara só até o mesmo dia da semana, senão quarta perde para uma semana inteira
+  const diasCorridos = Math.floor((hoje - iniEsta)/86400000);
+  const fimParcial = new Date(iniPassada); fimParcial.setDate(fimParcial.getDate()+diasCorridos);
+  const passadaParcial = txEntre(iniPassada, fimParcial);
+
+  return {
+    esta: calcExpense(esta),
+    passadaTotal: calcExpense(passada),
+    passadaAteAqui: calcExpense(passadaParcial),
+    diasCorridos: diasCorridos+1
+  };
+}
+
+function compararMeses(mes){
+  const ant = _mesAnterior(mes);
+  const atualTx = getMonthTx(mes), antTx = getMonthTx(ant);
+  // Média dos 3 meses anteriores, ignorando meses sem movimento
+  const medias = [1,2,3].map(n => calcExpense(getMonthTx(_mesAnterior(mes,n)))).filter(v => v > 0);
+  const media = medias.length ? medias.reduce((a,b)=>a+b,0)/medias.length : 0;
+  return {
+    despesaAtual: calcExpense(atualTx), despesaAnterior: calcExpense(antTx),
+    receitaAtual: calcIncome(atualTx),  receitaAnterior: calcIncome(antTx),
+    mediaTres: media, mesAnterior: ant
+  };
+}
+
+// Categorias que mais mudaram entre dois meses
+function categoriasQueMudaram(mes){
+  const ant = _mesAnterior(mes);
+  const soma = txs => {
+    const o = {};
+    txs.filter(t=>t.type==='expense').forEach(t=>{
+      const c = normCat(t.category);
+      o[c] = (o[c]||0) + t.value;
+    });
+    return o;
+  };
+  const a = soma(getMonthTx(mes)), b = soma(getMonthTx(ant));
+  const cats = [...new Set([...Object.keys(a), ...Object.keys(b)])];
+  return cats.map(c => ({
+    cat: c, nome: CATS[c]?.label || c, icone: CATS[c]?.icon || '📦',
+    atual: a[c]||0, anterior: b[c]||0, delta: (a[c]||0) - (b[c]||0),
+    pct: variacao(a[c]||0, b[c]||0)
+  })).filter(x => x.atual > 0 || x.anterior > 0)
+    .sort((x,y) => Math.abs(y.delta) - Math.abs(x.delta));
+}
+
+// Projeção de fechamento pelo ritmo até agora
+function projecaoDoMes(mes){
+  const [y,m] = mes.split('-').map(Number);
+  const hoje = new Date();
+  const ehMesCorrente = (y === hoje.getFullYear() && m === hoje.getMonth()+1);
+  const diasNoMes = new Date(y, m, 0).getDate();
+  const diaAtual = ehMesCorrente ? hoje.getDate() : diasNoMes;
+  const gasto = calcExpense(getMonthTx(mes));
+  if(!ehMesCorrente || diaAtual < 3) return null;   // cedo demais para projetar
+  return { projetado: (gasto/diaAtual)*diasNoMes, gasto, diaAtual, diasNoMes };
+}
+
+function _seta(pct){ return pct > 0 ? '↑' : pct < 0 ? '↓' : '→'; }
+function _pct(p){ return p === null ? '—' : (p>0?'+':'') + Math.round(p) + '%'; }
+
+// ── A AUDITORIA ─────────────────────────────────────
+// Lê os números e escreve as conclusões. Cada achado tem severidade,
+// para o relatório abrir pelo que mais importa.
+function auditar(mes){
+  const achados = [];
+  const M = compararMeses(mes);
+  const S = compararSemanas();
+  const cats = categoriasQueMudaram(mes);
+  const proj = projecaoDoMes(mes);
+  const fixos = (state.settings.fixedExpenses||[]).filter(f=>f.active!==false);
+  const totalFixos = fixos.reduce((s,f)=>s+(f.amount||0),0);
+
+  // Saldo do mês
+  const saldo = M.receitaAtual - M.despesaAtual;
+  if(M.receitaAtual > 0){
+    const taxa = (saldo/M.receitaAtual)*100;
+    achados.push({
+      peso: saldo < 0 ? 3 : taxa < 10 ? 2 : 0,
+      titulo: saldo < 0 ? 'Você gastou mais do que recebeu' : `Sobrou ${Math.round(taxa)}% do que entrou`,
+      texto: saldo < 0
+        ? `Entraram ${BRL(M.receitaAtual)} e saíram ${BRL(M.despesaAtual)}. O rombo é de ${BRL(Math.abs(saldo))}.`
+        : `De ${BRL(M.receitaAtual)} que entraram, sobraram ${BRL(saldo)}.` + (taxa < 10 ? ' Margem apertada: qualquer imprevisto come isso.' : '')
+    });
+  }
+
+  // Comprometimento com contas fixas
+  if(M.receitaAtual > 0 && totalFixos > 0){
+    const comp = (totalFixos/M.receitaAtual)*100;
+    achados.push({
+      peso: comp > 70 ? 3 : comp > 50 ? 2 : 1,
+      titulo: `Contas fixas comem ${Math.round(comp)}% da sua renda`,
+      texto: `${BRL(totalFixos)} em ${fixos.length} contas que se repetem todo mês.` +
+             (comp > 70 ? ' Acima de 70% sobra quase nada para decidir. É o número que mais trava o orçamento.'
+              : comp > 50 ? ' Mais da metade da renda já está comprometida antes do mês começar.' : '')
+    });
+  }
+
+  // Mês contra mês
+  if(M.despesaAnterior > 0){
+    const v = variacao(M.despesaAtual, M.despesaAnterior);
+    if(Math.abs(v) >= 10){
+      achados.push({
+        peso: v > 25 ? 3 : v > 10 ? 2 : 1,
+        titulo: `Gastos ${v>0?'subiram':'caíram'} ${Math.abs(Math.round(v))}% contra o mês passado`,
+        texto: `${BRL(M.despesaAnterior)} no mês anterior contra ${BRL(M.despesaAtual)} agora.`
+      });
+    }
+  }
+
+  // Contra a média recente
+  if(M.mediaTres > 0){
+    const v = variacao(M.despesaAtual, M.mediaTres);
+    if(v !== null && Math.abs(v) >= 15){
+      achados.push({
+        peso: v > 0 ? 2 : 0,
+        titulo: `${v>0?'Acima':'Abaixo'} da sua média dos últimos meses`,
+        texto: `Sua média vinha sendo ${BRL(M.mediaTres)}. Este mês está em ${BRL(M.despesaAtual)}, ${_pct(v)}.`
+      });
+    }
+  }
+
+  // As duas categorias que mais mudaram
+  cats.filter(c=>c.anterior>0 && Math.abs(c.pct||0)>=20 && Math.abs(c.delta)>=50).slice(0,2).forEach(c=>{
+    achados.push({
+      peso: c.delta > 0 ? 2 : 0,
+      titulo: `${c.icone} ${c.nome}: ${c.delta>0?'subiu':'caiu'} ${Math.abs(Math.round(c.pct))}%`,
+      texto: `Era ${BRL(c.anterior)}, virou ${BRL(c.atual)}. Diferença de ${BRL(Math.abs(c.delta))}.`
+    });
+  });
+
+  // Semana contra semana, só a parte já vivida
+  if(S.passadaAteAqui > 0){
+    const v = variacao(S.esta, S.passadaAteAqui);
+    if(v !== null && Math.abs(v) >= 20){
+      achados.push({
+        peso: v > 0 ? 2 : 0,
+        titulo: `Esta semana está ${v>0?'mais cara':'mais barata'} que a passada`,
+        texto: `${BRL(S.esta)} nos primeiros ${S.diasCorridos} dias, contra ${BRL(S.passadaAteAqui)} no mesmo trecho da semana passada.`
+      });
+    }
+  }
+
+  // Projeção de fechamento
+  if(proj && M.receitaAtual > 0 && proj.projetado > M.receitaAtual){
+    achados.push({
+      peso: 3,
+      titulo: 'No ritmo atual, o mês fecha no vermelho',
+      texto: `Dia ${proj.diaAtual} de ${proj.diasNoMes} com ${BRL(proj.gasto)} gastos. Mantendo o ritmo, fecha em ${BRL(proj.projetado)}, acima dos ${BRL(M.receitaAtual)} que entraram.`
+    });
+  }
+
+  // Fixos ainda não pagos
+  const pagos = getPaidFixed();
+  const pendentes = fixos.filter(f=>!fixedPago(f,pagos));
+  if(pendentes.length){
+    const tot = pendentes.reduce((s,f)=>s+(f.amount||0),0);
+    achados.push({
+      peso: 1,
+      titulo: `${pendentes.length} conta(s) fixa(s) ainda em aberto`,
+      texto: `${BRL(tot)} por pagar este mês.`
+    });
+  }
+
+  achados.sort((a,b)=>b.peso-a.peso);
+  return { achados, M, S, cats, proj, totalFixos };
+}
+
 // ═══════════════════════════════════════════════════
 // COMPROVANTES DE PAGAMENTO
 // ═══════════════════════════════════════════════════
@@ -2892,12 +3104,166 @@ function renderCharts(){
   if(income>0||expense>0){
     html+=`<div class="card"><div class="section-title">RESUMO DO MÊS</div><div class="grid3">${[{l:'Receitas',v:BRL(income),c:'#00e09e'},{l:'Despesas',v:BRL(expense),c:'#ff4d6d'},{l:'Poupança',v:savRate+'%',c:savRate>=20?'#00e09e':'#ff4d6d'}].map(i=>`<div class="stat-box" style="text-align:center;"><div style="font-size:10px;color:#6b7a92;margin-bottom:4px;">${i.l}</div><div style="font-size:14px;font-weight:700;color:${i.c};">${i.v}</div></div>`).join('')}</div></div>`;
   }
+  html+=renderAuditoria();
   html+=`<div class="card"><div class="section-title">DESPESAS POR CATEGORIA</div><canvas id="catChart" height="220"></canvas></div>
   <div class="card"><div class="section-title">GASTOS DIÁRIOS</div><canvas id="dailyChart" height="170"></canvas></div>
   <div class="card"><div class="section-title">ONDE MAIS GASTO</div><canvas id="placesChart" height="260"></canvas></div>
   <div class="card"><div class="section-title">ÚLTIMOS 6 MESES</div><canvas id="trendChart" height="170"></canvas></div>`;
   if(mt.length===0){html+=`<div style="text-align:center;padding:20px 0;color:#6b7a92;"><p>Sem dados para exibir neste mês</p></div>`;}
   return html;
+}
+
+
+// ── RELATÓRIO NA TELA ───────────────────────────────
+function cardComparacao(rotulo, atual, anterior, legenda){
+  const v = variacao(atual, anterior);
+  const cor = v === null ? '#6b7a92' : v > 0 ? '#ff4d6d' : v < 0 ? '#00e09e' : '#8892a4';
+  return `<div class="stat-box" style="text-align:center;">
+    <div style="font-size:10px;color:#6b7a92;margin-bottom:5px;">${rotulo}</div>
+    <div style="font-size:15px;font-weight:700;margin-bottom:3px;">${BRL(atual)}</div>
+    <div style="font-size:11px;font-weight:700;color:${cor};">${_seta(v||0)} ${_pct(v)}</div>
+    <div style="font-size:9px;color:#4a5a6e;margin-top:3px;">${legenda}</div>
+  </div>`;
+}
+
+function renderAuditoria(){
+  const mes = state.month;
+  const tudo = auditar(mes);
+  const { achados, M, S, cats, proj } = tudo;
+
+  if(!state.transactions.length){
+    return `<div class="card" style="text-align:center;padding:30px 20px;color:#6b7a92;">
+      <div style="font-size:30px;margin-bottom:10px;">📊</div>
+      Sem lançamentos ainda. A auditoria aparece assim que houver movimento.</div>`;
+  }
+
+  const coresPeso = {3:'#ff4d6d', 2:'#f59e0b', 1:'#4f9eff', 0:'#00e09e'};
+
+  let html = `<div class="card">
+    <div class="section-title">⚖️ COMPARAÇÕES</div>
+    <div class="grid2" style="gap:8px;margin-bottom:8px;">
+      ${cardComparacao('DESPESA DO MÊS', M.despesaAtual, M.despesaAnterior, 'vs mês anterior')}
+      ${cardComparacao('RECEITA DO MÊS', M.receitaAtual, M.receitaAnterior, 'vs mês anterior')}
+    </div>
+    <div class="grid2" style="gap:8px;">
+      ${cardComparacao('ESTA SEMANA', S.esta, S.passadaAteAqui, 'mesmo trecho da anterior')}
+      ${cardComparacao('vs MÉDIA', M.despesaAtual, M.mediaTres, 'últimos 3 meses')}
+    </div>
+    ${proj ? `<div style="margin-top:12px;padding:11px 13px;background:rgba(79,158,255,0.07);border-left:2px solid #4f9eff;border-radius:9px;">
+      <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:3px;">PROJEÇÃO DE FECHAMENTO</div>
+      <div style="font-size:12px;color:#c8d4e8;">No ritmo do dia ${proj.diaAtual}, o mês fecha em <strong>${BRL(proj.projetado)}</strong>.</div>
+    </div>` : ''}
+  </div>`;
+
+  html += `<div class="card">
+    <div class="section-title">🔍 AUDITORIA — ${MONTHS[parseInt(mes.split('-')[1])-1]}</div>
+    ${achados.length ? achados.map(a=>`
+      <div style="display:flex;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+        <div style="width:3px;flex-shrink:0;border-radius:2px;background:${coresPeso[a.peso]};"></div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:700;color:#e8eef9;margin-bottom:3px;">${a.titulo}</div>
+          <div style="font-size:11px;color:#8892a4;line-height:1.5;">${a.texto}</div>
+        </div>
+      </div>`).join('')
+    : '<div style="padding:16px 0;color:#6b7a92;font-size:12px;">Nada fora do padrão este mês.</div>'}
+    <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:14px;" onclick="compartilharAuditoria()">📤 Compartilhar relatório</button>
+  </div>`;
+
+  const mudou = cats.filter(c=>Math.abs(c.delta)>=1).slice(0,8);
+  if(mudou.length){
+    html += `<div class="card">
+      <div class="section-title">📁 POR CATEGORIA — MÊS A MÊS</div>
+      ${mudou.map(c=>{
+        const cor = c.delta > 0 ? '#ff4d6d' : c.delta < 0 ? '#00e09e' : '#8892a4';
+        return `<div style="display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
+          <span style="flex-shrink:0;">${c.icone}</span>
+          <span style="flex:1;min-width:0;font-size:12px;color:#c8d4e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.nome}</span>
+          <span style="font-size:11px;color:#6b7a92;flex-shrink:0;">${BRL(c.anterior)}</span>
+          <span style="font-size:10px;color:#4a5a6e;flex-shrink:0;">→</span>
+          <span style="font-size:12px;font-weight:700;flex-shrink:0;min-width:72px;text-align:right;">${BRL(c.atual)}</span>
+          <span style="font-size:11px;font-weight:700;color:${cor};flex-shrink:0;min-width:46px;text-align:right;">${c.anterior>0?_pct(c.pct):'novo'}</span>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+  return html;
+}
+
+// Entrega como imagem: o compartilhamento nativo do celular manda para
+// WhatsApp, e-mail ou qualquer app. Sem servidor, sem número de telefone,
+// sem risco de bloqueio, e funciona igual para qualquer comprador.
+async function compartilharAuditoria(){
+  const { achados, M } = auditar(state.month);
+  const mesNome = MONTHS[parseInt(state.month.split('-')[1])-1] + ' ' + state.month.split('-')[0];
+  mostrarAviso('Montando o relatório...', '#4f9eff');
+
+  const L = 1080, pad = 64;
+  const alturaBase = 420 + achados.length * 132;
+  const cv = document.createElement('canvas');
+  cv.width = L; cv.height = Math.max(900, alturaBase);
+  const c = cv.getContext('2d');
+
+  const g = c.createLinearGradient(0,0,L,cv.height);
+  g.addColorStop(0,'#0a1424'); g.addColorStop(1,'#070b12');
+  c.fillStyle = g; c.fillRect(0,0,L,cv.height);
+  c.fillStyle = 'rgba(43,197,152,0.07)'; c.beginPath(); c.arc(L*0.85, 120, 260, 0, 7); c.fill();
+  c.fillStyle = 'rgba(79,158,255,0.06)'; c.beginPath(); c.arc(90, cv.height-160, 230, 0, 7); c.fill();
+
+  c.fillStyle = '#fff'; c.font = '800 44px Sora, sans-serif'; c.textBaseline = 'top';
+  c.fillText('FlowFinance', pad, 56);
+  c.fillStyle = '#2BC598'; c.font = '600 28px Sora, sans-serif';
+  c.fillText('Auditoria · ' + mesNome, pad, 112);
+
+  let y = 190;
+  const caixa = (x, w, rotulo, valor, cor) => {
+    c.fillStyle = 'rgba(255,255,255,0.045)';
+    c.beginPath(); c.roundRect(x, y, w, 118, 18); c.fill();
+    c.fillStyle = '#6b7a92'; c.font = '600 19px Sora, sans-serif';
+    c.fillText(rotulo, x+22, y+22);
+    c.fillStyle = cor; c.font = '800 34px Sora, sans-serif';
+    c.fillText(valor, x+22, y+56);
+  };
+  const lw = (L - pad*2 - 18) / 2;
+  caixa(pad, lw, 'RECEITAS', BRL(M.receitaAtual), '#00e09e');
+  caixa(pad+lw+18, lw, 'DESPESAS', BRL(M.despesaAtual), '#ff4d6d');
+  y += 158;
+
+  const cores = {3:'#ff4d6d',2:'#f59e0b',1:'#4f9eff',0:'#00e09e'};
+  const quebrar = (txt, max) => {
+    const p = txt.split(' '); const out = []; let l = '';
+    p.forEach(w => { const t = l?l+' '+w:w; if(c.measureText(t).width > max){ out.push(l); l = w; } else l = t; });
+    if(l) out.push(l); return out;
+  };
+
+  achados.slice(0,7).forEach(a => {
+    c.fillStyle = cores[a.peso];
+    c.beginPath(); c.roundRect(pad, y+4, 5, 56, 3); c.fill();
+    c.fillStyle = '#e8eef9'; c.font = '700 25px Sora, sans-serif';
+    quebrar(a.titulo, L-pad*2-30).slice(0,2).forEach((ln,i)=>c.fillText(ln, pad+22, y+i*32));
+    c.fillStyle = '#8892a4'; c.font = '400 20px Sora, sans-serif';
+    const linhas = quebrar(a.texto, L-pad*2-30).slice(0,2);
+    linhas.forEach((ln,i)=>c.fillText(ln, pad+22, y+40+i*27));
+    y += 92 + linhas.length*14;
+  });
+
+  c.fillStyle = '#4a5a6e'; c.font = '400 18px Sora, sans-serif';
+  c.fillText('Gerado em ' + new Date().toLocaleDateString('pt-BR'), pad, cv.height-52);
+
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  const arquivo = new File([blob], `auditoria-${state.month}.png`, {type:'image/png'});
+
+  try{
+    if(navigator.canShare && navigator.canShare({files:[arquivo]})){
+      await navigator.share({files:[arquivo], title:'Auditoria '+mesNome});
+      return;
+    }
+  }catch(e){ if(String(e.name)==='AbortError') return; }
+
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = arquivo.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  mostrarAviso('Relatório baixado', '#00e09e');
 }
 
 function initCharts(){
