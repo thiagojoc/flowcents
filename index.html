@@ -1345,7 +1345,7 @@ async function destravarAudio(){
     o.start(); o.stop(_audioCtx.currentTime + 0.01);
     _audioDestravado = true;
     // Janela larga: no iPhone o primeiro toque costuma vir depois do splash
-    if(typeof _splashNasceuEm !== 'undefined' && Date.now() - _splashNasceuEm < 15000) tocarMarca();
+    tocarMarca();   // só toca se o splash ainda estiver na tela
   }catch(e){}
 }
 ['touchstart','pointerdown','click'].forEach(ev =>
@@ -1542,11 +1542,16 @@ function _sintMarca(){
 let _marcaTocou = false;
 async function tocarMarca(){
   if(_marcaTocou || !somLigado()) return;
+  // Se o splash já saiu, a janela passou. Tocar agora faria a assinatura
+  // entrar com o app aberto, o que é pior que silêncio. Desiste da sessão.
+  if(!document.getElementById('splash')){ _marcaTocou = true; return; }
   try{
     const ctx = _ctxAudio();
     if(!ctx) return;
     if(ctx.state === 'suspended') await ctx.resume();
-    if(ctx.state !== 'running') return;   // iOS ainda bloqueando: sai no 1o toque
+    if(ctx.state !== 'running') return;   // iOS ainda bloqueando
+    // Checa de novo: o resume é assíncrono e o splash pode ter saído nele
+    if(!document.getElementById('splash')){ _marcaTocou = true; return; }
     _marcaTocou = true;
     somMarca();
   }catch(e){}
@@ -2382,6 +2387,14 @@ function selectQTipo(t){
 }
 function selectQFonte(id){ _qFonte = (_qFonte === id ? '' : id); render(); }
 
+// Caixa seletora de pagamento: mostra os campos de crédito sem redesenhar
+// a tela, para o valor já digitado não se perder.
+function selectQPaySel(v){
+  _qPay = v;
+  const campos = document.getElementById('qCreditFields');
+  if(campos) campos.style.display = (v === 'crédito') ? 'block' : 'none';
+}
+
 const Q_PLACES = [
   {id:'feira',      label:'Feira',       icon:'🥬'},
   {id:'lazer',      label:'Lazer',       icon:'🎉'},
@@ -2446,33 +2459,40 @@ function renderLaunch(){
 
     if(_launchTab==='quick'){
       const ehReceita = _qTipo === 'income';
-      html+=`<div style="display:flex;gap:7px;margin-bottom:14px;">
-        <button onclick="selectQTipo('expense')" style="flex:1;background:${!ehReceita?'rgba(255,77,109,0.14)':'rgba(255,255,255,0.04)'};color:${!ehReceita?'#ff4d6d':'#6b7a92'};border:1px solid ${!ehReceita?'rgba(255,77,109,0.32)':'rgba(255,255,255,0.08)'};border-radius:11px;padding:11px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">💸 Gastei</button>
-        <button onclick="selectQTipo('income')" style="flex:1;background:${ehReceita?'rgba(0,224,158,0.14)':'rgba(255,255,255,0.04)'};color:${ehReceita?'#00e09e':'#6b7a92'};border:1px solid ${ehReceita?'rgba(0,224,158,0.32)':'rgba(255,255,255,0.08)'};border-radius:11px;padding:11px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">💰 Recebi</button>
+      html+=`<div style="display:flex;gap:7px;margin-bottom:16px;">
+        <button onclick="selectQTipo('expense')" style="flex:1;background:${!ehReceita?'rgba(255,77,109,0.14)':'rgba(255,255,255,0.04)'};color:${!ehReceita?'#ff4d6d':'#6b7a92'};border:1px solid ${!ehReceita?'rgba(255,77,109,0.32)':'rgba(255,255,255,0.08)'};border-radius:11px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">Gastei</button>
+        <button onclick="selectQTipo('income')" style="flex:1;background:${ehReceita?'rgba(0,224,158,0.14)':'rgba(255,255,255,0.04)'};color:${ehReceita?'#00e09e':'#6b7a92'};border:1px solid ${ehReceita?'rgba(0,224,158,0.32)':'rgba(255,255,255,0.08)'};border-radius:11px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">Recebi</button>
       </div>
-      <div style="text-align:center;margin-bottom:4px;"><span class="qlabel">${ehReceita?'QUANTO RECEBI?':'QUANTO GASTEI?'}</span></div>
-      <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:4px;">
+
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:20px;">
         <span style="font-size:22px;font-weight:700;color:#4a5a6e;padding-top:4px;">R$</span>
         <input id="qAmount" type="text" inputmode="numeric" class="amount-big" placeholder="0,00" autocomplete="off" style="width:220px;" oninput="maskMoney(this)">
       </div>
-      <div class="qlabel" style="margin-top:10px;">${ehReceita?'DE ONDE VEIO':'LOCAL'}</div>
-      <div class="chips-wrap">
-        ${ehReceita
-          ? Q_FONTES.map(p=>`<button class="chip chip-place ${_qFonte===p.id?'selected':''}" data-id="${p.id}" onclick="selectQFonte('${p.id}')">${p.icon} ${p.label}</button>`).join('')
-          : Q_PLACES.map(p=>`<button class="chip chip-place ${_qPlace===p.id?'selected':''}" data-id="${p.id}" onclick="selectQPlace('${p.id}')">${p.icon} ${p.label}</button>`).join('')}
+
+      <div class="input-group">
+        <div class="input-label">${ehReceita?'DE ONDE VEIO':'ONDE FOI'}</div>
+        <select id="qSelOrigem" class="input" onchange="${ehReceita?'_qFonte':'_qPlace'}=this.value">
+          <option value="">Selecione...</option>
+          ${(ehReceita?Q_FONTES:Q_PLACES).map(p=>`<option value="${p.id}" ${((ehReceita?_qFonte:_qPlace)===p.id)?'selected':''}>${p.label}</option>`).join('')}
+        </select>
       </div>
-      ${ehReceita ? '' : `<div class="qlabel">PAGAMENTO</div>
-      <div class="chips-wrap">
-        ${Q_PAYS.map(p=>`<button class="chip chip-pay ${_qPay===p.id?'pay-selected':''}" data-id="${p.id}" onclick="selectQPay('${p.id}')">${p.icon} ${p.label}</button>`).join('')}
+
+      ${ehReceita ? '' : `<div class="input-group">
+        <div class="input-label">PAGAMENTO</div>
+        <select id="qSelPay" class="input" onchange="selectQPaySel(this.value)">
+          <option value="">Selecione...</option>
+          ${Q_PAYS.map(p=>`<option value="${p.id}" ${_qPay===p.id?'selected':''}>${p.label}</option>`).join('')}
+        </select>
       </div>`}
-      <div id="qCreditFields" style="display:${(!ehReceita && _qPay==='crédito')?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
-        <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 CRÉDITO — confirme:</div>
+
+      <div id="qCreditFields" style="display:${(!ehReceita && _qPay==='crédito')?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-bottom:4px;border:1px solid rgba(79,158,255,0.2);">
         <div class="grid2">
           <div><div class="input-label">CARTÃO</div><select id="qCard" class="input"><option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option></select></div>
           <div><div class="input-label">PARCELAS</div><select id="qInst" class="input"><option value="1">À vista</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
         </div>
       </div>
-      <button class="btn btn-primary" style="margin-top:18px;" onclick="handleQuickSubmit()">${ehReceita?'Registrar receita →':'Registrar gasto →'}</button>`;
+
+      <button class="btn btn-primary" style="margin-top:14px;" onclick="handleQuickSubmit()">${ehReceita?'Registrar receita':'Registrar gasto'}</button>`;
     }
 
     if(_launchTab==='text'){
