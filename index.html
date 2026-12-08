@@ -991,9 +991,54 @@ function impactosDaTransacao(t){
 // Transações que pesam no mês, já com parcelas separadas e crédito
 // deslocado para o mês da fatura. O objeto devolvido carrega o valor da
 // PARCELA, não o da compra inteira.
+// Marcas de pago de um mês qualquer, não só do mês aberto na tela.
+function pagosDoMes(mes){
+  let arr;
+  if(_paidFixedCloud && Array.isArray(_paidFixedCloud[mes])) arr = _paidFixedCloud[mes];
+  else { try{ arr = JSON.parse(localStorage.getItem('ff_paidfixed_' + mes) || '[]'); }catch(e){ arr = []; } }
+  return arr.filter(v => typeof v === 'string');
+}
+
+// Conta paga é despesa. Antes ela vivia num mundo à parte: não entrava em
+// despesa nem em categoria, e o saldo "resolvia" descontando da receita,
+// de modo que pagar a luz fazia a receita cair. Agora toda conta marcada
+// como paga aparece como despesa do mês, na categoria dela, em todo lugar
+// que olha os lançamentos: saldo, orçamento, gráficos, auditoria.
+//
+// A exceção é a fatura de cartão. As compras do cartão já foram lançadas
+// uma a uma, então somar a fatura contaria tudo duas vezes.
+function contasComoDespesa(mes){
+  const pagos = pagosDoMes(mes);
+  if(!pagos.length) return [];
+  const valores = (state.settings.paidValores || {})[mes] || {};
+  return (state.settings.fixedExpenses || [])
+    .filter(f => f.active !== false && f.id && !f.fatura && pagos.includes(f.id))
+    .map(f => {
+      const dia = String(Math.min(parseInt(f.dueDay) || 1, 28)).padStart(2, '0');
+      return { id: 'conta_' + f.id + '_' + mes, _conta: true, type: 'expense',
+        value: Number(valores[f.id] ?? f.amount) || 0, category: normCat(f.category || 'outros'),
+        description: f.name, person: null, paymentMethod: f.paymentMethod === 'crédito' ? 'pix' : (f.paymentMethod || 'pix'),
+        date: mes + '-' + dia, time: '', timestamp: new Date(mes + '-' + dia + 'T12:00:00').getTime() };
+    });
+}
+
+// Na primeira vez, adivinha quais contas são fatura de cartão pelo nome,
+// para o saldo de quem já usava o app não dobrar de um dia para o outro.
+// A pessoa confere e corrige em Contas.
+const NOMES_DE_CARTAO = /\b(cart[aã]o|fatura|ourocard|nubank|inter|c6|itaucard|ita[uú]|bradesco|santander|credicard|mastercard)\b/i;
+function marcarFaturasProvaveis(){
+  let mudou = false;
+  (state.settings.fixedExpenses || []).forEach(f => {
+    if(f.fatura !== undefined) return;
+    f.fatura = NOMES_DE_CARTAO.test(String(f.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')) || !!cartaoPorNome(f.name);
+    mudou = true;
+  });
+  return mudou;
+}
+
 function getMonthTx(m){
   const alvo = m || state.month;
-  const out = [];
+  const out = contasComoDespesa(alvo);
   (state.transactions||[]).forEach(t => {
     if(!t.date) return;
     impactosDaTransacao(t).forEach(imp => {
@@ -1270,6 +1315,15 @@ function toggleFixedPaid(fixedId){
   const paying = pos < 0; // true = está marcando como pago agora
   if(pos>=0) paid.splice(pos,1); else paid.push(fixedId);
   setPaidFixed(paid);
+  // Guarda quanto a conta custou neste mês. Conta de luz muda de valor, e
+  // sem isso os meses antigos passariam a mostrar o valor de hoje.
+  {
+    const conta = (state.settings.fixedExpenses||[]).find(x => x.id === fixedId);
+    const pv = state.settings.paidValores = state.settings.paidValores || {};
+    pv[state.month] = pv[state.month] || {};
+    if(paying && conta) pv[state.month][fixedId] = Number(conta.amount) || 0; else delete pv[state.month][fixedId];
+    saveSettings(); saveFixedToFirestore();
+  }
   render();
   if(paying){
     celebratePaid(fixedId);
@@ -2561,13 +2615,43 @@ function todasAsContasPagas(){
   return ativas.every(f => fixedPago(f, pagos));
 }
 
+function mostrarMesQuitado(){
+  document.getElementById('mesQuitado')?.remove();
+  const ativas = (state.settings.fixedExpenses||[]).filter(f => f.active !== false);
+  const total = ativas.reduce((t, f) => t + (Number(f.amount) || 0), 0);
+  const [, m] = state.month.split('-').map(Number);
+  const el = document.createElement('div');
+  el.id = 'mesQuitado';
+  el.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:28px;background:rgba(4,8,14,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transition:opacity .35s;';
+  el.innerHTML = `
+    <div style="width:100%;max-width:340px;text-align:center;background:linear-gradient(160deg,#0f1b2e,#0a1424);border:1px solid rgba(43,197,152,.35);border-radius:28px;padding:34px 26px 26px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 90px rgba(43,197,152,.14);transform:scale(.92);transition:transform .45s cubic-bezier(.2,1.3,.4,1);" id="mesQuitadoCartao">
+      <div style="font-size:64px;line-height:1;margin-bottom:14px;">🏆</div>
+      <div style="font-size:11px;letter-spacing:2px;color:#2BC598;font-weight:700;margin-bottom:8px;">${MONTHS[m-1].toUpperCase()} QUITADO</div>
+      <div style="font-size:26px;font-weight:800;line-height:1.15;margin-bottom:12px;">Parabéns!<br>Todas as contas pagas.</div>
+      <div style="font-size:14px;color:#9fb0c8;line-height:1.5;margin-bottom:22px;">${ativas.length} contas, <strong style="color:#fff;">${BRL(total)}</strong> em dia.<br>Sem juros, sem multa, sem susto.</div>
+      <button class="btn btn-primary" style="width:100%;" onclick="fecharMesQuitado()">Boa!</button>
+    </div>`;
+  el.addEventListener('click', ev => { if(ev.target === el) fecharMesQuitado(); });
+  document.body.appendChild(el);
+  requestAnimationFrame(() => { el.style.opacity = '1'; const c = document.getElementById('mesQuitadoCartao'); if(c) c.style.transform = 'scale(1)'; });
+  setTimeout(fecharMesQuitado, 12000);
+}
+function fecharMesQuitado(){
+  const el = document.getElementById('mesQuitado');
+  if(!el) return;
+  el.style.opacity = '0';
+  setTimeout(() => el.remove(), 380);
+}
+
 function celebratePaid(fixedId){
   if(todasAsContasPagas()){
+    // Última conta do mês: aplauso e uma tela de parabéns, no lugar dos
+    // cifrões. É o único momento do mês que merece parar a pessoa.
     tocarEvento('tudoPago', somConquista);
-    setTimeout(() => mostrarAviso('Todas as contas do mês pagas. 👏', '#00e09e', 5000), 600);
-  } else {
-    somPago();
+    mostrarMesQuitado();
+    return;
   }
+  somPago();
 
   // Cifrões alados fugindo pelo topo: é o que acontece de fato quando a
   // conta é paga. Sobem em vez de cair, batendo asa, e cobrem a tela toda.
@@ -2735,9 +2819,11 @@ function renderDashboard(){
   const allFixed=state.settings.fixedExpenses||[];
   const paidIdx=getPaidFixed();
   const paidFixedTotal=allFixed.reduce((s,f)=>(f.active!==false&&fixedPago(f,paidIdx))?s+(f.amount||0):s,0);
-  const effectiveIncome=income-paidFixedTotal;
-  const balance=effectiveIncome-expense;
-  const savRate=income>0?Math.round((income-expense-paidFixedTotal)/income*100):null;
+  // As contas pagas já estão dentro de `expense`. O que ainda falta pagar
+  // neste mês entra numa linha própria, com o que sobra depois de tudo.
+  const aPagar=allFixed.reduce((s,f)=>(f.active!==false&&!fixedPago(f,paidIdx))?s+(f.amount||0):s,0);
+  const balance=income-expense;
+  const savRate=income>0?Math.round((income-expense)/income*100):null;
   const catTotals=getCatTotals(mt);
   const meExp=mt.filter(t=>t.type==='expense'&&t.person==='eu').reduce((s,t)=>s+t.value,0);
   const herExp=mt.filter(t=>t.type==='expense'&&t.person==='esposa').reduce((s,t)=>s+t.value,0);
@@ -2821,14 +2907,18 @@ function renderDashboard(){
     ${savRate!==null?`<div style="margin-top:14px;"><div style="display:flex;justify-content:space-between;font-size:12px;color:#6b7a92;margin-bottom:5px;"><span>Taxa de poupança</span><span style="color:${savRate>=20?'#00e09e':'#ff4d6d'};font-weight:600;">${savRate}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,Math.max(0,savRate))}%;background:${savRate>=20?'#00e09e':'#ff4d6d'};"></div></div></div>`:''}
     <div class="grid2" style="margin-top:16px;">
       <div style="background:rgba(0,224,158,0.07);border-radius:12px;padding:12px 14px;">
-        <div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:4px;">↑ RECEITAS${paidFixedTotal>0?` <span style="font-size:9px;opacity:.6;">(após fixos pagos)</span>`:''}</div>
-        <div style="font-weight:700;font-size:17px;">${BRL(effectiveIncome)}</div>
+        <div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:4px;">↑ RECEITAS</div>
+        <div style="font-weight:700;font-size:17px;">${BRL(income)}</div>
       </div>
       <div style="background:rgba(255,77,109,0.07);border-radius:12px;padding:12px 14px;">
         <div style="font-size:11px;color:#ff4d6d;font-weight:600;margin-bottom:4px;">↓ DESPESAS</div>
         <div style="font-weight:700;font-size:17px;">${BRL(expense)}</div>
       </div>
     </div>
+    ${aPagar>0?`<div onclick="navigate('planning')" style="margin-top:12px;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,0.035);display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;">
+      <div><div style="font-size:11px;color:#f59e0b;font-weight:600;">AINDA A PAGAR ESTE MÊS</div><div style="font-weight:700;font-size:15px;margin-top:2px;">${BRL(aPagar)}</div></div>
+      <div style="text-align:right;"><div style="font-size:11px;color:#6b7a92;">sobra depois de tudo</div><div style="font-weight:700;font-size:15px;margin-top:2px;color:${balance-aPagar>=0?'#00e09e':'#ff4d6d'};">${BRL(balance-aPagar)}</div></div>
+    </div>`:''}
   </div>`;
 
   alerts.forEach(c=>{
@@ -3311,7 +3401,7 @@ function renderHistory(){
     <div style="background:rgba(255,77,109,0.06);border-radius:12px;padding:12px 14px;border:1px solid rgba(255,77,109,0.1);"><div style="font-size:11px;color:#ff4d6d;font-weight:600;margin-bottom:4px;">↓ DESPESAS</div><div style="font-weight:700;font-size:17px;">${BRL(expense)}</div><div class="small muted">${mt.filter(t=>t.type==='expense').length} lançamentos</div></div>
   </div>`;
   if(mt.length===0){html+=`<div style="text-align:center;padding:52px 0;color:#6b7a92;"><div style="font-size:52px;margin-bottom:14px;">📋</div><p>Sem transações neste período</p></div>`;}
-  html+=mt.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${t.description}</div><div class="tx-meta">${t.date}${t.time?' · '+t.time:''} · ${t.person==='eu'?'👑 Patrão':'👸 Patroa'}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${t.obs}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;"><button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button></div></div></div></div>`).join('');
+  html+=mt.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${t.description}</div><div class="tx-meta">${t.date}${t.time?' · '+t.time:''} ${t._conta?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${t.obs}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;">${t._conta?'<span style="font-size:10px;color:#6b7a92;">conta paga</span>':`<button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button>`}</div></div></div></div>`).join('');
   // Edit modal
   html+=`<div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:999;align-items:center;justify-content:center;padding:20px;">
     <div style="background:#0d1525;border-radius:20px;padding:24px;width:100%;max-width:400px;border:1px solid rgba(255,255,255,0.1);">
@@ -3745,6 +3835,10 @@ function renderPlanning(){
         <input id="fDay" type="number" class="input" placeholder="Vence dia..." min="1" max="31">
         <select id="fPayment" class="input"><option value="pix">Pix</option><option value="débito">Débito</option><option value="crédito">Crédito</option><option value="dinheiro">Dinheiro</option></select>
       </div>
+      <label style="display:flex;gap:10px;align-items:flex-start;font-size:12px;color:#8892a4;line-height:1.45;cursor:pointer;">
+        <input type="checkbox" id="fFatura" style="margin-top:2px;width:18px;height:18px;accent-color:#2BC598;flex-shrink:0;">
+        <span>É fatura de cartão. As compras já são lançadas uma a uma, então pagar a fatura não conta como despesa de novo.</span>
+      </label>
       <button class="btn btn-primary" style="margin-top:2px;" onclick="addFixed()">+ Adicionar conta</button>
     </div>
   </div>
@@ -4142,7 +4236,7 @@ function renderFixedList(){
       <div class="fixed-card-icon">${icon}</div>
       <div class="fixed-card-body">
         <div class="fixed-card-name${isPaid?' striked':''}">${f.name}</div>
-        <div class="fixed-card-meta">Dia ${dueDay||'-'} · ${f.paymentMethod||'-'}</div>
+        <div class="fixed-card-meta">Dia ${dueDay||'-'} · ${f.fatura?'fatura de cartão':(f.paymentMethod||'-')}</div>
         ${badge?`<div style="margin-top:5px;">${badge}</div>`:''}
       </div>
       <div class="fixed-card-right">
@@ -4747,7 +4841,7 @@ async function saveFixedToFirestore(){
     if(!ref) return;
     // A casa é a única fonte de verdade. O script de lembrete varre as casas
     // e avisa todos os membros, não um login por vez.
-    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [] }, { merge: true });
+    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {} }, { merge: true });
   }catch(e){
     console.warn('[FlowFinance] Não salvou gastos no Firestore:', e);
   }
@@ -4951,7 +5045,8 @@ function saveBudgets(){
 function addFixed(){
   const name=document.getElementById('fName')?.value?.trim(),cat=document.getElementById('fCat')?.value,amount=parseMaskedMoney(document.getElementById('fAmount')?.value)||0,dueDay=parseInt(document.getElementById('fDay')?.value)||null,payment=document.getElementById('fPayment')?.value;
   if(!name||!amount){alert('Preencha nome e valor.');return;}
-  state.settings.fixedExpenses.push({id:novoFixedId(),name,category:cat,amount,dueDay,paymentMethod:payment,active:true});
+  state.settings.fixedExpenses.push({id:novoFixedId(),name,category:cat,amount,dueDay,paymentMethod:payment,active:true,fatura:!!document.getElementById('fFatura')?.checked});
+  { const cb=document.getElementById('fFatura'); if(cb) cb.checked=false; }
   saveSettings();document.getElementById('fixedList').innerHTML=renderFixedList();
   ['fName','fAmount','fDay'].forEach(id=>{const el=document.getElementById(id);if(el) el.value='';});
   saveFixedToFirestore();
@@ -4970,6 +5065,7 @@ function editFixed(idx){
   document.getElementById('efAmount').value=f.amount||'';
   document.getElementById('efDay').value=f.dueDay||'';
   document.getElementById('efPayment').value=f.paymentMethod||'pix';
+  { const cb=document.getElementById('efFatura'); if(cb) cb.checked=!!f.fatura; }
   document.getElementById('efCat').value=f.category||'outros';
   const modal=document.getElementById('fixedEditModal');
   if(modal){modal.classList.add('open');}
@@ -4989,7 +5085,7 @@ function saveEditFixed(){
   const payment=document.getElementById('efPayment').value;
   const cat=document.getElementById('efCat').value;
   if(!name||!amount){alert('Preencha nome e valor.');return;}
-  state.settings.fixedExpenses[idx]={...f,name,amount,dueDay,paymentMethod:payment,category:cat};
+  state.settings.fixedExpenses[idx]={...f,name,amount,dueDay,paymentMethod:payment,category:cat,fatura:!!document.getElementById('efFatura')?.checked};
   saveSettings();
   document.getElementById('fixedList').innerHTML=renderFixedList();
   closeEditFixed();
@@ -5211,6 +5307,8 @@ async function loadFixedFromFirestore(){
       // Planilha do Google é opcional e individual. Quem tem uma salva na
       // nuvem continua sincronizando; quem não tem usa só o Firestore.
       if(Array.isArray(d.cards)){ state.settings.cards = d.cards; saveSettings(); }
+      if(d.paidValores && typeof d.paidValores === 'object'){ state.settings.paidValores = d.paidValores; saveSettings(); }
+      if(marcarFaturasProvaveis()){ saveSettings(); saveFixedToFirestore(); }
       if(typeof d.scriptUrl === 'string'){
         state.settings.scriptUrl = d.scriptUrl;
         saveSettings();
@@ -5793,6 +5891,10 @@ if(MODO_DEMO){
           <option value="dinheiro">Dinheiro</option>
         </select>
       </div>
+      <label style="display:flex;gap:10px;align-items:flex-start;font-size:12px;color:#8892a4;line-height:1.45;cursor:pointer;">
+        <input type="checkbox" id="efFatura" style="margin-top:2px;width:18px;height:18px;accent-color:#2BC598;flex-shrink:0;">
+        <span>É fatura de cartão. Pagar não conta como despesa de novo.</span>
+      </label>
       <button class="btn btn-primary" onclick="saveEditFixed()" style="margin-top:4px;">Salvar</button>
       <button class="btn btn-secondary" onclick="closeEditFixed()">Cancelar</button>
     </div>
