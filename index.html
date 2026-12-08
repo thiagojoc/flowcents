@@ -384,18 +384,18 @@
 // CONSTANTS
 // ═══════════════════════════════════════════════════
 const CATS = {
-  alimentacao:  {icon:'🛒',color:'#f97316',label:'Alimentação'},
-  transporte:   {icon:'🚗',color:'#3b82f6',label:'Transporte'},
-  saude:        {icon:'💊',color:'#ec4899',label:'Saúde'},
-  lazer:        {icon:'🎮',color:'#a855f7',label:'Lazer'},
-  moradia:      {icon:'🏠',color:'#06b6d4',label:'Moradia'},
-  educacao:     {icon:'📚',color:'#10b981',label:'Educação'},
-  vestuario:    {icon:'👕',color:'#f59e0b',label:'Vestuário'},
-  servicos:     {icon:'🔧',color:'#6b7280',label:'Serviços'},
-  outros:       {icon:'📦',color:'#94a3b8',label:'Outros'},
-  salario:      {icon:'💼',color:'#22c55e',label:'Salário'},
-  freelance:    {icon:'💻',color:'#84cc16',label:'Freelance'},
-  investimento: {icon:'📈',color:'#34d399',label:'Investimento'},
+  alimentacao:  {icon:'🛒',color:'#ff7a45',label:'Alimentação'},
+  transporte:   {icon:'🚗',color:'#4f9eff',label:'Transporte'},
+  saude:        {icon:'💊',color:'#f759ab',label:'Saúde'},
+  lazer:        {icon:'🎮',color:'#a78bfa',label:'Lazer'},
+  moradia:      {icon:'🏠',color:'#22d3ee',label:'Moradia'},
+  educacao:     {icon:'📚',color:'#a3e635',label:'Educação'},
+  vestuario:    {icon:'👕',color:'#fbbf24',label:'Vestuário'},
+  servicos:     {icon:'🔧',color:'#2dd4bf',label:'Serviços'},
+  outros:       {icon:'📦',color:'#818cf8',label:'Outros'},
+  salario:      {icon:'💼',color:'#34d399',label:'Salário'},
+  freelance:    {icon:'💻',color:'#e879f9',label:'Freelance'},
+  investimento: {icon:'📈',color:'#38bdf8',label:'Investimento'},
 };
 // Helper para normalizar categoria
 function normCat(c){ return String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); }
@@ -1297,19 +1297,22 @@ function setSomLigado(on){
 // do app é engolido em silêncio: o contexto nasce suspenso e nada avisa.
 // Destravamos no primeiro toque, uma única vez, com um som mudo.
 let _audioDestravado = false;
-function destravarAudio(){
+async function destravarAudio(){
   if(_audioDestravado) return;
   try{
     if(!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if(_audioCtx.state === 'suspended') _audioCtx.resume();
+    // resume() devolve Promise. Checar o estado logo depois de chamar ainda
+    // devolve "suspended", então era preciso esperar: sem isso a assinatura
+    // da abertura desistia sozinha e nunca tocava.
+    if(_audioCtx.state === 'suspended') await _audioCtx.resume();
     const o = _audioCtx.createOscillator();
     const g = _audioCtx.createGain();
     g.gain.value = 0;
     o.connect(g); g.connect(_audioCtx.destination);
     o.start(); o.stop(_audioCtx.currentTime + 0.01);
     _audioDestravado = true;
-    // Só na janela da abertura, para não disparar no meio do uso
-    if(typeof _splashNasceuEm !== 'undefined' && Date.now() - _splashNasceuEm < 6000) tocarMarca();
+    // Janela larga: no iPhone o primeiro toque costuma vir depois do splash
+    if(typeof _splashNasceuEm !== 'undefined' && Date.now() - _splashNasceuEm < 15000) tocarMarca();
   }catch(e){}
 }
 ['touchstart','pointerdown','click'].forEach(ev =>
@@ -1504,11 +1507,13 @@ function _sintMarca(){
 // sistema bloqueia ela sai no primeiro toque, desde que ainda seja a
 // abertura e não o meio do uso.
 let _marcaTocou = false;
-function tocarMarca(){
+async function tocarMarca(){
   if(_marcaTocou || !somLigado()) return;
   try{
     const ctx = _ctxAudio();
-    if(!ctx || ctx.state === 'suspended') return;
+    if(!ctx) return;
+    if(ctx.state === 'suspended') await ctx.resume();
+    if(ctx.state !== 'running') return;   // iOS ainda bloqueando: sai no 1o toque
     _marcaTocou = true;
     somMarca();
   }catch(e){}
@@ -2903,7 +2908,7 @@ function initCharts(){
       const placeLabels=places.map(p=>{const l=p.label;return l.length>22?l.slice(0,20)+'…':l;});
       const placeVals=places.map(p=>p.total);
       const maxVal=Math.max(...placeVals);
-      const PLACE_PALETTE=['rgba(79,158,255,0.82)','rgba(0,224,158,0.82)','rgba(255,77,109,0.82)','rgba(245,158,11,0.82)','rgba(167,139,250,0.82)','rgba(52,211,153,0.82)','rgba(251,113,133,0.82)','rgba(96,165,250,0.82)','rgba(251,191,36,0.82)','rgba(192,132,252,0.82)'];
+      const PLACE_PALETTE=['rgba(79,158,255,.85)','rgba(52,211,153,.85)','rgba(247,89,171,.85)','rgba(251,191,36,.85)','rgba(167,139,250,.85)','rgba(34,211,238,.85)','rgba(255,122,69,.85)','rgba(163,230,53,.85)','rgba(232,121,249,.85)','rgba(56,189,248,.85)','rgba(45,212,191,.85)','rgba(251,113,133,.85)','rgba(129,140,248,.85)','rgba(16,217,160,.85)','rgba(192,132,252,.85)','rgba(250,204,21,.85)'];
       const placeColors=placeVals.map((_,i)=>PLACE_PALETTE[i%PLACE_PALETTE.length]);
       chartInstances.places=new Chart(placesCtx,{
         type:'bar',
@@ -2941,19 +2946,6 @@ function renderSettings(){
   const hasScript=s.scriptUrl&&!s.scriptUrl.includes('SEU_SCRIPT');
   return`
   <h2 style="font-size:18px;font-weight:700;margin-bottom:20px;">Configurações</h2>
-
-  <div class="card" style="border-color:${hasScript?'rgba(0,224,158,0.15)':'rgba(255,158,11,0.15)'};">
-    <div class="section-title">📡 GOOGLE SHEETS — INTEGRAÇÃO AO VIVO</div>
-    ${hasScript
-      ?`<div style="background:rgba(0,224,158,0.06);border-radius:10px;padding:12px 14px;font-size:13px;color:#6b7a92;margin-bottom:12px;">✅ <strong style="color:#00e09e;">Conectado.</strong> Tudo que você lançar vai automaticamente para o Sheets e vice-versa.</div>`
-      :`<div style="background:rgba(245,158,11,0.06);border-radius:10px;padding:12px 14px;font-size:13px;color:#f59e0b;margin-bottom:12px;">⚠️ Não conectado. Cole a URL do Apps Script abaixo para ativar a sincronização.</div>`}
-    <div class="input-group">
-      <div class="input-label">URL DO APPS SCRIPT</div>
-      <input id="cfgScript" class="input" value="${s.scriptUrl.includes('SEU_SCRIPT')?'':s.scriptUrl}" placeholder="https://script.google.com/macros/s/...">
-    </div>
-    <button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="saveScript()">Salvar e conectar</button>
-    <a href="https://docs.google.com/spreadsheets/d/1WPXiPy6FlFDhpdxWkxQH3vqwSIBPW09VtG60MPlzOFA/edit" target="_blank" style="display:block;text-align:center;color:#4f9eff;font-size:13px;padding:8px;">📊 Abrir planilha no Google Sheets</a>
-  </div>
 
   <div class="card">
     <div class="section-title">🎯 ORÇAMENTO — ${state.month}</div>
@@ -3008,6 +3000,20 @@ function renderSettings(){
     <button class="btn btn-secondary btn-sm" onclick="exportCSV()" style="width:100%;margin-bottom:8px;">📤 Exportar CSV</button>
     <button class="btn btn-secondary btn-sm" onclick="clearAll()" style="color:#ff4d6d;border-color:rgba(255,77,109,0.2);width:100%;">🗑️ Apagar dados locais</button>
   </div>
+
+  <div class="card" style="border-color:${hasScript?'rgba(0,224,158,0.15)':'rgba(255,158,11,0.15)'};">
+    <div class="section-title">📡 GOOGLE SHEETS — INTEGRAÇÃO AO VIVO</div>
+    ${hasScript
+      ?`<div style="background:rgba(0,224,158,0.06);border-radius:10px;padding:12px 14px;font-size:13px;color:#6b7a92;margin-bottom:12px;">✅ <strong style="color:#00e09e;">Conectado.</strong> Tudo que você lançar vai automaticamente para o Sheets e vice-versa.</div>`
+      :`<div style="background:rgba(245,158,11,0.06);border-radius:10px;padding:12px 14px;font-size:13px;color:#f59e0b;margin-bottom:12px;">⚠️ Não conectado. Cole a URL do Apps Script abaixo para ativar a sincronização.</div>`}
+    <div class="input-group">
+      <div class="input-label">URL DO APPS SCRIPT</div>
+      <input id="cfgScript" class="input" value="${s.scriptUrl.includes('SEU_SCRIPT')?'':s.scriptUrl}" placeholder="https://script.google.com/macros/s/...">
+    </div>
+    <button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="saveScript()">Salvar e conectar</button>
+    <a href="https://docs.google.com/spreadsheets/d/1WPXiPy6FlFDhpdxWkxQH3vqwSIBPW09VtG60MPlzOFA/edit" target="_blank" style="display:block;text-align:center;color:#4f9eff;font-size:13px;padding:8px;">📊 Abrir planilha no Google Sheets</a>
+  </div>
+
 
   <div class="card">
     <div class="section-title">👤 IDENTIFICAÇÃO</div>
