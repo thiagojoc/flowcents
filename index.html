@@ -2082,7 +2082,6 @@ function anexarComprovante(fid, mes){
         return;
       }
       await salvarComprovante(fid, mes, dataUrl);
-      somPago();
       const n = listaComprovantes(fid, mes).length;
       mostrarAviso(`Comprovante ${n} anexado · ${formatarBytes(bytes)}`, '#00e09e');
       render();
