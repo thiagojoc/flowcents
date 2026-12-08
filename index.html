@@ -1254,11 +1254,67 @@ function _ruido(start, dur, vol, tipo, f0, f1, q){
   }catch(e){}
 }
 
-// ── OS SONS ─────────────────────────────────────────
+
+// ── ARQUIVOS DE ÁUDIO REAIS ─────────────────────────
+// Gravações de verdade (pacote uisfx, licença MIT: pode usar, modificar,
+// distribuir e vender). A síntese continua disponível como alternativa,
+// mas gravação soa como a coisa; síntese soa como imitação da coisa.
+// Decodificamos no mesmo AudioContext da síntese para reaproveitar o
+// destravamento do iOS.
+const SONS_DISPONIVEIS = {
+  receita:  [['studio','Nítido'],['mechanical','Mecânico'],['arcade','Arcade'],['organic','Orgânico'],['sintetizado','Sintetizado']],
+  gasto:    [['minimal','Mínimo'],['soft','Suave'],['mechanical','Mecânico'],['studio','Nítido'],['sintetizado','Sintetizado']],
+  pago:     [['studio','Recompensa'],['arcade','Arcade'],['cinematic','Cinema'],['minimal','Mínimo'],['aplauso','Aplauso'],['sintetizado','Sintetizado']],
+  abertura: [['cinematic','Cinema'],['dreamy','Sonho'],['zen','Zen'],['organic','Orgânico'],['sintetizado','Sintetizado']]
+};
+const SONS_PADRAO = { receita:'studio', gasto:'minimal', pago:'studio', abertura:'cinematic' };
+
+function somEscolhido(evento){
+  try{ return localStorage.getItem('ff_som_'+evento) || SONS_PADRAO[evento]; }
+  catch(e){ return SONS_PADRAO[evento]; }
+}
+function setSomEscolhido(evento, estilo){
+  try{ localStorage.setItem('ff_som_'+evento, estilo); }catch(e){}
+}
+
+const _bufferSons = {};
+async function _carregarSom(arquivo){
+  if(_bufferSons[arquivo]) return _bufferSons[arquivo];
+  const ctx = _ctxAudio();
+  const resp = await fetch('sons/' + arquivo + '.mp3');
+  if(!resp.ok) throw new Error('som nao encontrado');
+  const ab = await resp.arrayBuffer();
+  const buf = await new Promise((ok, err) => ctx.decodeAudioData(ab, ok, err));
+  _bufferSons[arquivo] = buf;
+  return buf;
+}
+
+async function tocarArquivo(arquivo, vol){
+  try{
+    const ctx = _ctxAudio();
+    const buf = await _carregarSom(arquivo);
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
+    g.gain.value = (vol === undefined ? 0.8 : vol);
+    src.buffer = buf; src.connect(g); g.connect(ctx.destination);
+    src.start();
+  }catch(e){ console.warn('[FlowFinance] som:', arquivo, e.message); }
+}
+
+// Toca o estilo escolhido para o evento, caindo na síntese quando a
+// escolha for sintetizada ou o arquivo falhar.
+function tocarEvento(evento, fallbackSintetizado){
+  if(!somLigado()) return;
+  const estilo = somEscolhido(evento);
+  if(estilo === 'sintetizado'){ fallbackSintetizado(); return; }
+  if(estilo === 'aplauso'){ somAplauso(); return; }
+  tocarArquivo(evento + '-' + estilo);
+}
+
+// ── OS SONS (SÍNTESE) ───────────────────────────────
 
 // Receita: caixa registradora. O "ka" mecânico da gaveta e o "ching" dos sinos.
-function somReceita(){
-  if(!somLigado()) return;
+function _sintReceita(){
   _ruido(0, 0.055, 0.22, 'bandpass', 2600, 900, 3);
   _ruido(0, 0.09, 0.14, 'lowpass', 220, null, 1);
   _sino(1318, 0.045, 0.55, 0.20, 1.37);
@@ -1268,8 +1324,7 @@ function somReceita(){
 
 // Gasto: seco e curto. Dinheiro saindo não precisa de drama nem de culpa,
 // só de confirmação de que entrou no sistema.
-function somDespesa(){
-  if(!somLigado()) return;
+function _sintDespesa(){
   tocarNotas([
     {freq:430, start:0,     dur:0.07, vol:0.15},
     {freq:306, start:0.055, dur:0.14, vol:0.14}
@@ -1279,7 +1334,6 @@ function somDespesa(){
 
 // Conquista: arpejo subindo em sino, com um brilho no fim.
 function somConquista(){
-  if(!somLigado()) return;
   [523, 659, 784, 1046].forEach((f, i) => _sino(f, i * 0.072, 0.55, 0.17, 1.33));
   _ruido(0.29, 0.5, 0.045, 'highpass', 4000, 9000, 1);
 }
@@ -1287,7 +1341,6 @@ function somConquista(){
 // Aplauso sintetizado: muitas palmas curtas em tempos aleatórios sobre
 // uma camada contínua de plateia.
 function somAplauso(){
-  if(!somLigado()) return;
   for(let i = 0; i < 34; i++){
     _ruido(Math.random() * 0.7, 0.03 + Math.random() * 0.04,
            0.13 + Math.random() * 0.11, 'bandpass',
@@ -1296,18 +1349,14 @@ function somAplauso(){
   _ruido(0, 0.85, 0.085, 'bandpass', 1900, 1100, 0.7);
 }
 
-function somPagoEstilo(){
-  try{ return localStorage.getItem('ff_som_pago') || 'conquista'; }catch(e){ return 'conquista'; }
-}
-function setSomPagoEstilo(v){ try{ localStorage.setItem('ff_som_pago', v); }catch(e){} }
-
-function somPago(){
-  if(somPagoEstilo() === 'aplauso') somAplauso(); else somConquista();
-}
+// Funções públicas: é o que o resto do app chama
+function somReceita(){ tocarEvento('receita',  _sintReceita); }
+function somDespesa(){ tocarEvento('gasto',    _sintDespesa); }
+function somPago(){    tocarEvento('pago',     somConquista); }
+function somMarca(){   tocarEvento('abertura', _sintMarca); }
 
 // Assinatura da marca: a onda subindo e a moeda brilhando no fim.
-function somMarca(){
-  if(!somLigado()) return;
+function _sintMarca(){
   _ruido(0,    1.15, 0.15, 'lowpass',  260, 2400, 0.8);  // onda crescendo
   _ruido(0.78, 0.65, 0.065,'highpass', 3200, 1100, 1);   // espuma descendo
   _sino(784,  0.86, 0.95, 0.15, 1.41);
@@ -1424,14 +1473,22 @@ function abrirAppDoGasto(ev, url){
   }catch(e){ mostrarAviso('Não consegui abrir esse link', '#ff4d6d'); }
 }
 
-function escolherSomPago(v){
-  setSomPagoEstilo(v);
+function escolherSom(evento, estilo){
   destravarAudio();
-  somPago();
-  const a = document.getElementById('btnPagoConquista');
-  const b = document.getElementById('btnPagoAplauso');
-  if(a) a.style.cssText = v==='conquista' ? 'border-color:#00e09e;color:#00e09e;' : '';
-  if(b) b.style.cssText = v==='aplauso'   ? 'border-color:#00e09e;color:#00e09e;' : '';
+  setSomEscolhido(evento, estilo);
+  // Toca na hora: escolher som sem ouvir não faz sentido
+  if(evento==='receita') somReceita();
+  else if(evento==='gasto') somDespesa();
+  else if(evento==='pago') somPago();
+  else somMarca();
+  // Repinta só a linha desse evento
+  const linha = document.getElementById('sons-'+evento);
+  if(linha) linha.querySelectorAll('button').forEach(b=>{
+    const sel = b.dataset.estilo === estilo;
+    b.style.background = sel ? 'rgba(0,224,158,0.14)' : 'rgba(255,255,255,0.04)';
+    b.style.color      = sel ? '#00e09e' : '#8892a4';
+    b.style.borderColor= sel ? 'rgba(0,224,158,0.35)' : 'rgba(255,255,255,0.08)';
+  });
 }
 
 function testarSons(){
@@ -1441,7 +1498,7 @@ function testarSons(){
   mostrarAviso('👑 +R$ 100,00 · exemplo de receita', '#00e09e');
   setTimeout(()=>{ somDespesa(); mostrarAviso('👸 -R$ 42,90 · exemplo de despesa', '#ff4d6d'); }, 1300);
   setTimeout(()=>{ somPago(); mostrarAviso('✅ exemplo de gasto fixo quitado', '#4f9eff'); }, 2600);
-  setTimeout(()=>{ somMarca(); mostrarAviso('🌊 assinatura da abertura', '#2BC598'); }, 4100);
+  setTimeout(()=>{ somMarca(); mostrarAviso('🌊 abertura do app', '#2BC598'); }, 4100);
 }
 
 // ═══════════════════════════════════════════════════
@@ -1907,42 +1964,51 @@ function toggleSom(){
 function celebratePaid(fixedId){
   somPago();
 
-  // Confetes saindo do card que foi pago, achado pelo id
-  const card = document.querySelector(`[data-fid="${fixedId}"]`);
-  const rect = card ? card.getBoundingClientRect() : { left: window.innerWidth/2, top: window.innerHeight/2, width: 0, height: 0 };
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-
-  // Cifrões em tons de dinheiro: verde nota, dourado moeda
+  // Chuva de cifrões: caem do alto cobrindo a tela inteira, devagar o
+  // bastante para dar tempo de ler. A explosão a partir do card era rápida
+  // demais e concentrada num ponto só.
   const colors = ['#00e09e','#2BC598','#f5c842','#f59e0b','#34d399','#7ee8c0'];
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999';
-  canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  const L = canvas.width = window.innerWidth;
+  const A = canvas.height = window.innerHeight;
   document.body.appendChild(canvas);
   const c = canvas.getContext('2d');
 
-  const particles = Array.from({length:60}, () => ({
-    x: cx, y: cy,
-    vx: (Math.random()-0.5)*14,
-    vy: (Math.random()-1.2)*12,
-    r: Math.random()*10+13,
-    color: colors[Math.floor(Math.random()*colors.length)],
-    rot: Math.random()*Math.PI*2,
-    rotV: (Math.random()-0.5)*0.3,
-    life: 1
+  // Espalhados por faixas verticais, para não aglomerar num canto
+  const QTD = 90;
+  const particles = Array.from({length: QTD}, (_, i) => ({
+    x: ((i % 12) / 12) * L + Math.random() * (L / 12),
+    y: -40 - Math.random() * A * 1.1,          // começam acima da tela, escalonados
+    vy: 2.4 + Math.random() * 2.6,             // queda calma, dá para ler
+    vx: (Math.random() - 0.5) * 0.9,
+    balanco: Math.random() * Math.PI * 2,      // vai e vem lateral, como papel caindo
+    amp: 0.5 + Math.random() * 1.3,
+    r: 22 + Math.random() * 20,                // bem maior que antes
+    color: colors[Math.floor(Math.random() * colors.length)],
+    rot: (Math.random() - 0.5) * 0.7,
+    rotV: (Math.random() - 0.5) * 0.045,
+    alpha: 0.75 + Math.random() * 0.25
   }));
 
+  const inicio = performance.now();
+  const DURACAO = 2600;
   let frame;
-  const animate = () => {
-    c.clearRect(0,0,canvas.width,canvas.height);
-    let alive = false;
+  const animate = (agora) => {
+    const t = (agora || performance.now()) - inicio;
+    c.clearRect(0, 0, L, A);
+    let vivos = false;
+    const sumindo = t > DURACAO - 600 ? Math.max(0, (DURACAO - t) / 600) : 1;
+
     particles.forEach(p => {
-      p.x += p.vx; p.y += p.vy; p.vy += 0.4;
-      p.vx *= 0.98; p.rot += p.rotV; p.life -= 0.018;
-      if(p.life <= 0) return;
-      alive = true;
+      p.balanco += 0.045;
+      p.y += p.vy;
+      p.x += p.vx + Math.sin(p.balanco) * p.amp;
+      p.rot += p.rotV;
+      if(p.y > A + 60) return;
+      vivos = true;
       c.save();
-      c.globalAlpha = p.life;
+      c.globalAlpha = p.alpha * sumindo;
       c.translate(p.x, p.y);
       c.rotate(p.rot);
       c.fillStyle = p.color;
@@ -1952,10 +2018,11 @@ function celebratePaid(fixedId){
       c.fillText('$', 0, 0);
       c.restore();
     });
-    if(alive) frame = requestAnimationFrame(animate);
+
+    if(vivos && t < DURACAO) frame = requestAnimationFrame(animate);
     else { cancelAnimationFrame(frame); canvas.remove(); }
   };
-  animate();
+  frame = requestAnimationFrame(animate);
 }
 
 function renderDashboard(){
@@ -2691,21 +2758,21 @@ function renderSettings(){
     <button id="btnSom" class="btn btn-secondary btn-sm" style="width:100%;" onclick="toggleSom()">${somLigado()?'🔊 Som ligado':'🔇 Som desligado'}</button>
 
     <div style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
-      <div style="font-size:11px;color:#6b7a92;margin-bottom:9px;">Ouvir cada um:</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-        <button class="btn btn-secondary btn-sm" onclick="destravarAudio();somReceita()">💰 Receita</button>
-        <button class="btn btn-secondary btn-sm" onclick="destravarAudio();somDespesa()">💸 Gasto</button>
-        <button class="btn btn-secondary btn-sm" onclick="destravarAudio();somPago()">✅ Pagamento</button>
-        <button class="btn btn-secondary btn-sm" onclick="destravarAudio();somMarca()">🌊 Abertura</button>
-      </div>
+      <p class="muted small" style="margin-bottom:12px;">Toque para ouvir e escolher. O marcado em verde é o que o app usa.</p>
+      ${['receita','gasto','pago','abertura'].map(ev=>{
+        const titulos={receita:'💰 Receita',gasto:'💸 Gasto',pago:'✅ Gasto fixo quitado',abertura:'🌊 Abertura do app'};
+        return `<div style="margin-bottom:14px;">
+          <div style="font-size:11px;color:#6b7a92;margin-bottom:7px;">${titulos[ev]}</div>
+          <div id="sons-${ev}" style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${SONS_DISPONIVEIS[ev].map(([estilo,rotulo])=>`
+              <button onclick="escolherSom('${ev}','${estilo}')"
+                data-estilo="${estilo}"
+                style="flex:1 1 auto;min-width:84px;background:${somEscolhido(ev)===estilo?'rgba(0,224,158,0.14)':'rgba(255,255,255,0.04)'};color:${somEscolhido(ev)===estilo?'#00e09e':'#8892a4'};border:1px solid ${somEscolhido(ev)===estilo?'rgba(0,224,158,0.35)':'rgba(255,255,255,0.08)'};border-radius:9px;padding:9px 6px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;">${rotulo}</button>`).join('')}
+          </div>
+        </div>`;
+      }).join('')}
     </div>
-
-    <div style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
-      <div style="font-size:11px;color:#6b7a92;margin-bottom:9px;">Som ao quitar um gasto fixo:</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-        <button class="btn btn-secondary btn-sm" id="btnPagoConquista" style="${somPagoEstilo()==='conquista'?'border-color:#00e09e;color:#00e09e;':''}" onclick="escolherSomPago('conquista')">✨ Conquista</button>
-        <button class="btn btn-secondary btn-sm" id="btnPagoAplauso" style="${somPagoEstilo()==='aplauso'?'border-color:#00e09e;color:#00e09e;':''}" onclick="escolherSomPago('aplauso')">👏 Aplauso</button>
-      </div>
+  </div>
     </div>
   </div>
 
