@@ -1136,6 +1136,149 @@ setTimeout(esconderSplash, 9000);
 // aqui e sai no primeiro toque, tratado em destravarAudio().
 setTimeout(() => { try{ tocarMarca(); }catch(e){} }, 250);
 
+
+// ═══════════════════════════════════════════════════
+// TRAVA POR FACE ID (WebAuthn)
+// ═══════════════════════════════════════════════════
+// Usa o autenticador do próprio aparelho (Face ID no iPhone, biometria no
+// Android) como tranca local. NÃO substitui o login do Firebase: a sessão
+// continua sendo a do Firebase Auth, isto é uma porta a mais na frente.
+//
+// Sem servidor não há como verificar a assinatura do WebAuthn, então isto
+// é uma tranca de porta, não um cofre. Impede que alguém com o celular
+// desbloqueado na mão abra suas finanças; não impede quem sabe mexer nas
+// ferramentas de desenvolvedor. Para o uso real, é o que importa.
+
+function faceIdLigado(){
+  try{ return !!localStorage.getItem('ff_faceid'); }catch(e){ return false; }
+}
+
+async function faceIdDisponivel(){
+  try{
+    if(typeof window.PublicKeyCredential === 'undefined') return false;
+    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+  }catch(e){ return false; }
+}
+
+function _b64(buf){ return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+function _desb64(str){ return Uint8Array.from(atob(str), ch => ch.charCodeAt(0)); }
+function _desafio(){ return crypto.getRandomValues(new Uint8Array(32)); }
+
+async function ativarFaceId(){
+  if(!(await faceIdDisponivel())){
+    mostrarAviso('Este aparelho não tem biometria disponível no navegador', '#f59e0b', 5000);
+    return;
+  }
+  try{
+    const uid = _currentUser?.uid || 'local';
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge: _desafio(),
+        rp: { name: 'FlowFinance', id: location.hostname },
+        user: {
+          id: Uint8Array.from(uid.slice(0, 32).padEnd(16, '0'), c => c.charCodeAt(0)),
+          name: _currentUser?.email || 'FlowFinance',
+          displayName: 'FlowFinance'
+        },
+        pubKeyCredParams: [{ type:'public-key', alg:-7 }, { type:'public-key', alg:-257 }],
+        authenticatorSelection: {
+          authenticatorAttachment: 'platform',   // o aparelho, não chave USB
+          userVerification: 'required',          // exige Face ID de fato
+          residentKey: 'preferred'
+        },
+        timeout: 60000,
+        attestation: 'none'
+      }
+    });
+    if(!cred) throw new Error('cancelado');
+    localStorage.setItem('ff_faceid', _b64(cred.rawId));
+    mostrarAviso('Face ID ativado ✅', '#00e09e');
+    render();
+  }catch(e){
+    const m = String(e.name || e.message || '');
+    if(/NotAllowed|AbortError/i.test(m)) mostrarAviso('Cancelado', '#8892a4');
+    else mostrarAviso('Não consegui ativar: ' + m, '#ff4d6d', 5000);
+  }
+}
+
+function desativarFaceId(){
+  try{ localStorage.removeItem('ff_faceid'); }catch(e){}
+  mostrarAviso('Face ID desativado', '#8892a4');
+  render();
+}
+
+async function pedirFaceId(){
+  const id = localStorage.getItem('ff_faceid');
+  if(!id) return true;
+  const cred = await navigator.credentials.get({
+    publicKey: {
+      challenge: _desafio(),
+      rpId: location.hostname,
+      allowCredentials: [{ type:'public-key', id: _desb64(id), transports:['internal'] }],
+      userVerification: 'required',
+      timeout: 60000
+    }
+  });
+  return !!cred;
+}
+
+// Tela de bloqueio por cima de tudo, enquanto não passar na biometria
+function mostrarTrava(){
+  if(document.getElementById('telaTrava')) return;
+  const el = document.createElement('div');
+  el.id = 'telaTrava';
+  el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#080c14;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:28px;';
+  el.innerHTML = `
+    <div style="display:flex;flex-direction:column;align-items:center;gap:13px;">
+      <svg width="76" height="76" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <rect width="120" height="120" rx="26" fill="#0B1F33"/>
+        <circle cx="60" cy="60" r="45" fill="none" stroke="#fff" stroke-width="6.5"/>
+        <clipPath id="tv"><circle cx="60" cy="60" r="41.75"/></clipPath>
+        <g clip-path="url(#tv)">
+          <path d="M18 65 C 36 48,52 80,70 62 S 102 48,118 60 L118 118 L18 118 Z" fill="#2BC598"/>
+        </g>
+      </svg>
+      <div style="display:flex;gap:7px;font-size:23px;line-height:1;">
+        <b style="font-weight:800;color:#fff;">Flow</b><span style="font-weight:300;color:#2BC598;">Finance</span>
+      </div>
+    </div>
+    <div id="travaMsg" style="font-size:13px;color:#6b7a92;text-align:center;">Toque para desbloquear</div>
+    <button onclick="tentarDesbloquear()" style="background:linear-gradient(135deg,#2BC598,#4f9eff);color:#070b12;border:none;border-radius:14px;padding:15px 34px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:9px;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#070b12" stroke-width="2" stroke-linecap="round">
+        <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
+        <path d="M9 10v1M15 10v1M9 15c.8.7 1.9 1 3 1s2.2-.3 3-1"/>
+      </svg>
+      Desbloquear
+    </button>
+    <button onclick="sairDaTrava()" style="background:none;border:none;color:#6b7a92;font-size:12px;cursor:pointer;font-family:inherit;text-decoration:underline;">Entrar com e-mail e senha</button>`;
+  document.body.appendChild(el);
+}
+
+async function tentarDesbloquear(){
+  const msg = document.getElementById('travaMsg');
+  if(msg){ msg.textContent = 'Aguardando biometria...'; msg.style.color = '#4f9eff'; }
+  try{
+    if(await pedirFaceId()){
+      const el = document.getElementById('telaTrava');
+      if(el){ el.style.transition='opacity .3s'; el.style.opacity='0'; setTimeout(()=>el.remove(), 320); }
+      return;
+    }
+    throw new Error('negado');
+  }catch(e){
+    if(msg){ msg.textContent = 'Não reconhecido. Tente de novo.'; msg.style.color = '#ff4d6d'; }
+  }
+}
+
+// Saída de emergência: quem não consegue a biometria desliga a trava e
+// entra pelo login normal. Ninguém pode ficar trancado para fora.
+function sairDaTrava(){
+  if(!confirm('Desligar o Face ID e entrar com e-mail e senha?')) return;
+  try{ localStorage.removeItem('ff_faceid'); }catch(e){}
+  const el = document.getElementById('telaTrava');
+  if(el) el.remove();
+  try{ doLogout(); }catch(e){ location.reload(); }
+}
+
 // ═══════════════════════════════════════════════════
 // SONS E AVISOS DO APP
 // ═══════════════════════════════════════════════════
@@ -2770,6 +2913,12 @@ function renderSettings(){
   </div>
 
   <div class="card">
+    <div class="section-title">🔒 TRAVA DO APP</div>
+    <p class="muted small" style="margin-bottom:14px;">Pede Face ID ao abrir o app. Impede que alguém com seu celular desbloqueado na mão veja suas finanças.</p>
+    <button class="btn btn-secondary btn-sm" style="width:100%;${faceIdLigado()?'border-color:#00e09e;color:#00e09e;':''}" onclick="${faceIdLigado()?'desativarFaceId()':'ativarFaceId()'}">${faceIdLigado()?'🔒 Face ID ativado':'🔓 Ativar Face ID'}</button>
+  </div>
+
+  <div class="card">
     <div class="section-title">⚙️ DADOS</div>
     <button class="btn btn-secondary btn-sm" onclick="syncNow()" style="width:100%;margin-bottom:8px;">↕️ Sincronizar com Sheets agora</button>
     <button class="btn btn-secondary btn-sm" onclick="exportCSV()" style="width:100%;margin-bottom:8px;">📤 Exportar CSV</button>
@@ -3680,6 +3829,7 @@ async function initAuth(){
         // Só agora, com o login resolvido, o token FCM tem um dono para ser
         // gravado em users/{uid}. Registrar antes disso perdia o token.
         esconderSplash();
+        if(faceIdLigado()) mostrarTrava();
         try{ initNotifications(); }catch(e){}
         try{ verificarValidadeComprovantes(); }catch(e){}
       });
