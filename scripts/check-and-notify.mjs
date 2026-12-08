@@ -55,12 +55,16 @@ function formatBRL(value){
 
 // Manda uma notificação para os tokens de UM usuário.
 // Devolve os tokens que o Firebase marcou como inválidos.
-async function sendPush(tokens, title, body, label, extra){
+// IMPORTANTE: manda SÓ `data`, nunca o campo `notification`.
+// Com `notification` no payload, o navegador exibe a notificação sozinho E o
+// onBackgroundMessage do service worker exibe outra, resultando em duas
+// notificações idênticas no aparelho. Mandando só dados, quem monta e exibe
+// é o service worker, uma vez só e com o texto que a gente escolhe.
+async function sendPush(tokens, dados, label){
   if(!tokens.length) return new Set();
   const res = await admin.messaging().sendEachForMulticast({
     tokens,
-    notification: { title, body },
-    ...(extra ? { data: extra } : {}),
+    data: dados,
     webpush: { fcmOptions: { link: 'https://thiagojoc.github.io/flowfinance/' } }
   });
   const invalid = new Set();
@@ -72,7 +76,7 @@ async function sendPush(tokens, title, body, label, extra){
     }
     console.warn(`  [${label}] falha no token ...${tokens[i].slice(-8)}: ${code || (r.error && r.error.message)}`);
   });
-  console.log(`  [${label}] "${title}": ${res.successCount}/${tokens.length} entregues.`);
+  console.log(`  [${label}] "${dados.titulo}": ${res.successCount}/${tokens.length} entregues.`);
   return invalid;
 }
 
@@ -98,12 +102,10 @@ async function processUser(uid, data, now){
   }
 
   if(TEST_PUSH){
-    const invalid = await sendPush(
-      tokens,
-      '🔔 FlowFinance',
-      'Notificações funcionando! Seus lembretes de gastos fixos estão ativos.',
-      label
-    );
+    const invalid = await sendPush(tokens, {
+      titulo: '🔔 FlowFinance',
+      corpo: 'Notificações funcionando! Seus lembretes de gastos fixos estão ativos.'
+    }, label);
     await removeInvalidTokens(uid, invalid);
     return;
   }
@@ -137,11 +139,14 @@ async function processUser(uid, data, now){
   const invalid = new Set();
   for(const f of toNotify){
     const hoje = f.diff === 0;
-    const title = `🔔 Vence ${hoje ? 'HOJE' : 'AMANHÃ'}: ${f.name}`;
-    const body = `${f.name}${formatBRL(f.amount)} vence ${hoje ? 'hoje' : 'amanhã'}. Já pagou?`;
-    // O botão "Paguei" precisa do id do gasto, não da posição na lista
-    const extra = f.id ? { fixedId: String(f.id), month: monthKey(now) } : null;
-    const batch = await sendPush(tokens, title, body, label, extra);
+    // O service worker monta o texto final e sorteia a frase do lembrete.
+    // O botão "Paguei" precisa do id do gasto, não da posição na lista.
+    const batch = await sendPush(tokens, {
+      titulo: `🔔 Vence ${hoje ? 'HOJE' : 'AMANHÃ'}: ${f.name}${formatBRL(f.amount)}`,
+      engracado: '1',
+      fixedId: f.id ? String(f.id) : '',
+      month: monthKey(now)
+    }, label);
     batch.forEach(t => invalid.add(t));
   }
 
