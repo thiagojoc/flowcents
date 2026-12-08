@@ -3,9 +3,11 @@
 //
 // Percorre TODOS os usuários (coleção `users`) e, para cada um, manda push
 // via Firebase Cloud Messaging apenas para os aparelhos daquele usuário,
-// avisando só sobre os gastos fixos dele que vencem hoje ou amanhã.
+// avisando sobre as contas da casa dele que estão vencidas, vencem hoje
+// ou vencem amanhã.
 //
-// Nada é compartilhado entre contas: tokens e gastos vivem em users/{uid}.
+// Token é do aparelho e vive em users/{uid}. Conta a pagar é da família e
+// vive em casas/{casaId}, para os dois logins do casal verem a mesma lista.
 // O app salva os gastos fixos sempre que o usuário ativa notificações ou
 // altera algum gasto, então este script não precisa da planilha Google.
 import admin from 'firebase-admin';
@@ -89,6 +91,34 @@ async function removeInvalidTokens(uid, invalid){
   );
 }
 
+// Em que pe esta a conta hoje. Atraso conta: conta vencida e nao paga
+// continua cobrando todo dia, ate ser marcada como paga.
+function situacaoDaConta(dueDay, now){
+  const y = now.getFullYear(), mo = now.getMonth(), hoje = now.getDate();
+  const ultimoDia = new Date(y, mo + 1, 0).getDate();
+  const venceEsteMes = Math.min(dueDay, ultimoDia);
+  if(venceEsteMes <  hoje)     return { estado: 'atrasada', dias: hoje - venceEsteMes, dia: venceEsteMes };
+  if(venceEsteMes === hoje)    return { estado: 'hoje',     dias: 0, dia: venceEsteMes };
+  if(venceEsteMes === hoje+1)  return { estado: 'amanha',   dias: 1, dia: venceEsteMes };
+  return { estado: 'longe', dias: venceEsteMes - hoje, dia: venceEsteMes };
+}
+
+// Uma leitura por casa, nao uma por membro: num casal, os dois logins
+// apontam para o mesmo documento.
+const _cacheCasa = new Map();
+async function lerCasa(casaId){
+  if(_cacheCasa.has(casaId)) return _cacheCasa.get(casaId);
+  let d = null;
+  try{
+    const snap = await db.doc(`casas/${casaId}`).get();
+    d = snap.exists ? (snap.data() || {}) : null;
+  }catch(err){
+    console.warn(`  casa ${casaId.slice(0,8)}: ${err && err.message || err}`);
+  }
+  _cacheCasa.set(casaId, d);
+  return d;
+}
+
 async function processUser(uid, data, now){
   const tokens = Array.isArray(data.fcmTokens) ? data.fcmTokens : [];
   if(!tokens.length) return;
@@ -110,15 +140,23 @@ async function processUser(uid, data, now){
     return;
   }
 
-  const fixedExpenses = Array.isArray(data.fixedExpenses) ? data.fixedExpenses : [];
+  // Contas a pagar são da casa, não do login. Sem casa (conta que ainda não
+  // abriu o app depois da mudança), cai no documento do próprio login.
+  let fonte = data, de = 'login';
+  if(data.casaId){
+    const casa = await lerCasa(data.casaId);
+    if(casa){ fonte = casa; de = 'casa ' + String(data.casaId).slice(0, 8); }
+  }
+
+  const fixedExpenses = Array.isArray(fonte.fixedExpenses) ? fonte.fixedExpenses : [];
   if(!fixedExpenses.length){
-    console.log(`  [${label}] nenhum gasto fixo cadastrado.`);
+    console.log(`  [${label}] nenhuma conta cadastrada (${de}).`);
     return;
   }
 
-  // Gastos já marcados como pagos neste mês não geram lembrete.
+  // Contas já marcadas como pagas neste mês não geram lembrete.
   // As marcações são ids; versões antigas gravavam a posição na lista.
-  const paidMap = data.paidFixed || {};
+  const paidMap = fonte.paidFixed || {};
   const paidThisMonth = Array.isArray(paidMap[monthKey(now)]) ? paidMap[monthKey(now)] : [];
 
   const toNotify = [];
@@ -127,22 +165,26 @@ async function processUser(uid, data, now){
     if(pago) return;
     const due = parseInt(f.dueDay);
     if(isNaN(due) || due < 1 || due > 31) return;
-    const diff = daysUntilDue(due, now);
-    if(diff === 0 || diff === 1) toNotify.push({ ...f, diff, idx });
+    const sit = situacaoDaConta(due, now);
+    if(sit.estado !== 'longe') toNotify.push({ ...f, sit, idx });
   });
 
   if(!toNotify.length){
-    console.log(`  [${label}] nada vencendo hoje ou amanhã.`);
+    console.log(`  [${label}] nada vencido, vencendo hoje ou amanhã (${de}).`);
     return;
   }
 
   const invalid = new Set();
   for(const f of toNotify){
-    const hoje = f.diff === 0;
+    const s = f.sit;
+    const titulo = s.estado === 'atrasada'
+      ? `⚠️ Em atraso: ${f.name}${formatBRL(f.amount)} · venceu dia ${s.dia}`
+      : `🔔 Vence ${s.estado === 'hoje' ? 'HOJE' : 'AMANHÃ'}: ${f.name}${formatBRL(f.amount)}`;
     // O service worker monta o texto final e sorteia a frase do lembrete.
-    // O botão "Paguei" precisa do id do gasto, não da posição na lista.
+    // A etiqueta é a mesma a cada disparo do dia, então vários avisos no mesmo
+    // dia atualizam um aviso só em vez de empilhar vários na tela.
     const batch = await sendPush(tokens, {
-      titulo: `🔔 Vence ${hoje ? 'HOJE' : 'AMANHÃ'}: ${f.name}${formatBRL(f.amount)}`,
+      titulo,
       engracado: '1',
       fixedId: f.id ? String(f.id) : '',
       month: monthKey(now)

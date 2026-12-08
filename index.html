@@ -1171,7 +1171,9 @@ async function savePaidFixedToFirestore(){
     const uid = _currentUser?.uid;
     if(!uid || !_paidFixedCloud) return;
     const fb = await _fbInit();
-    await fb.setDoc(fb.doc(fb.db, 'users', uid), { paidFixed: _paidFixedCloud }, { merge: true });
+    const ref = refCompartilhado(fb);
+    if(!ref) return;
+    await fb.setDoc(ref, { paidFixed: _paidFixedCloud }, { merge: true });
   }catch(e){
     console.warn('[FlowFinance] Não salvou os pagos no Firestore:', e);
   }
@@ -1184,7 +1186,9 @@ async function loadPaidFixedFromFirestore(){
     const uid = _currentUser?.uid;
     if(!uid) return;
     const fb = await _fbInit();
-    const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid));
+    const ref = refCompartilhado(fb);
+    if(!ref) return;
+    const snap = await fb.getDoc(ref);
     const cloud = (snap.exists() && snap.data().paidFixed) || {};
 
     let migrou = false;
@@ -2012,7 +2016,9 @@ async function carregarIndiceComprovantes(){
     const uid = _currentUser?.uid;
     if(!uid) return;
     const fb = await _fbInit();
-    const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid));
+    const ref = refCompartilhado(fb);
+    if(!ref) return;
+    const snap = await fb.getDoc(ref);
     _comprovantesIndex = (snap.exists() && snap.data().comprovantesIndex) || {};
   }catch(e){
     console.warn('[FlowFinance] índice de comprovantes:', e);
@@ -2024,7 +2030,47 @@ async function salvarIndiceComprovantes(){
   const uid = _currentUser?.uid;
   if(!uid) return;
   const fb = await _fbInit();
-  await fb.setDoc(fb.doc(fb.db, 'users', uid), { comprovantesIndex: _comprovantesIndex || {} }, { merge: true });
+  const ref = refCompartilhado(fb);
+  if(!ref) return;
+  await fb.setDoc(ref, { comprovantesIndex: _comprovantesIndex || {} }, { merge: true });
+}
+
+// Onde mora um comprovante: na casa, ou ainda no login que o gravou.
+function refComprovante(fb, docId, legadoDe){
+  if(legadoDe) return fb.doc(fb.db, 'users', legadoDe, 'comprovantes', docId);
+  if(_casaId)  return fb.doc(fb.db, 'casas', _casaId, 'comprovantes', docId);
+  const uid = _currentUser?.uid;
+  return uid ? fb.doc(fb.db, 'users', uid, 'comprovantes', docId) : null;
+}
+
+function acharNoIndice(docId){
+  for(const [grupo, lista] of Object.entries(_comprovantesIndex || {})){
+    const achado = (lista || []).find(c => c.id === docId);
+    if(achado) return { grupo, item: achado };
+  }
+  return null;
+}
+
+// Copia para a casa os comprovantes que ficaram no login. Um por vez, porque
+// cada um e uma imagem. Falha em um nao atrapalha os outros: quem nao copiou
+// continua sendo lido de onde esta.
+async function migrarComprovantesParaCasa(){
+  if(!_casaId) return;
+  const fb = await _fbInit();
+  let mudou = false;
+  for(const [grupo, lista] of Object.entries(_comprovantesIndex || {})){
+    for(const item of (lista || [])){
+      if(!item.legadoDe) continue;
+      try{
+        const velho = await fb.getDoc(fb.doc(fb.db, 'users', item.legadoDe, 'comprovantes', item.id));
+        if(!velho.exists()){ delete item.legadoDe; mudou = true; continue; }
+        await fb.setDoc(fb.doc(fb.db, 'casas', _casaId, 'comprovantes', item.id), velho.data());
+        delete item.legadoDe;
+        mudou = true;
+      }catch(e){ /* tenta de novo na proxima abertura */ }
+    }
+  }
+  if(mudou) await salvarIndiceComprovantes();
 }
 
 async function salvarComprovante(fid, mes, dataUrl){
@@ -2033,7 +2079,9 @@ async function salvarComprovante(fid, mes, dataUrl){
   const grupo = grupoComprovante(fid, mes);
   const docId = grupo + '_' + Date.now();
   const fb = await _fbInit();
-  await fb.setDoc(fb.doc(fb.db, 'users', uid, 'comprovantes', docId), {
+  const ref = refComprovante(fb, docId, null);
+  if(!ref) throw new Error('sem login');
+  await fb.setDoc(ref, {
     fid, mes: mes || state.month, data: dataUrl, criadoEm: Date.now()
   });
   if(!_comprovantesIndex) _comprovantesIndex = {};
@@ -2048,8 +2096,17 @@ async function lerComprovanteDoc(docId){
   const uid = _currentUser?.uid;
   if(!uid) return null;
   const fb = await _fbInit();
-  const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid, 'comprovantes', docId));
-  return snap.exists() ? snap.data() : null;
+  const achado = acharNoIndice(docId);
+  const ref = refComprovante(fb, docId, achado?.item?.legadoDe);
+  if(!ref) return null;
+  const snap = await fb.getDoc(ref);
+  if(snap.exists()) return snap.data();
+  // Indice e realidade podem discordar depois de uma migracao pela metade.
+  if(achado?.item?.legadoDe && _casaId){
+    const alt = await fb.getDoc(fb.doc(fb.db, 'casas', _casaId, 'comprovantes', docId));
+    if(alt.exists()) return alt.data();
+  }
+  return null;
 }
 
 async function apagarComprovanteDoc(fid, mes, docId){
@@ -2057,7 +2114,9 @@ async function apagarComprovanteDoc(fid, mes, docId){
   if(!uid) return;
   const fb = await _fbInit();
   const { deleteDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
-  await deleteDoc(fb.doc(fb.db, 'users', uid, 'comprovantes', docId));
+  const achado = acharNoIndice(docId);
+  const ref = refComprovante(fb, docId, achado?.item?.legadoDe);
+  if(ref) await deleteDoc(ref).catch(()=>{});
   const grupo = grupoComprovante(fid, mes);
   const resto = listaComprovantes(fid, mes).filter(c => c.id !== docId);
   if(resto.length) _comprovantesIndex[grupo] = resto;
@@ -3472,7 +3531,9 @@ async function salvarCartoesNaNuvem(){
   try{
     const uid = _currentUser?.uid; if(!uid) return;
     const fb = await _fbInit();
-    await fb.setDoc(fb.doc(fb.db,'users',uid), { cards: state.settings.cards||[] }, { merge:true });
+    const ref = refCompartilhado(fb);
+    if(!ref) return;
+    await fb.setDoc(ref, { cards: state.settings.cards||[] }, { merge:true });
   }catch(e){ console.warn('[FlowFinance] cartões:', e); }
 }
 
@@ -3600,11 +3661,110 @@ function renderSettings(){
   </div>
 
 
+  <div class="card" id="cardCasa">
+    <div class="section-title">🏠 A CASA</div>
+    ${renderCasa()}
+  </div>
+
   <div class="card">
     <div class="section-title">👤 IDENTIFICAÇÃO</div>
     <p class="muted small" style="margin-bottom:14px;">Você está como: <strong style="color:#fff;">${s.person==='patrão'?'👑 Patrão':'👸 Patroa'}</strong></p>
     <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="handleLogout()">Trocar identificação</button>
   </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+// A CASA NA TELA
+// ═══════════════════════════════════════════════════
+function renderCasa(){
+  if(!_casaId){
+    return `
+    <p class="muted small" style="margin-bottom:14px;">Ainda sem casa. Entre na sua conta e abra o app de novo, ou entre numa casa já criada com o código de 6 letras.</p>
+    ${_campoEntrarCasa()}`;
+  }
+  const membros = (_casaDoc?.membros || []).length;
+  const codigo  = _casaDoc?.codigo || '——————';
+  const sozinho = membros < 2;
+  return `
+  <p class="muted small" style="margin-bottom:12px;">
+    Contas a pagar, cartões, comprovantes e marcações de pago são da casa.
+    ${sozinho
+      ? 'Passe o código abaixo para a outra pessoa e vocês passam a ver a mesma coisa.'
+      : `<strong style="color:#00e09e;">${membros} pessoas</strong> nesta casa, vendo os mesmos dados.`}
+  </p>
+
+  <div style="background:rgba(0,224,158,0.06);border:1px solid rgba(0,224,158,0.15);border-radius:12px;padding:14px;text-align:center;margin-bottom:10px;">
+    <div style="font-size:10px;color:#6b7a92;letter-spacing:1px;margin-bottom:6px;">CÓDIGO DE CONVITE</div>
+    <div style="font-size:28px;font-weight:700;letter-spacing:6px;color:#00e09e;font-variant-numeric:tabular-nums;">${codigo}</div>
+  </div>
+
+  <button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="compartilharCasa()">📤 Enviar o convite</button>
+  <div style="text-align:center;"><span onclick="mostrarEntrarCasa()" style="color:#4f9eff;font-size:12px;padding:8px;display:inline-block;cursor:pointer;">Entrar em outra casa</span></div>
+  <div id="boxEntrarCasa" style="display:none;margin-top:10px;">${_campoEntrarCasa()}</div>`;
+}
+
+function _campoEntrarCasa(){
+  return `
+  <div class="input-group">
+    <div class="input-label">CÓDIGO DA CASA</div>
+    <input id="inCodigoCasa" class="input" maxlength="6" autocapitalize="characters" autocomplete="off"
+           style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:600;" placeholder="ABC123">
+  </div>
+  <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="confirmarEntrarCasa()">Entrar nesta casa</button>`;
+}
+
+function mostrarEntrarCasa(){
+  const box = document.getElementById('boxEntrarCasa');
+  if(!box) return;
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  if(box.style.display === 'block') document.getElementById('inCodigoCasa')?.focus();
+}
+
+async function compartilharCasa(){
+  const codigo = _casaDoc?.codigo;
+  if(!codigo){ mostrarAviso('Sem código para enviar ainda.', '#f59e0b'); return; }
+  // O convite é o que deixa o outro login achar a casa sem ser membro dela.
+  // Reescrever aqui é de graça e cobre o caso de ele ter falhado no começo.
+  try{
+    const fb = await _fbInit();
+    await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: _casaId });
+  }catch(e){
+    mostrarAviso('O convite não subiu. Tente de novo em instantes.', '#ff4d6d', 6000);
+    return;
+  }
+  const texto = `Entra na nossa casa no FlowFinance pra gente ver as mesmas contas.\n\n`
+    + `1. Abra ${location.origin + location.pathname}\n`
+    + `2. Crie sua conta ou entre na sua\n`
+    + `3. Config > A casa > Entrar em outra casa\n`
+    + `4. Digite o código: ${codigo}`;
+  try{
+    if(navigator.share){ await navigator.share({ title:'FlowFinance', text:texto }); return; }
+    await navigator.clipboard.writeText(texto);
+    mostrarAviso('Convite copiado. Cole no WhatsApp.', '#00e09e');
+  }catch(e){
+    if(e && e.name === 'AbortError') return;
+    mostrarAviso('Não consegui compartilhar. O código é ' + codigo, '#f59e0b', 7000);
+  }
+}
+
+async function confirmarEntrarCasa(){
+  const el = document.getElementById('inCodigoCasa');
+  const codigo = (el?.value || '').trim().toUpperCase();
+  if(codigo.length !== 6){ mostrarAviso('O código tem 6 caracteres.', '#f59e0b'); return; }
+  mostrarAviso('Entrando na casa...', '#4f9eff');
+  try{
+    await entrarNaCasa(codigo);
+    // A casa mudou: tudo que é compartilhado tem que ser lido de novo.
+    await Promise.all([
+      loadFixedFromFirestore().catch(()=>{}),
+      loadPaidFixedFromFirestore().catch(()=>{}),
+      carregarIndiceComprovantes().catch(()=>{})
+    ]);
+    render();
+    mostrarAviso('Pronto. Vocês agora veem as mesmas contas.', '#00e09e', 6000);
+  }catch(e){
+    mostrarAviso(e?.message || 'Não consegui entrar nessa casa.', '#ff4d6d', 7000);
+  }
 }
 
 function renderFixedList(){
@@ -3828,13 +3988,143 @@ let _fbApp = null, _fbDb = null, _pushSetupDone = false;
 async function _fbInit(){
   if(_fbDb) return _fbDb;
   const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
-  const { getFirestore, doc, getDoc, setDoc, arrayUnion, arrayRemove } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+  const { getFirestore, doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
   if(!_fbApp){
     const existing = getApps().find(a => a.options.projectId === FB_CONFIG.projectId);
     _fbApp = existing || initializeApp(FB_CONFIG, 'flowfinance');
   }
-  _fbDb = { db: getFirestore(_fbApp), doc, getDoc, setDoc, arrayUnion, arrayRemove };
+  _fbDb = { db: getFirestore(_fbApp), doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove };
   return _fbDb;
+}
+
+// ═══════════════════════════════════════════════════
+// A CASA
+// ═══════════════════════════════════════════════════
+// Dado de familia nao pertence a um login, pertence a casa. Gastos fixos,
+// cartoes, marcas de pago e comprovantes ficam em casas/{casaId}. No login
+// fica so o que e de aparelho: token de notificacao e qual pessoa usa.
+//
+// Dois logins entram na mesma casa pelo codigo de convite: quem cria a casa
+// ganha um codigo de 6 caracteres, quem entra digita. O documento
+// convites/{codigo} existe so para o segundo login achar a casa antes de
+// ser membro dela, porque sem ser membro ele nao pode ler a casa.
+
+let _casaId = null;
+let _casaDoc = null;
+
+// Sem caracteres que se confundem lidos em voz alta ou num print: O/0, I/1, S/5.
+const CASA_ALFABETO = 'ABCDEFGHJKLMNPQRTUVWXYZ2346789';
+
+function novoCodigoCasa(){
+  let out = '';
+  for(let i = 0; i < 6; i++) out += CASA_ALFABETO[Math.floor(Math.random() * CASA_ALFABETO.length)];
+  return out;
+}
+
+function novoCasaId(){
+  try{ if(crypto.randomUUID) return 'c_' + crypto.randomUUID().slice(0,12); }catch(e){}
+  return 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+}
+
+function temCasa(){ return !!_casaId; }
+
+// O caminho dos dados compartilhados. Sem casa resolvida, cai no login,
+// para o app nunca ficar sem lugar onde gravar.
+function refCompartilhado(fb){
+  if(_casaId) return fb.doc(fb.db, 'casas', _casaId);
+  const uid = _currentUser?.uid;
+  return uid ? fb.doc(fb.db, 'users', uid) : null;
+}
+
+// Descobre a casa deste login. Se nao tem nenhuma, cria e leva para dentro
+// dela o que ja estava guardado no login.
+async function resolverCasa(){
+  const uid = _currentUser?.uid;
+  if(!uid) return null;
+  let fb;
+  try{ fb = await _fbInit(); }catch(e){ return null; }
+
+  let dadosDoLogin = null;
+  try{
+    const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid));
+    dadosDoLogin = snap.exists() ? snap.data() : {};
+    if(dadosDoLogin.casaId){
+      _casaId = dadosDoLogin.casaId;
+      await carregarCasa();
+      return _casaId;
+    }
+  }catch(e){
+    // Sem leitura do login nao da para decidir nada. Melhor seguir sem casa
+    // do que criar uma segunda casa e rachar os dados em dois.
+    console.warn('[FlowFinance] casa: nao li o login', e);
+    return null;
+  }
+
+  // Primeira vez: cria a casa com este login como unico membro.
+  const cid = novoCasaId();
+  const codigo = novoCodigoCasa();
+  const herdado = {
+    fixedExpenses:     Array.isArray(dadosDoLogin.fixedExpenses) ? dadosDoLogin.fixedExpenses : [],
+    cards:             Array.isArray(dadosDoLogin.cards)         ? dadosDoLogin.cards         : [],
+    paidFixed:         dadosDoLogin.paidFixed         || {},
+    comprovantesIndex: marcarComprovantesLegados(dadosDoLogin.comprovantesIndex || {}, uid)
+  };
+  try{
+    await fb.setDoc(fb.doc(fb.db, 'casas', cid), {
+      membros: [uid], codigo, criadaEm: new Date().toISOString(), ...herdado
+    });
+    await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: cid });
+    await fb.setDoc(fb.doc(fb.db, 'users', uid), { casaId: cid }, { merge: true });
+  }catch(e){
+    console.warn('[FlowFinance] casa: nao criei', e);
+    return null;
+  }
+  _casaId = cid;
+  _casaDoc = { membros: [uid], codigo, ...herdado };
+  // Os comprovantes antigos ficam onde estao e vao para a casa em segundo
+  // plano, porque sao imagens e nao cabem numa escrita so.
+  setTimeout(() => { migrarComprovantesParaCasa().catch(()=>{}); }, 4000);
+  return cid;
+}
+
+// Comprovante gravado antes da casa continua em users/{uid}/comprovantes.
+// A marca diz onde achar cada um ate a copia terminar.
+function marcarComprovantesLegados(indice, uid){
+  const out = {};
+  Object.entries(indice || {}).forEach(([grupo, lista]) => {
+    out[grupo] = (lista || []).map(c => c.legadoDe ? c : { ...c, legadoDe: uid });
+  });
+  return out;
+}
+
+async function carregarCasa(){
+  if(!_casaId) return null;
+  const fb = await _fbInit();
+  const snap = await fb.getDoc(fb.doc(fb.db, 'casas', _casaId));
+  _casaDoc = snap.exists() ? snap.data() : null;
+  return _casaDoc;
+}
+
+// Entrar numa casa pelo codigo. A unica alteracao permitida a quem ainda
+// nao e membro e acrescentar o proprio uid a lista de membros.
+async function entrarNaCasa(codigoBruto){
+  const uid = _currentUser?.uid;
+  if(!uid) throw new Error('Entre na sua conta primeiro.');
+  const codigo = String(codigoBruto || '').trim().toUpperCase();
+  if(codigo.length !== 6) throw new Error('O codigo tem 6 caracteres.');
+
+  const fb = await _fbInit();
+  const conv = await fb.getDoc(fb.doc(fb.db, 'convites', codigo));
+  if(!conv.exists()) throw new Error('Codigo nao encontrado. Confira com quem te passou.');
+  const cid = conv.data().casaId;
+  if(!cid) throw new Error('Esse convite esta quebrado.');
+  if(cid === _casaId) throw new Error('Voce ja esta nessa casa.');
+
+  await fb.updateDoc(fb.doc(fb.db, 'casas', cid), { membros: fb.arrayUnion(uid) });
+  await fb.setDoc(fb.doc(fb.db, 'users', uid), { casaId: cid }, { merge: true });
+  _casaId = cid;
+  await carregarCasa();
+  return cid;
 }
 
 function renderNotifStatus(){
@@ -3914,10 +4204,11 @@ async function saveFixedToFirestore(){
     const uid = _currentUser?.uid;
     if(!uid) return;
     const fb = await _fbInit();
-    const data = { fixedExpenses: state.settings.fixedExpenses || [] };
-    // Documento do usuário é a única fonte de verdade. O GitHub Actions
-    // lê daqui, por usuário, ao disparar as notificações.
-    await fb.setDoc(fb.doc(fb.db, 'users', uid), data, { merge: true });
+    const ref = refCompartilhado(fb);
+    if(!ref) return;
+    // A casa é a única fonte de verdade. O script de lembrete varre as casas
+    // e avisa todos os membros, não um login por vez.
+    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [] }, { merge: true });
   }catch(e){
     console.warn('[FlowFinance] Não salvou gastos no Firestore:', e);
   }
@@ -4363,10 +4654,10 @@ async function loadFixedFromFirestore(){
     const uid = _currentUser?.uid;
     if(!uid) return;
     const fb = await _fbInit();
-    const { getDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
-    // Lê apenas o documento do usuário atual (separado por uid)
-    // Sem fallback para ff_app/main: cada usuário tem seus próprios gastos fixos
-    const snap = await getDoc(fb.doc(fb.db, 'users', uid));
+    const ref = refCompartilhado(fb);
+    if(!ref) return;
+    // Lê da casa: os dois logins do casal veem a mesma lista.
+    const snap = await fb.getDoc(ref);
     if(snap.exists()){
       const d = snap.data();
       if(d.fixedExpenses && Array.isArray(d.fixedExpenses)){
@@ -4384,7 +4675,7 @@ async function loadFixedFromFirestore(){
       } else if(state.settings.scriptUrl){
         // Primeira vez após a mudança: sobe a planilha que já estava neste
         // aparelho, para ela não se perder ao trocar de dispositivo.
-        await fb.setDoc(fb.doc(fb.db, 'users', uid), { scriptUrl: state.settings.scriptUrl }, { merge: true });
+        await fb.setDoc(ref, { scriptUrl: state.settings.scriptUrl }, { merge: true });
       }
     }
     // Se não existir documento no Firestore, mantém o que está no localStorage
@@ -4478,12 +4769,13 @@ async function initAuth(){
       appEl.style.display = '';
       // Popula perfil com dados do usuário
       _populateProfileUI(user);
-      // Carrega gastos fixos e marcações de pago do Firestore ANTES de renderizar
-      Promise.all([
+      // A casa precisa estar resolvida antes de qualquer leitura, porque é
+      // ela que decide de onde os dados vêm.
+      resolverCasa().catch(()=>null).then(() => Promise.all([
         loadFixedFromFirestore().catch(()=>{}),
         loadPaidFixedFromFirestore().catch(()=>{}),
         carregarIndiceComprovantes().catch(()=>{})
-      ]).then(()=>migrarGastosFixosParaIds()).finally(()=>{
+      ])).then(()=>migrarGastosFixosParaIds()).finally(()=>{
         // Verifica se veio da notificação "Paguei"
         const urlParams = new URLSearchParams(window.location.search);
         const markIdx = urlParams.get('markFixedPaid');
