@@ -349,7 +349,7 @@
 
     <button class="login-btn" id="loginBtn" onclick="doLogin()">Entrar</button>
     <button class="login-forgot" id="loginForgotBtn" onclick="doForgotPassword()">Esqueci minha senha</button>
-    <button class="login-forgot" id="loginModoBtn" onclick="alternarModoLogin()" style="color:#2BC598;margin-top:6px;">Comprei agora, quero criar minha conta</button>
+    <button class="login-forgot" id="loginModoBtn" onclick="alternarModoLogin()" style="color:#2BC598;margin-top:6px;">Criar conta</button>
   </div>
 
   <div class="login-card" id="ativarCard" style="display:none;">
@@ -5306,7 +5306,7 @@ function alternarModoLogin(){
   document.getElementById('loginCodigoWrap').style.display = criar ? '' : 'none';
   document.getElementById('loginForgotBtn').style.display  = criar ? 'none' : '';
   document.getElementById('loginBtn').textContent     = criar ? 'Criar conta' : 'Entrar';
-  document.getElementById('loginModoBtn').textContent = criar ? 'Já tenho conta, quero entrar' : 'Comprei agora, quero criar minha conta';
+  document.getElementById('loginModoBtn').textContent = criar ? 'Já tenho conta' : 'Criar conta';
   document.getElementById('loginPassword').setAttribute('autocomplete', criar ? 'new-password' : 'current-password');
   document.getElementById('loginError').classList.remove('show');
 }
@@ -5331,7 +5331,7 @@ function _authErrMsg(code){
   if(code.includes('user-not-found')||code.includes('invalid-credential')||code.includes('wrong-password'))
     return 'E-mail ou senha incorretos.';
   if(code.includes('invalid-email')) return 'E-mail inválido.';
-  if(code.includes('email-already-in-use')) return 'Esse e-mail já tem conta. Toque em "Já tenho conta, quero entrar".';
+  if(code.includes('email-already-in-use')) return 'Esse e-mail já tem conta. Toque em "Já tenho conta".';
   if(code.includes('weak-password')) return 'Senha fraca. Use pelo menos 6 caracteres.';
   if(code.includes('too-many-requests')) return 'Muitas tentativas. Aguarde um pouco.';
   if(code.includes('network')) return 'Sem conexão. Verifique sua internet.';
