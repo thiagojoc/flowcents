@@ -26,6 +26,8 @@ BASE  = os.environ.get('FF_BASE', 'http://localhost:8765')
 L, A  = 1080, 1920
 VOZ    = Path(os.environ.get('FF_VOZ', '/tmp/voz/faber.onnx'))
 TRILHA = RAIZ / 'video' / 'trilha.mp3'
+RITMO  = os.environ.get('FF_RITMO', '0.92')   # menor = fala mais rápida e animada
+TOM    = os.environ.get('FF_TOM', '0.92')     # menor = voz mais grave
 
 # O que a voz diz em cada cena. Escrito para ser falado: números por
 # extenso e o nome do app do jeito que se pronuncia.
@@ -49,8 +51,13 @@ def gerar_falas():
     out = []
     for i, fala in enumerate(FALAS):
         wav = pasta / f'fala{i+1}.wav'
+        bruto = pasta / f'bruto{i+1}.wav'
         subprocess.run([sys.executable, '-m', 'piper', '-m', str(VOZ), '-c', str(VOZ) + '.json',
-                        '--length-scale', '1.08', '-f', str(wav)], input=fala, text=True, capture_output=True, check=True)
+                        '--length-scale', RITMO, '--noise-scale', '0.75', '--noise-w-scale', '0.9',
+                        '-f', str(bruto)], input=fala, text=True, capture_output=True, check=True)
+        # TOM abaixo de 1 deixa a voz mais grave sem mudar a velocidade.
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(bruto), '-af',
+                        f'asetrate=22050*{TOM},aresample=44100,atempo=1/{TOM},loudnorm=I=-16:TP=-1.5', str(wav)], check=True)
         d = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(wav)],
                                  capture_output=True, text=True).stdout.strip())
         out.append((wav, d))
@@ -127,7 +134,7 @@ async def main():
                 requestAnimationFrame(passo); })""", [y, dur * 1000])
 
         # ── 1. Abertura: a moeda enchendo, depois o início ────────────
-        sons.append((0.3, som('abertura-impacto.mp3'), 0.35))
+        sons.append((0.3, som('abertura-curta.mp3'), 0.5))
         fim_cena = await cena(1, 'Fim do mês e o dinheiro *sumiu?*', 'Não é falta de esforço. É falta de enxergar.')
         await espera(4.6)
         await fim_cena()
@@ -149,14 +156,14 @@ async def main():
         await espera(0.8)
         await app.locator('#qSelPay').select_option(index=1)
         await espera(0.8)
-        sons.append((agora() + 0.25, som('gasto-moeda.mp3'), 0.8))
+        sons.append((agora() + 0.25, som('gasto-positivo.mp3'), 0.8))
         await tocar('button[onclick="handleQuickSubmit()"]', 3.0)
         await fim_cena()
 
         # ── 4. Conta vencendo ─────────────────────────────────────────
         fim_cena = await cena(4, 'Conta vencendo? *O app avisa.*', 'E comemora com você quando ela é paga')
         await tocar('button[data-nav="dashboard"]', 2.6)
-        sons.append((agora() + 0.3, som('pago-plateia.mp3'), 0.45))
+        sons.append((agora() + 0.3, som('pago-sino.mp3'), 0.8))
         await tocar('button[onclick^="toggleFixedPaid"]', 4.6)
         await fim_cena(0.4)
         # Dispensa o convite de anexar comprovante, para ele não seguir pelas outras telas.

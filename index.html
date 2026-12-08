@@ -1619,10 +1619,11 @@ function _ruido(start, dur, vol, tipo, f0, f1, q){
 // livre para uso comercial). Fixos de propósito: sem escolha guardada no
 // aparelho, nenhum aparelho fica preso num som antigo.
 const SONS = {
-  receita:  'receita-moeda',
-  gasto:    'gasto-moeda',
-  pago:     'pago-plateia',
-  abertura: 'abertura-impacto'
+  receita:  'receita-caixa',     // caixa registradora
+  gasto:    'gasto-positivo',    // aviso curto e positivo
+  pago:     'pago-sino',         // sino: conta resolvida
+  tudoPago: 'pago-plateia',      // aplauso, só quando a última conta do mês é paga
+  abertura: 'abertura-curta'     // pouco mais de 1s: o app é aberto todo dia
 };
 
 const _bufferSons = {};
@@ -2549,8 +2550,24 @@ function fecharConvite(){
   setTimeout(() => el.remove(), 420);
 }
 
+// Pagar uma conta é alívio, não vitória: toca um sino curto. O aplauso
+// fica para quando a última conta do mês é paga, que acontece uma vez por
+// mês e é de fato uma conquista. Plateia a cada boleto cansava e
+// constrangia quem estava com o celular no volume alto.
+function todasAsContasPagas(){
+  const ativas = (state.settings.fixedExpenses||[]).filter(f => f.active !== false);
+  if(ativas.length < 2) return false;
+  const pagos = getPaidFixed();
+  return ativas.every(f => fixedPago(f, pagos));
+}
+
 function celebratePaid(fixedId){
-  somPago();
+  if(todasAsContasPagas()){
+    tocarEvento('tudoPago', somConquista);
+    setTimeout(() => mostrarAviso('Todas as contas do mês pagas. 👏', '#00e09e', 5000), 600);
+  } else {
+    somPago();
+  }
 
   // Cifrões alados fugindo pelo topo: é o que acontece de fato quando a
   // conta é paga. Sobem em vez de cair, batendo asa, e cobrem a tela toda.

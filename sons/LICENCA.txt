@@ -1,13 +1,21 @@
 Sons do FlowFinance
 ===================
 
-Origem: Mixkit (mixkit.co) — Mixkit Free Sound Effects License
+Mixkit (mixkit.co), Mixkit Free Sound Effects License.
 Uso comercial permitido, sem necessidade de atribuição.
 
-  abertura-impacto.mp3  ← mixkit-cool-impact-movie-trailer-2909
-  receita-moeda.mp3     ← mixkit-coin-win-notification-1992
-  gasto-moeda.mp3       ← mixkit-winning-a-coin-video-game-2069
-  pago-plateia.mp3      ← mixkit-girls-audience-applause-510
+  abertura-curta.mp3   <- mixkit "Software interface start" (2574)
+  gasto-positivo.mp3   <- mixkit "Positive notification" (951)
+  pago-sino.mp3        <- mixkit "Achievement bell" (600)
+  pago-plateia.mp3     <- mixkit "Girls audience applause" (510)
+
+Wikimedia Commons, domínio público, sem atribuição exigida.
+
+  receita-caixa.mp3    <- "Cash register.ogg"
+                          commons.wikimedia.org/wiki/File:Cash_register.ogg
 
 Todos foram cortados, com fade aplicado e volume ajustado a partir dos
 originais. Nenhum outro áudio de terceiros é distribuído com este app.
+
+A trilha do vídeo (video/trilha.mp3) é "Motivating Mornings", do Mixkit,
+sob a Mixkit Stock Music Free License.
