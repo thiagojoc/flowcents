@@ -3913,6 +3913,12 @@ function renderCasa(){
   </div>
 
   <button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="compartilharCasa()">📤 Enviar o convite</button>
+  ${_casaDoc?.licenca === 'TWAZQKXRZM' ? `
+  <div style="margin:14px 0 6px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
+    <div class="input-label">RECUPERAR COMPROVANTES DA CONTA ANTIGA</div>
+    <input id="inSenhaAntiga" class="input" type="password" autocomplete="off" placeholder="Senha que você usava antes" style="margin:6px 0 8px;">
+    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="recuperarDaContaAntiga()">Buscar comprovantes</button>
+  </div>` : ''}
   <div style="text-align:center;"><span onclick="mostrarEntrarCasa()" style="color:#4f9eff;font-size:12px;padding:8px;display:inline-block;cursor:pointer;">Entrar em outra casa</span></div>
   <div id="boxEntrarCasa" style="display:none;margin-top:10px;">${_campoEntrarCasa()}</div>`;
 }
@@ -4397,16 +4403,23 @@ async function confirmarAtivacao(){
 // apps. Se este e-mail e esta senha abrem uma conta lá, traz o que ela
 // tinha: contas a pagar, cartões, marcas de pago e comprovantes. Roda uma
 // vez por conta e só logo depois de a pessoa digitar a senha.
-async function migrarDoProjetoAntigo(){
-  const cred = _credencialParaMigrar;
+// Devolve o que aconteceu, em vez de engolir: { entrou, comprovantes,
+// falharam, trouxe, erro }. A primeira versão marcava "já migrei" mesmo
+// quando a senha não abria a conta antiga, e a pessoa ficava sem os
+// comprovantes e sem saber por quê.
+async function migrarDoProjetoAntigo(credManual){
+  const cred = credManual || _credencialParaMigrar;
   _credencialParaMigrar = null;
   const uid = _currentUser?.uid;
-  if(!cred || !uid || !_casaId) return false;
+  const res = { entrou:false, comprovantes:0, falharam:0, trouxe:false, erro:null };
+  if(!cred || !uid || !_casaId){ res.erro = 'sem dados para tentar'; return res; }
   const fb = await _fbInit();
-  try{
-    const eu = await fb.getDoc(fb.doc(fb.db, 'users', uid));
-    if(eu.exists() && eu.data().migrouAntigo) return false;
-  }catch(e){ return false; }
+  if(!credManual){
+    try{
+      const eu = await fb.getDoc(fb.doc(fb.db, 'users', uid));
+      if(eu.exists() && eu.data().migrouAntigo) return res;
+    }catch(e){ res.erro = 'não li a conta'; return res; }
+  }
 
   let appAntigo = null, trouxe = false;
   try{
@@ -4417,8 +4430,9 @@ async function migrarDoProjetoAntigo(){
     const authA = A.initializeAuth(appAntigo, { persistence: A.inMemoryPersistence });
     let velho;
     try{ velho = (await A.signInWithEmailAndPassword(authA, cred.email, cred.pwd)).user; }
-    catch(e){ velho = null; }   // não tinha conta lá, ou a senha era outra
+    catch(e){ velho = null; res.erro = 'login antigo: ' + (e?.code || e?.message || 'falhou'); }
     if(velho){
+      res.entrou = true;
       const dbA = F.getFirestore(appAntigo);
       const su = await F.getDoc(F.doc(dbA, 'users', velho.uid));
       let d = su.exists() ? su.data() : {};
@@ -4448,11 +4462,12 @@ async function migrarDoProjetoAntigo(){
           try{
             let img = await F.getDoc(F.doc(dbA, 'users', donoVelho, 'comprovantes', item.id));
             if(!img.exists() && d.casaId) img = await F.getDoc(F.doc(dbA, 'casas', d.casaId, 'comprovantes', item.id));
-            if(!img.exists()) continue;
+            if(!img.exists()){ res.falharam++; continue; }
             await fb.setDoc(fb.doc(fb.db, 'casas', _casaId, 'comprovantes', item.id), img.data());
             const limpo = { ...item }; delete limpo.legadoDe;
             ok.push(limpo);
-          }catch(e){}
+            res.comprovantes++;
+          }catch(e){ res.falharam++; res.erro = 'comprovante: ' + (e?.code || e?.message || 'falhou'); }
         }
         if(ok.length){
           const ja = new Set((indice[grupo]||[]).map(c => c.id));
@@ -4461,13 +4476,42 @@ async function migrarDoProjetoAntigo(){
       }
       if(Object.keys(indice).length) novo.comprovantesIndex = indice;
       if(Object.keys(novo).length){ await fb.setDoc(casaRef, novo, { merge: true }); trouxe = true; }
+      // Só dá a mudança por feita quando a conta antiga de fato abriu.
+      await fb.setDoc(fb.doc(fb.db, 'users', uid), { migrouAntigo: true }, { merge: true });
     }
-    await fb.setDoc(fb.doc(fb.db, 'users', uid), { migrouAntigo: true }, { merge: true });
     try{ await deleteApp(appAntigo); }catch(e){}
   }catch(e){
     console.warn('[FlowFinance] mudança de projeto:', e);
+    res.erro = 'geral: ' + (e?.code || e?.message || 'falhou');
   }
-  return trouxe;
+  res.trouxe = trouxe;
+  return res;
+}
+
+// Para as contas que vieram do projeto antigo: tenta de novo, com a senha
+// que a conta tinha lá, e conta na tela o que achou.
+async function recuperarDaContaAntiga(){
+  const el = document.getElementById('inSenhaAntiga');
+  const pwd = el?.value || '';
+  const email = _currentUser?.email;
+  if(!pwd || !email){ mostrarAviso('Digite a senha que você usava antes.', '#f59e0b'); return; }
+  mostrarAviso('Procurando na conta antiga...', '#4f9eff', 20000);
+  const r = await migrarDoProjetoAntigo({ email, pwd });
+  if(el) el.value = '';
+  if(!r.entrou){
+    mostrarAviso('Não consegui abrir a conta antiga com essa senha. (' + (r.erro || 'sem detalhe') + ')', '#ff4d6d', 9000);
+    return;
+  }
+  await Promise.all([
+    loadFixedFromFirestore().catch(()=>{}),
+    loadPaidFixedFromFirestore().catch(()=>{}),
+    carregarIndiceComprovantes().catch(()=>{})
+  ]);
+  render();
+  const partes = [r.comprovantes + ' comprovante(s) trazido(s)'];
+  if(r.falharam) partes.push(r.falharam + ' não vieram');
+  if(r.erro) partes.push(r.erro);
+  mostrarAviso(partes.join(' · '), r.falharam ? '#f59e0b' : '#00e09e', 10000);
 }
 
 // Comprovante gravado antes da casa continua em users/{uid}/comprovantes.
