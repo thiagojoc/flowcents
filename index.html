@@ -1259,34 +1259,15 @@ function _ruido(start, dur, vol, tipo, f0, f1, q){
 // mas gravação soa como a coisa; síntese soa como imitação da coisa.
 // Decodificamos no mesmo AudioContext da síntese para reaproveitar o
 // destravamento do iOS.
-const SONS_DISPONIVEIS = {
-  receita:  [['moeda','Moeda ⭐'],['studio','Nítido'],['mechanical','Mecânico'],['arcade','Arcade'],['organic','Orgânico'],['sintetizado','Sintetizado']],
-  gasto:    [['moeda','Moeda ⭐'],['minimal','Mínimo'],['soft','Suave'],['mechanical','Mecânico'],['studio','Nítido'],['sintetizado','Sintetizado']],
-  pago:     [['plateia','Aplauso ⭐'],['studio','Recompensa'],['arcade','Arcade'],['cinematic','Cinema'],['minimal','Mínimo'],['aplauso','Aplauso sintético'],['sintetizado','Sintetizado']],
-  abertura: [['impacto','Impacto ⭐'],['cinematic','Cinema'],['dreamy','Sonho'],['zen','Zen'],['organic','Orgânico'],['sintetizado','Sintetizado']]
+// Os quatro sons do app, escolhidos a dedo pelo Thiago (Mixkit, licença
+// livre para uso comercial). Fixos de propósito: sem escolha guardada no
+// aparelho, nenhum aparelho fica preso num som antigo.
+const SONS = {
+  receita:  'receita-moeda',
+  gasto:    'gasto-moeda',
+  pago:     'pago-plateia',
+  abertura: 'abertura-impacto'
 };
-const SONS_PADRAO = { receita:'moeda', gasto:'moeda', pago:'plateia', abertura:'impacto' };
-
-// Migração única: quem nunca escolheu a abertura à mão recebe a nova.
-(function(){
-  try{
-    if(!localStorage.getItem('ff_som_migrou_abertura')){
-      localStorage.setItem('ff_som_migrou_abertura','1');
-      if(localStorage.getItem('ff_som_abertura') === 'cinematic') localStorage.removeItem('ff_som_abertura');
-      if(localStorage.getItem('ff_som_gasto') === 'minimal') localStorage.removeItem('ff_som_gasto');
-      if(localStorage.getItem('ff_som_receita') === 'studio') localStorage.removeItem('ff_som_receita');
-      if(localStorage.getItem('ff_som_pago') === 'studio') localStorage.removeItem('ff_som_pago');
-    }
-  }catch(e){}
-})();
-
-function somEscolhido(evento){
-  try{ return localStorage.getItem('ff_som_'+evento) || SONS_PADRAO[evento]; }
-  catch(e){ return SONS_PADRAO[evento]; }
-}
-function setSomEscolhido(evento, estilo){
-  try{ localStorage.setItem('ff_som_'+evento, estilo); }catch(e){}
-}
 
 const _bufferSons = {};
 async function _carregarSom(arquivo){
@@ -1313,13 +1294,13 @@ async function tocarArquivo(arquivo, vol){
 }
 
 // Toca o estilo escolhido para o evento, caindo na síntese quando a
-// escolha for sintetizada ou o arquivo falhar.
+// Toca o arquivo do evento. A síntese fica como rede de segurança para o
+// caso de o arquivo não carregar, por exemplo offline na primeira vez.
 function tocarEvento(evento, fallbackSintetizado){
   if(!somLigado()) return;
-  const estilo = somEscolhido(evento);
-  if(estilo === 'sintetizado'){ fallbackSintetizado(); return; }
-  if(estilo === 'aplauso'){ somAplauso(); return; }
-  tocarArquivo(evento + '-' + estilo);
+  _carregarSom(SONS[evento])
+    .then(() => tocarArquivo(SONS[evento]))
+    .catch(() => { try{ fallbackSintetizado(); }catch(e){} });
 }
 
 // ── OS SONS (SÍNTESE) ───────────────────────────────
@@ -1484,33 +1465,7 @@ function abrirAppDoGasto(ev, url){
   }catch(e){ mostrarAviso('Não consegui abrir esse link', '#ff4d6d'); }
 }
 
-function escolherSom(evento, estilo){
-  destravarAudio();
-  setSomEscolhido(evento, estilo);
-  // Toca na hora: escolher som sem ouvir não faz sentido
-  if(evento==='receita') somReceita();
-  else if(evento==='gasto') somDespesa();
-  else if(evento==='pago') somPago();
-  else somMarca();
-  // Repinta só a linha desse evento
-  const linha = document.getElementById('sons-'+evento);
-  if(linha) linha.querySelectorAll('button').forEach(b=>{
-    const sel = b.dataset.estilo === estilo;
-    b.style.background = sel ? 'rgba(0,224,158,0.14)' : 'rgba(255,255,255,0.04)';
-    b.style.color      = sel ? '#00e09e' : '#8892a4';
-    b.style.borderColor= sel ? 'rgba(0,224,158,0.35)' : 'rgba(255,255,255,0.08)';
-  });
-}
 
-function testarSons(){
-  if(!somLigado()){ mostrarAviso('O som está desligado', '#f59e0b'); return; }
-  destravarAudio();
-  somReceita();
-  mostrarAviso('👑 +R$ 100,00 · exemplo de receita', '#00e09e');
-  setTimeout(()=>{ somDespesa(); mostrarAviso('👸 -R$ 42,90 · exemplo de despesa', '#ff4d6d'); }, 1300);
-  setTimeout(()=>{ somPago(); mostrarAviso('✅ exemplo de gasto fixo quitado', '#4f9eff'); }, 2600);
-  setTimeout(()=>{ somMarca(); mostrarAviso('🌊 abertura do app', '#2BC598'); }, 4100);
-}
 
 // ═══════════════════════════════════════════════════
 // COMPROVANTES DE PAGAMENTO
@@ -2812,24 +2767,6 @@ function renderSettings(){
     <div class="section-title">🔊 SOM DO APP</div>
     <p class="muted small" style="margin-bottom:14px;">Toca um aviso curto a cada lançamento e quando um gasto fixo é quitado.</p>
     <button id="btnSom" class="btn btn-secondary btn-sm" style="width:100%;" onclick="toggleSom()">${somLigado()?'🔊 Som ligado':'🔇 Som desligado'}</button>
-
-    <div style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
-      <p class="muted small" style="margin-bottom:12px;">Toque para ouvir e escolher. O marcado em verde é o que o app usa.</p>
-      ${['receita','gasto','pago','abertura'].map(ev=>{
-        const titulos={receita:'💰 Receita',gasto:'💸 Gasto',pago:'✅ Gasto fixo quitado',abertura:'🌊 Abertura do app'};
-        return `<div style="margin-bottom:14px;">
-          <div style="font-size:11px;color:#6b7a92;margin-bottom:7px;">${titulos[ev]}</div>
-          <div id="sons-${ev}" style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${SONS_DISPONIVEIS[ev].map(([estilo,rotulo])=>`
-              <button onclick="escolherSom('${ev}','${estilo}')"
-                data-estilo="${estilo}"
-                style="flex:1 1 auto;min-width:84px;background:${somEscolhido(ev)===estilo?'rgba(0,224,158,0.14)':'rgba(255,255,255,0.04)'};color:${somEscolhido(ev)===estilo?'#00e09e':'#8892a4'};border:1px solid ${somEscolhido(ev)===estilo?'rgba(0,224,158,0.35)':'rgba(255,255,255,0.08)'};border-radius:9px;padding:9px 6px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;">${rotulo}</button>`).join('')}
-          </div>
-        </div>`;
-      }).join('')}
-    </div>
-  </div>
-    </div>
   </div>
 
   <div class="card">
