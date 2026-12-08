@@ -1095,7 +1095,7 @@ function render(){
   destroyCharts();
   const app=document.getElementById('app');
   if(state.view==='setup'){app.innerHTML=renderSetup();return;}
-  const personLabel=state.settings.person==='patrão'?'👑 Patrão':'👸 Patroa';
+  const personLabel=ehSolo()?((_currentUser&&_currentUser.displayName)||'Perfil'):(state.settings.person==='patrão'?'👑 Patrão':'👸 Patroa');
   const avatarUrl = (_currentUser && _currentUser.photoURL) || localStorage.getItem('ff_avatar') || '';
   const avatarHtml = avatarUrl
     ? `<img src="${avatarUrl}" style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #2BC598;cursor:pointer;" onclick="openProfile()">`
@@ -2782,8 +2782,8 @@ function passosIniciais(){
     { feito: temLanc,   titulo: 'Lance seu primeiro gasto',        texto: 'Digite o valor, escolha a categoria, pronto. Ou fale: "mercado 150 no pix".', acao: "navigate('launch')" },
     { feito: temConta,  titulo: 'Cadastre uma conta a pagar',      texto: 'Aluguel, luz, cartão. O app avisa antes de vencer.',                        acao: "navigate('planning')" },
     { feito: lembretes, titulo: 'Ative os lembretes',              texto: 'Para o aviso de vencimento chegar no celular.',                             acao: "requestNotifPermission()" },
-    { feito: emDupla,   titulo: 'Convide quem divide as contas',   texto: 'A outra pessoa entra na mesma casa, sem pagar de novo.',                    acao: "navigate('settings');setTimeout(()=>document.getElementById('cardCasa')?.scrollIntoView({behavior:'smooth'}),300)" }
-  ];
+    ehSolo() ? null : { feito: emDupla,   titulo: 'Convide quem divide as contas',   texto: 'A outra pessoa entra na mesma casa, sem pagar de novo.',                    acao: "navigate('settings');setTimeout(()=>document.getElementById('cardCasa')?.scrollIntoView({behavior:'smooth'}),300)" }
+  ].filter(Boolean);
 }
 
 function renderPrimeirosPassos(){
@@ -2937,12 +2937,12 @@ function renderDashboard(){
     }).join('')}</div>`;
   }
 
-  if(totalPerson>0){
+  if(totalPerson>0 && !ehSolo()){
     html+=`<div class="card"><div class="section-title">DIVISÃO DO CASAL</div>${[{l:'👑 Patrão',v:meExp,c:'#4f9eff'},{l:'👸 Patroa',v:herExp,c:'#ff4d6d'}].map(p=>`<div style="margin-bottom:12px;"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span style="color:#8892a4;">${p.l}</span><span style="font-weight:600;">${BRL(p.v)} ${totalPerson?'('+Math.round(p.v/totalPerson*100)+'%)':''}</span></div><div class="progress-track"><div class="progress-fill" style="width:${totalPerson?p.v/totalPerson*100:0}%;background:${p.c};"></div></div></div>`).join('')}</div>`;
   }
 
   if(recent.length>0){
-    html+=`<div class="card"><div class="section-title">ÚLTIMAS TRANSAÇÕES</div>${recent.map(t=>`<div class="tx-item"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${t.description}</div><div class="tx-meta">${CATS[t.category]?.label||t.category} · ${t.person==='eu'?'👑 Patrão':'👸 Patroa'}</div></div><span class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</span></div>`).join('')}</div>`;
+    html+=`<div class="card"><div class="section-title">ÚLTIMAS TRANSAÇÕES</div>${recent.map(t=>`<div class="tx-item"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${t.description}</div><div class="tx-meta">${CATS[t.category]?.label||t.category}${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}</div></div><span class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</span></div>`).join('')}</div>`;
   }
 
   // ── VISÃO PREDITIVA ─────────────────────────────
@@ -3147,7 +3147,7 @@ function renderLaunch(){
         <div class="tx-icon ${tx.type}" style="width:52px;height:52px;border-radius:14px;font-size:26px;">${CATS[tx.category]?.icon||'📦'}</div>
         <div><div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:3px;">${tx.type==='income'?'Receita':'Despesa'} registrada</div><div style="font-size:26px;font-weight:800;">${BRL(tx.value)}</div></div>
       </div>
-      <div class="grid2">${[['Descrição',tx.description],['Categoria',CATS[tx.category]?.label||tx.category],['Quem',tx.person==='eu'?'👑 Patrão':'👸 Patroa'],['Pagamento',tx.paymentMethod||'-'],['Cartão',tx.cardName||(tx.paymentMethod==='crédito'?'-':'N/A')],['Parcelas',tx.paymentMethod==='crédito'?(tx.installments>1?tx.installments+'x':'À vista'):'-'],['Data',tx.date+(tx.time?' · '+tx.time:'')],['Sheets',state.settings.scriptUrl&&!state.settings.scriptUrl.includes('SEU_SCRIPT')?'✓ Enviado':'-']].map(([l,v])=>`<div class="stat-box"><div style="font-size:10px;color:#6b7a92;margin-bottom:2px;">${l}</div><div style="font-size:13px;font-weight:600;text-transform:capitalize;">${v}</div></div>`).join('')}</div>
+      <div class="grid2">${[['Descrição',tx.description],['Categoria',CATS[tx.category]?.label||tx.category],['Quem',ehSolo()?'Você':(tx.person==='eu'?'👑 Patrão':'👸 Patroa')],['Pagamento',tx.paymentMethod||'-'],['Cartão',tx.cardName||(tx.paymentMethod==='crédito'?'-':'N/A')],['Parcelas',tx.paymentMethod==='crédito'?(tx.installments>1?tx.installments+'x':'À vista'):'-'],['Data',tx.date+(tx.time?' · '+tx.time:'')],['Sheets',state.settings.scriptUrl&&!state.settings.scriptUrl.includes('SEU_SCRIPT')?'✓ Enviado':'-']].map(([l,v])=>`<div class="stat-box"><div style="font-size:10px;color:#6b7a92;margin-bottom:2px;">${l}</div><div style="font-size:13px;font-weight:600;text-transform:capitalize;">${v}</div></div>`).join('')}</div>
       ${tx.obs?`<div style="margin-top:12px;font-size:12px;color:#8892a4;font-style:italic;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${tx.obs}</div>`:''}
       <div style="display:flex;gap:10px;margin-top:16px;">
         <button class="btn btn-secondary" style="flex:1;" onclick="openEditFromResult()">✏️ Editar</button>
@@ -3253,7 +3253,7 @@ function renderManualForm(){
     <div><div class="input-label">DESCRIÇÃO</div><input id="mDesc" class="input" placeholder="Ex: Supermercado"></div>
     <div class="grid2">
       <div><div class="input-label">CATEGORIA</div><select id="mCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${v.label||k}</option>`).join('')}</select></div>
-      <div><div class="input-label">QUEM</div><select id="mPerson" class="input"><option value="eu">👑 Patrão</option><option value="esposa">👸 Patroa</option></select></div>
+      <div style="${ehSolo()?'display:none;':''}"><div class="input-label">QUEM</div><select id="mPerson" class="input"><option value="eu">👑 Patrão</option><option value="esposa">👸 Patroa</option></select></div>
     </div>
     <div class="grid2">
       <div><div class="input-label">PAGAMENTO</div><select id="mPayment" class="input" onchange="toggleCardFields('m')"><option value="pix">Pix</option><option value="débito">Débito</option><option value="crédito">Crédito</option><option value="dinheiro">Dinheiro</option></select></div>
@@ -3401,7 +3401,7 @@ function renderHistory(){
     <div style="background:rgba(255,77,109,0.06);border-radius:12px;padding:12px 14px;border:1px solid rgba(255,77,109,0.1);"><div style="font-size:11px;color:#ff4d6d;font-weight:600;margin-bottom:4px;">↓ DESPESAS</div><div style="font-weight:700;font-size:17px;">${BRL(expense)}</div><div class="small muted">${mt.filter(t=>t.type==='expense').length} lançamentos</div></div>
   </div>`;
   if(mt.length===0){html+=`<div style="text-align:center;padding:52px 0;color:#6b7a92;"><div style="font-size:52px;margin-bottom:14px;">📋</div><p>Sem transações neste período</p></div>`;}
-  html+=mt.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${t.description}</div><div class="tx-meta">${t.date}${t.time?' · '+t.time:''} ${t._conta?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${t.obs}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;">${t._conta?'<span style="font-size:10px;color:#6b7a92;">conta paga</span>':`<button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button>`}</div></div></div></div>`).join('');
+  html+=mt.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${t.description}</div><div class="tx-meta">${t.date}${t.time?' · '+t.time:''} ${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${t.obs}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;">${t._conta?'<span style="font-size:10px;color:#6b7a92;">conta paga</span>':`<button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button>`}</div></div></div></div>`).join('');
   // Edit modal
   html+=`<div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:999;align-items:center;justify-content:center;padding:20px;">
     <div style="background:#0d1525;border-radius:20px;padding:24px;width:100%;max-width:400px;border:1px solid rgba(255,255,255,0.1);">
@@ -3417,7 +3417,7 @@ function renderHistory(){
       </div>
       <div class="grid2" style="margin-bottom:14px;">
         <div><div class="input-label">CATEGORIA</div><select id="editCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${k}</option>`).join('')}</select></div>
-        <div><div class="input-label">QUEM</div><select id="editPerson" class="input"><option value="eu">👑 Patrão</option><option value="esposa">👸 Patroa</option></select></div>
+        <div style="${ehSolo()?'display:none;':''}"><div class="input-label">QUEM</div><select id="editPerson" class="input"><option value="eu">👑 Patrão</option><option value="esposa">👸 Patroa</option></select></div>
       </div>
       <div class="grid2" style="margin-bottom:18px;">
         <div><div class="input-label">PAGAMENTO</div><select id="editPayment" class="input"><option value="pix">Pix</option><option value="débito">Débito</option><option value="crédito">Crédito</option><option value="dinheiro">Dinheiro</option></select></div>
@@ -3899,7 +3899,7 @@ function renderSettings(){
     ${renderCasa()}
   </div>
 
-  <div class="card">
+  <div class="card" style="${ehSolo()?'display:none;':''}">
     <div class="section-title">👤 IDENTIFICAÇÃO</div>
     <p class="muted small" style="margin-bottom:14px;">Você está como: <strong style="color:#fff;">${s.person==='patrão'?'👑 Patrão':'👸 Patroa'}</strong></p>
     <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="handleLogout()">Trocar identificação</button>
@@ -4101,6 +4101,15 @@ function renderCasa(){
     return `
     <p class="muted small" style="margin-bottom:14px;">Ainda sem casa. Entre na sua conta e abra o app de novo, ou entre numa casa já criada com o código de 6 letras.</p>
     ${_campoEntrarCasa()}`;
+  }
+  if(ehSolo()){
+    return `
+    <p class="muted small" style="margin-bottom:12px;">Você está no <strong style="color:#fff;">plano individual</strong>: seus dados ficam salvos na nuvem e só você tem acesso.</p>
+    <div style="background:rgba(79,158,255,0.06);border:1px solid rgba(79,158,255,0.18);border-radius:12px;padding:14px;">
+      <div style="font-size:14px;font-weight:700;margin-bottom:4px;">Divide as contas com alguém?</div>
+      <div style="font-size:12px;color:#8892a4;line-height:1.5;margin-bottom:12px;">No plano casal a outra pessoa entra na mesma casa, pelo celular dela, e vocês veem os mesmos lançamentos e as mesmas contas. Custa R$ 10 a mais, uma vez só.</div>
+      <a class="btn btn-secondary btn-sm" style="width:100%;display:block;text-align:center;text-decoration:none;" href="mailto:${EMAIL_SUPORTE}?subject=${encodeURIComponent('Quero o plano casal')}&body=${encodeURIComponent('Olá! Quero passar para o plano casal. Meu e-mail de acesso é ' + ((_currentUser&&_currentUser.email)||''))}">Quero o plano casal</a>
+    </div>`;
   }
   const membros = (_casaDoc?.membros || []).length;
   const codigo  = _casaDoc?.codigo || '· · · · · ·';
@@ -4455,6 +4464,12 @@ function novoCasaId(){
 
 function temCasa(){ return !!_casaId; }
 
+// Dois planos. Individual: uma pessoa, sem convite e sem "patrão e patroa".
+// Casal: duas pessoas na mesma casa. Casa criada antes dos planos existirem
+// não tem o campo e é tratada como casal, que é como ela sempre funcionou.
+function planoDaCasa(){ return (_casaDoc && _casaDoc.plano) || 'casal'; }
+function ehSolo(){ return !MODO_DEMO && !!_casaDoc && planoDaCasa() === 'individual'; }
+
 // O caminho dos dados compartilhados. Sem casa resolvida, cai no login,
 // para o app nunca ficar sem lugar onde gravar.
 function refCompartilhado(fb){
@@ -4504,7 +4519,8 @@ async function resolverCasa(){
 // Cria a casa de quem acabou de ativar uma licença. Leva para dentro dela o
 // que este aparelho já tinha, para ninguém perder contas e cartões que
 // cadastrou antes de a casa existir.
-async function criarCasa(licenca){
+async function criarCasa(licenca, plano){
+  plano = plano === 'individual' ? 'individual' : 'casal';
   const uid = _currentUser?.uid;
   if(!uid) throw new Error('Entre na sua conta primeiro.');
   const fb = await _fbInit();
@@ -4518,14 +4534,15 @@ async function criarCasa(licenca){
   };
   if(st.scriptUrl && !st.scriptUrl.includes('SEU_SCRIPT')) herdado.scriptUrl = st.scriptUrl;
   await fb.setDoc(fb.doc(fb.db, 'casas', cid), {
-    licenca, membros: [uid], codigo, criadaEm: new Date().toISOString(), ...herdado
+    licenca, plano, membros: [uid], codigo, criadaEm: new Date().toISOString(), ...herdado
   });
   // A carteirinha de membro é o que as regras consultam.
   await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() });
-  await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: cid });
+  // Convite só existe no plano casal: no individual ninguém mais entra.
+  if(plano === 'casal') await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: cid });
   await fb.setDoc(fb.doc(fb.db, 'users', uid), { casaId: cid }, { merge: true });
   _casaId = cid; _casaEstado = 'ok';
-  _casaDoc = { licenca, membros: [uid], codigo, ...herdado };
+  _casaDoc = { licenca, plano, membros: [uid], codigo, ...herdado };
   try{ localStorage.setItem('ff_casa_' + uid, cid); }catch(e){}
   return cid;
 }
@@ -4551,7 +4568,8 @@ async function ativarComCodigo(codigoBruto){
     try{ await fb.updateDoc(ref, { usadaPor: uid, usadaEm: new Date().toISOString() }); }
     catch(e){ throw new Error('Esse código acabou de ser usado em outra conta.'); }
   }
-  return criarCasa(codigo);
+  // Licença sem o campo é das primeiras, de antes dos planos: vale como casal.
+  return criarCasa(codigo, snap.data().plano || 'casal');
 }
 
 // Segura o app na tela de ativação até a conta ter uma casa.
@@ -5413,6 +5431,9 @@ async function initAuth(){
       // ela que decide de onde os dados vêm.
       resolverCasa().catch(()=>null)
       .then(() => _casaEstado === 'sem' ? exigirAtivacao() : null)
+      .then(() => {
+        if(ehSolo() && !state.settings.person){ state.settings.person = 'patrão'; saveSettings(); state.view = 'dashboard'; }
+      })
       .then(() => migrarDoProjetoAntigo().catch(()=>false))
       .then(() => Promise.all([
         loadFixedFromFirestore().catch(()=>{}),
