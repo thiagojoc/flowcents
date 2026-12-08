@@ -577,7 +577,7 @@ const VAPID_KEY = "BDPEdXdJXBM_ZTT8fbrMMqntRUq27SY_UKIDjT39tL9HMnGPSO7Z_Dsyjuw8w
 const state = {
   view:'setup', month:getYM(new Date()), transactions:[], processing:false,
   listening:false, lastResult:null, syncStatus:'idle',
-  settings:{person:'',scriptUrl:'',budgets:{...DEFAULT_BUDGETS},fixedExpenses:[]}
+  settings:{person:'',scriptUrl:'',budgets:{...DEFAULT_BUDGETS},fixedExpenses:[],cards:[]}
 };
 let chartInstances = {};
 
@@ -889,7 +889,97 @@ async function fetchFromSheets(){
 // ═══════════════════════════════════════════════════
 // COMPUTED
 // ═══════════════════════════════════════════════════
-function getMonthTx(m){return state.transactions.filter(t=>t.date&&t.date.startsWith(m||state.month));}
+
+// ═══════════════════════════════════════════════════
+// CARTÃO DE CRÉDITO: FATURA E PARCELAS
+// ═══════════════════════════════════════════════════
+// Dois erros que existiam aqui:
+// 1. Compra parcelada lançava o valor CHEIO no mês da compra. R$1.200 em
+//    12x destruía o mês, em vez de pesar R$100 por doze meses.
+// 2. Compra no crédito pesava no mês da compra. Mas o dinheiro só sai
+//    quando a fatura vence: compra de 28/12 num cartão que fecha dia 25
+//    pertence a janeiro.
+// A transação continua gravada uma vez só, como o usuário lançou. O que
+// muda é o cálculo: ela é EXPANDIDA nos meses em que realmente pesa.
+
+function somarMes(mes, n){
+  const [y,m] = mes.split('-').map(Number);
+  const d = new Date(y, m-1+n, 1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+}
+
+function cartaoPorNome(nome){
+  return (state.settings.cards||[]).find(c => c.nome === nome);
+}
+
+// Em que mês a fatura desta compra é efetivamente paga
+function mesDaFatura(t){
+  const mesCompra = (t.date||'').slice(0,7);
+  const card = cartaoPorNome(t.cardName);
+  // Sem cartão configurado não inventamos datas: fica no mês da compra
+  if(!card || !card.fechamento) return mesCompra;
+  const dia = parseInt((t.date||'').slice(8,10)) || 1;
+  const fecha = parseInt(card.fechamento);
+  const vence = parseInt(card.vencimento) || fecha;
+  let desloc = dia > fecha ? 1 : 0;        // depois do fechamento, cai na próxima
+  if(vence <= fecha) desloc += 1;          // vencimento no mês seguinte ao fechamento
+  return somarMes(mesCompra, desloc);
+}
+
+// Os meses em que a transação pesa, com o valor de cada um
+function impactosDaTransacao(t){
+  const ehCredito = t.type === 'expense' && t.paymentMethod === 'crédito';
+  if(!ehCredito || !t.date) return [{ mes:(t.date||'').slice(0,7), valor:t.value, parcela:1, total:1 }];
+  const n = Math.max(1, Math.min(48, parseInt(t.installments) || 1));
+  const primeiro = mesDaFatura(t);
+  const porParcela = t.value / n;
+  const out = [];
+  for(let i = 0; i < n; i++){
+    out.push({ mes: somarMes(primeiro, i), valor: porParcela, parcela: i+1, total: n });
+  }
+  return out;
+}
+
+// Transações que pesam no mês, já com parcelas separadas e crédito
+// deslocado para o mês da fatura. O objeto devolvido carrega o valor da
+// PARCELA, não o da compra inteira.
+function getMonthTx(m){
+  const alvo = m || state.month;
+  const out = [];
+  (state.transactions||[]).forEach(t => {
+    if(!t.date) return;
+    impactosDaTransacao(t).forEach(imp => {
+      if(imp.mes !== alvo) return;
+      out.push(imp.total > 1
+        ? { ...t, value: imp.valor, _parcela: imp.parcela, _totalParcelas: imp.total,
+            description: (t.description||'') + ` (${imp.parcela}/${imp.total})` }
+        : t);
+    });
+  });
+  return out;
+}
+
+// Fatura de um cartão num mês: o que vai ser cobrado
+function faturaDoCartao(nomeCartao, mes){
+  const itens = getMonthTx(mes).filter(t =>
+    t.type==='expense' && t.paymentMethod==='crédito' && t.cardName===nomeCartao);
+  return { itens, total: itens.reduce((s,t)=>s+t.value,0) };
+}
+
+// Parcelas que ainda vão cair depois deste mês: a dívida já assumida
+function parcelasFuturas(apartirDe){
+  const base = apartirDe || state.month;
+  const porMes = {};
+  (state.transactions||[]).forEach(t => {
+    if(t.type!=='expense' || t.paymentMethod!=='crédito' || !t.date) return;
+    impactosDaTransacao(t).forEach(imp => {
+      if(imp.mes <= base) return;
+      porMes[imp.mes] = (porMes[imp.mes]||0) + imp.valor;
+    });
+  });
+  return Object.keys(porMes).sort().map(mes => ({ mes, total: porMes[mes] }));
+}
+
 function calcIncome(txs){return txs.filter(t=>t.type==="income").reduce((s,t)=>s+t.value,0);}
 function calcExpense(txs){return txs.filter(t=>t.type==="expense").reduce((s,t)=>s+t.value,0);}
 function getCatTotals(txs){
@@ -2734,7 +2824,7 @@ function renderLaunch(){
 
       <div id="qCreditFields" style="display:${(!ehReceita && _qPay==='crédito')?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-bottom:4px;border:1px solid rgba(79,158,255,0.2);">
         <div class="grid2">
-          <div><div class="input-label">CARTÃO</div><select id="qCard" class="input"><option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option></select></div>
+          <div><div class="input-label">CARTÃO</div><select id="qCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${c.nome}">${c.nome}</option>`).join('') : '<option value="">Cadastre em Contas</option>'}</select></div>
           <div><div class="input-label">PARCELAS</div><select id="qInst" class="input"><option value="1">À vista</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
         </div>
       </div>
@@ -3335,11 +3425,104 @@ function initCharts(){
 // Tela de planejamento: orçamento do mês, gastos fixos e os lembretes
 // deles. Saiu de Configurações porque não é ajuste do app, é o trabalho
 // recorrente de administrar as contas, feito várias vezes por mês.
+
+// ── CARTÕES ─────────────────────────────────────────
+function renderListaCartoes(){
+  const cs = state.settings.cards || [];
+  if(!cs.length) return '<div style="padding:12px 0;color:#6b7a92;font-size:12px;">Nenhum cartão cadastrado. Sem fechamento e vencimento, a compra fica no mês em que foi feita.</div>';
+  return cs.map((c,i)=>{
+    const f = faturaDoCartao(c.nome, state.month);
+    return `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;font-weight:600;">${c.nome}</div>
+        <div style="font-size:10px;color:#6b7a92;margin-top:2px;">fecha dia ${c.fechamento} · vence dia ${c.vencimento}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;">
+        <div style="font-size:13px;font-weight:700;">${BRL(f.total)}</div>
+        <div style="font-size:9px;color:#6b7a92;">fatura deste mês</div>
+      </div>
+      <button class="fixed-btn fixed-btn-del" onclick="removerCartao(${i})">🗑️</button>
+    </div>`;
+  }).join('');
+}
+
+function addCartao(){
+  const nome = (document.getElementById('cdNome')?.value||'').trim();
+  const fecha = parseInt(document.getElementById('cdFecha')?.value);
+  const vence = parseInt(document.getElementById('cdVence')?.value);
+  if(!nome){ alert('Dê um nome ao cartão.'); return; }
+  if(!fecha || fecha<1 || fecha>31 || !vence || vence<1 || vence>31){ alert('Informe os dias de fechamento e vencimento.'); return; }
+  if(!state.settings.cards) state.settings.cards = [];
+  if(state.settings.cards.some(c=>c.nome.toLowerCase()===nome.toLowerCase())){ alert('Já existe cartão com esse nome.'); return; }
+  state.settings.cards.push({nome, fechamento:fecha, vencimento:vence});
+  saveSettings(); salvarCartoesNaNuvem();
+  mostrarAviso(nome + ' cadastrado', '#00e09e');
+  render();
+}
+
+function removerCartao(i){
+  const c = (state.settings.cards||[])[i];
+  if(!c) return;
+  if(!confirm('Remover ' + c.nome + '? As compras continuam lançadas, só voltam a pesar no mês da compra.')) return;
+  state.settings.cards.splice(i,1);
+  saveSettings(); salvarCartoesNaNuvem();
+  render();
+}
+
+async function salvarCartoesNaNuvem(){
+  try{
+    const uid = _currentUser?.uid; if(!uid) return;
+    const fb = await _fbInit();
+    await fb.setDoc(fb.doc(fb.db,'users',uid), { cards: state.settings.cards||[] }, { merge:true });
+  }catch(e){ console.warn('[FlowFinance] cartões:', e); }
+}
+
+function renderParcelasFuturas(){
+  const fs = parcelasFuturas(state.month);
+  if(!fs.length) return '<div style="padding:12px 0;color:#6b7a92;font-size:12px;">Nada parcelado caindo nos próximos meses.</div>';
+  const total = fs.reduce((s,f)=>s+f.total,0);
+  const maior = Math.max(...fs.map(f=>f.total));
+  return fs.slice(0,12).map(f=>{
+    const [y,m] = f.mes.split('-');
+    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;">
+      <span style="font-size:11px;color:#8892a4;width:62px;flex-shrink:0;">${MONTHS[parseInt(m)-1].slice(0,3)}/${y.slice(2)}</span>
+      <div style="flex:1;height:7px;background:rgba(255,255,255,0.05);border-radius:4px;overflow:hidden;">
+        <div style="height:100%;width:${Math.round(f.total/maior*100)}%;background:linear-gradient(90deg,#f59e0b,#ff4d6d);border-radius:4px;"></div>
+      </div>
+      <span style="font-size:12px;font-weight:700;flex-shrink:0;min-width:78px;text-align:right;">${BRL(f.total)}</span>
+    </div>`;
+  }).join('') + `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.06);">
+    <span style="font-size:12px;color:#6b7a92;">Total comprometido</span>
+    <span style="font-size:16px;font-weight:800;color:#f59e0b;">${BRL(total)}</span>
+  </div>`;
+}
+
 function renderPlanning(){
   const s = state.settings;
   return`
   <h2 style="font-size:18px;font-weight:700;margin-bottom:4px;">Contas</h2>
-  <p class="muted small" style="margin-bottom:20px;">Orçamento do mês e contas que se repetem</p>
+  <p class="muted small" style="margin-bottom:20px;">Orçamento, contas fixas e cartões</p>
+
+  <div class="card">
+    <div class="section-title">💳 CARTÕES DE CRÉDITO</div>
+    <p class="muted small" style="margin-bottom:12px;">Com fechamento e vencimento cadastrados, a compra passa a pesar no mês em que a fatura é paga, não no dia da compra.</p>
+    <div id="listaCartoes">${renderListaCartoes()}</div>
+    <div style="height:1px;background:rgba(255,255,255,0.06);margin:14px 0;"></div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <input id="cdNome" class="input" placeholder="Nome do cartão (ex: Ourocard, Nubank)">
+      <div class="grid2">
+        <div><div class="input-label">FECHA DIA</div><input id="cdFecha" type="number" class="input" min="1" max="31" placeholder="25"></div>
+        <div><div class="input-label">VENCE DIA</div><input id="cdVence" type="number" class="input" min="1" max="31" placeholder="5"></div>
+      </div>
+      <button class="btn btn-primary" onclick="addCartao()">+ Adicionar cartão</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">📆 PARCELAS JÁ ASSUMIDAS</div>
+    <p class="muted small" style="margin-bottom:12px;">O que já está comprometido nos próximos meses por compras parceladas feitas.</p>
+    ${renderParcelasFuturas()}
+  </div>
 
   <div class="card">
     <div class="section-title">🎯 ORÇAMENTO — ${state.month}</div>
@@ -4195,6 +4378,7 @@ async function loadFixedFromFirestore(){
       }
       // Planilha do Google é opcional e individual. Quem tem uma salva na
       // nuvem continua sincronizando; quem não tem usa só o Firestore.
+      if(Array.isArray(d.cards)){ state.settings.cards = d.cards; saveSettings(); }
       if(typeof d.scriptUrl === 'string'){
         state.settings.scriptUrl = d.scriptUrl;
         saveSettings();
