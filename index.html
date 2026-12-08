@@ -389,7 +389,7 @@
         <span class="prf-row-icon">✏️</span>
         <div class="prf-row-text">
           <div class="prf-row-label">Nome</div>
-          <div class="prf-row-value" id="prfNameVal">—</div>
+          <div class="prf-row-value" id="prfNameVal">-</div>
         </div>
         <span class="prf-row-arrow">›</span>
       </div>
@@ -397,7 +397,7 @@
         <span class="prf-row-icon">📧</span>
         <div class="prf-row-text">
           <div class="prf-row-label">E-mail</div>
-          <div class="prf-row-value" id="prfEmailVal">—</div>
+          <div class="prf-row-value" id="prfEmailVal">-</div>
         </div>
         <span class="prf-row-arrow">›</span>
       </div>
@@ -430,6 +430,27 @@
 
 <div id="app"></div>
 <script>
+// ═══════════════════════════════════════════════════
+// MODO DEMONSTRAÇÃO
+// ═══════════════════════════════════════════════════
+// ?demo=1 abre o app sem login, com uma família inventada. Serve para a
+// pessoa mexer antes de comprar e para gravar o vídeo do app sem expor a
+// conta de ninguém. Nada do que acontece aqui é gravado: o armazenamento do
+// navegador é trocado por um de memória, e o banco de dados nem é ligado.
+// Assim quem já usa o app e abre a demonstração no mesmo aparelho não tem
+// os dados de verdade tocados.
+const MODO_DEMO = new URLSearchParams(location.search).has('demo');
+const DEMO_LIMPO = MODO_DEMO && new URLSearchParams(location.search).has('limpo');
+if(MODO_DEMO){
+  const mem = new Map();
+  Storage.prototype.getItem    = function(k){ return mem.has(k) ? mem.get(k) : null; };
+  Storage.prototype.setItem    = function(k, v){ mem.set(k, String(v)); };
+  Storage.prototype.removeItem = function(k){ mem.delete(k); };
+  Storage.prototype.clear      = function(){ mem.clear(); };
+  Storage.prototype.key        = function(i){ return [...mem.keys()][i] ?? null; };
+  Object.defineProperty(Storage.prototype, 'length', { get(){ return mem.size; } });
+}
+
 // ═══════════════════════════════════════════════════
 // CONSTANTS
 // ═══════════════════════════════════════════════════
@@ -1843,13 +1864,20 @@ function projecaoDoMes(mes){
   const ehMesCorrente = (y === hoje.getFullYear() && m === hoje.getMonth()+1);
   const diasNoMes = new Date(y, m, 0).getDate();
   const diaAtual = ehMesCorrente ? hoje.getDate() : diasNoMes;
-  const gasto = calcExpense(getMonthTx(mes));
+  const doMes = getMonthTx(mes);
+  const gasto = calcExpense(doMes);
   if(!ehMesCorrente || diaAtual < 3) return null;   // cedo demais para projetar
-  return { projetado: (gasto/diaAtual)*diasNoMes, gasto, diaAtual, diasNoMes };
+  // Fatura de cartão e parcela caem inteiras no mês, não um pouco por dia.
+  // Esticar esse valor pelos dias que faltam inventava um rombo: no dia 8,
+  // uma fatura de R$2.700 virava R$10 mil de "projeção". Só o gasto do dia
+  // a dia (pix, débito, dinheiro) é esticado; o cartão entra uma vez.
+  const noCartao = calcExpense(doMes.filter(t => t.paymentMethod === 'crédito'));
+  const diaADia = gasto - noCartao;
+  return { projetado: noCartao + (diaADia/diaAtual)*diasNoMes, gasto, diaAtual, diasNoMes };
 }
 
 function _seta(pct){ return pct > 0 ? '↑' : pct < 0 ? '↓' : '→'; }
-function _pct(p){ return p === null ? '—' : (p>0?'+':'') + Math.round(p) + '%'; }
+function _pct(p){ return p === null ? '-' : (p>0?'+':'') + Math.round(p) + '%'; }
 
 // ── A AUDITORIA ─────────────────────────────────────
 // Lê os números e escreve as conclusões. Cada achado tem severidade,
@@ -2678,7 +2706,7 @@ function renderDashboard(){
   html += `<div style="background:linear-gradient(135deg,rgba(79,158,255,0.08),rgba(0,224,158,0.06));border:1px solid rgba(79,158,255,0.15);border-radius:14px;padding:14px 16px;margin-bottom:14px;">
     <div style="font-size:10px;color:#4f9eff;font-weight:700;letter-spacing:.6px;margin-bottom:8px;">💡 FRASE DO DIA</div>
     <div style="font-size:13px;color:#c8d4e8;line-height:1.5;font-style:italic;">"${dq.q}"</div>
-    <div style="font-size:11px;color:#6b7a92;margin-top:7px;text-align:right;">— ${dq.a}</div>
+    <div style="font-size:11px;color:#6b7a92;margin-top:7px;text-align:right;">${dq.a}</div>
   </div>`;
 
   // Sync badge
@@ -2723,7 +2751,7 @@ function renderDashboard(){
   alerts.forEach(c=>{
     const b=budgetProgress(c.name,c.value);
     html+=b.pct>=100
-      ?`<div class="budget-alert">🚨 ${c.icon} ${c.name}: ${BRL(c.value)} de ${BRL(b.budget)} — estourou ${b.pct-100}%</div>`
+      ?`<div class="budget-alert">🚨 ${c.icon} ${c.name}: ${BRL(c.value)} de ${BRL(b.budget)} · estourou ${b.pct-100}%</div>`
       :`<div class="budget-warn">⚠️ ${c.icon} ${c.name}: ${BRL(c.value)} de ${BRL(b.budget)} (${b.pct}%)</div>`;
   });
 
@@ -2921,7 +2949,7 @@ function renderLaunch(){
       html+=`<div>
         <textarea id="cmdInput" class="textarea" placeholder='Ex: "Gastei 89 reais no mercado no Nubank 3x" ou "Recebi 3500 de freela"' rows="3" oninput="detectCreditInText(this.value)"></textarea>
         <div id="quickCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
-          <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO — confirme:</div>
+          <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO · confirme:</div>
           <div class="grid2">
             <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input"><option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option></select></div>
             <div><div class="input-label">PARCELAS</div><select id="quickInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
@@ -2946,7 +2974,7 @@ function renderLaunch(){
         <div class="tx-icon ${tx.type}" style="width:52px;height:52px;border-radius:14px;font-size:26px;">${CATS[tx.category]?.icon||'📦'}</div>
         <div><div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:3px;">${tx.type==='income'?'Receita':'Despesa'} registrada</div><div style="font-size:26px;font-weight:800;">${BRL(tx.value)}</div></div>
       </div>
-      <div class="grid2">${[['Descrição',tx.description],['Categoria',CATS[tx.category]?.label||tx.category],['Quem',tx.person==='eu'?'👑 Patrão':'👸 Patroa'],['Pagamento',tx.paymentMethod||'—'],['Cartão',tx.cardName||(tx.paymentMethod==='crédito'?'—':'N/A')],['Parcelas',tx.paymentMethod==='crédito'?(tx.installments>1?tx.installments+'x':'À vista'):'—'],['Data',tx.date+(tx.time?' · '+tx.time:'')],['Sheets',state.settings.scriptUrl&&!state.settings.scriptUrl.includes('SEU_SCRIPT')?'✓ Enviado':'—']].map(([l,v])=>`<div class="stat-box"><div style="font-size:10px;color:#6b7a92;margin-bottom:2px;">${l}</div><div style="font-size:13px;font-weight:600;text-transform:capitalize;">${v}</div></div>`).join('')}</div>
+      <div class="grid2">${[['Descrição',tx.description],['Categoria',CATS[tx.category]?.label||tx.category],['Quem',tx.person==='eu'?'👑 Patrão':'👸 Patroa'],['Pagamento',tx.paymentMethod||'-'],['Cartão',tx.cardName||(tx.paymentMethod==='crédito'?'-':'N/A')],['Parcelas',tx.paymentMethod==='crédito'?(tx.installments>1?tx.installments+'x':'À vista'):'-'],['Data',tx.date+(tx.time?' · '+tx.time:'')],['Sheets',state.settings.scriptUrl&&!state.settings.scriptUrl.includes('SEU_SCRIPT')?'✓ Enviado':'-']].map(([l,v])=>`<div class="stat-box"><div style="font-size:10px;color:#6b7a92;margin-bottom:2px;">${l}</div><div style="font-size:13px;font-weight:600;text-transform:capitalize;">${v}</div></div>`).join('')}</div>
       ${tx.obs?`<div style="margin-top:12px;font-size:12px;color:#8892a4;font-style:italic;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${tx.obs}</div>`:''}
       <div style="display:flex;gap:10px;margin-top:16px;">
         <button class="btn btn-secondary" style="flex:1;" onclick="openEditFromResult()">✏️ Editar</button>
@@ -3331,7 +3359,7 @@ function renderAuditoria(){
   </div>`;
 
   html += `<div class="card">
-    <div class="section-title">🔍 AUDITORIA — ${MONTHS[parseInt(mes.split('-')[1])-1]}</div>
+    <div class="section-title">🔍 AUDITORIA · ${MONTHS[parseInt(mes.split('-')[1])-1]}</div>
     ${achados.length ? achados.map(a=>`
       <div style="display:flex;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
         <div style="width:3px;flex-shrink:0;border-radius:2px;background:${coresPeso[a.peso]};"></div>
@@ -3347,7 +3375,7 @@ function renderAuditoria(){
   const mudou = cats.filter(c=>Math.abs(c.delta)>=1).slice(0,8);
   if(mudou.length){
     html += `<div class="card">
-      <div class="section-title">📁 POR CATEGORIA — MÊS A MÊS</div>
+      <div class="section-title">📁 POR CATEGORIA · MÊS A MÊS</div>
       ${mudou.map(c=>{
         const cor = c.delta > 0 ? '#ff4d6d' : c.delta < 0 ? '#00e09e' : '#8892a4';
         return `<div style="display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
@@ -3588,7 +3616,7 @@ function renderPlanning(){
   const s = state.settings;
   return`
   <h2 style="font-size:18px;font-weight:700;margin-bottom:4px;">Contas</h2>
-  <p class="muted small" style="margin-bottom:20px;">Orçamento, contas fixas e cartões</p>
+  <p class="muted small" style="margin-bottom:20px;">Orçamento, contas a pagar e cartões</p>
 
   <div class="card">
     <div class="section-title">💳 CARTÕES DE CRÉDITO</div>
@@ -3612,18 +3640,18 @@ function renderPlanning(){
   </div>
 
   <div class="card">
-    <div class="section-title">🎯 ORÇAMENTO — ${state.month}</div>
+    <div class="section-title">🎯 ORÇAMENTO · ${state.month}</div>
     <p class="muted small" style="margin-bottom:14px;">Limites definidos na planilha · Gastos calculados do histórico local</p>
     <div id="budgetTable">${renderBudgetTable(s)}</div>
     <button class="btn btn-secondary" style="margin-top:8px;width:100%;" onclick="syncBudgetFromSheet()">↕️ Sincronizar limites da planilha</button>
   </div>
 
   <div class="card">
-    <div class="section-title">📅 GASTOS FIXOS — ${MONTHS[parseInt(state.month.split('-')[1])-1]}</div>
+    <div class="section-title">🧾 CONTAS A PAGAR · ${MONTHS[parseInt(state.month.split('-')[1])-1]}</div>
     <p class="muted small" style="margin-bottom:10px;">Marque os que já foram pagos este mês. Isso abate visualmente do saldo no Dashboard, sem alterar a planilha.</p>
     <div id="fixedList">${renderFixedList()}</div>
     <div style="height:1px;background:rgba(255,255,255,0.06);margin:16px 0;"></div>
-    <div class="section-title" style="margin-bottom:12px;">+ NOVO GASTO FIXO</div>
+    <div class="section-title" style="margin-bottom:12px;">+ NOVA CONTA A PAGAR</div>
     <div style="display:flex;flex-direction:column;gap:10px;">
       <input id="fName" class="input" placeholder="Nome (ex: Escola Nicolas, Netflix, Aluguel)">
       <div class="grid2">
@@ -3634,7 +3662,7 @@ function renderPlanning(){
         <input id="fDay" type="number" class="input" placeholder="Vence dia..." min="1" max="31">
         <select id="fPayment" class="input"><option value="pix">Pix</option><option value="débito">Débito</option><option value="crédito">Crédito</option><option value="dinheiro">Dinheiro</option></select>
       </div>
-      <button class="btn btn-primary" style="margin-top:2px;" onclick="addFixed()">+ Adicionar gasto fixo</button>
+      <button class="btn btn-primary" style="margin-top:2px;" onclick="addFixed()">+ Adicionar conta</button>
     </div>
   </div>
 
@@ -3648,8 +3676,8 @@ function renderSettings(){
   <h2 style="font-size:18px;font-weight:700;margin-bottom:20px;">Configurações</h2>
 
   <div class="card">
-    <div class="section-title">🔔 LEMBRETES DE GASTOS FIXOS</div>
-    <p class="muted small" style="margin-bottom:14px;">Receba uma notificação no celular quando um gasto fixo estiver vencendo hoje ou amanhã.</p>
+    <div class="section-title">🔔 LEMBRETES DE CONTAS</div>
+    <p class="muted small" style="margin-bottom:14px;">Receba uma notificação no celular quando uma conta estiver vencendo ou em atraso.</p>
     <div id="notifStatus" style="margin-bottom:12px;">${renderNotifStatus()}</div>
     <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="requestNotifPermission()">🔔 Ativar lembretes</button>
     <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="checkRemindersNow()">🧪 Testar agora</button>
@@ -3657,7 +3685,7 @@ function renderSettings(){
 
   <div class="card">
     <div class="section-title">🔊 SOM DO APP</div>
-    <p class="muted small" style="margin-bottom:14px;">Toca um aviso curto a cada lançamento e quando um gasto fixo é quitado.</p>
+    <p class="muted small" style="margin-bottom:14px;">Toca um aviso curto a cada lançamento e quando uma conta é paga.</p>
     <button id="btnSom" class="btn btn-secondary btn-sm" style="width:100%;" onclick="toggleSom()">${somLigado()?'🔊 Som ligado':'🔇 Som desligado'}</button>
   </div>
 
@@ -3675,7 +3703,7 @@ function renderSettings(){
   </div>
 
   <div class="card" style="border-color:${hasScript?'rgba(0,224,158,0.15)':'rgba(255,158,11,0.15)'};">
-    <div class="section-title">📡 GOOGLE SHEETS — INTEGRAÇÃO AO VIVO</div>
+    <div class="section-title">📡 GOOGLE SHEETS · INTEGRAÇÃO AO VIVO</div>
     ${hasScript
       ?`<div style="background:rgba(0,224,158,0.06);border-radius:10px;padding:12px 14px;font-size:13px;color:#6b7a92;margin-bottom:12px;">✅ <strong style="color:#00e09e;">Conectado.</strong> Tudo que você lançar vai automaticamente para o Sheets e vice-versa.</div>`
       :`<div style="background:rgba(245,158,11,0.06);border-radius:10px;padding:12px 14px;font-size:13px;color:#f59e0b;margin-bottom:12px;">⚠️ Não conectado. Cole a URL do Apps Script abaixo para ativar a sincronização.</div>`}
@@ -3897,7 +3925,7 @@ function renderCasa(){
     ${_campoEntrarCasa()}`;
   }
   const membros = (_casaDoc?.membros || []).length;
-  const codigo  = _casaDoc?.codigo || '——————';
+  const codigo  = _casaDoc?.codigo || '· · · · · ·';
   const sozinho = membros < 2;
   return `
   <p class="muted small" style="margin-bottom:12px;">
@@ -3990,7 +4018,7 @@ async function confirmarEntrarCasa(){
 
 function renderFixedList(){
   const list=state.settings.fixedExpenses;
-  if(list.length===0) return'<p class="muted small" style="padding:8px 0;">Nenhum gasto fixo cadastrado.</p>';
+  if(list.length===0) return'<p class="muted small" style="padding:8px 0;">Nenhuma conta cadastrada.</p>';
   const paidIdx=getPaidFixed();
   const ativos=list.filter(f=>f.active!==false);
   const paidTotal=ativos.filter(f=>fixedPago(f,paidIdx)).reduce((s,f)=>s+(f.amount||0),0);
@@ -4036,7 +4064,7 @@ function renderFixedList(){
       <div class="fixed-card-icon">${icon}</div>
       <div class="fixed-card-body">
         <div class="fixed-card-name${isPaid?' striked':''}">${f.name}</div>
-        <div class="fixed-card-meta">Dia ${dueDay||'—'} · ${f.paymentMethod||'—'}</div>
+        <div class="fixed-card-meta">Dia ${dueDay||'-'} · ${f.paymentMethod||'-'}</div>
         ${badge?`<div style="margin-top:5px;">${badge}</div>`:''}
       </div>
       <div class="fixed-card-right">
@@ -4212,6 +4240,7 @@ function resetLaunch(){state.lastResult=null;_launchTab='quick';_qPlace='';_qPay
 let _fbApp = null, _fbDb = null, _pushSetupDone = false;
 
 async function _fbInit(){
+  if(MODO_DEMO) throw new Error('demonstração: sem banco de dados');
   if(_fbDb) return _fbDb;
   const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
   const { getFirestore, doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, collection, getDocs, deleteField } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
@@ -4576,7 +4605,7 @@ async function requestNotifPermission(){
   if(result==='granted'){
     await setupPushNotifications();
     try{
-      new Notification('FlowFinance 💚', {body:'Lembretes ativados! Você será avisado sobre gastos fixos.', icon:'icon-192.png'});
+      new Notification('FlowFinance 💚', {body:'Lembretes ativados! Você será avisado sobre as contas a pagar.', icon:'icon-192.png'});
     }catch(e){}
   }
 }
@@ -4786,7 +4815,7 @@ function checkBudgetAlertsPush(){
 function checkRemindersNow(){
   if(Notification.permission !== 'granted'){ requestNotifPermission(); return; }
   const fixed = state.settings?.fixedExpenses || [];
-  if(!fixed.length){ alert('Nenhum gasto fixo cadastrado ainda.'); return; }
+  if(!fixed.length){ alert('Nenhuma conta cadastrada ainda.'); return; }
   const today = new Date();
   const todayDay = today.getDate();
   let sent = 0;
@@ -4851,7 +4880,7 @@ function addFixed(){
 }
 
 function removeFixed(idx){
-  if(!confirm('Remover este gasto fixo?')) return;
+  if(!confirm('Remover esta conta?')) return;
   state.settings.fixedExpenses.splice(idx,1);saveSettings();document.getElementById('fixedList').innerHTML=renderFixedList();
   saveFixedToFirestore();
 }
@@ -5275,8 +5304,8 @@ function _populateProfileUI(user){
   const eVal    = document.getElementById('prfEmailVal');
   if(nameEl)  nameEl.textContent  = name  || 'Sem nome';
   if(emailEl) emailEl.textContent = email;
-  if(nVal)    nVal.textContent    = name  || '—';
-  if(eVal)    eVal.textContent    = email || '—';
+  if(nVal)    nVal.textContent    = name  || '-';
+  if(eVal)    eVal.textContent    = email || '-';
   const img = document.getElementById('prfAvatarImg');
   const def = document.getElementById('prfAvatarDefault');
   // photoURL do Firebase Auth é a fonte de verdade (sobrevive reinstalação)
@@ -5566,9 +5595,95 @@ function _showEditErr(msg){
   el.textContent=msg; el.classList.add('show');
 }
 
-// Inicia Auth — NÃO renderiza o app diretamente, onAuthStateChanged faz isso
-document.getElementById('app').style.display='none';
-initAuth().catch(e=>console.warn('[Auth]',e));
+// A família da demonstração. Sorteio com semente fixa: toda abertura mostra
+// os mesmos números, para o vídeo gravado hoje bater com o de amanhã.
+function montarDemo(){
+  let semente = 20261208;
+  const rnd = () => { semente = (semente * 1664525 + 1013904223) % 4294967296; return semente / 4294967296; };
+  const entre = (a, b) => a + rnd() * (b - a);
+  const hoje = new Date();
+  const mesAtual = hoje.getFullYear() + '-' + String(hoje.getMonth()+1).padStart(2,'0');
+  const diaHoje = hoje.getDate();
+
+  state.settings = {
+    person: 'patrão', scriptUrl: '',
+    budgets: { alimentacao:1400, transporte:600, saude:350, lazer:450, moradia:300, educacao:400, vestuario:250, servicos:200, outros:200 },
+    cards: [ { nome:'Nubank', fechamento:28, vencimento:5 }, { nome:'Inter', fechamento:20, vencimento:27 } ],
+    fixedExpenses: [
+      { id:'d_aluguel',  name:'Aluguel',        category:'moradia',  amount:1650.00, dueDay:5,  paymentMethod:'pix',     active:true },
+      { id:'d_luz',      name:'Energia',        category:'moradia',  amount:214.37,  dueDay:8,  paymentMethod:'pix',     active:true },
+      { id:'d_agua',     name:'Água',           category:'moradia',  amount:86.20,   dueDay:10, paymentMethod:'pix',     active:true },
+      { id:'d_net',      name:'Internet',       category:'servicos', amount:99.90,   dueDay:12, paymentMethod:'débito',  active:true },
+      { id:'d_escola',   name:'Escola',         category:'educacao', amount:780.00,  dueDay:15, paymentMethod:'pix',     active:true },
+      { id:'d_plano',    name:'Plano de saúde', category:'saude',    amount:412.00,  dueDay:20, paymentMethod:'débito',  active:true },
+      { id:'d_celular',  name:'Celulares',      category:'servicos', amount:119.80,  dueDay:25, paymentMethod:'crédito', active:true }
+    ]
+  };
+
+  const modelos = [
+    ['alimentacao','Mercado',180,420,'débito'], ['alimentacao','Padaria',14,38,'pix'], ['alimentacao','Feira',45,110,'dinheiro'],
+    ['alimentacao','iFood',38,96,'crédito'], ['transporte','Combustível',120,230,'crédito'], ['transporte','Uber',16,44,'crédito'],
+    ['saude','Farmácia',28,140,'pix'], ['lazer','Cinema',48,96,'crédito'], ['lazer','Restaurante',95,240,'crédito'],
+    ['vestuario','Roupas',80,260,'crédito'], ['educacao','Material escolar',40,130,'pix'], ['servicos','Barbearia',40,60,'pix'],
+    ['outros','Presente',60,180,'pix'], ['moradia','Conserto',70,220,'pix']
+  ];
+  const txs = []; let n = 0;
+  const empurra = (t) => { n++; txs.push({ id: 1700000000000 + n, timestamp: new Date(t.date + 'T' + t.time + ':00').getTime(), atualizadoEm: 0, installments: 1, cardName: null, obs: null, valid: true, ...t }); };
+  for(let atras = 3; atras >= 0; atras--){
+    const mes = somarMes(mesAtual, -atras);
+    const [y, m] = mes.split('-').map(Number);
+    const ultimo = atras === 0 ? diaHoje : new Date(y, m, 0).getDate();
+    const dia = (d) => mes + '-' + String(Math.min(d, ultimo)).padStart(2,'0');
+    empurra({ type:'income', value:5200, category:'salario', description:'Salário', person:'eu', paymentMethod:'pix', date:dia(5), time:'08:10' });
+    empurra({ type:'income', value:3400, category:'salario', description:'Salário', person:'esposa', paymentMethod:'pix', date:dia(5), time:'08:25' });
+    if(atras % 2 === 1) empurra({ type:'income', value:Math.round(entre(450,900)), category:'freelance', description:'Trabalho extra', person:'eu', paymentMethod:'pix', date:dia(18), time:'19:40' });
+    // O mês retrasado gasta mais em lazer e alimentação, para a auditoria ter o que dizer.
+    const quantos = Math.round((atras === 0 ? 22 : 34) * (ultimo / 30)) + (atras === 1 ? 6 : 0);
+    for(let i = 0; i < quantos; i++){
+      const md = modelos[Math.floor(rnd() * modelos.length)];
+      const d = 1 + Math.floor(rnd() * ultimo);
+      const credito = md[4] === 'crédito';
+      empurra({ type:'expense', value: Math.round(entre(md[2], md[3]) * (atras === 1 && (md[0]==='lazer'||md[0]==='alimentacao') ? 1.35 : 1) * 100) / 100,
+        category: md[0], description: md[1], person: rnd() < 0.55 ? 'eu' : 'esposa',
+        paymentMethod: md[4], cardName: credito ? (rnd() < 0.7 ? 'Nubank' : 'Inter') : null,
+        date: dia(d), time: String(8 + Math.floor(rnd()*13)).padStart(2,'0') + ':' + String(Math.floor(rnd()*60)).padStart(2,'0') });
+    }
+  }
+  // Uma compra parcelada, para as parcelas futuras aparecerem.
+  empurra({ type:'expense', value:2399.00, category:'outros', description:'Geladeira', person:'eu', paymentMethod:'crédito', cardName:'Nubank', installments:10, date: somarMes(mesAtual,-2) + '-14', time:'15:20' });
+  empurra({ type:'expense', value:899.90, category:'educacao', description:'Curso de inglês', person:'esposa', paymentMethod:'crédito', cardName:'Inter', installments:6, date: somarMes(mesAtual,-1) + '-09', time:'10:05' });
+  state.transactions = txs.sort((a,b) => b.timestamp - a.timestamp);
+
+  // Contas já vencidas neste mês aparecem pagas, menos uma, para ter o que pagar.
+  state.month = mesAtual;
+  const pagas = state.settings.fixedExpenses.filter(f => f.dueDay < diaHoje - 1).map(f => f.id);
+  localStorage.setItem(getPaidFixedKey(), JSON.stringify(pagas.slice(0, Math.max(0, pagas.length - 1))));
+  for(let a = 1; a <= 3; a++) localStorage.setItem('ff_paidfixed_' + somarMes(mesAtual, -a), JSON.stringify(state.settings.fixedExpenses.map(f => f.id)));
+  state.view = 'dashboard';
+}
+
+function faixaDemo(){
+  if(DEMO_LIMPO || document.getElementById('faixaDemo')) return;
+  const el = document.createElement('div');
+  el.id = 'faixaDemo';
+  el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 92px);z-index:900;background:rgba(13,21,37,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(43,197,152,.35);border-radius:999px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;font-size:12px;color:#c9d3e3;white-space:nowrap;box-shadow:0 8px 30px rgba(0,0,0,.45);';
+  el.innerHTML = '<span>Demonstração · dados fictícios</span><a href="./" style="background:#2BC598;color:#070b12;font-weight:700;border-radius:999px;padding:6px 12px;text-decoration:none;">Quero o meu</a>';
+  document.body.appendChild(el);
+}
+
+if(MODO_DEMO){
+  // Sem login e sem banco: monta a família fictícia e mostra o app.
+  montarDemo();
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('app').style.display = '';
+  render();
+  esconderSplash();
+  faixaDemo();
+} else {
+  // Inicia Auth — NÃO renderiza o app diretamente, onAuthStateChanged faz isso
+  document.getElementById('app').style.display='none';
+  initAuth().catch(e=>console.warn('[Auth]',e));
+}
 
 // Always fetch from Sheets on load — this is the source of truth
 // Shows loading state while fetching, then renders with full data
@@ -5579,7 +5694,7 @@ initAuth().catch(e=>console.warn('[Auth]',e));
 <div id="fixedEditModal" class="fixed-modal" onclick="if(event.target===this)closeEditFixed()">
   <div class="fixed-modal-box">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
-      <div class="fixed-modal-title">✏️ Editar gasto fixo</div>
+      <div class="fixed-modal-title">✏️ Editar conta</div>
       <button onclick="closeEditFixed()" style="background:none;border:none;color:#6b7a92;font-size:22px;cursor:pointer;line-height:1;">×</button>
     </div>
     <input type="hidden" id="efIdx">
