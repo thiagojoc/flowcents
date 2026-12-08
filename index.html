@@ -400,7 +400,7 @@ const CATS = {
 // Helper para normalizar categoria
 function normCat(c){ return String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); }
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'history',icon:'📋',label:'Histórico'},{id:'charts',icon:'📊',label:'Gráficos'},{id:'settings',icon:'⚙️',label:'Config'}];
+const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'history',icon:'📋',label:'Histórico'},{id:'planning',icon:'📅',label:'Planejar'},{id:'charts',icon:'📊',label:'Gráficos'},{id:'settings',icon:'⚙️',label:'Config'}];
 const DEFAULT_BUDGETS = {alimentacao:0,transporte:0,saude:0,lazer:0,moradia:0,educacao:0,vestuario:0,servicos:0,outros:0};
 // Planilha do Google é OPCIONAL e individual: cada conta guarda a sua em
 // users/{uid}.scriptUrl. Conta nova nasce sem planilha e usa só o Firestore.
@@ -910,6 +910,7 @@ function renderView(){
     case'dashboard':return renderDashboard();
     case'launch':return renderLaunch();
     case'history':return renderHistory();
+    case'planning':return renderPlanning();
     case'charts':return renderCharts();
     case'settings':return renderSettings();
     default:return renderDashboard();
@@ -2931,11 +2932,14 @@ function initCharts(){
 // ═══════════════════════════════════════════════════
 // SETTINGS VIEW
 // ═══════════════════════════════════════════════════
-function renderSettings(){
-  const s=state.settings;
-  const hasScript=s.scriptUrl&&!s.scriptUrl.includes('SEU_SCRIPT');
+// Tela de planejamento: orçamento do mês, gastos fixos e os lembretes
+// deles. Saiu de Configurações porque não é ajuste do app, é o trabalho
+// recorrente de administrar as contas, feito várias vezes por mês.
+function renderPlanning(){
+  const s = state.settings;
   return`
-  <h2 style="font-size:18px;font-weight:700;margin-bottom:20px;">Configurações</h2>
+  <h2 style="font-size:18px;font-weight:700;margin-bottom:4px;">Planejar</h2>
+  <p class="muted small" style="margin-bottom:20px;">Orçamento do mês e contas que se repetem</p>
 
   <div class="card">
     <div class="section-title">🎯 ORÇAMENTO — ${state.month}</div>
@@ -2971,6 +2975,14 @@ function renderSettings(){
     <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="requestNotifPermission()">🔔 Ativar lembretes</button>
     <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="checkRemindersNow()">🧪 Testar agora</button>
   </div>
+  `;
+}
+
+function renderSettings(){
+  const s=state.settings;
+  const hasScript=s.scriptUrl&&!s.scriptUrl.includes('SEU_SCRIPT');
+  return`
+  <h2 style="font-size:18px;font-weight:700;margin-bottom:20px;">Configurações</h2>
 
   <div class="card">
     <div class="section-title">🔊 SOM DO APP</div>
