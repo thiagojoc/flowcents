@@ -1842,6 +1842,7 @@ function contarNaoLidas(){
 function abrirNotificacoes(){
   const lista = gerarNotificacoes();
   const visto = notifVistoEm();
+  const naoLidas = lista.filter(n => n.quando >= visto).length;
   const painel = document.createElement('div');
   painel.id = 'painelNotif';
   painel.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.5);display:flex;align-items:flex-start;justify-content:center;padding:62px 12px 12px;';
@@ -1866,17 +1867,28 @@ function abrirNotificacoes(){
     : '<div style="text-align:center;padding:30px 0;color:#6b7a92;font-size:13px;">Nada por aqui. Tudo em dia.</div>';
 
   painel.innerHTML = `<div style="background:#0d1525;border:1px solid rgba(255,255,255,0.09);border-radius:14px;width:100%;max-width:420px;max-height:76vh;display:flex;flex-direction:column;box-shadow:0 16px 48px rgba(0,0,0,0.6);">
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 15px 10px;border-bottom:1px solid rgba(255,255,255,0.07);">
-      <span style="font-size:13px;font-weight:700;letter-spacing:.4px;color:#c8d4e8;">🔔 NOTIFICAÇÕES</span>
-      <button onclick="fecharNotificacoes()" style="background:none;border:none;color:#6b7a92;font-size:19px;cursor:pointer;line-height:1;padding:0 2px;">×</button>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 15px 10px;border-bottom:1px solid rgba(255,255,255,0.07);gap:10px;">
+      <span style="font-size:13px;font-weight:700;letter-spacing:.4px;color:#c8d4e8;flex-shrink:0;">🔔 NOTIFICAÇÕES</span>
+      <div style="display:flex;align-items:center;gap:12px;">
+        ${naoLidas>0?`<button onclick="marcarTodasLidas()" style="background:none;border:none;color:#4f9eff;font-size:11px;font-weight:700;cursor:pointer;padding:0;white-space:nowrap;">Marcar todas como lidas</button>`:''}
+        <button onclick="fecharNotificacoes()" style="background:none;border:none;color:#6b7a92;font-size:19px;cursor:pointer;line-height:1;padding:0 2px;flex-shrink:0;">×</button>
+      </div>
     </div>
     <div style="overflow-y:auto;padding:2px 15px 12px;">${corpo}</div>
   </div>`;
 
   document.body.appendChild(painel);
+}
+
+function marcarTodasLidas(){
   marcarNotifVistas();
   const b = document.getElementById('notifBadge');
-  if(b) b.style.display = 'none';
+  if(b) b.remove();
+  // Redesenha o painel sem as bolinhas de não lido
+  const aberto = !!document.getElementById('painelNotif');
+  fecharNotificacoes();
+  if(aberto) abrirNotificacoes();
+  mostrarAviso('Tudo marcado como lido', '#8892a4', 1600);
 }
 
 function fecharNotificacoes(){
