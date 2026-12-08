@@ -1263,9 +1263,19 @@ const SONS_DISPONIVEIS = {
   receita:  [['studio','Nítido'],['mechanical','Mecânico'],['arcade','Arcade'],['organic','Orgânico'],['sintetizado','Sintetizado']],
   gasto:    [['minimal','Mínimo'],['soft','Suave'],['mechanical','Mecânico'],['studio','Nítido'],['sintetizado','Sintetizado']],
   pago:     [['studio','Recompensa'],['arcade','Arcade'],['cinematic','Cinema'],['minimal','Mínimo'],['aplauso','Aplauso'],['sintetizado','Sintetizado']],
-  abertura: [['cinematic','Cinema'],['dreamy','Sonho'],['zen','Zen'],['organic','Orgânico'],['sintetizado','Sintetizado']]
+  abertura: [['impacto','Impacto ⭐'],['cinematic','Cinema'],['dreamy','Sonho'],['zen','Zen'],['organic','Orgânico'],['sintetizado','Sintetizado']]
 };
-const SONS_PADRAO = { receita:'studio', gasto:'minimal', pago:'studio', abertura:'cinematic' };
+const SONS_PADRAO = { receita:'studio', gasto:'minimal', pago:'studio', abertura:'impacto' };
+
+// Migração única: quem nunca escolheu a abertura à mão recebe a nova.
+(function(){
+  try{
+    if(!localStorage.getItem('ff_som_migrou_abertura')){
+      localStorage.setItem('ff_som_migrou_abertura','1');
+      if(localStorage.getItem('ff_som_abertura') === 'cinematic') localStorage.removeItem('ff_som_abertura');
+    }
+  }catch(e){}
+})();
 
 function somEscolhido(evento){
   try{ return localStorage.getItem('ff_som_'+evento) || SONS_PADRAO[evento]; }
