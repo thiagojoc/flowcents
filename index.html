@@ -2126,26 +2126,64 @@ function celebratePaid(fixedId){
     r: 24 + Math.random() * 18,
     color: colors[Math.floor(Math.random() * colors.length)],
     asa: Math.random() * Math.PI * 2,          // fase da batida de asa
-    asaV: 0.28 + Math.random() * 0.22,         // cada um bate num ritmo
+    asaV: 0.17 + Math.random() * 0.13,         // cada um bate num ritmo
     alpha: 0.8 + Math.random() * 0.2
   }));
 
-  // Duas asas que abrem e fecham, com o cifrão no meio
+  // Asa desenhada como asa: borda de ataque arqueada, ponta afilada e
+  // penas em escalope na borda de fuga. Gira no ombro, que é como asa de
+  // verdade se move. A versão anterior era elipse achatando, e achatar
+  // não é bater asa.
+  function desenharAsa(lado, ang, abertura, r){
+    c.save();
+    c.translate(lado * r * 0.30, -r * 0.16);   // ombro, junto ao corpo
+    c.rotate(lado * ang);
+    // Encurtamento: no alto e embaixo do movimento a asa aponta para
+    // longe de quem vê, então parece mais curta. É o que dá volume.
+    c.scale(lado * (0.55 + 0.45 * abertura), 1);
+
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.bezierCurveTo(r*0.38, -r*0.46, r*1.00, -r*0.44, r*1.30, -r*0.12);  // borda de ataque
+    c.bezierCurveTo(r*1.14, r*0.00, r*1.04, r*0.08, r*0.86, r*0.10);     // ponta
+    c.bezierCurveTo(r*0.84, r*0.19, r*0.73, r*0.24, r*0.58, r*0.19);     // pena 1
+    c.bezierCurveTo(r*0.56, r*0.28, r*0.45, r*0.32, r*0.31, r*0.25);     // pena 2
+    c.bezierCurveTo(r*0.29, r*0.32, r*0.18, r*0.34, r*0.08, r*0.24);     // pena 3
+    c.closePath();
+    c.fill();
+
+    // Nervura clara: separa a asa do corpo e sugere espessura
+    c.globalAlpha *= 0.33;
+    c.strokeStyle = '#0a1120';
+    c.lineWidth = Math.max(1, r * 0.035);
+    c.beginPath();
+    c.moveTo(r*0.06, -r*0.02);
+    c.bezierCurveTo(r*0.45, -r*0.20, r*0.85, -r*0.22, r*1.18, -r*0.10);
+    c.stroke();
+    c.globalAlpha /= 0.33;
+
+    c.restore();
+  }
+
   function desenharAlado(p){
     const r = p.r;
-    const abertura = 0.22 + Math.abs(Math.sin(p.asa)) * 0.78; // 0 fechada, 1 aberta
-    const aw = r * 0.60, ah = r * 0.46 * abertura;
+    // Uma volta completa do seno é uma batida: desce e sobe
+    const ciclo = Math.sin(p.asa);
+    const ang = -0.95 + (ciclo + 1) / 2 * 1.25;   // de -0,95 rad (alto) a +0,30 (baixo)
+    const abertura = Math.abs(Math.cos(p.asa));   // aberta no meio do curso
+
     c.fillStyle = p.color;
-    c.beginPath();
-    c.ellipse(-r * 0.58, -r * 0.12, aw, ah, -0.38, 0, Math.PI * 2);
-    c.fill();
-    c.beginPath();
-    c.ellipse( r * 0.58, -r * 0.12, aw, ah,  0.38, 0, Math.PI * 2);
-    c.fill();
+    desenharAsa(-1, ang, abertura, r);
+    desenharAsa( 1, ang, abertura, r);
+
+    // Corpo sobe um pouco na descida da asa, como bicho ganhando altura
+    c.save();
+    c.translate(0, ciclo * r * 0.07);
     c.font = `900 ${r}px Sora, sans-serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText('$', 0, 0);
+    c.restore();
   }
 
   const inicio = performance.now();
@@ -2348,6 +2386,27 @@ let _launchTab = 'quick'; // 'quick' | 'text'
 let _qPlace = '';   // local selecionado
 let _qPay   = '';   // pagamento selecionado
 
+// Origens de receita, espelhando a lista de locais de gasto
+const Q_FONTES = [
+  {id:'salario',   icon:'💼', label:'Salário'},
+  {id:'freela',    icon:'🧾', label:'Freela'},
+  {id:'vendas',    icon:'🏷️', label:'Vendas'},
+  {id:'comissao',  icon:'📈', label:'Comissão'},
+  {id:'reembolso', icon:'↩️', label:'Reembolso'},
+  {id:'presente',  icon:'🎁', label:'Presente'},
+  {id:'rendimento',icon:'🏦', label:'Rendimento'},
+  {id:'outros',    icon:'📦', label:'Outros'}
+];
+let _qTipo = 'expense';   // 'expense' ou 'income'
+let _qFonte = '';
+
+function selectQTipo(t){
+  if(_qTipo === t) return;
+  _qTipo = t; _qPlace = ''; _qFonte = ''; _qPay = '';
+  render();
+}
+function selectQFonte(id){ _qFonte = (_qFonte === id ? '' : id); render(); }
+
 const Q_PLACES = [
   {id:'feira',      label:'Feira',       icon:'🥬'},
   {id:'lazer',      label:'Lazer',       icon:'🎉'},
@@ -2411,27 +2470,34 @@ function renderLaunch(){
     </div>`;
 
     if(_launchTab==='quick'){
-      html+=`<div style="text-align:center;margin-bottom:4px;"><span class="qlabel">QUANTO GASTEI?</span></div>
+      const ehReceita = _qTipo === 'income';
+      html+=`<div style="display:flex;gap:7px;margin-bottom:14px;">
+        <button onclick="selectQTipo('expense')" style="flex:1;background:${!ehReceita?'rgba(255,77,109,0.14)':'rgba(255,255,255,0.04)'};color:${!ehReceita?'#ff4d6d':'#6b7a92'};border:1px solid ${!ehReceita?'rgba(255,77,109,0.32)':'rgba(255,255,255,0.08)'};border-radius:11px;padding:11px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">💸 Gastei</button>
+        <button onclick="selectQTipo('income')" style="flex:1;background:${ehReceita?'rgba(0,224,158,0.14)':'rgba(255,255,255,0.04)'};color:${ehReceita?'#00e09e':'#6b7a92'};border:1px solid ${ehReceita?'rgba(0,224,158,0.32)':'rgba(255,255,255,0.08)'};border-radius:11px;padding:11px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">💰 Recebi</button>
+      </div>
+      <div style="text-align:center;margin-bottom:4px;"><span class="qlabel">${ehReceita?'QUANTO RECEBI?':'QUANTO GASTEI?'}</span></div>
       <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:4px;">
         <span style="font-size:22px;font-weight:700;color:#4a5a6e;padding-top:4px;">R$</span>
         <input id="qAmount" type="text" inputmode="numeric" class="amount-big" placeholder="0,00" autocomplete="off" style="width:220px;" oninput="maskMoney(this)">
       </div>
-      <div class="qlabel" style="margin-top:10px;">LOCAL</div>
+      <div class="qlabel" style="margin-top:10px;">${ehReceita?'DE ONDE VEIO':'LOCAL'}</div>
       <div class="chips-wrap">
-        ${Q_PLACES.map(p=>`<button class="chip chip-place ${_qPlace===p.id?'selected':''}" data-id="${p.id}" onclick="selectQPlace('${p.id}')">${p.icon} ${p.label}</button>`).join('')}
+        ${ehReceita
+          ? Q_FONTES.map(p=>`<button class="chip chip-place ${_qFonte===p.id?'selected':''}" data-id="${p.id}" onclick="selectQFonte('${p.id}')">${p.icon} ${p.label}</button>`).join('')
+          : Q_PLACES.map(p=>`<button class="chip chip-place ${_qPlace===p.id?'selected':''}" data-id="${p.id}" onclick="selectQPlace('${p.id}')">${p.icon} ${p.label}</button>`).join('')}
       </div>
-      <div class="qlabel">PAGAMENTO</div>
+      ${ehReceita ? '' : `<div class="qlabel">PAGAMENTO</div>
       <div class="chips-wrap">
         ${Q_PAYS.map(p=>`<button class="chip chip-pay ${_qPay===p.id?'pay-selected':''}" data-id="${p.id}" onclick="selectQPay('${p.id}')">${p.icon} ${p.label}</button>`).join('')}
-      </div>
-      <div id="qCreditFields" style="display:${_qPay==='crédito'?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
+      </div>`}
+      <div id="qCreditFields" style="display:${(!ehReceita && _qPay==='crédito')?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
         <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 CRÉDITO — confirme:</div>
         <div class="grid2">
           <div><div class="input-label">CARTÃO</div><select id="qCard" class="input"><option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option></select></div>
           <div><div class="input-label">PARCELAS</div><select id="qInst" class="input"><option value="1">À vista</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
         </div>
       </div>
-      <button class="btn btn-primary" style="margin-top:18px;" onclick="handleQuickSubmit()">Registrar gasto →</button>`;
+      <button class="btn btn-primary" style="margin-top:18px;" onclick="handleQuickSubmit()">${ehReceita?'Registrar receita →':'Registrar gasto →'}</button>`;
     }
 
     if(_launchTab==='text'){
@@ -2503,6 +2569,24 @@ async function handleQuickSubmit(){
   const amountEl = document.getElementById('qAmount');
   const value = parseMaskedMoney(amountEl?.value);
   if(!value || value <= 0){ amountEl?.focus(); return; }
+
+  // Receita tem caminho próprio: origem em vez de local, sem forma de pagamento
+  if(_qTipo === 'income'){
+    if(!_qFonte){ alert('Selecione de onde veio a receita.'); return; }
+    const fonte = Q_FONTES.find(f=>f.id===_qFonte);
+    state.processing = true; state.lastResult = null; render();
+    const tx = await saveTx({
+      type:'income', value,
+      description: fonte ? fonte.label : _qFonte,
+      category:'outros', paymentMethod:null, cardName:null, installments:1,
+      date: todayStr(), time: nowTimeStr(), valid:true
+    });
+    state.lastResult = {ok:true, tx}; state.processing = false;
+    _qFonte = '';
+    render();
+    return;
+  }
+
   if(!_qPlace){ alert('Selecione o local onde gastou.'); return; }
   if(!_qPay){  alert('Selecione a forma de pagamento.'); return; }
 
