@@ -1153,6 +1153,21 @@ function faceIdLigado(){
   try{ return !!localStorage.getItem('ff_faceid'); }catch(e){ return false; }
 }
 
+// A trava por Face ID só faz sentido se a sessão do Firebase persistir.
+// Enquanto isso não estava garantido, ela virava um passo a mais ANTES do
+// e-mail e senha, em vez de substituir qualquer coisa. Quem tinha ativado
+// nesse período é desligado uma vez, para reativar já no fluxo correto.
+(function(){
+  try{
+    if(localStorage.getItem('ff_faceid') && !localStorage.getItem('ff_faceid_ok_v2')){
+      localStorage.removeItem('ff_faceid');
+      localStorage.setItem('ff_faceid_ok_v2','1');
+    } else {
+      localStorage.setItem('ff_faceid_ok_v2','1');
+    }
+  }catch(e){}
+})();
+
 async function faceIdDisponivel(){
   try{
     if(typeof window.PublicKeyCredential === 'undefined') return false;
@@ -3883,10 +3898,27 @@ let _editModalType = null;
 async function _getAuth(){
   if(_fbAuth) return _fbAuth;
   const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
-  const { getAuth } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+  const { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence }
+    = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
   const existing = getApps().find(a=>a.options.projectId===FB_CONFIG.projectId);
   const app = existing || initializeApp(FB_CONFIG,'flowfinance-auth');
-  _fbAuth = getAuth(app);
+
+  // Sem persistência declarada, o Firebase escolhe sozinho e, em PWA no
+  // iPhone, pode cair em memória: a sessão morre ao fechar o app e ele
+  // pede e-mail e senha toda vez. A lista abaixo tenta IndexedDB, depois
+  // localStorage, e só então a sessão volátil.
+  try{
+    _fbAuth = initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence]
+    });
+  }catch(e){
+    // initializeAuth só pode rodar uma vez por app; se já rodou, reaproveita
+    _fbAuth = getAuth(app);
+    try{
+      const { setPersistence } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+      await setPersistence(_fbAuth, browserLocalPersistence);
+    }catch(e2){}
+  }
   return _fbAuth;
 }
 
