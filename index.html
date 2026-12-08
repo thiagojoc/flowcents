@@ -1823,16 +1823,32 @@ function compararSemanas(){
   };
 }
 
+// Mês em andamento não se compara com mês inteiro: no dia 8, qualquer
+// categoria parece ter "caído 80%". Para o mês corrente, os meses de
+// comparação são cortados no mesmo dia. O que entra pelo cartão fica
+// inteiro dos dois lados, porque a fatura cai de uma vez, não dia a dia.
+function diaDeCorte(mes){
+  const [y,m] = mes.split('-').map(Number);
+  const hoje = new Date();
+  return (y === hoje.getFullYear() && m === hoje.getMonth()+1) ? hoje.getDate() : null;
+}
+function txDoTrecho(mes, corte){
+  const txs = getMonthTx(mes);
+  if(!corte) return txs;
+  return txs.filter(t => (t.type === 'expense' && t.paymentMethod === 'crédito') || (parseInt(String(t.date||'').slice(8,10)) || 1) <= corte);
+}
+
 function compararMeses(mes){
   const ant = _mesAnterior(mes);
-  const atualTx = getMonthTx(mes), antTx = getMonthTx(ant);
+  const corte = diaDeCorte(mes);
+  const atualTx = getMonthTx(mes), antTx = txDoTrecho(ant, corte);
   // Média dos 3 meses anteriores, ignorando meses sem movimento
-  const medias = [1,2,3].map(n => calcExpense(getMonthTx(_mesAnterior(mes,n)))).filter(v => v > 0);
+  const medias = [1,2,3].map(n => calcExpense(txDoTrecho(_mesAnterior(mes,n), corte))).filter(v => v > 0);
   const media = medias.length ? medias.reduce((a,b)=>a+b,0)/medias.length : 0;
   return {
     despesaAtual: calcExpense(atualTx), despesaAnterior: calcExpense(antTx),
     receitaAtual: calcIncome(atualTx),  receitaAnterior: calcIncome(antTx),
-    mediaTres: media, mesAnterior: ant
+    mediaTres: media, mesAnterior: ant, corte
   };
 }
 
@@ -1847,7 +1863,7 @@ function categoriasQueMudaram(mes){
     });
     return o;
   };
-  const a = soma(getMonthTx(mes)), b = soma(getMonthTx(ant));
+  const a = soma(getMonthTx(mes)), b = soma(txDoTrecho(ant, diaDeCorte(mes)));
   const cats = [...new Set([...Object.keys(a), ...Object.keys(b)])];
   return cats.map(c => ({
     cat: c, nome: CATS[c]?.label || c, icone: CATS[c]?.icon || '📦',
@@ -1923,7 +1939,9 @@ function auditar(mes){
       achados.push({
         peso: v > 25 ? 3 : v > 10 ? 2 : 1,
         titulo: `Gastos ${v>0?'subiram':'caíram'} ${Math.abs(Math.round(v))}% contra o mês passado`,
-        texto: `${BRL(M.despesaAnterior)} no mês anterior contra ${BRL(M.despesaAtual)} agora.`
+        texto: M.corte
+          ? `${BRL(M.despesaAnterior)} até o dia ${M.corte} do mês anterior, contra ${BRL(M.despesaAtual)} agora.`
+          : `${BRL(M.despesaAnterior)} no mês anterior contra ${BRL(M.despesaAtual)} agora.`
       });
     }
   }
@@ -1977,7 +1995,7 @@ function auditar(mes){
     const tot = pendentes.reduce((s,f)=>s+(f.amount||0),0);
     achados.push({
       peso: 1,
-      titulo: `${pendentes.length} conta(s) fixa(s) ainda em aberto`,
+      titulo: pendentes.length === 1 ? '1 conta ainda em aberto' : `${pendentes.length} contas ainda em aberto`,
       texto: `${BRL(tot)} por pagar este mês.`
     });
   }
@@ -3393,12 +3411,12 @@ function renderAuditoria(){
   let html = `<div class="card">
     <div class="section-title">⚖️ COMPARAÇÕES</div>
     <div class="grid2" style="gap:8px;margin-bottom:8px;">
-      ${cardComparacao('DESPESA DO MÊS', M.despesaAtual, M.despesaAnterior, 'vs mês anterior')}
-      ${cardComparacao('RECEITA DO MÊS', M.receitaAtual, M.receitaAnterior, 'vs mês anterior')}
+      ${cardComparacao('DESPESA DO MÊS', M.despesaAtual, M.despesaAnterior, M.corte ? 'vs mesmo trecho do anterior' : 'vs mês anterior')}
+      ${cardComparacao('RECEITA DO MÊS', M.receitaAtual, M.receitaAnterior, M.corte ? 'vs mesmo trecho do anterior' : 'vs mês anterior')}
     </div>
     <div class="grid2" style="gap:8px;">
       ${cardComparacao('ESTA SEMANA', S.esta, S.passadaAteAqui, 'mesmo trecho da anterior')}
-      ${cardComparacao('vs MÉDIA', M.despesaAtual, M.mediaTres, 'últimos 3 meses')}
+      ${cardComparacao('vs MÉDIA', M.despesaAtual, M.mediaTres, M.corte ? 'mesmo trecho, 3 meses' : 'últimos 3 meses')}
     </div>
     ${proj ? `<div style="margin-top:12px;padding:11px 13px;background:rgba(79,158,255,0.07);border-left:2px solid #4f9eff;border-radius:9px;">
       <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:3px;">PROJEÇÃO DE FECHAMENTO</div>
@@ -3745,23 +3763,24 @@ function renderSettings(){
 
   <div class="card">
     <div class="section-title">⚙️ DADOS</div>
-    <button class="btn btn-secondary btn-sm" onclick="syncNow()" style="width:100%;margin-bottom:8px;">↕️ Sincronizar com Sheets agora</button>
+    ${hasScript?'<button class="btn btn-secondary btn-sm" onclick="syncNow()" style="width:100%;margin-bottom:8px;">↕️ Sincronizar com a planilha agora</button>':''}
     <button class="btn btn-secondary btn-sm" onclick="exportCSV()" style="width:100%;margin-bottom:8px;">📤 Exportar CSV</button>
     <button class="btn btn-secondary btn-sm" onclick="clearAll()" style="color:#ff4d6d;border-color:rgba(255,77,109,0.2);width:100%;">🗑️ Apagar dados locais</button>
   </div>
 
-  <div class="card" style="border-color:${hasScript?'rgba(0,224,158,0.15)':'rgba(255,158,11,0.15)'};">
-    <div class="section-title">📡 GOOGLE SHEETS · INTEGRAÇÃO AO VIVO</div>
+  <details class="card" ${hasScript?'open':''} style="border-color:${hasScript?'rgba(0,224,158,0.15)':'rgba(255,255,255,0.06)'};">
+    <summary class="section-title" style="cursor:pointer;list-style:none;margin-bottom:0;">📡 PLANILHA DO GOOGLE ${hasScript?'':'<span style="font-weight:400;text-transform:none;letter-spacing:0;color:#6b7a92;">· opcional</span>'}</summary>
+    <div style="height:14px;"></div>
     ${hasScript
       ?`<div style="background:rgba(0,224,158,0.06);border-radius:10px;padding:12px 14px;font-size:13px;color:#6b7a92;margin-bottom:12px;">✅ <strong style="color:#00e09e;">Conectado.</strong> Tudo que você lançar vai automaticamente para o Sheets e vice-versa.</div>`
-      :`<div style="background:rgba(245,158,11,0.06);border-radius:10px;padding:12px 14px;font-size:13px;color:#f59e0b;margin-bottom:12px;">⚠️ Não conectado. Cole a URL do Apps Script abaixo para ativar a sincronização.</div>`}
+      :`<div style="background:rgba(255,255,255,0.03);border-radius:10px;padding:12px 14px;font-size:13px;color:#8892a4;margin-bottom:12px;">Seus lançamentos já ficam salvos na sua casa. Se quiser uma cópia numa planilha sua, cole abaixo a URL do Apps Script.</div>`}
     <div class="input-group">
       <div class="input-label">URL DO APPS SCRIPT</div>
       <input id="cfgScript" class="input" value="${s.scriptUrl.includes('SEU_SCRIPT')?'':s.scriptUrl}" placeholder="https://script.google.com/macros/s/...">
     </div>
     <button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="saveScript()">Salvar e conectar</button>
     ${s.scriptUrl===LEGACY_SCRIPT_URL?'<a href="https://docs.google.com/spreadsheets/d/1WPXiPy6FlFDhpdxWkxQH3vqwSIBPW09VtG60MPlzOFA/edit" target="_blank" style="display:block;text-align:center;color:#4f9eff;font-size:13px;padding:8px;">📊 Abrir planilha no Google Sheets</a>':''}
-  </div>
+  </details>
 
 
   <div class="card" id="cardCasa">
@@ -3967,7 +3986,7 @@ document.addEventListener('visibilitychange', () => {
 // A CASA NA TELA
 // ═══════════════════════════════════════════════════
 function renderCasa(){
-  if(!_casaId){
+  if(!_casaId && !MODO_DEMO){
     return `
     <p class="muted small" style="margin-bottom:14px;">Ainda sem casa. Entre na sua conta e abra o app de novo, ou entre numa casa já criada com o código de 6 letras.</p>
     ${_campoEntrarCasa()}`;
@@ -4974,7 +4993,7 @@ function exportCSV(){
   a.href=url;a.download='flowfinance-'+state.month+'.csv';a.click();URL.revokeObjectURL(url);
 }
 
-function clearAll(){if(!confirm('Apagar TODOS os dados locais?')) return;state.transactions=[];saveTxLocally();alert('Dados locais apagados. Sheets intacto.');render();}
+function clearAll(){if(!confirm('Apagar TODOS os dados locais?')) return;state.transactions=[];saveTxLocally();alert('Dados deste aparelho apagados. O que está salvo na sua casa volta na próxima sincronia.');render();}
 
 async function syncBudgetFromSheet(){
   const url = state.settings.scriptUrl;
@@ -5653,7 +5672,7 @@ function montarDemo(){
     cards: [ { nome:'Nubank', fechamento:28, vencimento:5 }, { nome:'Inter', fechamento:20, vencimento:27 } ],
     fixedExpenses: [
       { id:'d_aluguel',  name:'Aluguel',        category:'moradia',  amount:1650.00, dueDay:5,  paymentMethod:'pix',     active:true },
-      { id:'d_luz',      name:'Energia',        category:'moradia',  amount:214.37,  dueDay:8,  paymentMethod:'pix',     active:true },
+      { id:'d_luz',      name:'Energia',        category:'moradia',  amount:214.37,  dueDay:diaHoje, paymentMethod:'pix', active:true },  // sempre vence hoje
       { id:'d_agua',     name:'Água',           category:'moradia',  amount:86.20,   dueDay:10, paymentMethod:'pix',     active:true },
       { id:'d_net',      name:'Internet',       category:'servicos', amount:99.90,   dueDay:12, paymentMethod:'débito',  active:true },
       { id:'d_escola',   name:'Escola',         category:'educacao', amount:780.00,  dueDay:15, paymentMethod:'pix',     active:true },
@@ -5701,6 +5720,8 @@ function montarDemo(){
   const pagas = state.settings.fixedExpenses.filter(f => f.dueDay < diaHoje - 1).map(f => f.id);
   localStorage.setItem(getPaidFixedKey(), JSON.stringify(pagas.slice(0, Math.max(0, pagas.length - 1))));
   for(let a = 1; a <= 3; a++) localStorage.setItem('ff_paidfixed_' + somarMes(mesAtual, -a), JSON.stringify(state.settings.fixedExpenses.map(f => f.id)));
+  // Uma casa de mentira com duas pessoas, para a tela da casa ter o que mostrar.
+  _casaDoc = { codigo:'CASA24', membros:['demo-1','demo-2'] };
   state.view = 'dashboard';
 }
 

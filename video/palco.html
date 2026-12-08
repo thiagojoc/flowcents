@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Palco de gravação · FlowFinance</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Palco de 1080x1920 para gravar o vídeo do app. O app de verdade roda
+     dentro do celular desenhado, em modo demonstração. As legendas são
+     texto da própria página, então saem nítidas e na fonte da marca. */
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:#070b12;font-family:'Sora',sans-serif;color:#fff}
+  .fundo{position:absolute;inset:0;background:
+    radial-gradient(900px 700px at 15% 8%, rgba(43,197,152,.20), transparent 60%),
+    radial-gradient(800px 800px at 95% 92%, rgba(79,158,255,.18), transparent 60%), #070b12}
+  .legenda{position:absolute;left:70px;right:70px;top:86px;height:250px;display:flex;flex-direction:column;justify-content:center;text-align:center;transition:opacity .35s, transform .35s}
+  .legenda.some{opacity:0;transform:translateY(14px)}
+  .legenda h1{font-size:62px;line-height:1.1;font-weight:800;letter-spacing:-1.5px}
+  .legenda h1 b{color:#2BC598;font-weight:800}
+  .legenda p{font-size:32px;line-height:1.3;color:#9fb0c8;font-weight:400;margin-top:18px}
+  .cel{position:absolute;left:50%;top:372px;width:390px;height:844px;transform:translateX(-50%) scale(1.76);transform-origin:top center;border-radius:46px;overflow:hidden;
+    box-shadow:0 0 0 7px #1b2638, 0 0 0 9px #0c1220, 0 40px 90px rgba(0,0,0,.6), 0 0 120px rgba(43,197,152,.10);background:#070b12;transition:opacity .5s, transform .6s}
+  .cel iframe{width:390px;height:844px;border:0;display:block}
+  .fim{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:90px;opacity:0;transition:opacity .6s;pointer-events:none}
+  .fim.on{opacity:1}
+  .fim img{width:190px;height:190px;border-radius:44px;margin-bottom:44px;box-shadow:0 30px 80px rgba(43,197,152,.25)}
+  .fim .nome{font-size:84px;font-weight:800;letter-spacing:-2px}
+  .fim .nome span{color:#2BC598;font-weight:300}
+  .fim .preco{font-size:120px;font-weight:800;margin-top:70px;letter-spacing:-3px}
+  .fim .uma{font-size:40px;color:#2BC598;font-weight:700;margin-top:6px}
+  .fim .linhas{font-size:34px;color:#9fb0c8;line-height:1.55;margin-top:60px}
+  .fim .arroba{font-size:38px;font-weight:700;margin-top:80px;padding:22px 44px;border-radius:999px;border:2px solid rgba(43,197,152,.5);color:#2BC598}
+  body.final .cel{opacity:0;transform:translateX(-50%) scale(1.6)}
+  body.final .legenda{opacity:0}
+</style>
+</head>
+<body>
+<div class="fundo"></div>
+<div class="legenda some" id="leg"><h1 id="legT"></h1><p id="legS"></p></div>
+<div class="cel"><iframe id="cel" src="../index.html?demo=1&limpo=1"></iframe></div>
+<div class="fim" id="fim">
+  <img src="../icon-512.png" alt="">
+  <div class="nome">Flow<span>Finance</span></div>
+  <div class="preco">R$ 47</div>
+  <div class="uma">uma vez. Sem mensalidade.</div>
+  <div class="linhas">Para você e quem divide as contas.<br>Sem conectar no seu banco.</div>
+  <div class="arroba">@flowfinance.io</div>
+</div>
+<script>
+  // legenda('Título com *destaque*', 'linha de apoio')
+  window.legenda = (t, s) => {
+    const el = document.getElementById('leg');
+    el.classList.add('some');
+    setTimeout(() => {
+      document.getElementById('legT').innerHTML = t.replace(/\*(.+?)\*/g, '<b>$1</b>');
+      document.getElementById('legS').textContent = s || '';
+      el.classList.remove('some');
+    }, 330);
+  };
+  window.encerrar = () => { document.body.classList.add('final'); document.getElementById('fim').classList.add('on'); };
+</script>
+</body>
+</html>
