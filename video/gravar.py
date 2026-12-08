@@ -33,17 +33,26 @@ TOM    = os.environ.get('FF_TOM', '0.92')     # menor = voz mais grave
 # extenso e o nome do app do jeito que se pronuncia.
 FALAS = [
     'Fim do mês, e o dinheiro sumiu? Não é falta de esforço. É falta de enxergar.',
-    'Com o Flôu Fáinans, a casa inteira cabe numa tela só. O que entrou, o que saiu, e o que sobra.',
+    'Com o Flow Finance, a casa inteira cabe numa tela só! O que entrou, o que saiu, e o que sobra.',
     'Lançar um gasto leva cinco segundos. Valor, categoria, pronto.',
     'Conta vencendo? O aplicativo avisa antes. E quando você paga, ele comemora com você.',
     'Compras no cartão e parcelas caem no mês certo. Você vê hoje o que já está comprometido lá na frente.',
     'Todo mês, uma auditoria em português claro. Onde o gasto subiu, e onde dá para cortar.',
-    'Uma compra vale para a casa toda. Você e quem divide as contas, vendo a mesma coisa.',
-    'Flôu Fáinans. Quarenta e sete reais, uma vez só. Sem mensalidade, e sem conectar no seu banco.',
+    'Mora com alguém? No plano casal, vocês dois veem a mesma coisa, cada um no seu celular!',
+    'Flow Finance! A partir de quarenta e sete reais, uma vez só. Sem mensalidade, e sem conectar no seu banco!',
 ]
 
 def gerar_falas():
     """Devolve [(arquivo, duração)] por cena, ou [] se não houver voz instalada."""
+    # Narração já gravada (video/voz/fala1.mp3 ... fala8.mp3) tem prioridade.
+    # A atual foi gerada no Google AI Studio, voz "Mako", com direção de
+    # locutor de comercial animado. Mudou o texto de uma cena? Gere a fala
+    # de novo lá e troque o arquivo.
+    gravadas = [RAIZ / 'video' / 'voz' / f'fala{i+1}.mp3' for i in range(len(FALAS))]
+    if all(p.exists() for p in gravadas):
+        dur = lambda p: float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(p)],
+                                             capture_output=True, text=True).stdout.strip())
+        return [(p, dur(p)) for p in gravadas]
     if not VOZ.exists():
         print('Sem voz em', VOZ, '· vídeo sai só com legenda.')
         return []
@@ -185,7 +194,7 @@ async def main():
         await fim_cena()
 
         # ── 7. A casa ─────────────────────────────────────────────────
-        fim_cena = await cena(7, 'Uma compra. *A casa toda.*', 'Você e quem divide as contas, vendo a mesma coisa')
+        fim_cena = await cena(7, 'Plano casal: *os dois veem tudo*', 'Cada um no seu celular, a mesma casa')
         await tocar('button[data-nav="settings"]', 1.0)
         alvo = await quadro.evaluate("(() => { const c = document.getElementById('cardCasa'); return c ? c.getBoundingClientRect().top + window.scrollY - 110 : 0; })()")
         await rolar(alvo, 2.4)
