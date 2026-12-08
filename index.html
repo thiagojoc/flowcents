@@ -161,14 +161,15 @@
     /* ── Login Screen ── */
     #login-screen{position:fixed;inset:0;z-index:9999;background:#080c14;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;}
     #login-screen.hidden{display:none;}
+    @keyframes girar{to{transform:rotate(360deg);}}
     .login-logo{display:flex;align-items:center;gap:14px;margin-bottom:48px;}
     .login-logo-icon{width:64px;height:64px;}
     .login-logo-text{display:flex;flex-direction:column;line-height:1.1;}
     .login-logo-text span:first-child{font-size:28px;font-weight:800;color:#fff;}
     .login-logo-text span:last-child{font-size:28px;font-weight:300;color:#2BC598;}
     .login-card{width:100%;max-width:360px;background:#0d1525;border-radius:24px;padding:28px;border:1px solid rgba(255,255,255,0.08);}
-    .login-title{font-size:20px;font-weight:700;color:#fff;margin-bottom:6px;}
-    .login-sub{font-size:13px;color:#6b7a92;margin-bottom:24px;}
+    .login-title{font-size:20px;font-weight:700;color:#fff;margin-bottom:6px;text-align:center;}
+    .login-sub{font-size:13px;color:#6b7a92;margin-bottom:24px;text-align:center;}
     .login-input-wrap{position:relative;margin-bottom:14px;}
     .login-input{width:100%;background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px 16px;color:#fff;font-size:16px;transition:border-color .2s;font-family:'Sora',sans-serif;}
     .login-input:focus{outline:none;border-color:#2BC598;}
@@ -243,7 +244,12 @@
     </div>
   </div>
 
-  <div class="login-card">
+  <div id="loginCheck" style="color:#6b7a92;font-size:13px;display:flex;align-items:center;gap:8px;">
+    <span style="width:14px;height:14px;border:2px solid rgba(43,197,152,0.25);border-top-color:#2BC598;border-radius:50%;display:inline-block;animation:girar .7s linear infinite;"></span>
+    Entrando...
+  </div>
+
+  <div class="login-card" id="loginCard" style="display:none;">
     <div class="login-title">Bem-vindo de volta</div>
     <div class="login-sub">Entre com seu e-mail e senha</div>
 
@@ -1136,18 +1142,19 @@ function somDespesa(){
 }
 
 // Aviso visual que desliza do topo e some sozinho
-function mostrarAviso(texto, cor){
+function mostrarAviso(texto, cor, duracao){
   try{
     cor = cor || '#4f9eff';
+    duracao = duracao || 2600;
     const el = document.createElement('div');
-    el.style.cssText = `position:fixed;top:14px;left:50%;transform:translate(-50%,-120%);z-index:10000;background:rgba(13,21,37,0.97);border:1px solid ${cor}55;border-left:3px solid ${cor};border-radius:12px;padding:11px 16px;font-size:13px;font-weight:600;color:#e8eef9;box-shadow:0 8px 28px rgba(0,0,0,0.5);transition:transform .32s cubic-bezier(.2,.9,.3,1.2);max-width:90vw;`;
+    el.style.cssText = `position:fixed;top:calc(14px + env(safe-area-inset-top, 0px));left:50%;transform:translate(-50%,-120%);z-index:10000;background:rgba(13,21,37,0.97);border:1px solid ${cor}55;border-left:3px solid ${cor};border-radius:12px;padding:11px 16px;font-size:13px;font-weight:600;color:#e8eef9;box-shadow:0 8px 28px rgba(0,0,0,0.5);transition:transform .32s cubic-bezier(.2,.9,.3,1.2);max-width:90vw;`;
     el.textContent = texto;
     document.body.appendChild(el);
     requestAnimationFrame(()=>{ el.style.transform = 'translate(-50%,0)'; });
     setTimeout(()=>{
       el.style.transform = 'translate(-50%,-120%)';
       setTimeout(()=>el.remove(), 350);
-    }, 2600);
+    }, duracao);
   }catch(e){}
 }
 
@@ -1241,24 +1248,34 @@ function testarSons(){
 // ═══════════════════════════════════════════════════
 // COMPROVANTES DE PAGAMENTO
 // ═══════════════════════════════════════════════════
-// Guardados em users/{uid}/comprovantes/{fixedId}_{AAAA-MM}, um documento
-// por comprovante. Ficar dentro do documento do usuário deixaria o app
-// lento, porque toda abertura baixaria todas as fotos.
+// Cada comprovante é um documento em users/{uid}/comprovantes/{id}, onde
+// id = {fixedId}_{AAAA-MM}_{timestamp}. Vários por conta e por mês.
+// Ficar dentro do documento do usuário deixaria o app lento, porque toda
+// abertura baixaria todas as fotos.
 //
-// Validade de 12 meses: o espaço gratuito é limitado e foto é o único
-// dado do app que cresce para sempre. O usuário é avisado antes e pode
-// baixar tudo para o celular.
+// Validade de 12 meses: o espaço gratuito é limitado e foto é o único dado
+// do app que cresce para sempre. Avisamos antes e dá para baixar tudo.
 const COMPROVANTE_MESES = 12;
-const COMPROVANTE_AVISO_MESES = 11; // avisa um mês antes de expirar
+const COMPROVANTE_AVISO_MESES = 11;
 const COMPROVANTE_MAX_LADO = 1200;
 const COMPROVANTE_QUALIDADE = 0.62;
+const COMPROVANTE_MAX_BYTES = 900 * 1024; // abaixo do teto de 1 MiB por documento
 
-let _comprovantesIndex = null; // { "fid_2026-12": {bytes, criadoEm} }
+// { "fid_2026-12": [ {id, bytes, criadoEm}, ... ] }
+let _comprovantesIndex = null;
 
-function comprovanteKey(fid, mes){ return fid + '_' + (mes || state.month); }
+function grupoComprovante(fid, mes){ return fid + '_' + (mes || state.month); }
 
-// Reduz e recomprime a foto no próprio aparelho antes de subir.
-// Boleto é texto em fundo branco: aguenta compressão forte sem perder leitura.
+function listaComprovantes(fid, mes){
+  const v = (_comprovantesIndex || {})[grupoComprovante(fid, mes)];
+  if(!v) return [];
+  const arr = Array.isArray(v) ? v : [v]; // tolera formato antigo de um só
+  return arr.slice().sort((a,b) => (a.criadoEm||0) - (b.criadoEm||0));
+}
+function temComprovante(fid, mes){ return listaComprovantes(fid, mes).length > 0; }
+
+// Reduz e recomprime no próprio aparelho antes de subir. Boleto é texto em
+// fundo branco: aguenta compressão forte sem perder leitura.
 function comprimirImagem(file){
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1298,15 +1315,16 @@ function formatarBytes(b){
   return (b/1024/1024).toFixed(1) + ' MB';
 }
 
-async function _comprovanteRef(key){
-  const uid = _currentUser?.uid;
-  if(!uid) throw new Error('sem login');
-  const fb = await _fbInit();
-  return { fb, ref: fb.doc(fb.db, 'users', uid, 'comprovantes', key) };
+// Erro de permissão é o caso mais provável enquanto a regra do Firestore
+// não cobrir as subcoleções. Traduzimos para algo que dá para agir.
+function explicarErro(e){
+  const m = String((e && (e.message || e.code)) || e || '');
+  if(/permission|insufficient/i.test(m)){
+    return 'O banco bloqueou. Falta liberar a regra das subcoleções no Firebase.';
+  }
+  return m || 'erro desconhecido';
 }
 
-// Índice leve: só metadados, sem as imagens. É o que diz se existe
-// comprovante, sem baixar foto nenhuma.
 async function carregarIndiceComprovantes(){
   try{
     const uid = _currentUser?.uid;
@@ -1321,45 +1339,51 @@ async function carregarIndiceComprovantes(){
 }
 
 async function salvarIndiceComprovantes(){
-  try{
-    const uid = _currentUser?.uid;
-    if(!uid) return;
-    const fb = await _fbInit();
-    await fb.setDoc(fb.doc(fb.db, 'users', uid), { comprovantesIndex: _comprovantesIndex || {} }, { merge: true });
-  }catch(e){ console.warn('[FlowFinance] salvar índice:', e); }
-}
-
-function temComprovante(fid, mes){
-  return !!(_comprovantesIndex && _comprovantesIndex[comprovanteKey(fid, mes)]);
+  const uid = _currentUser?.uid;
+  if(!uid) return;
+  const fb = await _fbInit();
+  await fb.setDoc(fb.doc(fb.db, 'users', uid), { comprovantesIndex: _comprovantesIndex || {} }, { merge: true });
 }
 
 async function salvarComprovante(fid, mes, dataUrl){
-  const key = comprovanteKey(fid, mes);
-  const { fb, ref } = await _comprovanteRef(key);
-  await fb.setDoc(ref, { fid, mes: mes || state.month, data: dataUrl, criadoEm: Date.now() });
+  const uid = _currentUser?.uid;
+  if(!uid) throw new Error('sem login');
+  const grupo = grupoComprovante(fid, mes);
+  const docId = grupo + '_' + Date.now();
+  const fb = await _fbInit();
+  await fb.setDoc(fb.doc(fb.db, 'users', uid, 'comprovantes', docId), {
+    fid, mes: mes || state.month, data: dataUrl, criadoEm: Date.now()
+  });
   if(!_comprovantesIndex) _comprovantesIndex = {};
-  _comprovantesIndex[key] = { bytes: tamanhoDataUrl(dataUrl), criadoEm: Date.now(), mes: mes || state.month };
+  const atual = listaComprovantes(fid, mes);
+  atual.push({ id: docId, bytes: tamanhoDataUrl(dataUrl), criadoEm: Date.now() });
+  _comprovantesIndex[grupo] = atual;
   await salvarIndiceComprovantes();
+  return docId;
 }
 
-async function lerComprovante(fid, mes){
-  const { fb, ref } = await _comprovanteRef(comprovanteKey(fid, mes));
-  const snap = await fb.getDoc(ref);
+async function lerComprovanteDoc(docId){
+  const uid = _currentUser?.uid;
+  if(!uid) return null;
+  const fb = await _fbInit();
+  const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid, 'comprovantes', docId));
   return snap.exists() ? snap.data() : null;
 }
 
-async function apagarComprovante(fid, mes){
-  const key = comprovanteKey(fid, mes);
+async function apagarComprovanteDoc(fid, mes, docId){
   const uid = _currentUser?.uid;
   if(!uid) return;
   const fb = await _fbInit();
   const { deleteDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
-  await deleteDoc(fb.doc(fb.db, 'users', uid, 'comprovantes', key));
-  if(_comprovantesIndex) delete _comprovantesIndex[key];
+  await deleteDoc(fb.doc(fb.db, 'users', uid, 'comprovantes', docId));
+  const grupo = grupoComprovante(fid, mes);
+  const resto = listaComprovantes(fid, mes).filter(c => c.id !== docId);
+  if(resto.length) _comprovantesIndex[grupo] = resto;
+  else delete _comprovantesIndex[grupo];
   await salvarIndiceComprovantes();
 }
 
-// Abre a câmera ou a galeria e sobe o comprovante do gasto fixo.
+// Abre câmera ou galeria e sobe mais um comprovante do gasto fixo.
 function anexarComprovante(fid, mes){
   const input = document.createElement('input');
   input.type = 'file';
@@ -1371,54 +1395,91 @@ function anexarComprovante(fid, mes){
     try{
       const dataUrl = await comprimirImagem(file);
       const bytes = tamanhoDataUrl(dataUrl);
-      // Documento do Firestore tem teto de 1 MiB; deixo folga para os metadados
-      if(bytes > 900*1024){
-        mostrarAviso('Foto grande demais mesmo comprimida. Tente enquadrar só o comprovante.', '#ff4d6d');
+      if(bytes > COMPROVANTE_MAX_BYTES){
+        mostrarAviso('Foto grande demais mesmo comprimida. Enquadre só o comprovante.', '#ff4d6d');
         return;
       }
       await salvarComprovante(fid, mes, dataUrl);
       somPago();
-      mostrarAviso(`Comprovante anexado · ${formatarBytes(bytes)}`, '#00e09e');
+      const n = listaComprovantes(fid, mes).length;
+      mostrarAviso(`Comprovante ${n} anexado · ${formatarBytes(bytes)}`, '#00e09e');
       render();
     }catch(e){
-      mostrarAviso('Não consegui anexar: ' + (e.message||'erro'), '#ff4d6d');
+      mostrarAviso('Não consegui anexar. ' + explicarErro(e), '#ff4d6d', 7000);
     }
   };
   input.click();
 }
 
-async function verComprovante(fid, mes){
-  mostrarAviso('Abrindo...', '#4f9eff');
-  let doc;
-  try{ doc = await lerComprovante(fid, mes); }
-  catch(e){ mostrarAviso('Não consegui abrir o comprovante', '#ff4d6d'); return; }
-  if(!doc || !doc.data){ mostrarAviso('Comprovante não encontrado', '#ff4d6d'); return; }
+// ── VISOR ───────────────────────────────────────────
+let _visor = { fid:null, mes:null, i:0 };
+
+async function verComprovante(fid, mes, indice){
+  const lista = listaComprovantes(fid, mes);
+  if(!lista.length){ mostrarAviso('Nenhum comprovante anexado', '#f59e0b'); return; }
+  _visor = { fid, mes: mes || state.month, i: Math.max(0, Math.min(indice||0, lista.length-1)) };
+  if(!document.getElementById('visorComprovante')){
+    const v = document.createElement('div');
+    v.id = 'visorComprovante';
+    v.style.cssText = 'position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,0.93);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);';
+    document.body.appendChild(v);
+  }
+  await desenharVisor();
+}
+
+async function desenharVisor(){
+  const v = document.getElementById('visorComprovante');
+  if(!v) return;
+  const { fid, mes, i } = _visor;
+  const lista = listaComprovantes(fid, mes);
+  if(!lista.length){ fecharComprovante(); render(); return; }
+
+  const meta = lista[i];
+  v.innerHTML = '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:#6b7a92;font-size:13px;">Carregando...</div>';
+
+  let doc = null;
+  try{ doc = await lerComprovanteDoc(meta.id); }catch(e){}
+  if(!doc || !doc.data){
+    v.innerHTML = `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#8892a4;font-size:13px;padding:20px;text-align:center;">
+      Não consegui carregar este comprovante.
+      <button onclick="fecharComprovante()" style="background:rgba(255,255,255,0.1);color:#fff;border:none;border-radius:10px;padding:10px 20px;font-size:13px;cursor:pointer;">Fechar</button></div>`;
+    return;
+  }
 
   const gasto = (state.settings.fixedExpenses||[]).find(f => f.id === fid);
   const nome = gasto ? gasto.name : 'Comprovante';
-  const quando = doc.mes || mes || state.month;
-  const arquivo = `comprovante-${nome.replace(/[^\w]+/g,'-').toLowerCase()}-${quando}.jpg`;
+  const arquivo = `comprovante-${nome.replace(/[^\w]+/g,'-').toLowerCase()}-${mes}-${i+1}.jpg`;
+  const varios = lista.length > 1;
 
-  const v = document.createElement('div');
-  v.id = 'visorComprovante';
-  v.style.cssText = 'position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,0.92);display:flex;flex-direction:column;';
   v.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 15px;flex-shrink:0;">
       <div style="min-width:0;">
         <div style="font-size:14px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${nome}</div>
-        <div style="font-size:11px;color:#8892a4;">${quando} · ${formatarBytes(tamanhoDataUrl(doc.data))}</div>
+        <div style="font-size:11px;color:#8892a4;">${mes} · ${formatarBytes(meta.bytes||tamanhoDataUrl(doc.data))}${varios?` · ${i+1} de ${lista.length}`:''}</div>
       </div>
       <button onclick="fecharComprovante()" style="background:none;border:none;color:#fff;font-size:26px;cursor:pointer;line-height:1;padding:0 4px;flex-shrink:0;">×</button>
     </div>
-    <div style="flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:0 10px;">
+
+    <div style="flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;">
+      ${varios?`<button onclick="navegarComprovante(-1)" style="flex-shrink:0;background:rgba(255,255,255,0.1);color:#fff;border:none;border-radius:50%;width:34px;height:34px;font-size:18px;cursor:pointer;">‹</button>`:''}
       <img src="${doc.data}" style="max-width:100%;max-height:100%;border-radius:10px;">
+      ${varios?`<button onclick="navegarComprovante(1)" style="flex-shrink:0;background:rgba(255,255,255,0.1);color:#fff;border:none;border-radius:50%;width:34px;height:34px;font-size:18px;cursor:pointer;">›</button>`:''}
     </div>
-    <div style="display:flex;gap:8px;padding:13px 15px;flex-shrink:0;">
-      <a href="${doc.data}" download="${arquivo}" style="flex:1;text-align:center;background:rgba(79,158,255,0.16);color:#4f9eff;border:1px solid rgba(79,158,255,0.3);border-radius:10px;padding:11px;font-size:13px;font-weight:700;text-decoration:none;">⬇️ Baixar</a>
-      <button onclick="fecharComprovante();anexarComprovante('${fid}','${quando}')" style="flex:1;background:rgba(245,158,11,0.16);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);border-radius:10px;padding:11px;font-size:13px;font-weight:700;cursor:pointer;">🔄 Trocar</button>
-      <button onclick="excluirComprovante('${fid}','${quando}')" style="flex:1;background:rgba(255,77,109,0.16);color:#ff4d6d;border:1px solid rgba(255,77,109,0.3);border-radius:10px;padding:11px;font-size:13px;font-weight:700;cursor:pointer;">🗑️ Excluir</button>
+
+    <div style="padding:11px 15px 15px;flex-shrink:0;">
+      <div style="display:flex;gap:7px;margin-bottom:7px;">
+        <a href="${doc.data}" download="${arquivo}" style="flex:1;text-align:center;background:rgba(79,158,255,0.16);color:#4f9eff;border:1px solid rgba(79,158,255,0.3);border-radius:10px;padding:10px;font-size:12px;font-weight:700;text-decoration:none;">⬇️ Baixar</a>
+        <button onclick="excluirComprovanteAtual()" style="flex:1;background:rgba(255,77,109,0.16);color:#ff4d6d;border:1px solid rgba(255,77,109,0.3);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;">🗑️ Excluir este</button>
+      </div>
+      <button onclick="fecharComprovante();anexarComprovante('${fid}','${mes}')" style="width:100%;background:rgba(0,224,158,0.14);color:#00e09e;border:1px solid rgba(0,224,158,0.3);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;">➕ Anexar outro comprovante</button>
     </div>`;
-  document.body.appendChild(v);
+}
+
+function navegarComprovante(passo){
+  const lista = listaComprovantes(_visor.fid, _visor.mes);
+  if(!lista.length) return;
+  _visor.i = (_visor.i + passo + lista.length) % lista.length;
+  desenharVisor();
 }
 
 function fecharComprovante(){
@@ -1426,46 +1487,56 @@ function fecharComprovante(){
   if(v) v.remove();
 }
 
-async function excluirComprovante(fid, mes){
+async function excluirComprovanteAtual(){
+  const { fid, mes, i } = _visor;
+  const lista = listaComprovantes(fid, mes);
+  const meta = lista[i];
+  if(!meta) return;
   if(!confirm('Excluir este comprovante? Não dá para desfazer.')) return;
   try{
-    await apagarComprovante(fid, mes);
-    fecharComprovante();
-    mostrarAviso('Comprovante excluído', '#8892a4');
+    await apagarComprovanteDoc(fid, mes, meta.id);
+    const resto = listaComprovantes(fid, mes);
+    if(!resto.length){ fecharComprovante(); render(); mostrarAviso('Comprovante excluído', '#8892a4'); return; }
+    _visor.i = Math.min(i, resto.length - 1);
+    await desenharVisor();
     render();
-  }catch(e){ mostrarAviso('Não consegui excluir', '#ff4d6d'); }
+    mostrarAviso('Comprovante excluído', '#8892a4');
+  }catch(e){ mostrarAviso('Não consegui excluir. ' + explicarErro(e), '#ff4d6d', 7000); }
 }
 
 // ── VALIDADE DE 12 MESES ────────────────────────────
-// Devolve os comprovantes já vencidos e os que vencem no próximo mês.
 function comprovantesPorValidade(){
   const idx = _comprovantesIndex || {};
   const agora = Date.now();
   const mes = 30.44*24*60*60*1000;
   const vencidos = [], avisar = [];
-  Object.keys(idx).forEach(k => {
-    const info = idx[k] || {};
-    const idade = (agora - (info.criadoEm||agora)) / mes;
-    if(idade >= COMPROVANTE_MESES) vencidos.push({ key:k, ...info });
-    else if(idade >= COMPROVANTE_AVISO_MESES) avisar.push({ key:k, ...info });
+  Object.keys(idx).forEach(grupo => {
+    const corte = grupo.lastIndexOf('_');
+    const fid = grupo.slice(0, corte), m = grupo.slice(corte+1);
+    const arr = Array.isArray(idx[grupo]) ? idx[grupo] : [idx[grupo]];
+    arr.forEach(info => {
+      if(!info || !info.id) return;
+      const idade = (agora - (info.criadoEm||agora)) / mes;
+      const item = { fid, mes:m, id:info.id };
+      if(idade >= COMPROVANTE_MESES) vencidos.push(item);
+      else if(idade >= COMPROVANTE_AVISO_MESES) avisar.push(item);
+    });
   });
   return { vencidos, avisar };
 }
 
-// Baixa em sequência, com respiro entre um e outro para o navegador
-// não engolir os downloads seguintes.
-async function baixarComprovantes(chaves){
-  mostrarAviso(`Baixando ${chaves.length} comprovante(s)...`, '#4f9eff');
-  for(const k of chaves){
-    const [fid, mes] = [k.slice(0, k.lastIndexOf('_')), k.slice(k.lastIndexOf('_')+1)];
+async function baixarComprovantes(itens){
+  mostrarAviso(`Baixando ${itens.length} comprovante(s)...`, '#4f9eff');
+  let n = 0;
+  for(const it of itens){
     try{
-      const doc = await lerComprovante(fid, mes);
+      const doc = await lerComprovanteDoc(it.id);
       if(!doc || !doc.data) continue;
-      const gasto = (state.settings.fixedExpenses||[]).find(f => f.id === fid);
-      const nome = gasto ? gasto.name.replace(/[^\w]+/g,'-').toLowerCase() : fid;
+      const gasto = (state.settings.fixedExpenses||[]).find(f => f.id === it.fid);
+      const nome = gasto ? gasto.name.replace(/[^\w]+/g,'-').toLowerCase() : it.fid;
       const a = document.createElement('a');
       a.href = doc.data;
-      a.download = `comprovante-${nome}-${mes}.jpg`;
+      a.download = `comprovante-${nome}-${it.mes}-${++n}.jpg`;
       document.body.appendChild(a); a.click(); a.remove();
       await new Promise(r => setTimeout(r, 700));
     }catch(e){}
@@ -1473,7 +1544,6 @@ async function baixarComprovantes(chaves){
   mostrarAviso('Downloads enviados. Confira em Arquivos.', '#00e09e');
 }
 
-// Roda ao abrir o app: avisa antes de apagar e só apaga depois do aviso.
 async function verificarValidadeComprovantes(){
   const { vencidos, avisar } = comprovantesPorValidade();
 
@@ -1483,18 +1553,17 @@ async function verificarValidadeComprovantes(){
       try{ localStorage.setItem('ff_aviso_comprovantes', state.month); }catch(e){}
       setTimeout(() => {
         if(confirm(`${avisar.length} comprovante(s) completam 12 meses no mês que vem e serão apagados.\n\nQuer baixar agora para o seu celular?`)){
-          baixarComprovantes(avisar.map(v => v.key));
+          baixarComprovantes(avisar);
         }
       }, 1800);
     }
   }
 
   if(vencidos.length){
-    const baixar = confirm(`${vencidos.length} comprovante(s) passaram de 12 meses e serão apagados agora.\n\nQuer baixar antes? Toque em OK para baixar, ou Cancelar para apagar direto.`);
-    if(baixar) await baixarComprovantes(vencidos.map(v => v.key));
-    for(const v of vencidos){
-      const corte = v.key.lastIndexOf('_');
-      try{ await apagarComprovante(v.key.slice(0, corte), v.key.slice(corte+1)); }catch(e){}
+    const baixar = confirm(`${vencidos.length} comprovante(s) passaram de 12 meses e serão apagados agora.\n\nToque em OK para baixar antes, ou Cancelar para apagar direto.`);
+    if(baixar) await baixarComprovantes(vencidos);
+    for(const it of vencidos){
+      try{ await apagarComprovanteDoc(it.fid, it.mes, it.id); }catch(e){}
     }
     mostrarAviso(`${vencidos.length} comprovante(s) antigos apagados`, '#8892a4');
     render();
@@ -3324,6 +3393,11 @@ async function initAuth(){
     } else {
       loginEl.classList.remove('hidden');
       appEl.style.display = 'none';
+      // Só agora sabemos que não há sessão: troca o "Entrando..." pelo formulário
+      const chk = document.getElementById('loginCheck');
+      const card = document.getElementById('loginCard');
+      if(chk) chk.style.display = 'none';
+      if(card) card.style.display = '';
     }
   });
 }
