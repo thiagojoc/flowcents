@@ -884,6 +884,8 @@ async function fetchFromSheets(){
     state.syncStatus="error";
     console.warn("Sheets sync error:", e);
   }
+  // A planilha acabou de reescrever a lista deste aparelho: reconcilia com a casa.
+  try{ await sincronizarLancamentos(true); }catch(e){}
 }
 
 // ═══════════════════════════════════════════════════
@@ -3674,6 +3676,193 @@ function renderSettings(){
 }
 
 // ═══════════════════════════════════════════════════
+// LANÇAMENTOS NA CASA
+// ═══════════════════════════════════════════════════
+// Antes, um lançamento existia no aparelho e, para quem tinha, na planilha
+// do Google. Sem planilha, trocar de celular apagava tudo e o casal não via
+// os lançamentos um do outro. Agora a casa guarda os lançamentos e a
+// planilha vira espelho opcional.
+//
+// Um documento por mês (casas/{id}/meses/{AAAA-MM}), com os lançamentos num
+// mapa por id. Abrir o app custa uma leitura por mês de uso, e não uma por
+// lançamento: é o que mantém o app dentro do plano gratuito do Firebase.
+// Mapa por id, e não lista, porque duas pessoas gravando no mesmo mês ao
+// mesmo tempo mexem cada uma no seu campo, sem uma apagar o que a outra fez.
+
+const NUVEM_IDS_KEY    = 'ff_nuvem_ids';     // ids que este aparelho já viu na casa
+const NUVEM_APAGAR_KEY = 'ff_nuvem_apagar';  // exclusões que ainda não subiram
+let _sincronizando = false;
+let _ultimaSincronia = 0;
+
+function _lerSet(chave){
+  try{ return new Set(JSON.parse(localStorage.getItem(chave) || '[]').map(String)); }catch(e){ return new Set(); }
+}
+function _gravarSet(chave, set){
+  try{ localStorage.setItem(chave, JSON.stringify([...set])); }catch(e){}
+}
+function _lerMapa(chave){
+  try{ return JSON.parse(localStorage.getItem(chave) || '{}') || {}; }catch(e){ return {}; }
+}
+function mesDoLancamento(t){
+  const m = String(t?.date || '').slice(0, 7);
+  return /^\d{4}-\d{2}$/.test(m) ? m : 'sem-data';
+}
+// O Firestore recusa undefined, e campos de cálculo não são do lançamento.
+function _limparTx(t){
+  const c = JSON.parse(JSON.stringify(t));
+  delete c._parcela; delete c._totalParcelas;
+  return c;
+}
+function refMes(fb, mes){ return fb.doc(fb.db, 'casas', _casaId, 'meses', mes); }
+
+async function nuvemSalvarTx(tx, mesAntigo){
+  if(!_casaId || !tx || tx.id == null) return false;
+  try{
+    const fb = await _fbInit();
+    const id = String(tx.id), mes = mesDoLancamento(tx);
+    await fb.setDoc(refMes(fb, mes), { itens: { [id]: _limparTx(tx) } }, { merge: true });
+    if(mesAntigo && mesAntigo !== mes){
+      await fb.updateDoc(refMes(fb, mesAntigo), { ['itens.' + id]: fb.deleteField() }).catch(()=>{});
+    }
+    const vistos = _lerSet(NUVEM_IDS_KEY); vistos.add(id); _gravarSet(NUVEM_IDS_KEY, vistos);
+    return true;
+  }catch(e){
+    console.warn('[FlowFinance] lançamento não subiu, fica para a próxima sincronia:', e);
+    return false;
+  }
+}
+
+async function nuvemApagarTx(id, mes){
+  id = String(id);
+  // Anota antes de tentar: se estiver sem internet, a exclusão sobe depois,
+  // em vez de o lançamento ressuscitar na próxima sincronia.
+  const fila = _lerMapa(NUVEM_APAGAR_KEY); fila[id] = mes || 'sem-data';
+  try{ localStorage.setItem(NUVEM_APAGAR_KEY, JSON.stringify(fila)); }catch(e){}
+  if(!_casaId) return;
+  try{
+    const fb = await _fbInit();
+    await fb.updateDoc(refMes(fb, fila[id]), { ['itens.' + id]: fb.deleteField() });
+    delete fila[id];
+    localStorage.setItem(NUVEM_APAGAR_KEY, JSON.stringify(fila));
+    const vistos = _lerSet(NUVEM_IDS_KEY); vistos.delete(id); _gravarSet(NUVEM_IDS_KEY, vistos);
+  }catch(e){ /* fica na fila */ }
+}
+
+// Decide, lançamento por lançamento, o que fazer com a diferença entre este
+// aparelho e a casa. Função pura, para poder ser testada sem banco.
+//  locais:   lançamentos neste aparelho
+//  nuvem:    { id: {tx, mes} } como está na casa
+//  vistos:   ids que este aparelho já tinha visto na casa
+//  aApagar:  { id: mes } exclusões locais pendentes
+function planejarSincronia(locais, nuvem, vistos, aApagar){
+  const subir = [], apagarNaNuvem = [], final = [];
+  const idsLocais = new Set();
+  (locais || []).forEach(t => {
+    const id = String(t.id);
+    idsLocais.add(id);
+    if(aApagar[id] !== undefined) return;
+    const c = nuvem[id];
+    if(!c){
+      // Já esteve na casa e sumiu de lá: a outra pessoa excluiu.
+      if(vistos.has(id)) return;
+      subir.push({ tx: t, mesAntigo: null });
+      final.push(t);
+      return;
+    }
+    const tl = Number(t.atualizadoEm || 0), tc = Number(c.tx.atualizadoEm || 0);
+    if(tl > tc){
+      subir.push({ tx: t, mesAntigo: c.mes });
+      final.push(t);
+    } else {
+      final.push(c.tx);
+    }
+  });
+  Object.entries(nuvem).forEach(([id, c]) => {
+    if(aApagar[id] !== undefined){ apagarNaNuvem.push({ id, mes: c.mes }); return; }
+    if(!idsLocais.has(id)) final.push(c.tx);
+  });
+  final.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  return { subir, apagarNaNuvem, final };
+}
+
+async function sincronizarLancamentos(forcar){
+  if(!_casaId || _sincronizando) return false;
+  if(!forcar && Date.now() - _ultimaSincronia < 60000) return false;
+  _sincronizando = true;
+  try{
+    // "Já vi na casa" só vale para a casa em que foi visto. Quem troca de
+    // casa leva os lançamentos do aparelho junto, em vez de eles serem
+    // tratados como excluídos por não existirem na casa nova.
+    try{
+      if(localStorage.getItem('ff_nuvem_casa') !== _casaId){
+        localStorage.removeItem(NUVEM_IDS_KEY);
+        localStorage.removeItem(NUVEM_APAGAR_KEY);
+        localStorage.setItem('ff_nuvem_casa', _casaId);
+      }
+    }catch(e){}
+    const fb = await _fbInit();
+    const snap = await fb.getDocs(fb.collection(fb.db, 'casas', _casaId, 'meses'));
+    const nuvem = {};
+    snap.forEach(d => {
+      const itens = (d.data() || {}).itens || {};
+      Object.entries(itens).forEach(([id, tx]) => { nuvem[String(id)] = { tx, mes: d.id }; });
+    });
+
+    const plano = planejarSincronia(state.transactions, nuvem, _lerSet(NUVEM_IDS_KEY), _lerMapa(NUVEM_APAGAR_KEY));
+
+    // Exclusões pendentes primeiro, depois o que falta subir, agrupado por mês.
+    const fila = _lerMapa(NUVEM_APAGAR_KEY);
+    for(const a of plano.apagarNaNuvem){
+      try{
+        await fb.updateDoc(refMes(fb, a.mes), { ['itens.' + a.id]: fb.deleteField() });
+        delete fila[a.id];
+      }catch(e){}
+    }
+    Object.keys(fila).forEach(id => { if(!nuvem[id]) delete fila[id]; });
+    try{ localStorage.setItem(NUVEM_APAGAR_KEY, JSON.stringify(fila)); }catch(e){}
+
+    const porMes = {};
+    const subiram = new Set();
+    plano.subir.forEach(({ tx, mesAntigo }) => {
+      const mes = mesDoLancamento(tx);
+      (porMes[mes] = porMes[mes] || {})[String(tx.id)] = _limparTx(tx);
+      if(mesAntigo && mesAntigo !== mes){
+        fb.updateDoc(refMes(fb, mesAntigo), { ['itens.' + String(tx.id)]: fb.deleteField() }).catch(()=>{});
+      }
+    });
+    for(const [mes, itens] of Object.entries(porMes)){
+      try{
+        await fb.setDoc(refMes(fb, mes), { itens }, { merge: true });
+        Object.keys(itens).forEach(id => subiram.add(id));
+      }catch(e){ console.warn('[FlowFinance] mês ' + mes + ' não subiu:', e); }
+    }
+
+    // "Visto na casa" só vale para o que de fato está lá agora.
+    const vistos = new Set(Object.keys(nuvem).filter(id => fila[id] === undefined));
+    subiram.forEach(id => vistos.add(id));
+    _gravarSet(NUVEM_IDS_KEY, vistos);
+
+    const mudou = JSON.stringify(plano.final.map(t=>[t.id,t.atualizadoEm||0,t.value,t.date])) !==
+                  JSON.stringify(state.transactions.map(t=>[t.id,t.atualizadoEm||0,t.value,t.date]));
+    state.transactions = plano.final;
+    saveTxLocally();
+    _ultimaSincronia = Date.now();
+    return mudou;
+  }catch(e){
+    console.warn('[FlowFinance] sincronia de lançamentos:', e);
+    return false;
+  }finally{
+    _sincronizando = false;
+  }
+}
+
+// Voltou para o app depois de um tempo: busca o que a outra pessoa lançou.
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState !== 'visible' || !_casaId) return;
+  sincronizarLancamentos(false).then(mudou => { if(mudou) render(); }).catch(()=>{});
+});
+
+// ═══════════════════════════════════════════════════
 // A CASA NA TELA
 // ═══════════════════════════════════════════════════
 function renderCasa(){
@@ -3760,6 +3949,7 @@ async function confirmarEntrarCasa(){
       loadPaidFixedFromFirestore().catch(()=>{}),
       carregarIndiceComprovantes().catch(()=>{})
     ]);
+    await sincronizarLancamentos(true).catch(()=>{});
     render();
     mostrarAviso('Pronto. Vocês agora veem as mesmas contas.', '#00e09e', 6000);
   }catch(e){
@@ -3956,9 +4146,11 @@ async function saveTx(parsed){
     if(cardEl&&tx.paymentMethod==='crédito') tx.cardName=cardEl.value;
     if(instEl&&tx.paymentMethod==='crédito') tx.installments=parseInt(instEl.value)||1;
   }
+  tx.atualizadoEm = Date.now();
   state.transactions.unshift(tx);
   saveTxLocally();
   avisarMovimentacao(tx);
+  nuvemSalvarTx(tx).catch(()=>{});
   syncTx(tx).catch(()=>{});
   // Verifica alertas de orçamento após salvar
   if(tx.type === 'expense') setTimeout(checkBudgetAlertsPush, 500);
@@ -3973,8 +4165,11 @@ async function launchFixed(idx){
 
 async function handleDelete(id){
   if(!confirm('Excluir esta transação?')) return;
+  const alvoTx=state.transactions.find(t=>String(t.id)===String(id));
   state.transactions=state.transactions.filter(t=>String(t.id)!==String(id));
-  saveTxLocally();deleteTxFromSheets(id).catch(()=>{});render();
+  saveTxLocally();
+  nuvemApagarTx(id, alvoTx ? mesDoLancamento(alvoTx) : null).catch(()=>{});
+  deleteTxFromSheets(id).catch(()=>{});render();
 }
 
 function resetLaunch(){state.lastResult=null;_launchTab='quick';_qPlace='';_qPay='';render();}
@@ -3988,12 +4183,12 @@ let _fbApp = null, _fbDb = null, _pushSetupDone = false;
 async function _fbInit(){
   if(_fbDb) return _fbDb;
   const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
-  const { getFirestore, doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+  const { getFirestore, doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, collection, getDocs, deleteField } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
   if(!_fbApp){
     const existing = getApps().find(a => a.options.projectId === FB_CONFIG.projectId);
     _fbApp = existing || initializeApp(FB_CONFIG, 'flowfinance');
   }
-  _fbDb = { db: getFirestore(_fbApp), doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove };
+  _fbDb = { db: getFirestore(_fbApp), doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, collection, getDocs, deleteField };
   return _fbDb;
 }
 
@@ -4549,9 +4744,12 @@ async function saveEdit(){
     person: document.getElementById('editPerson').value,
     paymentMethod: document.getElementById('editPayment').value,
     date: document.getElementById('editDate').value,
+    atualizadoEm: Date.now(),
   };
+  const mesAntes = mesDoLancamento(state.transactions[idx]);
   state.transactions[idx] = updated;
   saveTxLocally();
+  nuvemSalvarTx(updated, mesAntes).catch(()=>{});
   // Update in Sheets: use updateTransaction action (no delete+add = no duplicate)
   const url = state.settings.scriptUrl;
   if(url && !url.includes('SEU_SCRIPT')){
@@ -4811,6 +5009,7 @@ async function initAuth(){
           fetchFromSheets().then(()=>render()).catch(()=>{ state.syncStatus='error'; render(); });
         } else {
           render();
+          sincronizarLancamentos(true).then(mudou => { if(mudou) render(); }).catch(()=>{});
         }
         // Só agora, com o login resolvido, o token FCM tem um dono para ser
         // gravado em users/{uid}. Registrar antes disso perdia o token.
