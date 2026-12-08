@@ -8,6 +8,12 @@ próprio app nos momentos em que eles tocariam.
 Uso:   python3 video/gravar.py            (com um servidor na raiz do projeto)
 Saída: video/saida/flowfinance-vertical.mp4
 
+Narração: voz sintética gratuita e local (Piper, voz pt_BR "faber", dados
+em CC0). Aponte FF_VOZ para o arquivo .onnx. Sem ele, o vídeo sai só com
+legenda. Cada cena dura o que a fala dela durar, então o ritmo acompanha a
+narração em vez de correr na frente.
+Trilha: video/trilha.mp3 (Mixkit, "Motivating Mornings", licença gratuita).
+
 Mudou a tela do app? Rode de novo: o vídeo sai atualizado.
 """
 import asyncio, os, shutil, subprocess, sys, time
@@ -18,6 +24,37 @@ RAIZ  = Path(__file__).resolve().parent.parent
 SAIDA = RAIZ / 'video' / 'saida'
 BASE  = os.environ.get('FF_BASE', 'http://localhost:8765')
 L, A  = 1080, 1920
+VOZ    = Path(os.environ.get('FF_VOZ', '/tmp/voz/faber.onnx'))
+TRILHA = RAIZ / 'video' / 'trilha.mp3'
+
+# O que a voz diz em cada cena. Escrito para ser falado: números por
+# extenso e o nome do app do jeito que se pronuncia.
+FALAS = [
+    'Fim do mês, e o dinheiro sumiu? Não é falta de esforço. É falta de enxergar.',
+    'Com o Flôu Fáinans, a casa inteira cabe numa tela só. O que entrou, o que saiu, e o que sobra.',
+    'Lançar um gasto leva cinco segundos. Valor, categoria, pronto.',
+    'Conta vencendo? O aplicativo avisa antes. E quando você paga, ele comemora com você.',
+    'Compras no cartão e parcelas caem no mês certo. Você vê hoje o que já está comprometido lá na frente.',
+    'Todo mês, uma auditoria em português claro. Onde o gasto subiu, e onde dá para cortar.',
+    'Uma compra vale para a casa toda. Você e quem divide as contas, vendo a mesma coisa.',
+    'Flôu Fáinans. Quarenta e sete reais, uma vez só. Sem mensalidade, e sem conectar no seu banco.',
+]
+
+def gerar_falas():
+    """Devolve [(arquivo, duração)] por cena, ou [] se não houver voz instalada."""
+    if not VOZ.exists():
+        print('Sem voz em', VOZ, '· vídeo sai só com legenda.')
+        return []
+    pasta = SAIDA / 'voz'; pasta.mkdir(parents=True, exist_ok=True)
+    out = []
+    for i, fala in enumerate(FALAS):
+        wav = pasta / f'fala{i+1}.wav'
+        subprocess.run([sys.executable, '-m', 'piper', '-m', str(VOZ), '-c', str(VOZ) + '.json',
+                        '--length-scale', '1.08', '-f', str(wav)], input=fala, text=True, capture_output=True, check=True)
+        d = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(wav)],
+                                 capture_output=True, text=True).stdout.strip())
+        out.append((wav, d))
+    return out
 
 TOQUE_JS = """
 (() => {
@@ -36,7 +73,9 @@ async def main():
     SAIDA.mkdir(parents=True, exist_ok=True)
     bruto = SAIDA / 'bruto'
     shutil.rmtree(bruto, ignore_errors=True)
-    sons = []   # (segundo, arquivo, volume)
+    sons = []   # (segundo, caminho do arquivo, volume)
+    falas = gerar_falas()
+    som = lambda nome: RAIZ / 'sons' / nome
 
     async with async_playwright() as p:
         nav = await p.chromium.launch()
@@ -57,6 +96,20 @@ async def main():
         espera  = lambda s: pg.wait_for_timeout(int(s * 1000))
         legenda = lambda t, s='': pg.evaluate('([t,s]) => legenda(t,s)', [t, s])
 
+        # Abre uma cena: troca a legenda, solta a fala e devolve uma função
+        # que segura a cena até a fala terminar.
+        async def cena(n, titulo, apoio):
+            inicio = agora()
+            await legenda(titulo, apoio)
+            dur = 0
+            if falas:
+                arq, dur = falas[n - 1]
+                sons.append((inicio + 0.45, arq, 1.0))
+            async def segurar(folga=0.7):
+                falta = inicio + 0.45 + dur + folga - agora()
+                if falta > 0: await espera(falta)
+            return segurar
+
         async def tocar(seletor, pausa=0.5):
             el = app.locator(seletor).first
             await el.scroll_into_view_if_needed()
@@ -74,60 +127,71 @@ async def main():
                 requestAnimationFrame(passo); })""", [y, dur * 1000])
 
         # ── 1. Abertura: a moeda enchendo, depois o início ────────────
-        sons.append((0.3, 'abertura-impacto.mp3', 0.55))
-        await legenda('Fim do mês e o dinheiro *sumiu?*', 'Não é falta de esforço. É falta de enxergar.')
+        sons.append((0.3, som('abertura-impacto.mp3'), 0.35))
+        fim_cena = await cena(1, 'Fim do mês e o dinheiro *sumiu?*', 'Não é falta de esforço. É falta de enxergar.')
         await espera(4.6)
+        await fim_cena()
 
         # ── 2. Tudo numa tela ─────────────────────────────────────────
-        await legenda('A casa inteira *numa tela só*', 'O que entrou, o que saiu e o que sobra')
-        await espera(1.0)
-        await rolar(330, 1.6)
-        await espera(2.2)
+        fim_cena = await cena(2, 'A casa inteira *numa tela só*', 'O que entrou, o que saiu e o que sobra')
+        await espera(1.6)
+        await rolar(330, 2.6)
+        await espera(2.0)
+        await fim_cena()
 
         # ── 3. Lançar um gasto ────────────────────────────────────────
-        await legenda('Lançou em *5 segundos*', 'Valor, categoria, pronto')
-        await tocar('button[data-nav="launch"]', 0.9)
+        fim_cena = await cena(3, 'Lançou em *5 segundos*', 'Valor, categoria, pronto')
+        await tocar('button[data-nav="launch"]', 1.2)
         await tocar('#qAmount', 0.2)
-        await app.locator('#qAmount').type('18640', delay=110)
-        await espera(0.4)
+        await app.locator('#qAmount').type('18640', delay=170)
+        await espera(0.7)
         await app.locator('#qSelOrigem').select_option(index=1)
-        await espera(0.5)
+        await espera(0.8)
         await app.locator('#qSelPay').select_option(index=1)
-        await espera(0.5)
-        sons.append((agora() + 0.25, 'gasto-moeda.mp3', 0.9))
-        await tocar('button[onclick="handleQuickSubmit()"]', 2.4)
+        await espera(0.8)
+        sons.append((agora() + 0.25, som('gasto-moeda.mp3'), 0.8))
+        await tocar('button[onclick="handleQuickSubmit()"]', 3.0)
+        await fim_cena()
 
         # ── 4. Conta vencendo ─────────────────────────────────────────
-        await legenda('Conta vencendo? *O app avisa.*', 'E comemora com você quando ela é paga')
-        await tocar('button[data-nav="dashboard"]', 1.6)
-        sons.append((agora() + 0.3, 'pago-plateia.mp3', 0.7))
-        await tocar('button[onclick^="toggleFixedPaid"]', 4.2)
+        fim_cena = await cena(4, 'Conta vencendo? *O app avisa.*', 'E comemora com você quando ela é paga')
+        await tocar('button[data-nav="dashboard"]', 2.6)
+        sons.append((agora() + 0.3, som('pago-plateia.mp3'), 0.45))
+        await tocar('button[onclick^="toggleFixedPaid"]', 4.6)
+        await fim_cena(0.4)
         # Dispensa o convite de anexar comprovante, para ele não seguir pelas outras telas.
         await quadro.evaluate("typeof fecharConvite === 'function' && fecharConvite()")
         await espera(0.5)
 
         # ── 5. Cartão e parcelas ──────────────────────────────────────
-        await legenda('Cartão e parcelas *no mês certo*', 'Veja o que já está comprometido lá na frente')
-        await tocar('button[data-nav="planning"]', 1.5)
-        await rolar(620, 2.0)
-        await espera(2.2)
+        fim_cena = await cena(5, 'Cartão e parcelas *no mês certo*', 'Veja o que já está comprometido lá na frente')
+        await tocar('button[data-nav="planning"]', 2.4)
+        await rolar(620, 3.0)
+        await espera(2.0)
+        await fim_cena()
 
         # ── 6. Auditoria ──────────────────────────────────────────────
-        await legenda('Uma auditoria que *fala a sua língua*', 'Onde subiu, onde dá para cortar')
-        await tocar('button[data-nav="charts"]', 1.5)
-        await rolar(640, 2.2)
-        await espera(2.6)
+        fim_cena = await cena(6, 'Uma auditoria que *fala a sua língua*', 'Onde subiu, onde dá para cortar')
+        await tocar('button[data-nav="charts"]', 2.0)
+        await rolar(640, 3.2)
+        await espera(2.4)
+        await fim_cena()
 
         # ── 7. A casa ─────────────────────────────────────────────────
-        await legenda('Uma compra. *A casa toda.*', 'Você e quem divide as contas, vendo a mesma coisa')
-        await tocar('button[data-nav="settings"]', 0.8)
+        fim_cena = await cena(7, 'Uma compra. *A casa toda.*', 'Você e quem divide as contas, vendo a mesma coisa')
+        await tocar('button[data-nav="settings"]', 1.0)
         alvo = await quadro.evaluate("(() => { const c = document.getElementById('cardCasa'); return c ? c.getBoundingClientRect().top + window.scrollY - 110 : 0; })()")
-        await rolar(alvo, 1.8)
-        await espera(3.0)
+        await rolar(alvo, 2.4)
+        await espera(2.4)
+        await fim_cena()
 
         # ── 8. Fecho ──────────────────────────────────────────────────
+        inicio8 = agora()
         await pg.evaluate('encerrar()')
-        await espera(4.6)
+        d8 = 0
+        if falas:
+            sons.append((inicio8 + 0.6, falas[7][0], 1.0)); d8 = falas[7][1]
+        await espera(max(4.6, 0.6 + d8 + 1.6))
 
         fim = agora()
         await ctx.close()
@@ -139,10 +203,16 @@ async def main():
     # Sons do próprio app, cada um no instante em que tocaria.
     entradas, filtros, rotulos = ['-i', str(webm)], [], []
     for i, (t, arq, vol) in enumerate(sons, start=1):
-        entradas += ['-i', str(RAIZ / 'sons' / arq)]
-        filtros.append(f'[{i}:a]adelay={int(t*1000)}|{int(t*1000)},volume={vol}[a{i}]')
+        entradas += ['-i', str(arq)]
+        filtros.append(f'[{i}:a]aresample=44100,adelay={int(t*1000)}|{int(t*1000)},volume={vol}[a{i}]')
         rotulos.append(f'[a{i}]')
-    filtros.append(''.join(rotulos) + f'amix=inputs={len(sons)}:normalize=0,apad[aud]')
+    if TRILHA.exists():
+        n = len(sons) + 1
+        entradas += ['-stream_loop', '-1', '-i', str(TRILHA)]
+        # Baixa sob a voz, com entrada e saída suaves.
+        filtros.append(f'[{n}:a]aresample=44100,volume=0.11,afade=t=in:d=1.2,afade=t=out:st={max(0, fim-2.2):.2f}:d=2.2[trilha]')
+        rotulos.append('[trilha]')
+    filtros.append(''.join(rotulos) + f'amix=inputs={len(rotulos)}:normalize=0:duration=longest,alimiter=limit=0.95[aud]')
     cmd = ['ffmpeg', '-y', *entradas, '-filter_complex', ';'.join(filtros),
            '-map', '0:v', '-map', '[aud]', '-t', f'{fim:.2f}',
            '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30',
