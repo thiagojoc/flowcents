@@ -2647,6 +2647,52 @@ function celebratePaid(fixedId){
   frame = requestAnimationFrame(animate);
 }
 
+// ═══════════════════════════════════════════════════
+// PRIMEIROS PASSOS
+// ═══════════════════════════════════════════════════
+// Quem acabou de comprar abre um app vazio e não sabe por onde começar. O
+// cartão mostra quatro passos e marca cada um olhando para o que a pessoa
+// já fez de verdade, sem guardar lista de tarefas: lançou algo, está feito.
+// Some sozinho quando tudo estiver feito, ou quando a pessoa dispensa.
+function passosIniciais(){
+  const temLanc   = (state.transactions||[]).length > 0;
+  const temConta  = (state.settings.fixedExpenses||[]).length > 0;
+  const lembretes = ('Notification' in window) && Notification.permission === 'granted';
+  const emDupla   = ((_casaDoc?.membros)||[]).length >= 2;
+  return [
+    { feito: temLanc,   titulo: 'Lance seu primeiro gasto',        texto: 'Digite o valor, escolha a categoria, pronto. Ou fale: "mercado 150 no pix".', acao: "navigate('launch')" },
+    { feito: temConta,  titulo: 'Cadastre uma conta a pagar',      texto: 'Aluguel, luz, cartão. O app avisa antes de vencer.',                        acao: "navigate('planning')" },
+    { feito: lembretes, titulo: 'Ative os lembretes',              texto: 'Para o aviso de vencimento chegar no celular.',                             acao: "requestNotifPermission()" },
+    { feito: emDupla,   titulo: 'Convide quem divide as contas',   texto: 'A outra pessoa entra na mesma casa, sem pagar de novo.',                    acao: "navigate('settings');setTimeout(()=>document.getElementById('cardCasa')?.scrollIntoView({behavior:'smooth'}),300)" }
+  ];
+}
+
+function renderPrimeirosPassos(){
+  if(MODO_DEMO) return '';
+  try{ if(localStorage.getItem('ff_passos_fechado') === '1') return ''; }catch(e){}
+  const passos = passosIniciais();
+  const feitos = passos.filter(p => p.feito).length;
+  if(feitos === passos.length) return '';
+  const proximo = passos.findIndex(p => !p.feito);
+  return `<div class="card" style="border-color:rgba(43,197,152,0.25);margin-bottom:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+      <div class="section-title" style="margin-bottom:0;">PRIMEIROS PASSOS</div>
+      <span style="font-size:11px;color:#6b7a92;">${feitos} de ${passos.length}</span>
+    </div>
+    <div class="fixed-progress" style="margin:8px 0 12px;"><div class="fixed-progress-fill" style="width:${Math.round(feitos/passos.length*100)}%"></div></div>
+    ${passos.map((p,i) => `
+      <div onclick="${p.feito ? '' : p.acao}" style="display:flex;gap:12px;align-items:flex-start;padding:10px 0;${i?'border-top:1px solid rgba(255,255,255,0.05);':''}${p.feito?'opacity:.45;':'cursor:pointer;'}">
+        <div style="flex-shrink:0;width:22px;height:22px;border-radius:50%;margin-top:1px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;${p.feito?'background:#2BC598;color:#070b12;':(i===proximo?'border:2px solid #2BC598;color:#2BC598;':'border:2px solid #2a3850;color:#6b7a92;')}">${p.feito?'✓':i+1}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:14px;font-weight:600;${p.feito?'text-decoration:line-through;':''}">${p.titulo}</div>
+          ${p.feito || i!==proximo ? '' : `<div style="font-size:12px;color:#8892a4;margin-top:3px;line-height:1.45;">${p.texto}</div>`}
+        </div>
+        ${p.feito ? '' : '<span style="color:#6b7a92;font-size:16px;">›</span>'}
+      </div>`).join('')}
+    <div style="text-align:center;margin-top:6px;"><span onclick="localStorage.setItem('ff_passos_fechado','1');render();" style="font-size:11px;color:#6b7a92;padding:6px;display:inline-block;cursor:pointer;">Dispensar</span></div>
+  </div>`;
+}
+
 function renderDashboard(){
   const [y,m]=state.month.split('-').map(Number);
   const mt=getMonthTx();
@@ -2702,6 +2748,8 @@ function renderDashboard(){
       }
     }
   }
+
+  html += renderPrimeirosPassos();
 
   html += `<div style="background:linear-gradient(135deg,rgba(79,158,255,0.08),rgba(0,224,158,0.06));border:1px solid rgba(79,158,255,0.15);border-radius:14px;padding:14px 16px;margin-bottom:14px;">
     <div style="font-size:10px;color:#4f9eff;font-weight:700;letter-spacing:.6px;margin-bottom:8px;">💡 FRASE DO DIA</div>
@@ -3941,12 +3989,6 @@ function renderCasa(){
   </div>
 
   <button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="compartilharCasa()">📤 Enviar o convite</button>
-  ${_casaDoc?.licenca === 'TWAZQKXRZM' ? `
-  <div style="margin:14px 0 6px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
-    <div class="input-label">RECUPERAR COMPROVANTES DA CONTA ANTIGA</div>
-    <input id="inSenhaAntiga" class="input" type="password" autocomplete="off" placeholder="Senha que você usava antes" style="margin:6px 0 8px;">
-    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="recuperarDaContaAntiga()">Buscar comprovantes</button>
-  </div>` : ''}
   <div style="text-align:center;"><span onclick="mostrarEntrarCasa()" style="color:#4f9eff;font-size:12px;padding:8px;display:inline-block;cursor:pointer;">Entrar em outra casa</span></div>
   <div id="boxEntrarCasa" style="display:none;margin-top:10px;">${_campoEntrarCasa()}</div>`;
 }
