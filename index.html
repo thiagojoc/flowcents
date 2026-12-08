@@ -343,8 +343,25 @@
       <button class="login-eye" onclick="toggleLoginPwd()" id="loginEyeBtn">👁</button>
     </div>
 
+    <div class="login-input-wrap" id="loginCodigoWrap" style="display:none;">
+      <input id="loginCodigo" class="login-input" type="text" placeholder="Código de acesso ou convite" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:2px;">
+    </div>
+
     <button class="login-btn" id="loginBtn" onclick="doLogin()">Entrar</button>
-    <button class="login-forgot" onclick="doForgotPassword()">Esqueci minha senha</button>
+    <button class="login-forgot" id="loginForgotBtn" onclick="doForgotPassword()">Esqueci minha senha</button>
+    <button class="login-forgot" id="loginModoBtn" onclick="alternarModoLogin()" style="color:#2BC598;margin-top:6px;">Comprei agora, quero criar minha conta</button>
+  </div>
+
+  <div class="login-card" id="ativarCard" style="display:none;">
+    <div class="login-title">Ative seu acesso</div>
+    <div class="login-sub">Digite o código que chegou no seu e-mail depois da compra. Se alguém da sua casa já usa o app, peça a essa pessoa o código de convite de 6 letras.</div>
+    <div id="ativarError" class="login-error"></div>
+    <div class="login-input-wrap">
+      <input id="ativarCodigo" class="login-input" type="text" placeholder="Código" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:3px;text-align:center;">
+    </div>
+    <button class="login-btn" id="ativarBtn" onclick="confirmarAtivacao()">Ativar</button>
+    <button class="login-forgot" onclick="doLogout()">Sair desta conta</button>
+    <div style="font-size:11px;color:#6b7a92;text-align:center;margin-top:14px;">Não recebeu o código? Escreva para suporteflowfinance@gmail.com</div>
   </div>
   <div class="login-footer">Criado por Thiago Caetano</div>
 </div>
@@ -558,18 +575,26 @@ function getDailyQuote(){
 // ═══════════════════════════════════════════════════
 // FIREBASE / PUSH CONFIG
 // ═══════════════════════════════════════════════════
-// Mesmo projeto Firebase usado no app de produtividade (flowbody-30162).
-// Os tokens FCM do FlowFinance ficam no documento ff_app/main do Firestore.
+// Projeto Firebase só do FlowFinance. Antes ele dividia um projeto com
+// outros cinco apps: a mesma cota gratuita, o mesmo arquivo de regras e a
+// mesma lista de logins. Para vender, isso não serve.
 const FB_CONFIG = {
+  apiKey: "AIzaSyBEUjQj74kdNkspZp46WxmtDwLZAjAjrw0",
+  authDomain: "flowfinance-e25d8.firebaseapp.com",
+  projectId: "flowfinance-e25d8",
+  storageBucket: "flowfinance-e25d8.firebasestorage.app",
+  messagingSenderId: "496509335725",
+  appId: "1:496509335725:web:75b4ab5fbb3b74dadf2e24"
+};
+// O projeto antigo, só para buscar o que as primeiras contas deixaram lá.
+const FB_CONFIG_ANTIGO = {
   apiKey: "AIzaSyBTqzj-9-AOI181sPCKvRsVGDujkWogIGI",
   authDomain: "flowbody-30162.firebaseapp.com",
-  projectId: "flowbody-30162",
-  storageBucket: "flowbody-30162.firebasestorage.app",
-  messagingSenderId: "440511544358",
-  appId: "1:440511544358:web:00dc29d16295ed23f3fae7"
+  projectId: "flowbody-30162"
 };
+const EMAIL_SUPORTE = "suporteflowfinance@gmail.com";
 // Chave pública VAPID do projeto Firebase (a mesma do produtividade).
-const VAPID_KEY = "BDPEdXdJXBM_ZTT8fbrMMqntRUq27SY_UKIDjT39tL9HMnGPSO7Z_Dsyjuw8wdDL1n0RaH8banWmm3pnybQM5j4";
+const VAPID_KEY = "BK5SBndDM0cqbdG341K1OdQZRyGkqtOa6YrEfAGQ0J9QfCJWAEhBVemFxBWoqm1vpKaCjhYNqiGgBGzpk9Uva7M";
 
 // ═══════════════════════════════════════════════════
 // STATE
@@ -3659,7 +3684,7 @@ function renderSettings(){
       <input id="cfgScript" class="input" value="${s.scriptUrl.includes('SEU_SCRIPT')?'':s.scriptUrl}" placeholder="https://script.google.com/macros/s/...">
     </div>
     <button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="saveScript()">Salvar e conectar</button>
-    <a href="https://docs.google.com/spreadsheets/d/1WPXiPy6FlFDhpdxWkxQH3vqwSIBPW09VtG60MPlzOFA/edit" target="_blank" style="display:block;text-align:center;color:#4f9eff;font-size:13px;padding:8px;">📊 Abrir planilha no Google Sheets</a>
+    ${s.scriptUrl===LEGACY_SCRIPT_URL?'<a href="https://docs.google.com/spreadsheets/d/1WPXiPy6FlFDhpdxWkxQH3vqwSIBPW09VtG60MPlzOFA/edit" target="_blank" style="display:block;text-align:center;color:#4f9eff;font-size:13px;padding:8px;">📊 Abrir planilha no Google Sheets</a>':''}
   </div>
 
 
@@ -4233,59 +4258,216 @@ function refCompartilhado(fb){
 
 // Descobre a casa deste login. Se nao tem nenhuma, cria e leva para dentro
 // dela o que ja estava guardado no login.
+// 'ok' achou a casa · 'sem' a conta não tem casa · 'erro' não deu para saber
+let _casaEstado = 'erro';
+
+function normalizarCodigo(c){
+  return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+// Descobre a casa deste login. Não cria nada: casa nova só nasce com uma
+// licença válida, e quem decide isso é ativarComCodigo.
 async function resolverCasa(){
   const uid = _currentUser?.uid;
-  if(!uid) return null;
+  if(!uid){ _casaEstado = 'erro'; return null; }
+  const guardada = (() => { try{ return localStorage.getItem('ff_casa_' + uid); }catch(e){ return null; } })();
   let fb;
-  try{ fb = await _fbInit(); }catch(e){ return null; }
-
-  let dadosDoLogin = null;
   try{
+    fb = await _fbInit();
     const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid));
-    dadosDoLogin = snap.exists() ? snap.data() : {};
-    if(dadosDoLogin.casaId){
-      _casaId = dadosDoLogin.casaId;
-      // Conserta sozinho o caso de a casa ter nascido sem a carteirinha.
-      try{ await fb.setDoc(fb.doc(fb.db, 'casas', _casaId, 'membros', uid), { desde: new Date().toISOString() }, { merge: true }); }catch(e){}
-      await carregarCasa();
-      return _casaId;
-    }
+    const cid = snap.exists() ? snap.data().casaId : null;
+    if(!cid){ _casaEstado = 'sem'; _casaId = null; return null; }
+    _casaId = cid;
+    try{ localStorage.setItem('ff_casa_' + uid, cid); }catch(e){}
+    // Conserta sozinho o caso de a carteirinha ter se perdido.
+    try{ await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() }, { merge: true }); }catch(e){}
+    await carregarCasa().catch(()=>{});
+    _casaEstado = 'ok';
+    return cid;
   }catch(e){
-    // Sem leitura do login nao da para decidir nada. Melhor seguir sem casa
-    // do que criar uma segunda casa e rachar os dados em dois.
-    console.warn('[FlowFinance] casa: nao li o login', e);
-    return null;
+    // Sem internet não dá para saber. Quem já tinha casa neste aparelho
+    // segue usando; ninguém é mandado para a tela de ativação por engano.
+    console.warn('[FlowFinance] casa: não li o login', e);
+    _casaEstado = 'erro';
+    _casaId = guardada || null;
+    return _casaId;
   }
+}
 
-  // Primeira vez: cria a casa com este login como unico membro.
+// Cria a casa de quem acabou de ativar uma licença. Leva para dentro dela o
+// que este aparelho já tinha, para ninguém perder contas e cartões que
+// cadastrou antes de a casa existir.
+async function criarCasa(licenca){
+  const uid = _currentUser?.uid;
+  if(!uid) throw new Error('Entre na sua conta primeiro.');
+  const fb = await _fbInit();
   const cid = novoCasaId();
   const codigo = novoCodigoCasa();
+  const st = state.settings || {};
   const herdado = {
-    fixedExpenses:     Array.isArray(dadosDoLogin.fixedExpenses) ? dadosDoLogin.fixedExpenses : [],
-    cards:             Array.isArray(dadosDoLogin.cards)         ? dadosDoLogin.cards         : [],
-    paidFixed:         dadosDoLogin.paidFixed         || {},
-    comprovantesIndex: marcarComprovantesLegados(dadosDoLogin.comprovantesIndex || {}, uid)
+    fixedExpenses: Array.isArray(st.fixedExpenses) ? JSON.parse(JSON.stringify(st.fixedExpenses)) : [],
+    cards:         Array.isArray(st.cards)         ? JSON.parse(JSON.stringify(st.cards))         : [],
+    paidFixed: {}, comprovantesIndex: {}
   };
-  try{
-    await fb.setDoc(fb.doc(fb.db, 'casas', cid), {
-      membros: [uid], codigo, criadaEm: new Date().toISOString(), ...herdado
-    });
-    // A carteirinha de membro é um documento próprio. É ela que as regras do
-    // Firestore consultam, e não a lista dentro da casa: assim entrar numa
-    // casa é criar o próprio registro, sem precisar poder mexer na casa toda.
-    await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() });
-    await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: cid });
-    await fb.setDoc(fb.doc(fb.db, 'users', uid), { casaId: cid }, { merge: true });
-  }catch(e){
-    console.warn('[FlowFinance] casa: nao criei', e);
-    return null;
-  }
-  _casaId = cid;
-  _casaDoc = { membros: [uid], codigo, ...herdado };
-  // Os comprovantes antigos ficam onde estao e vao para a casa em segundo
-  // plano, porque sao imagens e nao cabem numa escrita so.
-  setTimeout(() => { migrarComprovantesParaCasa().catch(()=>{}); }, 4000);
+  if(st.scriptUrl && !st.scriptUrl.includes('SEU_SCRIPT')) herdado.scriptUrl = st.scriptUrl;
+  await fb.setDoc(fb.doc(fb.db, 'casas', cid), {
+    licenca, membros: [uid], codigo, criadaEm: new Date().toISOString(), ...herdado
+  });
+  // A carteirinha de membro é o que as regras consultam.
+  await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() });
+  await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: cid });
+  await fb.setDoc(fb.doc(fb.db, 'users', uid), { casaId: cid }, { merge: true });
+  _casaId = cid; _casaEstado = 'ok';
+  _casaDoc = { licenca, membros: [uid], codigo, ...herdado };
+  try{ localStorage.setItem('ff_casa_' + uid, cid); }catch(e){}
   return cid;
+}
+
+// Um código serve para duas coisas, e o tamanho diz qual: 6 caracteres é o
+// convite de uma casa que já existe; mais que isso é a licença da compra.
+async function ativarComCodigo(codigoBruto){
+  const uid = _currentUser?.uid;
+  if(!uid) throw new Error('Entre na sua conta primeiro.');
+  const codigo = normalizarCodigo(codigoBruto);
+  if(codigo.length < 6) throw new Error('Código incompleto.');
+  if(codigo.length === 6) return entrarNaCasa(codigo);
+
+  const fb = await _fbInit();
+  const ref = fb.doc(fb.db, 'licencas', codigo);
+  let snap;
+  try{ snap = await fb.getDoc(ref); }
+  catch(e){ throw new Error('Não consegui conferir o código. Verifique a internet.'); }
+  if(!snap.exists()) throw new Error('Código não encontrado. Confira se digitou igual ao do e-mail.');
+  const dono = snap.data().usadaPor || null;
+  if(dono && dono !== uid) throw new Error('Esse código já foi usado em outra conta. Se a compra é sua, escreva para ' + EMAIL_SUPORTE + '.');
+  if(!dono){
+    try{ await fb.updateDoc(ref, { usadaPor: uid, usadaEm: new Date().toISOString() }); }
+    catch(e){ throw new Error('Esse código acabou de ser usado em outra conta.'); }
+  }
+  return criarCasa(codigo);
+}
+
+// Segura o app na tela de ativação até a conta ter uma casa.
+function exigirAtivacao(){
+  return new Promise(resolve => {
+    _aoAtivar = resolve;
+    const tela = document.getElementById('login-screen');
+    tela.classList.remove('hidden');
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('loginCheck').style.display = 'none';
+    document.getElementById('loginCard').style.display = 'none';
+    document.getElementById('ativarCard').style.display = '';
+    try{ esconderSplash(); }catch(e){}
+    // Quem criou a conta já digitou o código: tenta direto.
+    let pendente = null;
+    try{ pendente = sessionStorage.getItem('ff_codigo_pendente'); sessionStorage.removeItem('ff_codigo_pendente'); }catch(e){}
+    if(pendente){
+      document.getElementById('ativarCodigo').value = pendente;
+      confirmarAtivacao();
+    }
+  });
+}
+let _aoAtivar = null;
+
+async function confirmarAtivacao(){
+  const el  = document.getElementById('ativarCodigo');
+  const err = document.getElementById('ativarError');
+  const btn = document.getElementById('ativarBtn');
+  err.classList.remove('show');
+  btn.disabled = true; btn.textContent = 'Ativando...';
+  try{
+    await ativarComCodigo(el.value);
+    document.getElementById('ativarCard').style.display = 'none';
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('app').style.display = '';
+    const fim = _aoAtivar; _aoAtivar = null;
+    if(fim) fim();
+  }catch(e){
+    err.textContent = e?.message || 'Não consegui ativar.';
+    err.classList.add('show');
+  }finally{
+    btn.disabled = false; btn.textContent = 'Ativar';
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// MUDANÇA DE PROJETO
+// ═══════════════════════════════════════════════════
+// As primeiras contas nasceram num projeto Firebase dividido com outros
+// apps. Se este e-mail e esta senha abrem uma conta lá, traz o que ela
+// tinha: contas a pagar, cartões, marcas de pago e comprovantes. Roda uma
+// vez por conta e só logo depois de a pessoa digitar a senha.
+async function migrarDoProjetoAntigo(){
+  const cred = _credencialParaMigrar;
+  _credencialParaMigrar = null;
+  const uid = _currentUser?.uid;
+  if(!cred || !uid || !_casaId) return false;
+  const fb = await _fbInit();
+  try{
+    const eu = await fb.getDoc(fb.doc(fb.db, 'users', uid));
+    if(eu.exists() && eu.data().migrouAntigo) return false;
+  }catch(e){ return false; }
+
+  let appAntigo = null, trouxe = false;
+  try{
+    const { initializeApp, deleteApp } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+    const A = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+    const F = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+    appAntigo = initializeApp(FB_CONFIG_ANTIGO, 'ff-antigo-' + Date.now());
+    const authA = A.initializeAuth(appAntigo, { persistence: A.inMemoryPersistence });
+    let velho;
+    try{ velho = (await A.signInWithEmailAndPassword(authA, cred.email, cred.pwd)).user; }
+    catch(e){ velho = null; }   // não tinha conta lá, ou a senha era outra
+    if(velho){
+      const dbA = F.getFirestore(appAntigo);
+      const su = await F.getDoc(F.doc(dbA, 'users', velho.uid));
+      let d = su.exists() ? su.data() : {};
+      let caminhoComprovantes = ['users', velho.uid, 'comprovantes'];
+      if(d.casaId){
+        try{
+          const sc = await F.getDoc(F.doc(dbA, 'casas', d.casaId));
+          if(sc.exists()){ d = { ...d, ...sc.data() }; }
+        }catch(e){}
+      }
+      const casaRef = fb.doc(fb.db, 'casas', _casaId);
+      const atual = (await fb.getDoc(casaRef)).data() || {};
+      const novo = {};
+      if(!(atual.fixedExpenses||[]).length && (d.fixedExpenses||[]).length) novo.fixedExpenses = d.fixedExpenses;
+      if(!(atual.cards||[]).length && (d.cards||[]).length) novo.cards = d.cards;
+      if(!atual.scriptUrl && typeof d.scriptUrl === 'string' && d.scriptUrl) novo.scriptUrl = d.scriptUrl;
+      const pagos = { ...(d.paidFixed||{}), ...(atual.paidFixed||{}) };
+      if(Object.keys(pagos).length) novo.paidFixed = pagos;
+
+      // Comprovantes: copia imagem por imagem. O que falhar fica de fora do
+      // índice, para não sobrar comprovante que abre em branco.
+      const indice = { ...(atual.comprovantesIndex||{}) };
+      for(const [grupo, lista] of Object.entries(d.comprovantesIndex || {})){
+        const ok = [];
+        for(const item of (lista || [])){
+          const donoVelho = item.legadoDe || velho.uid;
+          try{
+            let img = await F.getDoc(F.doc(dbA, 'users', donoVelho, 'comprovantes', item.id));
+            if(!img.exists() && d.casaId) img = await F.getDoc(F.doc(dbA, 'casas', d.casaId, 'comprovantes', item.id));
+            if(!img.exists()) continue;
+            await fb.setDoc(fb.doc(fb.db, 'casas', _casaId, 'comprovantes', item.id), img.data());
+            const limpo = { ...item }; delete limpo.legadoDe;
+            ok.push(limpo);
+          }catch(e){}
+        }
+        if(ok.length){
+          const ja = new Set((indice[grupo]||[]).map(c => c.id));
+          indice[grupo] = [ ...(indice[grupo]||[]), ...ok.filter(c => !ja.has(c.id)) ];
+        }
+      }
+      if(Object.keys(indice).length) novo.comprovantesIndex = indice;
+      if(Object.keys(novo).length){ await fb.setDoc(casaRef, novo, { merge: true }); trouxe = true; }
+    }
+    await fb.setDoc(fb.doc(fb.db, 'users', uid), { migrouAntigo: true }, { merge: true });
+    try{ await deleteApp(appAntigo); }catch(e){}
+  }catch(e){
+    console.warn('[FlowFinance] mudança de projeto:', e);
+  }
+  return trouxe;
 }
 
 // Comprovante gravado antes da casa continua em users/{uid}/comprovantes.
@@ -4980,7 +5162,10 @@ async function initAuth(){
       _populateProfileUI(user);
       // A casa precisa estar resolvida antes de qualquer leitura, porque é
       // ela que decide de onde os dados vêm.
-      resolverCasa().catch(()=>null).then(() => Promise.all([
+      resolverCasa().catch(()=>null)
+      .then(() => _casaEstado === 'sem' ? exigirAtivacao() : null)
+      .then(() => migrarDoProjetoAntigo().catch(()=>false))
+      .then(() => Promise.all([
         loadFixedFromFirestore().catch(()=>{}),
         loadPaidFixedFromFirestore().catch(()=>{}),
         carregarIndiceComprovantes().catch(()=>{})
@@ -5026,6 +5211,11 @@ async function initAuth(){
       const card = document.getElementById('loginCard');
       if(chk) chk.style.display = 'none';
       if(card) card.style.display = '';
+      const atv = document.getElementById('ativarCard');
+      if(atv) atv.style.display = 'none';
+      const lb = document.getElementById('loginBtn');
+      if(lb){ lb.disabled = false; lb.textContent = _modoLogin === 'criar' ? 'Criar conta' : 'Entrar'; }
+      _casaId = null; _casaDoc = null; _casaEstado = 'erro';
       esconderSplash();
     }
   });
@@ -5081,18 +5271,44 @@ async function doLogin(){
   errEl.classList.remove('show');
   sucEl.classList.remove('show');
   if(!email || !pwd){ _showLoginErr('Preencha e-mail e senha.'); return; }
+  const criando = _modoLogin === 'criar';
+  const codigo = normalizarCodigo(document.getElementById('loginCodigo')?.value);
+  if(criando && pwd.length < 6){ _showLoginErr('A senha precisa de pelo menos 6 caracteres.'); return; }
+  if(criando && !codigo){ _showLoginErr('Digite o código que você recebeu.'); return; }
   btn.disabled = true;
-  btn.textContent = 'Entrando...';
+  btn.textContent = criando ? 'Criando...' : 'Entrando...';
+  // A senha fica só na memória, e só pelo tempo de buscar no projeto antigo
+  // o que esta mesma conta tinha lá. Nunca é gravada.
+  _credencialParaMigrar = { email, pwd };
+  if(criando){ try{ sessionStorage.setItem('ff_codigo_pendente', codigo); }catch(e){} }
   try{
     const auth = await _getAuth();
-    const { signInWithEmailAndPassword } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
-    await signInWithEmailAndPassword(auth, email, pwd);
+    const m = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+    if(criando) await m.createUserWithEmailAndPassword(auth, email, pwd);
+    else        await m.signInWithEmailAndPassword(auth, email, pwd);
     // onAuthStateChanged cuida do resto
   } catch(e){
-    btn.disabled=false; btn.textContent='Entrar';
-    const msg = _authErrMsg(e.code);
-    _showLoginErr(msg);
+    _credencialParaMigrar = null;
+    btn.disabled=false; btn.textContent = criando ? 'Criar conta' : 'Entrar';
+    _showLoginErr(_authErrMsg(e.code));
   }
+}
+
+let _modoLogin = 'entrar';
+let _credencialParaMigrar = null;
+
+function alternarModoLogin(){
+  _modoLogin = _modoLogin === 'entrar' ? 'criar' : 'entrar';
+  const criar = _modoLogin === 'criar';
+  const card = document.getElementById('loginCard');
+  card.querySelector('.login-title').textContent = criar ? 'Criar sua conta' : 'Bem-vindo de volta';
+  card.querySelector('.login-sub').textContent   = criar ? 'Use o código que você recebeu na compra' : 'Entre com seu e-mail e senha';
+  document.getElementById('loginCodigoWrap').style.display = criar ? '' : 'none';
+  document.getElementById('loginForgotBtn').style.display  = criar ? 'none' : '';
+  document.getElementById('loginBtn').textContent     = criar ? 'Criar conta' : 'Entrar';
+  document.getElementById('loginModoBtn').textContent = criar ? 'Já tenho conta, quero entrar' : 'Comprei agora, quero criar minha conta';
+  document.getElementById('loginPassword').setAttribute('autocomplete', criar ? 'new-password' : 'current-password');
+  document.getElementById('loginError').classList.remove('show');
 }
 
 // Tecla Enter faz login
@@ -5115,6 +5331,8 @@ function _authErrMsg(code){
   if(code.includes('user-not-found')||code.includes('invalid-credential')||code.includes('wrong-password'))
     return 'E-mail ou senha incorretos.';
   if(code.includes('invalid-email')) return 'E-mail inválido.';
+  if(code.includes('email-already-in-use')) return 'Esse e-mail já tem conta. Toque em "Já tenho conta, quero entrar".';
+  if(code.includes('weak-password')) return 'Senha fraca. Use pelo menos 6 caracteres.';
   if(code.includes('too-many-requests')) return 'Muitas tentativas. Aguarde um pouco.';
   if(code.includes('network')) return 'Sem conexão. Verifique sua internet.';
   return 'Erro ao entrar. Tente novamente.';

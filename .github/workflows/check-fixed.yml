@@ -3,9 +3,11 @@ name: Lembretes de gastos fixos
 # Roda todo dia às 8h horário de Brasília (11h UTC).
 # Verifica gastos fixos que vencem hoje ou amanhã e manda push
 # para os aparelhos cadastrados no app.
+# AGENDAMENTO DESLIGADO de propósito. O app mudou para um projeto Firebase
+# só dele (flowfinance-e25d8) e o segredo FIREBASE_SERVICE_ACCOUNT ainda é o
+# do projeto antigo. Rodando assim, o script leria contas desatualizadas de
+# lá e mandaria lembrete errado. Volta quando o segredo for trocado.
 on:
-  schedule:
-    - cron: '0 11 * * *'
   workflow_dispatch:
     inputs:
       modo:

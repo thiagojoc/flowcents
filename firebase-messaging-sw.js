@@ -11,12 +11,12 @@ importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 
 firebase.initializeApp({
-  apiKey: "AIzaSyBTqzj-9-AOI181sPCKvRsVGDujkWogIGI",
-  authDomain: "flowbody-30162.firebaseapp.com",
-  projectId: "flowbody-30162",
-  storageBucket: "flowbody-30162.firebasestorage.app",
-  messagingSenderId: "440511544358",
-  appId: "1:440511544358:web:00dc29d16295ed23f3fae7"
+  apiKey: "AIzaSyBEUjQj74kdNkspZp46WxmtDwLZAjAjrw0",
+  authDomain: "flowfinance-e25d8.firebaseapp.com",
+  projectId: "flowfinance-e25d8",
+  storageBucket: "flowfinance-e25d8.firebasestorage.app",
+  messagingSenderId: "496509335725",
+  appId: "1:496509335725:web:75b4ab5fbb3b74dadf2e24"
 });
 
 const messaging = firebase.messaging();
