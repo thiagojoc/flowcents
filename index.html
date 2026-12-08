@@ -1260,12 +1260,12 @@ function _ruido(start, dur, vol, tipo, f0, f1, q){
 // Decodificamos no mesmo AudioContext da síntese para reaproveitar o
 // destravamento do iOS.
 const SONS_DISPONIVEIS = {
-  receita:  [['studio','Nítido'],['mechanical','Mecânico'],['arcade','Arcade'],['organic','Orgânico'],['sintetizado','Sintetizado']],
+  receita:  [['moeda','Moeda ⭐'],['studio','Nítido'],['mechanical','Mecânico'],['arcade','Arcade'],['organic','Orgânico'],['sintetizado','Sintetizado']],
   gasto:    [['moeda','Moeda ⭐'],['minimal','Mínimo'],['soft','Suave'],['mechanical','Mecânico'],['studio','Nítido'],['sintetizado','Sintetizado']],
   pago:     [['studio','Recompensa'],['arcade','Arcade'],['cinematic','Cinema'],['minimal','Mínimo'],['aplauso','Aplauso'],['sintetizado','Sintetizado']],
   abertura: [['impacto','Impacto ⭐'],['cinematic','Cinema'],['dreamy','Sonho'],['zen','Zen'],['organic','Orgânico'],['sintetizado','Sintetizado']]
 };
-const SONS_PADRAO = { receita:'studio', gasto:'moeda', pago:'studio', abertura:'impacto' };
+const SONS_PADRAO = { receita:'moeda', gasto:'moeda', pago:'studio', abertura:'impacto' };
 
 // Migração única: quem nunca escolheu a abertura à mão recebe a nova.
 (function(){
@@ -1274,6 +1274,7 @@ const SONS_PADRAO = { receita:'studio', gasto:'moeda', pago:'studio', abertura:'
       localStorage.setItem('ff_som_migrou_abertura','1');
       if(localStorage.getItem('ff_som_abertura') === 'cinematic') localStorage.removeItem('ff_som_abertura');
       if(localStorage.getItem('ff_som_gasto') === 'minimal') localStorage.removeItem('ff_som_gasto');
+      if(localStorage.getItem('ff_som_receita') === 'studio') localStorage.removeItem('ff_som_receita');
     }
   }catch(e){}
 })();
