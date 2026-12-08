@@ -1,6 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><title>t</title><body>carregando<script>
-// Leva arquivos deste site para outra aba pelo window.name (uso interno de publicação).
-(async()=>{const fs=(new URLSearchParams(location.search).get('f')||'').split(',').filter(Boolean);const o={};
-for(const f of fs){const b=await (await fetch(f,{cache:'no-store'})).blob();o[f]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)});}
-window.name=JSON.stringify(o);document.body.textContent='pronto '+Object.keys(o).length+' '+window.name.length;})();
-</script>
