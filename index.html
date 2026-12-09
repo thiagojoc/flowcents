@@ -363,7 +363,7 @@
     <button class="login-forgot" onclick="doLogout()">Sair desta conta</button>
     <div style="font-size:11px;color:#6b7a92;text-align:center;margin-top:14px;">Não recebeu o código? Escreva para suporteflowfinance@gmail.com</div>
   </div>
-  <div class="login-footer"><a href="lp/" style="color:#2BC598;font-weight:600;text-decoration:none;">Ainda não tem o FlowFinance? Conheça</a><br><br>Ao criar sua conta você concorda com os <a href="termos.html" target="_blank" style="color:#6b7a92;">termos de uso</a> e a <a href="privacidade.html" target="_blank" style="color:#6b7a92;">política de privacidade</a>.<br>Criado por Thiago Caetano</div>
+  <div class="login-footer"><a href="lp/" style="color:#2BC598;font-weight:600;text-decoration:none;">Ainda não tem o FlowFinance? Conheça</a><br><br>Ao criar sua conta você concorda com os <a href="termos.html" target="_blank" style="color:#6b7a92;">termos de uso</a> e a <a href="privacidade.html" target="_blank" style="color:#6b7a92;">política de privacidade</a>.<div style="margin-top:44px;opacity:.65;">Criado por Thiago Caetano</div></div>
 </div>
 
 <!-- Botão voltar do perfil — fora do #profile-screen para evitar overflow trap -->
@@ -963,7 +963,7 @@ function cartaoPorNome(nome){
 // Em que mês a fatura desta compra é efetivamente paga
 function mesDaFatura(t){
   const mesCompra = (t.date||'').slice(0,7);
-  const card = cartaoPorNome(t.cardName);
+  const card = cartaoDaCompra(t);
   // Sem cartão configurado não inventamos datas: fica no mês da compra
   if(!card || !card.fechamento) return mesCompra;
   const dia = parseInt((t.date||'').slice(8,10)) || 1;
@@ -1005,8 +1005,9 @@ function pagosDoMes(mes){
 // como paga aparece como despesa do mês, na categoria dela, em todo lugar
 // que olha os lançamentos: saldo, orçamento, gráficos, auditoria.
 //
-// A exceção é a fatura de cartão. As compras do cartão já foram lançadas
-// uma a uma, então somar a fatura contaria tudo duas vezes.
+// A fatura de cartão não entra AQUI porque esta lista alimenta os gastos
+// por categoria, e lá as compras do cartão já aparecem uma a uma. No saldo
+// a fatura paga entra por saidaDoMes().
 function contasComoDespesa(mes){
   const pagos = pagosDoMes(mes);
   if(!pagos.length) return [];
@@ -1016,7 +1017,7 @@ function contasComoDespesa(mes){
     .map(f => {
       const dia = String(Math.min(parseInt(f.dueDay) || 1, 28)).padStart(2, '0');
       return { id: 'conta_' + f.id + '_' + mes, _conta: true, type: 'expense',
-        value: Number(valores[f.id] ?? f.amount) || 0, category: normCat(f.category || 'outros'),
+        value: valorConta(f, mes), category: normCat(f.category || 'outros'),
         description: f.name, person: null, paymentMethod: f.paymentMethod === 'crédito' ? 'pix' : (f.paymentMethod || 'pix'),
         date: mes + '-' + dia, time: '', timestamp: new Date(mes + '-' + dia + 'T12:00:00').getTime() };
     });
@@ -1036,27 +1037,161 @@ function marcarFaturasProvaveis(){
   return mudou;
 }
 
-function getMonthTx(m){
-  const alvo = m || state.month;
-  const out = contasComoDespesa(alvo);
+// ═══════════════════════════════════════════════════
+// CARTÃO COMO FATURA
+// ═══════════════════════════════════════════════════
+// Compra no crédito não sai do bolso no dia: ela entra na fatura do cartão,
+// e o dinheiro só sai quando a fatura é paga. Por isso a compra aparece nos
+// gastos por categoria, mas NÃO no saldo. No saldo entra a fatura, quando
+// for marcada como paga em Contas. Antes disso ela aparece em "ainda a
+// pagar". Cada cartão tem uma conta "Fatura" criada automaticamente.
+function cartaoDaCompra(t){
+  const cs = state.settings.cards || [];
+  if(!cs.length) return null;
+  return cartaoPorNome(t.cardName) || cs[0];
+}
+
+function comprasDoMes(alvo){
+  const out = [];
   (state.transactions||[]).forEach(t => {
     if(!t.date) return;
+    const naFatura = t.type === 'expense' && t.paymentMethod === 'crédito' && !!cartaoDaCompra(t);
     impactosDaTransacao(t).forEach(imp => {
       if(imp.mes !== alvo) return;
-      out.push(imp.total > 1
-        ? { ...t, value: imp.valor, _parcela: imp.parcela, _totalParcelas: imp.total,
-            description: (t.description||'') + ` (${imp.parcela}/${imp.total})` }
-        : t);
+      if(imp.total > 1){
+        out.push({ ...t, value: imp.valor, _parcela: imp.parcela, _totalParcelas: imp.total, _naFatura: naFatura,
+          description: (t.description||'') + ` (${imp.parcela}/${imp.total})` });
+      } else {
+        out.push(naFatura ? { ...t, _naFatura: true } : t);
+      }
     });
   });
   return out;
 }
 
-// Fatura de um cartão num mês: o que vai ser cobrado
+function getMonthTx(m){
+  const alvo = m || state.month;
+  return contasComoDespesa(alvo).concat(comprasDoMes(alvo));
+}
+
+// Fatura de um cartão num mês: a soma das compras que caem nela
 function faturaDoCartao(nomeCartao, mes){
-  const itens = getMonthTx(mes).filter(t =>
-    t.type==='expense' && t.paymentMethod==='crédito' && t.cardName===nomeCartao);
+  const itens = comprasDoMes(mes).filter(t => t._naFatura && (cartaoDaCompra(t)||{}).nome === nomeCartao);
   return { itens, total: itens.reduce((s,t)=>s+t.value,0) };
+}
+
+// Quanto uma conta vale num mês. Conta comum: o valor cadastrado, ou o que
+// foi pago de fato. Fatura: o valor pago, ou o ajuste digitado, ou a soma
+// das compras lançadas naquele cartão.
+function valorConta(f, mes){
+  mes = mes || state.month;
+  const pago = ((state.settings.paidValores||{})[mes]||{})[f.id];
+  if(pago !== undefined && pagosDoMes(mes).includes(f.id)) return Number(pago) || 0;
+  if(f.fatura){
+    const aj = ((state.settings.faturaAjuste||{})[mes]||{})[f.id];
+    if(aj !== undefined) return Number(aj) || 0;
+    if(f.cartao){
+      const tot = faturaDoCartao(f.cartao, mes).total;
+      if(tot > 0 || f.auto) return tot;
+    }
+  }
+  return Number(f.amount) || 0;
+}
+
+function faturasPagasTotal(mes){
+  mes = mes || state.month;
+  const pagos = pagosDoMes(mes);
+  return (state.settings.fixedExpenses||[])
+    .filter(f => f.active !== false && f.fatura && f.id && pagos.includes(f.id))
+    .reduce((s,f) => s + valorConta(f, mes), 0);
+}
+
+// O que saiu do bolso no mês: gastos à vista, contas pagas e faturas pagas.
+function saidaDoMes(txs, mes){
+  return txs.filter(t => t.type === 'expense' && !t._naFatura).reduce((s,t)=>s+t.value,0) + faturasPagasTotal(mes);
+}
+
+// Garante que todo cartão tem a sua conta de fatura, e que toda conta de
+// fatura sabe de qual cartão é. Devolve true se mudou alguma coisa.
+function prepararFaturas(){
+  const s = state.settings;
+  s.cards = s.cards || []; s.fixedExpenses = s.fixedExpenses || [];
+  let mudou = false;
+  s.fixedExpenses.forEach(f => {
+    if(!f.fatura || f.cartao) return;
+    const nomeLimpo = String(f.name||'').replace(/^\s*(fatura|cart[aã]o)\s+(do\s+|da\s+|de\s+)?/i,'').trim() || String(f.name||'Cartão');
+    let card = s.cards.find(c => normCat(f.name).includes(normCat(c.nome)) || normCat(c.nome) === normCat(nomeLimpo));
+    if(!card){
+      // Não sabemos o dia de fechamento: estimamos uma semana antes do
+      // vencimento e avisamos em Contas para a pessoa conferir.
+      const vence = Math.min(31, Math.max(1, parseInt(f.dueDay) || 10));
+      let fecha = vence - 7; if(fecha < 1) fecha += 30;
+      card = { nome: nomeLimpo, fechamento: fecha, vencimento: vence, estimado: true };
+      s.cards.push(card);
+    }
+    f.cartao = card.nome; mudou = true;
+  });
+  s.cards.forEach(c => {
+    if(s.fixedExpenses.some(f => f.fatura && f.cartao === c.nome)) return;
+    s.fixedExpenses.push({ id: 'fat_' + normCat(c.nome).replace(/[^a-z0-9]+/g,'_'), name: 'Fatura ' + c.nome, category: 'outros',
+      amount: 0, dueDay: parseInt(c.vencimento) || 10, paymentMethod: 'pix', active: true, fatura: true, cartao: c.nome, auto: true });
+    mudou = true;
+  });
+  return mudou;
+}
+function sincronizarFaturas(){
+  if(!prepararFaturas()) return false;
+  saveSettings(); saveFixedToFirestore(); salvarCartoesNaNuvem();
+  return true;
+}
+
+// A fatura real quase nunca bate com a soma do que foi lançado. Aqui a
+// pessoa digita o valor que veio no app do banco, para este mês.
+function ajustarFatura(fixedId){
+  const f = (state.settings.fixedExpenses||[]).find(x => x.id === fixedId);
+  if(!f) return;
+  const atual = valorConta(f);
+  const txt = prompt('Valor da fatura de ' + (f.cartao || f.name) + ' neste mês.\nDeixe em branco para voltar à soma das compras lançadas.', atual ? atual.toFixed(2).replace('.', ',') : '');
+  if(txt === null) return;
+  const aj = state.settings.faturaAjuste = state.settings.faturaAjuste || {};
+  aj[state.month] = aj[state.month] || {};
+  const limpo = txt.trim();
+  if(!limpo) delete aj[state.month][fixedId];
+  else {
+    const v = parseFloat(limpo.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'));
+    if(!(v >= 0)){ alert('Não entendi o valor.'); return; }
+    aj[state.month][fixedId] = v;
+    const pv = (state.settings.paidValores||{})[state.month];
+    if(pv && pv[fixedId] !== undefined) pv[fixedId] = v;
+  }
+  saveSettings(); saveFixedToFirestore();
+  render();
+}
+
+// Um "+R$" subindo na tela quando entra dinheiro.
+function animarReceita(valor){
+  try{
+    const el = document.createElement('div');
+    el.textContent = '+ ' + BRL(valor);
+    el.style.cssText = 'position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:9999;font:800 34px Sora,sans-serif;color:#00e09e;text-shadow:0 6px 30px rgba(0,224,158,.55);pointer-events:none;white-space:nowrap;';
+    document.body.appendChild(el);
+    const a = el.animate([
+      { opacity: 0, transform: 'translate(-50%,-20%) scale(.7)' },
+      { opacity: 1, transform: 'translate(-50%,-50%) scale(1.08)', offset: .25 },
+      { opacity: 1, transform: 'translate(-50%,-70%) scale(1)', offset: .7 },
+      { opacity: 0, transform: 'translate(-50%,-130%) scale(.95)' }
+    ], { duration: 1700, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    a.onfinish = () => el.remove();
+    for(let i = 0; i < 14; i++){
+      const m = document.createElement('div');
+      m.textContent = '💰';
+      m.style.cssText = `position:fixed;left:${8 + Math.random()*84}%;top:-30px;z-index:9998;font-size:${18 + Math.random()*14}px;pointer-events:none;`;
+      document.body.appendChild(m);
+      const b = m.animate([{ transform: 'translateY(0) rotate(0deg)', opacity: 1 }, { transform: `translateY(${window.innerHeight + 60}px) rotate(${(Math.random()*360-180)|0}deg)`, opacity: .9 }],
+        { duration: 1300 + Math.random()*900, delay: Math.random()*350, easing: 'cubic-bezier(.3,.1,.7,1)' });
+      b.onfinish = () => m.remove();
+    }
+  }catch(e){}
 }
 
 // Parcelas que ainda vão cair depois deste mês: a dívida já assumida
@@ -1157,7 +1292,7 @@ function renderSetup(){
         </button>
       </div>
       <button class="btn btn-primary" id="setupBtn" onclick="handleSetup()" disabled style="opacity:.4;cursor:default;">Entrar →</button>
-      <p style="color:#3a4a5e;font-size:12px;text-align:center;margin-top:14px;line-height:1.6;">Criado por Thiago Caetano</p>
+      <p style="color:#3a4a5e;font-size:12px;text-align:center;margin-top:48px;line-height:1.6;">Criado por Thiago Caetano</p>
     </div>
   </div>`;
 }
@@ -1321,7 +1456,17 @@ function toggleFixedPaid(fixedId){
     const conta = (state.settings.fixedExpenses||[]).find(x => x.id === fixedId);
     const pv = state.settings.paidValores = state.settings.paidValores || {};
     pv[state.month] = pv[state.month] || {};
-    if(paying && conta) pv[state.month][fixedId] = Number(conta.amount) || 0; else delete pv[state.month][fixedId];
+    if(paying && conta){
+      let v = valorConta(conta);
+      if(conta.fatura){
+        // A fatura real raramente bate com a soma do que foi lançado.
+        const txt = prompt('Quanto veio na fatura de ' + (conta.cartao || conta.name) + '?', v ? v.toFixed(2).replace('.', ',') : '');
+        if(txt === null){ paid.splice(paid.indexOf(fixedId), 1); setPaidFixed(paid); render(); return; }
+        const dig = parseFloat(txt.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'));
+        if(dig >= 0) v = dig;
+      }
+      pv[state.month][fixedId] = Number(v) || 0;
+    } else delete pv[state.month][fixedId];
     saveSettings(); saveFixedToFirestore();
   }
   render();
@@ -1960,7 +2105,7 @@ function auditar(mes){
   const cats = categoriasQueMudaram(mes);
   const proj = projecaoDoMes(mes);
   const fixos = (state.settings.fixedExpenses||[]).filter(f=>f.active!==false);
-  const totalFixos = fixos.reduce((s,f)=>s+(f.amount||0),0);
+  const totalFixos = fixos.reduce((s,f)=>s+valorConta(f),0);
 
   // Saldo do mês
   const saldo = M.receitaAtual - M.despesaAtual;
@@ -2047,7 +2192,7 @@ function auditar(mes){
   const pagos = getPaidFixed();
   const pendentes = fixos.filter(f=>!fixedPago(f,pagos));
   if(pendentes.length){
-    const tot = pendentes.reduce((s,f)=>s+(f.amount||0),0);
+    const tot = pendentes.reduce((s,f)=>s+valorConta(f),0);
     achados.push({
       peso: 1,
       titulo: pendentes.length === 1 ? '1 conta ainda em aberto' : `${pendentes.length} contas ainda em aberto`,
@@ -2460,17 +2605,17 @@ function gerarNotificacoes(){
     if(atrasado){
       out.push({ id:'atraso_'+f.id, icone:'⚠️', cor:'#ff4d6d',
         titulo:`${f.name} está em atraso`,
-        texto:`${BRL(f.amount)} · venceu dia ${dia}`,
+        texto:`${BRL(valorConta(f))} · venceu dia ${dia}`,
         quando: hojeZero, fid: f.id });
     } else if(falta === 0){
       out.push({ id:'hoje_'+f.id, icone:'🔴', cor:'#ff4d6d',
         titulo:`${f.name} vence hoje`,
-        texto:`${BRL(f.amount)}`,
+        texto:`${BRL(valorConta(f))}`,
         quando: hojeZero, fid: f.id });
     } else if(falta === 1){
       out.push({ id:'amanha_'+f.id, icone:'🟡', cor:'#f59e0b',
         titulo:`${f.name} vence amanhã`,
-        texto:`${BRL(f.amount)} · dia ${dia}`,
+        texto:`${BRL(valorConta(f))} · dia ${dia}`,
         quando: hojeZero, fid: f.id });
     }
   });
@@ -2618,7 +2763,7 @@ function todasAsContasPagas(){
 function mostrarMesQuitado(){
   document.getElementById('mesQuitado')?.remove();
   const ativas = (state.settings.fixedExpenses||[]).filter(f => f.active !== false);
-  const total = ativas.reduce((t, f) => t + (Number(f.amount) || 0), 0);
+  const total = ativas.reduce((t, f) => t + valorConta(f), 0);
   const [, m] = state.month.split('-').map(Number);
   const el = document.createElement('div');
   el.id = 'mesQuitado';
@@ -2776,7 +2921,8 @@ function celebratePaid(fixedId){
 function passosIniciais(){
   const temLanc   = (state.transactions||[]).length > 0;
   const temConta  = (state.settings.fixedExpenses||[]).length > 0;
-  const lembretes = ('Notification' in window) && Notification.permission === 'granted';
+  let lembretes = ('Notification' in window) && Notification.permission === 'granted';
+  try{ if(localStorage.getItem('ff_lembretes_ok') === '1') lembretes = true; }catch(e){}
   const emDupla   = ((_casaDoc?.membros)||[]).length >= 2;
   return [
     { feito: temLanc,   titulo: 'Lance seu primeiro gasto',        texto: 'Digite o valor, escolha a categoria, pronto. Ou fale: "mercado 150 no pix".', acao: "navigate('launch')" },
@@ -2815,13 +2961,13 @@ function renderPrimeirosPassos(){
 function renderDashboard(){
   const [y,m]=state.month.split('-').map(Number);
   const mt=getMonthTx();
-  const income=calcIncome(mt),expense=calcExpense(mt);
+  const income=calcIncome(mt),expense=saidaDoMes(mt, state.month);
   const allFixed=state.settings.fixedExpenses||[];
   const paidIdx=getPaidFixed();
-  const paidFixedTotal=allFixed.reduce((s,f)=>(f.active!==false&&fixedPago(f,paidIdx))?s+(f.amount||0):s,0);
+  const paidFixedTotal=allFixed.reduce((s,f)=>(f.active!==false&&fixedPago(f,paidIdx))?s+valorConta(f):s,0);
   // As contas pagas já estão dentro de `expense`. O que ainda falta pagar
   // neste mês entra numa linha própria, com o que sobra depois de tudo.
-  const aPagar=allFixed.reduce((s,f)=>(f.active!==false&&!fixedPago(f,paidIdx))?s+(f.amount||0):s,0);
+  const aPagar=allFixed.reduce((s,f)=>(f.active!==false&&!fixedPago(f,paidIdx))?s+valorConta(f):s,0);
   const balance=income-expense;
   const savRate=income>0?Math.round((income-expense)/income*100):null;
   const catTotals=getCatTotals(mt);
@@ -2839,7 +2985,8 @@ function renderDashboard(){
     <button onclick="navMonth(1)">›</button>
   </div>`;
 
-  // ── O QUE VENCE HOJE OU AMANHÃ ──────────────────
+  // ── O QUE VENCE HOJE ────────────────────────────
+  // O que vence amanhã avisa só pelo push, para não poluir a tela.
   // Fica no topo, acima de tudo, com botão de pagar direto. Só aparece
   // no mês corrente e some sozinho quando tudo estiver pago.
   {
@@ -2850,7 +2997,7 @@ function renderDashboard(){
         .map((f,i) => ({...f, i}))
         .filter(f => f.active!==false && !fixedPago(f,paidIdx))
         .map(f => ({...f, faltam: daysUntilDue(parseInt(f.dueDay)||1, hoje)}))
-        .filter(f => f.faltam === 0 || f.faltam === 1)
+        .filter(f => f.faltam === 0)
         .sort((a,b) => a.faltam - b.faltam);
 
       if(urgentes.length){
@@ -2861,7 +3008,7 @@ function renderDashboard(){
             return `<div style="display:flex;align-items:center;gap:9px;padding:9px 12px;margin-bottom:6px;background:rgba(255,255,255,0.025);border-left:2px solid ${cor};border-radius:8px;">
               <span style="font-size:11px;color:${cor};font-weight:600;flex-shrink:0;">${quando}</span>
               <span style="font-size:13px;color:#c8d4e8;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.name}</span>
-              <span style="font-size:13px;font-weight:700;flex-shrink:0;">${BRL(f.amount)}</span>
+              <span style="font-size:13px;font-weight:700;flex-shrink:0;">${BRL(valorConta(f))}</span>
               <button onclick="toggleFixedPaid('${f.id}')" style="flex-shrink:0;background:none;color:#00e09e;border:none;padding:2px 0 2px 4px;font-size:12px;font-weight:600;cursor:pointer;">Paguei</button>
             </div>`;
           }).join('')}
@@ -2921,6 +3068,8 @@ function renderDashboard(){
     </div>`:''}
   </div>`;
 
+  html += renderMetaDashboard(balance - aPagar);
+
   alerts.forEach(c=>{
     const b=budgetProgress(c.name,c.value);
     html+=b.pct>=100
@@ -2953,18 +3102,18 @@ function renderDashboard(){
     const unpaidFixed = allFixed.filter(f => f.active!==false && !fixedPago(f,paidIdx));
     const stillComingFixed = unpaidFixed.filter(f => (f.dueDay||1) >= todayDay);
     const overdueFixed = unpaidFixed.filter(f => (f.dueDay||1) < todayDay);
-    const stillComingTotal = stillComingFixed.reduce((s,f)=>s+(f.amount||0),0);
-    const overdueTotal = overdueFixed.reduce((s,f)=>s+(f.amount||0),0);
+    const stillComingTotal = stillComingFixed.reduce((s,f)=>s+valorConta(f),0);
+    const overdueTotal = overdueFixed.reduce((s,f)=>s+valorConta(f),0);
     if(unpaidFixed.length > 0){
       html+=`<div class="card" style="border:1px solid rgba(79,158,255,0.18);background:linear-gradient(135deg,rgba(79,158,255,0.05),rgba(13,21,37,1));">
         <div class="section-title" style="color:#4f9eff;">📅 AINDA VAI SAIR ESTE MÊS</div>
         ${overdueFixed.length>0?`<div style="background:rgba(255,77,109,0.08);border-radius:10px;padding:10px 12px;margin-bottom:10px;border:1px solid rgba(255,77,109,0.15);">
           <div style="font-size:11px;color:#ff4d6d;font-weight:700;margin-bottom:6px;">⚠️ EM ATRASO (${overdueFixed.length})</div>
-          ${overdueFixed.map(f=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;"><span style="color:#8892a4;">${CATS[normCat(f.category)]?.icon||'💸'} ${f.name}</span><span style="font-weight:600;color:#ff4d6d;">${BRL(f.amount)}</span></div>`).join('')}
+          ${overdueFixed.map(f=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;"><span style="color:#8892a4;">${CATS[normCat(f.category)]?.icon||'💸'} ${f.name}</span><span style="font-weight:600;color:#ff4d6d;">${BRL(valorConta(f))}</span></div>`).join('')}
           <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.05);display:flex;justify-content:space-between;font-size:13px;"><span style="color:#6b7a92;">Total em atraso</span><span style="font-weight:700;color:#ff4d6d;">${BRL(overdueTotal)}</span></div>
         </div>`:''}
         ${stillComingFixed.length>0?`<div style="margin-bottom:10px;">
-          ${stillComingFixed.map(f=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.04);"><span style="font-size:13px;color:#8892a4;">${CATS[normCat(f.category)]?.icon||'💸'} ${f.name}</span><div style="text-align:right;"><div style="font-size:13px;font-weight:600;">${BRL(f.amount)}</div><div style="font-size:10px;color:#6b7a92;">Vence dia ${f.dueDay||1}</div></div></div>`).join('')}
+          ${stillComingFixed.map(f=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.04);"><span style="font-size:13px;color:#8892a4;">${CATS[normCat(f.category)]?.icon||'💸'} ${f.name}</span><div style="text-align:right;"><div style="font-size:13px;font-weight:600;">${BRL(valorConta(f))}</div><div style="font-size:10px;color:#6b7a92;">Vence dia ${f.dueDay||1}</div></div></div>`).join('')}
         </div>`:''}
         <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);">
           <span style="font-size:13px;color:#6b7a92;">Total a pagar</span>
@@ -3078,6 +3227,7 @@ function renderLaunch(){
       <button class="launch-tab ${_launchTab==='quick'?'active':''}" onclick="switchLaunchTab('quick')">⚡ Gastei</button>
       <button class="launch-tab ${_launchTab==='text'?'active':''}" onclick="switchLaunchTab('text')">✏️ Texto livre</button>
       <button class="launch-tab ${_launchTab==='manual'?'active':''}" onclick="switchLaunchTab('manual')">🗂 Manual</button>
+      <button class="launch-tab ${_launchTab==='import'?'active':''}" onclick="switchLaunchTab('import')">📥 Extrato</button>
     </div>`;
 
     if(_launchTab==='quick'){
@@ -3108,6 +3258,11 @@ function renderLaunch(){
         </select>
       </div>`}
 
+      <div class="input-group">
+        <div class="input-label">OBSERVAÇÃO · opcional</div>
+        <input id="qObs" class="input" placeholder="Ex: almoço com cliente, presente da Ana" maxlength="120" autocomplete="off">
+      </div>
+
       <div id="qCreditFields" style="display:${(!ehReceita && _qPay==='crédito')?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-bottom:4px;border:1px solid rgba(79,158,255,0.2);">
         <div class="grid2">
           <div><div class="input-label">CARTÃO</div><select id="qCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${c.nome}">${c.nome}</option>`).join('') : '<option value="">Cadastre em Contas</option>'}</select></div>
@@ -3118,13 +3273,15 @@ function renderLaunch(){
       <button class="btn btn-primary" style="margin-top:14px;" onclick="handleQuickSubmit()">${ehReceita?'Registrar receita':'Registrar gasto'}</button>`;
     }
 
+    if(_launchTab==='import'){ html += renderImportar(); }
+
     if(_launchTab==='text'){
       html+=`<div>
         <textarea id="cmdInput" class="textarea" placeholder='Ex: "Gastei 89 reais no mercado no Nubank 3x" ou "Recebi 3500 de freela"' rows="3" oninput="detectCreditInText(this.value)"></textarea>
         <div id="quickCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
           <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO · confirme:</div>
           <div class="grid2">
-            <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input"><option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option></select></div>
+            <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${c.nome}">${c.nome}</option>`).join('') : '<option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option>'}</select></div>
             <div><div class="input-label">PARCELAS</div><select id="quickInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
           </div>
         </div>
@@ -3187,6 +3344,7 @@ async function handleQuickSubmit(){
   const amountEl = document.getElementById('qAmount');
   const value = parseMaskedMoney(amountEl?.value);
   if(!value || value <= 0){ amountEl?.focus(); return; }
+  const obs = (document.getElementById('qObs')?.value || '').trim() || null;
 
   // Receita tem caminho próprio: origem em vez de local, sem forma de pagamento
   if(_qTipo === 'income'){
@@ -3197,8 +3355,9 @@ async function handleQuickSubmit(){
       type:'income', value,
       description: fonte ? fonte.label : _qFonte,
       category:'outros', paymentMethod:null, cardName:null, installments:1,
-      date: todayStr(), time: nowTimeStr(), valid:true
+      date: todayStr(), time: nowTimeStr(), obs, valid:true
     });
+    animarReceita(value);
     state.lastResult = {ok:true, tx}; state.processing = false;
     _qFonte = '';
     render();
@@ -3207,6 +3366,10 @@ async function handleQuickSubmit(){
 
   if(!_qPlace){ alert('Selecione o local onde gastou.'); return; }
   if(!_qPay){  alert('Selecione a forma de pagamento.'); return; }
+  if(_qPay === 'crédito' && !(state.settings.cards||[]).length){
+    alert('Cadastre o cartão primeiro, na aba Contas, com o dia de fechamento e o de vencimento. Assim a compra entra na fatura certa.');
+    return;
+  }
 
   // Monta a descrição a partir do local
   const placeObj = Q_PLACES.find(p=>p.id===_qPlace);
@@ -3233,7 +3396,7 @@ async function handleQuickSubmit(){
   const parsed = {
     type:'expense', value, description, category,
     paymentMethod: _qPay, cardName, installments,
-    date: todayStr(), time: nowTimeStr(), valid: true
+    date: todayStr(), time: nowTimeStr(), obs, valid: true
   };
   const savedTx = await saveTx(parsed);
   state.lastResult = {ok:true, tx:savedTx};
@@ -3474,7 +3637,7 @@ function getPlaceTotals(txList, topN=10){
 function renderCharts(){
   const [y,m]=state.month.split('-').map(Number);
   const mt=getMonthTx();
-  const income=calcIncome(mt),expense=calcExpense(mt);
+  const income=calcIncome(mt),expense=saidaDoMes(mt, state.month);
   const savRate=income>0?Math.round((income-expense)/income*100):0;
   let html=`<div class="month-nav"><button onclick="navMonth(-1)">‹</button><h2>${MONTHS[m-1]} ${y}</h2><button onclick="navMonth(1)">›</button></div>`;
   if(income>0||expense>0){
@@ -3721,7 +3884,7 @@ function renderListaCartoes(){
     return `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:600;">${c.nome}</div>
-        <div style="font-size:10px;color:#6b7a92;margin-top:2px;">fecha dia ${c.fechamento} · vence dia ${c.vencimento}</div>
+        <div style="font-size:10px;color:#6b7a92;margin-top:2px;">fecha dia ${c.fechamento} · vence dia ${c.vencimento}${c.estimado?' · <span style="color:#f59e0b;cursor:pointer;" onclick="corrigirFechamento('+i+')">confira o fechamento</span>':''}</div>
       </div>
       <div style="text-align:right;flex-shrink:0;">
         <div style="font-size:13px;font-weight:700;">${BRL(f.total)}</div>
@@ -3741,17 +3904,32 @@ function addCartao(){
   if(!state.settings.cards) state.settings.cards = [];
   if(state.settings.cards.some(c=>c.nome.toLowerCase()===nome.toLowerCase())){ alert('Já existe cartão com esse nome.'); return; }
   state.settings.cards.push({nome, fechamento:fecha, vencimento:vence});
-  saveSettings(); salvarCartoesNaNuvem();
+  prepararFaturas();
+  saveSettings(); salvarCartoesNaNuvem(); saveFixedToFirestore();
   mostrarAviso(nome + ' cadastrado', '#00e09e');
+  render();
+}
+
+function corrigirFechamento(i){
+  const c = (state.settings.cards||[])[i];
+  if(!c) return;
+  const txt = prompt('Em que dia do mês a fatura do ' + c.nome + ' fecha?', c.fechamento);
+  if(txt === null) return;
+  const d = parseInt(txt);
+  if(!(d >= 1 && d <= 31)){ alert('Informe um dia entre 1 e 31.'); return; }
+  c.fechamento = d; delete c.estimado;
+  saveSettings(); salvarCartoesNaNuvem();
   render();
 }
 
 function removerCartao(i){
   const c = (state.settings.cards||[])[i];
   if(!c) return;
-  if(!confirm('Remover ' + c.nome + '? As compras continuam lançadas, só voltam a pesar no mês da compra.')) return;
+  if(!confirm('Remover ' + c.nome + '? As compras continuam lançadas, e a conta de fatura dele sai da lista.')) return;
   state.settings.cards.splice(i,1);
-  saveSettings(); salvarCartoesNaNuvem();
+  state.settings.fixedExpenses = (state.settings.fixedExpenses||[]).filter(f => !(f.auto && f.cartao === c.nome));
+  (state.settings.fixedExpenses||[]).forEach(f => { if(f.cartao === c.nome) delete f.cartao; });
+  saveSettings(); salvarCartoesNaNuvem(); saveFixedToFirestore();
   render();
 }
 
@@ -3785,6 +3963,271 @@ function renderParcelasFuturas(){
   </div>`;
 }
 
+// ═══════════════════════════════════════════════════
+// INVESTIMENTOS E METAS
+// ═══════════════════════════════════════════════════
+function totalInvestido(){ return (state.settings.investimentos||[]).reduce((s,i)=>s+(Number(i.valor)||0),0); }
+
+function renderInvestimentos(){
+  const lista = state.settings.investimentos || [];
+  let out = lista.length ? '' : '<div style="padding:4px 0 12px;color:#6b7a92;font-size:12px;">Nada cadastrado ainda. Anote aqui o que você tem guardado: poupança, CDB, Tesouro, ações, previdência.</div>';
+  out += lista.map(i => `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${i.nome}</div>
+        <div style="font-size:10px;color:#6b7a92;margin-top:2px;">atualizado em ${i.em || '-'}</div>
+      </div>
+      <div style="font-size:14px;font-weight:700;flex-shrink:0;">${BRL(i.valor)}</div>
+      <button class="fixed-btn fixed-btn-edit" onclick="atualizarInvestimento('${i.id}')" title="Atualizar valor">✏️</button>
+      <button class="fixed-btn fixed-btn-del" onclick="removerInvestimento('${i.id}')">🗑️</button>
+    </div>`).join('');
+  if(lista.length) out += `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+      <span style="font-size:12px;color:#6b7a92;">Total guardado</span>
+      <span style="font-size:18px;font-weight:800;color:#38bdf8;">${BRL(totalInvestido())}</span>
+    </div>`;
+  out += `<div style="height:1px;background:rgba(255,255,255,0.06);margin:14px 0;"></div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <input id="invNome" class="input" placeholder="Onde está (ex: Poupança, CDB Inter, Tesouro Selic)" maxlength="40">
+      <input id="invValor" class="input" type="text" inputmode="numeric" placeholder="Quanto tem hoje (R$)" oninput="maskMoney(this)">
+      <button class="btn btn-primary" onclick="addInvestimento()">+ Adicionar</button>
+    </div>`;
+  return out;
+}
+function salvarInvestimentos(){ saveSettings(); saveFixedToFirestore(); render(); }
+function addInvestimento(){
+  const nome = (document.getElementById('invNome')?.value||'').trim();
+  const valor = parseMaskedMoney(document.getElementById('invValor')?.value);
+  if(!nome){ alert('Diga onde o dinheiro está.'); return; }
+  if(!(valor > 0)){ alert('Informe quanto tem hoje.'); return; }
+  state.settings.investimentos = state.settings.investimentos || [];
+  state.settings.investimentos.push({ id: 'inv_' + Date.now(), nome, valor, em: todayStr() });
+  salvarInvestimentos();
+  mostrarAviso(nome + ' adicionado', '#00e09e');
+}
+function atualizarInvestimento(id){
+  const i = (state.settings.investimentos||[]).find(x => x.id === id);
+  if(!i) return;
+  const txt = prompt('Quanto tem hoje em ' + i.nome + '?', Number(i.valor).toFixed(2).replace('.', ','));
+  if(txt === null) return;
+  const v = parseFloat(txt.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'));
+  if(!(v >= 0)){ alert('Não entendi o valor.'); return; }
+  i.valor = v; i.em = todayStr();
+  salvarInvestimentos();
+}
+function removerInvestimento(id){
+  const lista = state.settings.investimentos || [];
+  const i = lista.find(x => x.id === id);
+  if(!i || !confirm('Remover ' + i.nome + ' da lista?')) return;
+  state.settings.investimentos = lista.filter(x => x.id !== id);
+  salvarInvestimentos();
+}
+
+function renderMetasForm(){
+  const m = state.settings.metas || {};
+  const fmt = v => v ? Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+  return `<div class="grid2">
+      <div><div class="input-label">GUARDAR POR MÊS</div><input id="metaMes" class="input" type="text" inputmode="numeric" placeholder="0,00" value="${fmt(m.mes)}" oninput="maskMoney(this)"></div>
+      <div><div class="input-label">GUARDAR NO ANO</div><input id="metaAno" class="input" type="text" inputmode="numeric" placeholder="0,00" value="${fmt(m.ano)}" oninput="maskMoney(this)"></div>
+    </div>
+    <button class="btn btn-primary" style="margin-top:10px;width:100%;" onclick="salvarMetas()">Salvar metas</button>`;
+}
+function salvarMetas(){
+  const mes = parseMaskedMoney(document.getElementById('metaMes')?.value) || 0;
+  const ano = parseMaskedMoney(document.getElementById('metaAno')?.value) || 0;
+  state.settings.metas = { mes, ano };
+  saveSettings(); saveFixedToFirestore();
+  mostrarAviso('Metas salvas', '#00e09e');
+  render();
+}
+// Quanto sobrou em cada mês do ano até o mês aberto, somado.
+function guardadoNoAno(){
+  const [y, m] = state.month.split('-').map(Number);
+  let soma = 0;
+  for(let i = 1; i <= m; i++){
+    const mes = y + '-' + String(i).padStart(2, '0');
+    const txs = getMonthTx(mes);
+    soma += calcIncome(txs) - saidaDoMes(txs, mes);
+  }
+  return soma;
+}
+function renderMetaDashboard(sobra){
+  const m = state.settings.metas || {};
+  const inv = totalInvestido();
+  if(!(m.mes > 0) && !(m.ano > 0) && !(inv > 0)) return '';
+  const barra = (titulo, atual, alvo) => {
+    const pct = alvo > 0 ? Math.max(0, Math.min(100, Math.round(atual / alvo * 100))) : 0;
+    const cor = pct >= 100 ? '#00e09e' : pct >= 50 ? '#38bdf8' : '#f59e0b';
+    return `<div style="margin-top:12px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:#8892a4;">${titulo}</span><span style="font-weight:700;">${BRL(Math.max(0, atual))} <span style="color:#6b7a92;font-weight:500;">de ${BRL(alvo)}</span></span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${cor};"></div></div>
+      <div style="font-size:11px;color:${cor};margin-top:4px;font-weight:600;">${pct >= 100 ? 'Meta batida' : pct + '% da meta'}</div>
+    </div>`;
+  };
+  return `<div class="card" onclick="navigate('planning')" style="cursor:pointer;">
+    <div class="section-title" style="margin-bottom:0;">🎯 METAS E PATRIMÔNIO</div>
+    ${m.mes > 0 ? barra('Guardar neste mês', sobra, m.mes) : ''}
+    ${m.ano > 0 ? barra('Guardar no ano', guardadoNoAno(), m.ano) : ''}
+    ${inv > 0 ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.06);"><span style="font-size:12px;color:#8892a4;">Total investido</span><span style="font-size:16px;font-weight:800;color:#38bdf8;">${BRL(inv)}</span></div>` : ''}
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+// IMPORTAR EXTRATO (OFX ou CSV)
+// ═══════════════════════════════════════════════════
+// O arquivo é lido aqui no aparelho. Nada é enviado ao banco e o app não
+// pede senha nenhuma: a pessoa baixa o extrato no app do banco e escolhe
+// o arquivo. Antes de gravar, mostra tudo para conferir.
+let _importItens = null, _importCartao = '', _importNome = '';
+
+function categoriaPorTexto(d){
+  const t = normCat(d);
+  const regras = [
+    ['alimentacao', /mercad|superm|atacad|assai|carrefour|padaria|panific|acougue|hortifruti|feira|restaur|lanch|pizz|burger|ifood|rappi|bar |cafe|sorvet|delivery/],
+    ['transporte', /uber|99 ?app|99pop|posto|combust|gasolin|etanol|shell|ipiranga|estacion|pedagio|sem parar|onibus|metro|passagem|oficina|auto ?pecas/],
+    ['saude', /farmac|drogar|droga ?raia|pague ?menos|hospital|clinic|laborat|dentist|unimed|hapvida|medic|otica/],
+    ['moradia', /aluguel|condomin|energia|equatorial|enel|cemig|copel|celpe|agua|saneamento|casal|sabesp|internet|claro|vivo|tim |oi fibra|gas |iptu/],
+    ['educacao', /escola|colegio|faculdade|universid|curso|livrar|udemy|alura|mensalidade/],
+    ['lazer', /netflix|spotify|disney|prime video|hbo|globoplay|youtube|cinema|ingresso|show|steam|playstation|xbox|viagem|hotel|airbnb/],
+    ['vestuario', /renner|riachuelo|c&a|cea |zara|shein|calcad|sapat|roupa|moda|centauro|netshoes/],
+    ['servicos', /salao|barbear|lavander|assinatura|seguro|tarifa|anuidade|cartorio|correios/]
+  ];
+  for(const [cat, re] of regras) if(re.test(t)) return cat;
+  return 'outros';
+}
+function parseValorExtrato(s){
+  s = String(s||'').replace(/[R$\s"]/g,'');
+  if(!s) return NaN;
+  const neg = /^\(.*\)$/.test(s) || /^-/.test(s) || /-$/.test(s);
+  s = s.replace(/[()-]/g,'');
+  if(s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g,'').replace(',','.') : s.replace(/,/g,'');
+  else if(s.includes(',')) s = s.replace(',','.');
+  const v = parseFloat(s);
+  return isNaN(v) ? NaN : (neg ? -v : v);
+}
+function parseDataExtrato(s){
+  s = String(s||'').trim().replace(/"/g,'');
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/); if(m) return `${m[3]}-${m[2]}-${m[1]}`;
+  m = s.match(/^(\d{2})\/(\d{2})\/(\d{2})$/); if(m) return `20${m[3]}-${m[2]}-${m[1]}`;
+  m = s.match(/^(\d{4})(\d{2})(\d{2})/); if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  return null;
+}
+function lerOFX(txt){
+  return txt.split(/<STMTTRN>/i).slice(1).map(b => {
+    const pega = tag => { const m = b.match(new RegExp('<' + tag + '>([^<\\r\\n]*)', 'i')); return m ? m[1].trim() : ''; };
+    return { data: parseDataExtrato(pega('DTPOSTED')), valor: parseValorExtrato(pega('TRNAMT')), desc: pega('MEMO') || pega('NAME') || 'Sem descrição' };
+  }).filter(i => i.data && !isNaN(i.valor) && i.valor !== 0);
+}
+function lerCSV(txt){
+  const linhas = txt.split(/\r?\n/).filter(l => l.trim());
+  if(linhas.length < 2) return [];
+  const sep = (linhas[0].match(/;/g)||[]).length >= (linhas[0].match(/,/g)||[]).length ? ';' : ',';
+  const corta = l => { const out = []; let cur = '', asp = false;
+    for(const ch of l){ if(ch === '"'){ asp = !asp; continue; } if(ch === sep && !asp){ out.push(cur); cur = ''; } else cur += ch; }
+    out.push(cur); return out.map(c => c.trim()); };
+  const rows = linhas.map(corta);
+  const cab = rows[0].map(normCat);
+  let iData = cab.findIndex(c => /^data|^date|dt/.test(c));
+  let iValor = cab.findIndex(c => /valor|amount|value|montante|quantia/.test(c));
+  let iDesc = cab.findIndex(c => /descri|histor|title|titulo|lancamento|memo|estabelec|detalhe|identific/.test(c));
+  let inicio = 1;
+  if(iData < 0 || iValor < 0){
+    // Sem cabeçalho reconhecível: descobre as colunas pelo conteúdo
+    const r = rows[Math.min(1, rows.length - 1)];
+    iData = r.findIndex(c => parseDataExtrato(c));
+    iValor = r.findIndex((c, i) => i !== iData && /\d/.test(c) && !isNaN(parseValorExtrato(c)) && /^[R$\s()\-\d.,]+$/.test(c));
+    iDesc = r.findIndex((c, i) => i !== iData && i !== iValor && /[a-zA-Z]{3}/.test(c));
+    inicio = parseDataExtrato(rows[0][iData]) ? 0 : 1;
+  }
+  if(iData < 0 || iValor < 0) return [];
+  return rows.slice(inicio).map(r => ({ data: parseDataExtrato(r[iData]), valor: parseValorExtrato(r[iValor]),
+    desc: (iDesc >= 0 ? r[iDesc] : '') || 'Sem descrição' })).filter(i => i.data && !isNaN(i.valor) && i.valor !== 0);
+}
+async function arquivoExtrato(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  try{
+    const buf = await file.arrayBuffer();
+    let txt;
+    try{ txt = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch(e){ txt = new TextDecoder('windows-1252').decode(buf); }
+    const ehOFX = /<OFX>|<STMTTRN>/i.test(txt);
+    const itens = ehOFX ? lerOFX(txt) : lerCSV(txt);
+    if(!itens.length){ alert('Não encontrei lançamentos nesse arquivo. Use o extrato em OFX ou CSV baixado do seu banco.'); input.value = ''; return; }
+    const cartao = document.getElementById('impCartao')?.value || '';
+    const existe = new Set((state.transactions||[]).map(t => t.date + '|' + Number(t.value).toFixed(2)));
+    _importCartao = cartao; _importNome = file.name;
+    _importItens = itens.map(i => {
+      const tipo = cartao ? (i.valor > 0 ? 'expense' : 'ignorar') : (i.valor < 0 ? 'expense' : 'income');
+      const valor = Math.abs(i.valor);
+      const repetido = existe.has(i.data + '|' + valor.toFixed(2));
+      return { data: i.data, valor, desc: i.desc.replace(/\s+/g,' ').slice(0, 60), tipo, repetido, sel: tipo !== 'ignorar' && !repetido };
+    }).sort((a, b) => b.data.localeCompare(a.data));
+    render();
+  }catch(e){
+    alert('Não consegui ler o arquivo: ' + (e?.message || e));
+  }
+}
+function marcarImport(i, on){ if(_importItens && _importItens[i]) _importItens[i].sel = on; const el = document.getElementById('impBtn'); if(el) el.textContent = 'Importar ' + _importItens.filter(x => x.sel).length + ' lançamentos'; }
+function cancelarImport(){ _importItens = null; _importCartao = ''; render(); }
+async function confirmarImport(){
+  const escolhidos = (_importItens||[]).filter(i => i.sel && i.tipo !== 'ignorar');
+  if(!escolhidos.length){ alert('Nenhum lançamento marcado.'); return; }
+  const pessoa = state.settings.person === 'patrão' ? 'eu' : 'esposa';
+  const base = Date.now();
+  const novos = escolhidos.map((i, n) => ({
+    id: base + n, timestamp: new Date(i.data + 'T12:00:00').getTime(), atualizadoEm: base,
+    type: i.tipo, value: i.valor, description: i.desc,
+    category: i.tipo === 'income' ? 'outros' : categoriaPorTexto(i.desc), person: pessoa,
+    paymentMethod: i.tipo === 'income' ? null : (_importCartao ? 'crédito' : 'débito'),
+    cardName: _importCartao || null, installments: 1, date: i.data, time: '', obs: 'Importado do extrato', valid: true
+  }));
+  state.processing = true; render();
+  novos.forEach(tx => state.transactions.unshift(tx));
+  saveTxLocally();
+  for(const tx of novos){ try{ await nuvemSalvarTx(tx); }catch(e){} }
+  state.processing = false;
+  _importItens = null; _importCartao = '';
+  mostrarAviso(novos.length + ' lançamentos importados', '#00e09e', 5000);
+  state.view = 'history';
+  render();
+}
+function renderImportar(){
+  if(!_importItens){
+    const cs = state.settings.cards || [];
+    return `<div>
+      <p class="muted small" style="margin-bottom:14px;line-height:1.5;">Baixe o extrato no app do seu banco em <b>OFX</b> ou <b>CSV</b> e escolha o arquivo aqui. Ele é lido só neste aparelho, e você confere tudo antes de gravar. O app nunca pede a senha do banco.</p>
+      <div class="input-group">
+        <div class="input-label">O ARQUIVO É DE</div>
+        <select id="impCartao" class="input">
+          <option value="">Conta corrente ou poupança</option>
+          ${cs.map(c => `<option value="${c.nome}">Fatura do cartão ${c.nome}</option>`).join('')}
+        </select>
+      </div>
+      <label class="btn btn-primary" style="display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:6px;">
+        Escolher arquivo
+        <input type="file" accept=".ofx,.csv,.txt,text/csv,application/x-ofx" style="display:none;" onchange="arquivoExtrato(this)">
+      </label>
+    </div>`;
+  }
+  const n = _importItens.filter(i => i.sel).length;
+  const rep = _importItens.filter(i => i.repetido).length;
+  return `<div>
+    <p class="muted small" style="margin-bottom:10px;line-height:1.5;">${_importItens.length} lançamentos em <b>${_importNome}</b>${_importCartao ? ' · fatura ' + _importCartao : ''}.${rep ? ` ${rep} parecem já estar no app (mesma data e valor) e vieram desmarcados.` : ''}</p>
+    <div style="max-height:46vh;overflow-y:auto;border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:2px 12px;margin-bottom:12px;">
+      ${_importItens.slice(0, 400).map((i, k) => `<label style="display:flex;align-items:center;gap:10px;padding:9px 0;${k ? 'border-top:1px solid rgba(255,255,255,0.05);' : ''}${i.tipo === 'ignorar' ? 'opacity:.4;' : ''}">
+        <input type="checkbox" ${i.sel ? 'checked' : ''} ${i.tipo === 'ignorar' ? 'disabled' : ''} onchange="marcarImport(${k}, this.checked)" style="width:18px;height:18px;accent-color:#00e09e;flex-shrink:0;">
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${i.desc.replace(/</g,'&lt;')}</div>
+          <div style="font-size:10px;color:#6b7a92;margin-top:1px;">${i.data.split('-').reverse().join('/')}${i.repetido ? ' · já lançado?' : ''}${i.tipo === 'ignorar' ? ' · pagamento ou estorno' : ''}</div>
+        </div>
+        <span style="font-size:13px;font-weight:700;flex-shrink:0;color:${i.tipo === 'income' ? '#00e09e' : '#ff4d6d'};">${i.tipo === 'income' ? '+' : '-'} ${BRL(i.valor)}</span>
+      </label>`).join('')}
+    </div>
+    <button class="btn btn-primary" id="impBtn" onclick="confirmarImport()">Importar ${n} lançamentos</button>
+    <button class="btn btn-secondary" style="margin-top:8px;width:100%;" onclick="cancelarImport()">Cancelar</button>
+  </div>`;
+}
+
 function renderPlanning(){
   const s = state.settings;
   return`
@@ -3793,7 +4236,7 @@ function renderPlanning(){
 
   <div class="card">
     <div class="section-title">💳 CARTÕES DE CRÉDITO</div>
-    <p class="muted small" style="margin-bottom:12px;">Com fechamento e vencimento cadastrados, a compra passa a pesar no mês em que a fatura é paga, não no dia da compra.</p>
+    <p class="muted small" style="margin-bottom:12px;">A compra no crédito soma na fatura do cartão, no mês em que ela vence. Ela só sai do saldo quando você marca a fatura como paga, em Contas a pagar, logo abaixo.</p>
     <div id="listaCartoes">${renderListaCartoes()}</div>
     <div style="height:1px;background:rgba(255,255,255,0.06);margin:14px 0;"></div>
     <div style="display:flex;flex-direction:column;gap:10px;">
@@ -3813,6 +4256,18 @@ function renderPlanning(){
   </div>
 
   <div class="card">
+    <div class="section-title">🎯 METAS</div>
+    <p class="muted small" style="margin-bottom:12px;">Quanto você quer que sobre. O progresso aparece na tela inicial.</p>
+    ${renderMetasForm()}
+  </div>
+
+  <div class="card">
+    <div class="section-title">📈 INVESTIMENTOS</div>
+    <p class="muted small" style="margin-bottom:12px;">O que você já tem guardado. Atualize o valor quando quiser acompanhar a evolução.</p>
+    ${renderInvestimentos()}
+  </div>
+
+  <div class="card">
     <div class="section-title">🎯 ORÇAMENTO · ${state.month}</div>
     <p class="muted small" style="margin-bottom:14px;">Limites definidos na planilha · Gastos calculados do histórico local</p>
     <div id="budgetTable">${renderBudgetTable(s)}</div>
@@ -3821,7 +4276,7 @@ function renderPlanning(){
 
   <div class="card">
     <div class="section-title">🧾 CONTAS A PAGAR · ${MONTHS[parseInt(state.month.split('-')[1])-1]}</div>
-    <p class="muted small" style="margin-bottom:10px;">Marque os que já foram pagos este mês. Isso abate visualmente do saldo no Dashboard, sem alterar a planilha.</p>
+    <p class="muted small" style="margin-bottom:10px;">Marque o que já foi pago neste mês: o valor sai do saldo na hora. A fatura de cada cartão aparece aqui sozinha, com a soma das compras. Toque no valor dela para ajustar.</p>
     <div id="fixedList">${renderFixedList()}</div>
     <div style="height:1px;background:rgba(255,255,255,0.06);margin:16px 0;"></div>
     <div class="section-title" style="margin-bottom:12px;">+ NOVA CONTA A PAGAR</div>
@@ -4202,8 +4657,8 @@ function renderFixedList(){
   if(list.length===0) return'<p class="muted small" style="padding:8px 0;">Nenhuma conta cadastrada.</p>';
   const paidIdx=getPaidFixed();
   const ativos=list.filter(f=>f.active!==false);
-  const paidTotal=ativos.filter(f=>fixedPago(f,paidIdx)).reduce((s,f)=>s+(f.amount||0),0);
-  const pendingTotal=ativos.filter(f=>!fixedPago(f,paidIdx)).reduce((s,f)=>s+(f.amount||0),0);
+  const paidTotal=ativos.filter(f=>fixedPago(f,paidIdx)).reduce((s,f)=>s+valorConta(f),0);
+  const pendingTotal=ativos.filter(f=>!fixedPago(f,paidIdx)).reduce((s,f)=>s+valorConta(f),0);
   const paidCount=ativos.filter(f=>fixedPago(f,paidIdx)).length;
   const totalCount=ativos.length;
   const todayDay=new Date().getDate();
@@ -4245,11 +4700,11 @@ function renderFixedList(){
       <div class="fixed-card-icon">${icon}</div>
       <div class="fixed-card-body">
         <div class="fixed-card-name${isPaid?' striked':''}">${f.name}</div>
-        <div class="fixed-card-meta">Dia ${dueDay||'-'} · ${f.fatura?'fatura de cartão':(f.paymentMethod||'-')}</div>
+        <div class="fixed-card-meta">Dia ${dueDay||'-'} · ${f.fatura?(f.cartao?'soma das compras no '+f.cartao:'fatura de cartão'):(f.paymentMethod||'-')}</div>
         ${badge?`<div style="margin-top:5px;">${badge}</div>`:''}
       </div>
       <div class="fixed-card-right">
-        <div class="fixed-card-amount">${BRL(f.amount)}</div>
+        <div class="fixed-card-amount" ${f.fatura?`onclick="ajustarFatura('${f.id}')" style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;" title="Ajustar valor da fatura"`:''}>${BRL(valorConta(f))}</div>
         <div class="fixed-card-actions">
           ${temComprovante(f.id)
             ? `<button class="fixed-btn" style="color:#00e09e;" onclick="verComprovante('${f.id}','${state.month}')" title="Ver comprovante">📎</button>`
@@ -4369,6 +4824,7 @@ function handleManualSubmit(){
   const cardName=payment==='crédito'?(document.getElementById('mCard')?.value||null):null;
   const installments=payment==='crédito'?parseInt(document.getElementById('mInstallments')?.value||'1'):1;
   const obs=(document.getElementById('mObs')?.value||'').trim()||null;
+  if(type==='income') animarReceita(value);
   saveTx({type,value,description:desc,category:cat,person,paymentMethod:payment,cardName,installments,date,time:nowTimeStr(),obs,valid:true}).then(savedTx=>{
     state.lastResult={ok:true,tx:savedTx};render();
   });
@@ -4794,10 +5250,15 @@ async function requestNotifPermission(){
   if(el) el.innerHTML = renderNotifStatus();
   if(result==='granted'){
     await setupPushNotifications();
+    try{ localStorage.setItem('ff_lembretes_ok','1'); }catch(e){}
     try{
       new Notification('FlowFinance 💚', {body:'Lembretes ativados! Você será avisado sobre as contas a pagar.', icon:'icon-192.png'});
     }catch(e){}
+    mostrarAviso('Lembretes ativados', '#00e09e');
   }
+  // Sem isso o passo "Ative os lembretes" continuava na tela inicial
+  // mesmo depois de ativado, até a pessoa trocar de aba.
+  render();
 }
 
 // Registra service worker FCM, pega o token deste aparelho e salva no
@@ -4859,7 +5320,7 @@ async function saveFixedToFirestore(){
     if(!ref) return;
     // A casa é a única fonte de verdade. O script de lembrete varre as casas
     // e avisa todos os membros, não um login por vez.
-    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {} }, { merge: true });
+    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {} }, { merge: true });
   }catch(e){
     console.warn('[FlowFinance] Não salvou gastos no Firestore:', e);
   }
@@ -5064,6 +5525,7 @@ function addFixed(){
   const name=document.getElementById('fName')?.value?.trim(),cat=document.getElementById('fCat')?.value,amount=parseMaskedMoney(document.getElementById('fAmount')?.value)||0,dueDay=parseInt(document.getElementById('fDay')?.value)||null,payment=document.getElementById('fPayment')?.value;
   if(!name||!amount){alert('Preencha nome e valor.');return;}
   state.settings.fixedExpenses.push({id:novoFixedId(),name,category:cat,amount,dueDay,paymentMethod:payment,active:true,fatura:!!document.getElementById('fFatura')?.checked});
+  if(prepararFaturas()) salvarCartoesNaNuvem();
   { const cb=document.getElementById('fFatura'); if(cb) cb.checked=false; }
   saveSettings();document.getElementById('fixedList').innerHTML=renderFixedList();
   ['fName','fAmount','fDay'].forEach(id=>{const el=document.getElementById(id);if(el) el.value='';});
@@ -5104,6 +5566,7 @@ function saveEditFixed(){
   const cat=document.getElementById('efCat').value;
   if(!name||!amount){alert('Preencha nome e valor.');return;}
   state.settings.fixedExpenses[idx]={...f,name,amount,dueDay,paymentMethod:payment,category:cat,fatura:!!document.getElementById('efFatura')?.checked};
+  if(prepararFaturas()) salvarCartoesNaNuvem();
   saveSettings();
   document.getElementById('fixedList').innerHTML=renderFixedList();
   closeEditFixed();
@@ -5326,7 +5789,11 @@ async function loadFixedFromFirestore(){
       // nuvem continua sincronizando; quem não tem usa só o Firestore.
       if(Array.isArray(d.cards)){ state.settings.cards = d.cards; saveSettings(); }
       if(d.paidValores && typeof d.paidValores === 'object'){ state.settings.paidValores = d.paidValores; saveSettings(); }
-      if(marcarFaturasProvaveis()){ saveSettings(); saveFixedToFirestore(); }
+      if(Array.isArray(d.investimentos)){ state.settings.investimentos = d.investimentos; }
+      if(d.metas && typeof d.metas === 'object'){ state.settings.metas = d.metas; }
+      if(d.faturaAjuste && typeof d.faturaAjuste === 'object'){ state.settings.faturaAjuste = d.faturaAjuste; }
+      { const a = marcarFaturasProvaveis(), b = prepararFaturas(); if(a || b){ saveSettings(); saveFixedToFirestore(); salvarCartoesNaNuvem(); } else saveSettings(); }
+      render();
       if(typeof d.scriptUrl === 'string'){
         state.settings.scriptUrl = d.scriptUrl;
         saveSettings();
@@ -5873,6 +6340,7 @@ function faixaDemo(){
 if(MODO_DEMO){
   // Sem login e sem banco: monta a família fictícia e mostra o app.
   montarDemo();
+  prepararFaturas();
   document.getElementById('login-screen').classList.add('hidden');
   document.getElementById('app').style.display = '';
   render();
