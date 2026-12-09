@@ -133,7 +133,7 @@ async function processUser(uid, data, now){
 
   if(TEST_PUSH){
     const invalid = await sendPush(tokens, {
-      titulo: '🔔 FlowFinance',
+      titulo: '🔔 FlowCents',
       corpo: 'Notificações funcionando! Seus lembretes de gastos fixos estão ativos.'
     }, label);
     await removeInvalidTokens(uid, invalid);

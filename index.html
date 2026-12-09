@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#080c14">
-  <title>FlowFinance</title>
+  <title>FlowCents</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -300,7 +300,7 @@
         </g>
       </g>
     </svg>
-    <div class="nome"><b>Flow</b><i>Finance</i></div>
+    <div class="nome"><b>Flow</b><i>Cents</i></div>
   </div>
   <div class="barra"><span></span></div>
 </div>
@@ -319,7 +319,7 @@
     </svg>
     <div class="login-logo-text">
       <span>Flow</span>
-      <span>Finance</span>
+      <span>Cents</span>
     </div>
   </div>
 
@@ -363,7 +363,7 @@
     <button class="login-forgot" onclick="doLogout()">Sair desta conta</button>
     <div style="font-size:11px;color:#6b7a92;text-align:center;margin-top:14px;">Não recebeu o código? Escreva para suporteflowfinance@gmail.com</div>
   </div>
-  <div class="login-footer"><a href="lp/" style="color:#2BC598;font-weight:600;text-decoration:none;">Ainda não tem o FlowFinance? Conheça</a><br><br>Ao criar sua conta você concorda com os <a href="termos.html" target="_blank" style="color:#6b7a92;">termos de uso</a> e a <a href="privacidade.html" target="_blank" style="color:#6b7a92;">política de privacidade</a>.<div style="margin-top:44px;opacity:.65;">Criado por Thiago Caetano</div></div>
+  <div class="login-footer"><a href="lp/" style="color:#2BC598;font-weight:600;text-decoration:none;">Ainda não tem o FlowCents? Conheça</a><br><br>Ao criar sua conta você concorda com os <a href="termos.html" target="_blank" style="color:#6b7a92;">termos de uso</a> e a <a href="privacidade.html" target="_blank" style="color:#6b7a92;">política de privacidade</a>.<div style="margin-top:44px;opacity:.65;">Criado por Thiago Caetano</div></div>
 </div>
 
 <!-- Botão voltar do perfil — fora do #profile-screen para evitar overflow trap -->
@@ -596,7 +596,7 @@ function getDailyQuote(){
 // ═══════════════════════════════════════════════════
 // FIREBASE / PUSH CONFIG
 // ═══════════════════════════════════════════════════
-// Projeto Firebase só do FlowFinance. Antes ele dividia um projeto com
+// Projeto Firebase só do FlowCents. Antes ele dividia um projeto com
 // outros cinco apps: a mesma cota gratuita, o mesmo arquivo de regras e a
 // mesma lista de logins. Para vender, isso não serve.
 const FB_CONFIG = {
@@ -1243,7 +1243,7 @@ function render(){
     </button>`;
   app.innerHTML=`
     <div class="header">
-      <span class="logo">💸 FlowFinance</span>
+      <span class="logo">💸 FlowCents</span>
       <div style="display:flex;align-items:center;gap:10px;">
         ${sinoHtml}
         ${avatarHtml}
@@ -1275,7 +1275,7 @@ function renderView(){
 function renderSetup(){
   return `<div class="setup-bg">
     <div class="setup-emoji">💸</div>
-    <div class="setup-title">FlowFinance</div>
+    <div class="setup-title">FlowCents</div>
     <p class="setup-sub">Menos surpresas.<br>Mais controle.</p>
     <div class="setup-card">
       <div class="input-label" style="text-align:center;margin-bottom:16px;">QUEM É VOCÊ?</div>
@@ -1403,7 +1403,7 @@ async function savePaidFixedToFirestore(){
     if(!ref) return;
     await fb.setDoc(ref, { paidFixed: _paidFixedCloud }, { merge: true });
   }catch(e){
-    console.warn('[FlowFinance] Não salvou os pagos no Firestore:', e);
+    console.warn('[FlowCents] Não salvou os pagos no Firestore:', e);
   }
 }
 
@@ -1434,7 +1434,7 @@ async function loadPaidFixedFromFirestore(){
     _paidFixedCloud = cloud;
     if(migrou) await savePaidFixedToFirestore();
   }catch(e){
-    console.warn('[FlowFinance] Não carregou os pagos do Firestore:', e);
+    console.warn('[FlowCents] Não carregou os pagos do Firestore:', e);
   }
 }
 function toggleFixedPaid(fixedId){
@@ -1565,11 +1565,11 @@ async function ativarFaceId(){
     const cred = await navigator.credentials.create({
       publicKey: {
         challenge: _desafio(),
-        rp: { name: 'FlowFinance', id: location.hostname },
+        rp: { name: 'FlowCents', id: location.hostname },
         user: {
           id: Uint8Array.from(uid.slice(0, 32).padEnd(16, '0'), c => c.charCodeAt(0)),
-          name: _currentUser?.email || 'FlowFinance',
-          displayName: 'FlowFinance'
+          name: _currentUser?.email || 'FlowCents',
+          displayName: 'FlowCents'
         },
         pubKeyCredParams: [{ type:'public-key', alg:-7 }, { type:'public-key', alg:-257 }],
         authenticatorSelection: {
@@ -1633,7 +1633,7 @@ function mostrarTrava(){
         </g>
       </svg>
       <div style="display:flex;gap:7px;font-size:23px;line-height:1;">
-        <b style="font-weight:800;color:#fff;">Flow</b><span style="font-weight:300;color:#2BC598;">Finance</span>
+        <b style="font-weight:800;color:#fff;">Flow</b><span style="font-weight:300;color:#2BC598;">Cents</span>
       </div>
     </div>
     <div id="travaMsg" style="font-size:13px;color:#6b7a92;text-align:center;min-height:18px;"></div>
@@ -1846,7 +1846,7 @@ async function tocarArquivo(arquivo, vol){
     g.gain.value = (vol === undefined ? 0.8 : vol);
     src.buffer = buf; src.connect(g); g.connect(ctx.destination);
     src.start();
-  }catch(e){ console.warn('[FlowFinance] som:', arquivo, e.message); }
+  }catch(e){ console.warn('[FlowCents] som:', arquivo, e.message); }
 }
 
 // Toca o estilo escolhido para o evento, caindo na síntese quando a
@@ -2294,7 +2294,7 @@ async function carregarIndiceComprovantes(){
     const snap = await fb.getDoc(ref);
     _comprovantesIndex = (snap.exists() && snap.data().comprovantesIndex) || {};
   }catch(e){
-    console.warn('[FlowFinance] índice de comprovantes:', e);
+    console.warn('[FlowCents] índice de comprovantes:', e);
     _comprovantesIndex = _comprovantesIndex || {};
   }
 }
@@ -3749,7 +3749,7 @@ async function compartilharAuditoria(){
   c.fillStyle = 'rgba(79,158,255,0.06)'; c.beginPath(); c.arc(90, cv.height-160, 230, 0, 7); c.fill();
 
   c.fillStyle = '#fff'; c.font = '800 44px Sora, sans-serif'; c.textBaseline = 'top';
-  c.fillText('FlowFinance', pad, 56);
+  c.fillText('FlowCents', pad, 56);
   c.fillStyle = '#2BC598'; c.font = '600 28px Sora, sans-serif';
   c.fillText('Auditoria · ' + mesNome, pad, 112);
 
@@ -3940,7 +3940,7 @@ async function salvarCartoesNaNuvem(){
     const ref = refCompartilhado(fb);
     if(!ref) return;
     await fb.setDoc(ref, { cards: state.settings.cards||[] }, { merge:true });
-  }catch(e){ console.warn('[FlowFinance] cartões:', e); }
+  }catch(e){ console.warn('[FlowCents] cartões:', e); }
 }
 
 function renderParcelasFuturas(){
@@ -4413,7 +4413,7 @@ async function nuvemSalvarTx(tx, mesAntigo){
     const vistos = _lerSet(NUVEM_IDS_KEY); vistos.add(id); _gravarSet(NUVEM_IDS_KEY, vistos);
     return true;
   }catch(e){
-    console.warn('[FlowFinance] lançamento não subiu, fica para a próxima sincronia:', e);
+    console.warn('[FlowCents] lançamento não subiu, fica para a próxima sincronia:', e);
     return false;
   }
 }
@@ -4520,7 +4520,7 @@ async function sincronizarLancamentos(forcar){
       try{
         await fb.setDoc(refMes(fb, mes), { itens }, { merge: true });
         Object.keys(itens).forEach(id => subiram.add(id));
-      }catch(e){ console.warn('[FlowFinance] mês ' + mes + ' não subiu:', e); }
+      }catch(e){ console.warn('[FlowCents] mês ' + mes + ' não subiu:', e); }
     }
 
     // "Visto na casa" só vale para o que de fato está lá agora.
@@ -4535,7 +4535,7 @@ async function sincronizarLancamentos(forcar){
     _ultimaSincronia = Date.now();
     return mudou;
   }catch(e){
-    console.warn('[FlowFinance] sincronia de lançamentos:', e);
+    console.warn('[FlowCents] sincronia de lançamentos:', e);
     return false;
   }finally{
     _sincronizando = false;
@@ -4616,13 +4616,13 @@ async function compartilharCasa(){
     mostrarAviso('O convite não subiu. Tente de novo em instantes.', '#ff4d6d', 6000);
     return;
   }
-  const texto = `Entra na nossa casa no FlowFinance pra gente ver as mesmas contas.\n\n`
+  const texto = `Entra na nossa casa no FlowCents pra gente ver as mesmas contas.\n\n`
     + `1. Abra ${location.origin + location.pathname}\n`
     + `2. Crie sua conta ou entre na sua\n`
     + `3. Config > A casa > Entrar em outra casa\n`
     + `4. Digite o código: ${codigo}`;
   try{
-    if(navigator.share){ await navigator.share({ title:'FlowFinance', text:texto }); return; }
+    if(navigator.share){ await navigator.share({ title:'FlowCents', text:texto }); return; }
     await navigator.clipboard.writeText(texto);
     mostrarAviso('Convite copiado. Cole no WhatsApp.', '#00e09e');
   }catch(e){
@@ -4965,7 +4965,7 @@ async function resolverCasa(){
   }catch(e){
     // Sem internet não dá para saber. Quem já tinha casa neste aparelho
     // segue usando; ninguém é mandado para a tela de ativação por engano.
-    console.warn('[FlowFinance] casa: não li o login', e);
+    console.warn('[FlowCents] casa: não li o login', e);
     _casaEstado = 'erro';
     _casaId = guardada || null;
     return _casaId;
@@ -5156,7 +5156,7 @@ async function migrarDoProjetoAntigo(credManual){
     }
     try{ await deleteApp(appAntigo); }catch(e){}
   }catch(e){
-    console.warn('[FlowFinance] mudança de projeto:', e);
+    console.warn('[FlowCents] mudança de projeto:', e);
     res.erro = 'geral: ' + (e?.code || e?.message || 'falhou');
   }
   res.trouxe = trouxe;
@@ -5252,7 +5252,7 @@ async function requestNotifPermission(){
     await setupPushNotifications();
     try{ localStorage.setItem('ff_lembretes_ok','1'); }catch(e){}
     try{
-      new Notification('FlowFinance 💚', {body:'Lembretes ativados! Você será avisado sobre as contas a pagar.', icon:'icon-192.png'});
+      new Notification('FlowCents 💚', {body:'Lembretes ativados! Você será avisado sobre as contas a pagar.', icon:'icon-192.png'});
     }catch(e){}
     mostrarAviso('Lembretes ativados', '#00e09e');
   }
@@ -5301,11 +5301,11 @@ async function setupPushNotifications(){
     // Notificação chegando com o app aberto em primeiro plano
     onMessage(messaging, (payload) => {
       const n = payload.notification || {};
-      try{ new Notification(n.title || 'FlowFinance', { body: n.body || '', icon: 'icon-192.png' }); }catch(e){}
+      try{ new Notification(n.title || 'FlowCents', { body: n.body || '', icon: 'icon-192.png' }); }catch(e){}
     });
     _pushSetupDone = true;
   }catch(err){
-    console.warn('[FlowFinance] Push não disponível neste navegador:', err && (err.code || err.message) || err);
+    console.warn('[FlowCents] Push não disponível neste navegador:', err && (err.code || err.message) || err);
   }
 }
 
@@ -5322,7 +5322,7 @@ async function saveFixedToFirestore(){
     // e avisa todos os membros, não um login por vez.
     await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {} }, { merge: true });
   }catch(e){
-    console.warn('[FlowFinance] Não salvou gastos no Firestore:', e);
+    console.warn('[FlowCents] Não salvou gastos no Firestore:', e);
   }
 }
 
@@ -5808,7 +5808,7 @@ async function loadFixedFromFirestore(){
     else {
       await saveFixedToFirestore();
     }
-  }catch(e){ console.warn('[FlowFinance] loadFixedFromFirestore:', e); }
+  }catch(e){ console.warn('[FlowCents] loadFixedFromFirestore:', e); }
 }
 
 // loadFixedFromFirestore() é chamado dentro do onAuthStateChanged, após login
@@ -5837,7 +5837,7 @@ async function migrarGastosFixosParaIds(){
       try{ localStorage.setItem('ff_paidfixed_'+mes, JSON.stringify(depois)); }catch(e){}
     });
     if(mudouPagos) await savePaidFixedToFirestore();
-  }catch(e){ console.warn('[FlowFinance] migração de ids:', e); }
+  }catch(e){ console.warn('[FlowCents] migração de ids:', e); }
 }
 
 // Lembretes locais não dependem de login. O registro do token FCM saiu
@@ -6169,7 +6169,7 @@ async function handleAvatarChange(input){
     // Atualiza o header sem precisar recarregar
     render();
   }catch(err){
-    console.warn('[FlowFinance] Erro ao salvar avatar:', err);
+    console.warn('[FlowCents] Erro ao salvar avatar:', err);
   }
 }
 

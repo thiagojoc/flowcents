@@ -1,4 +1,4 @@
-"""Grava o vídeo comercial do FlowFinance sem ninguém encostar no celular.
+"""Grava o vídeo comercial do FlowCents sem ninguém encostar no celular.
 
 Abre o palco (video/palco.html), que mostra o app em modo demonstração
 dentro de um celular desenhado, e executa o roteiro abaixo: toca nos
@@ -33,13 +33,13 @@ TOM    = os.environ.get('FF_TOM', '0.92')     # menor = voz mais grave
 # extenso e o nome do app do jeito que se pronuncia.
 FALAS = [
     'Fim do mês, e o dinheiro sumiu? Não é falta de esforço. É falta de enxergar.',
-    'Com o Flow Finance, a casa inteira cabe numa tela só! O que entrou, o que saiu, e o que sobra.',
+    'Com o FlowCents, a casa inteira cabe numa tela só! O que entrou, o que saiu, e o que sobra.',
     'Lançar um gasto leva cinco segundos. Valor, categoria, pronto.',
     'Conta vencendo? O aplicativo avisa antes. E quando você paga, ele comemora com você.',
     'Compras no cartão e parcelas caem no mês certo. Você vê hoje o que já está comprometido lá na frente.',
     'Todo mês, uma auditoria em português claro. Onde o gasto subiu, e onde dá para cortar.',
     'Divide as contas com alguém? No plano casal, vocês dois veem a mesma coisa, cada um no seu celular!',
-    'Flow Finance! A partir de quarenta e sete reais, uma vez só. Sem mensalidade, e sem conectar no seu banco!',
+    'FlowCents! A partir de quarenta e sete reais, uma vez só. Sem mensalidade, e sem conectar no seu banco!',
 ]
 
 def gerar_falas():

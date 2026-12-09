@@ -1,6 +1,6 @@
 {
-  "name": "FlowFinance",
-  "short_name": "FlowFinance",
+  "name": "FlowCents",
+  "short_name": "FlowCents",
   "description": "Controle financeiro familiar do Thiago e Ise.",
   "start_url": "./index.html",
   "scope": "./",

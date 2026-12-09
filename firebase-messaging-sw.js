@@ -1,4 +1,4 @@
-// Service worker do Firebase Cloud Messaging para o FlowFinance.
+// Service worker do Firebase Cloud Messaging para o FlowCents.
 // Fica rodando em segundo plano no navegador (mesmo com a aba do app
 // fechada) e é quem recebe os avisos de gasto fixo vencendo mandados
 // pelo GitHub Actions (scripts/check-and-notify.mjs), mostrando a
@@ -85,7 +85,7 @@ function getFunnyReminder(){
 // este handler, uma unica vez.
 messaging.onBackgroundMessage((payload) => {
   const d = payload.data || {};
-  const titulo = d.titulo || 'FlowFinance';
+  const titulo = d.titulo || 'FlowCents';
   const corpo = d.engracado === '1' ? getFunnyReminder() : (d.corpo || '');
 
   const opcoes = {
