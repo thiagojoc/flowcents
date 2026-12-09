@@ -67,7 +67,7 @@ async function sendPush(tokens, dados, label){
   const res = await admin.messaging().sendEachForMulticast({
     tokens,
     data: dados,
-    webpush: { fcmOptions: { link: 'https://thiagojoc.github.io/flowfinance/' } }
+    webpush: { fcmOptions: { link: 'https://thiagojoc.github.io/flowcents/' } }
   });
   const invalid = new Set();
   res.responses.forEach((r, i) => {

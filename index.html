@@ -4301,11 +4301,82 @@ function renderPlanning(){
   `;
 }
 
+// ═══════════════════════════════════════════════════
+// SENHA DE 4 DÍGITOS (por aparelho)
+// ═══════════════════════════════════════════════════
+// Fica só neste aparelho, guardada embaralhada. Protege de quem pega o
+// celular desbloqueado; a segurança da conta continua sendo o login.
+function temPin(){ try{ return !!localStorage.getItem('ff_pin'); }catch(e){ return false; } }
+async function hashPin(pin){
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('flowcents:' + pin));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2,'0')).join('');
+}
+async function criarPin(){
+  const a = prompt('Crie uma senha de 4 números:');
+  if(a === null) return;
+  if(!/^\d{4}$/.test(a)){ alert('A senha precisa ter exatamente 4 números.'); return; }
+  const b = prompt('Digite de novo para confirmar:');
+  if(b !== a){ alert('As senhas não são iguais. Nada foi alterado.'); return; }
+  localStorage.setItem('ff_pin', await hashPin(a));
+  mostrarAviso('Senha ativada', '#00e09e'); render();
+}
+async function removerPin(){
+  const a = prompt('Digite a senha atual para desativar:');
+  if(a === null) return;
+  if(await hashPin(a) !== localStorage.getItem('ff_pin')){ alert('Senha incorreta.'); return; }
+  localStorage.removeItem('ff_pin');
+  mostrarAviso('Senha desativada', '#f59e0b'); render();
+}
+let _pinDigitado = '';
+function pedirPin(){
+  if(!temPin() || document.getElementById('pinTela')) return;
+  _pinDigitado = '';
+  const t = document.createElement('div');
+  t.id = 'pinTela';
+  t.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#070b12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;font-family:Sora,sans-serif;color:#fff;';
+  const tecla = n => `<button onclick="teclaPin('${n}')" style="width:72px;height:72px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#fff;font:600 24px Sora,sans-serif;">${n}</button>`;
+  t.innerHTML = `<div style="font-size:15px;color:#8892a4;">Digite sua senha</div>
+    <div id="pinBolas" style="display:flex;gap:14px;"></div>
+    <div style="display:grid;grid-template-columns:repeat(3,72px);gap:16px;">${[1,2,3,4,5,6,7,8,9].map(tecla).join('')}<span></span>${tecla(0)}<button onclick="teclaPin('x')" style="width:72px;height:72px;border:0;background:none;color:#8892a4;font-size:22px;">⌫</button></div>
+    <button onclick="esqueciPin()" style="border:0;background:none;color:#6b7a92;font:500 13px Sora,sans-serif;text-decoration:underline;">Esqueci a senha</button>`;
+  document.body.appendChild(t);
+  desenharPin();
+}
+function desenharPin(erro){
+  const el = document.getElementById('pinBolas'); if(!el) return;
+  el.innerHTML = [0,1,2,3].map(i => `<span style="width:16px;height:16px;border-radius:50%;border:2px solid ${erro?'#ff4d6d':'#2ee6ad'};background:${i < _pinDigitado.length ? (erro?'#ff4d6d':'#2ee6ad') : 'transparent'};"></span>`).join('');
+}
+async function teclaPin(n){
+  if(n === 'x') _pinDigitado = _pinDigitado.slice(0,-1);
+  else if(_pinDigitado.length < 4) _pinDigitado += n;
+  desenharPin();
+  if(_pinDigitado.length === 4){
+    if(await hashPin(_pinDigitado) === localStorage.getItem('ff_pin')) document.getElementById('pinTela')?.remove();
+    else { desenharPin(true); setTimeout(() => { _pinDigitado = ''; desenharPin(); }, 600); }
+  }
+}
+// Quem esquece a senha prova que é o dono entrando de novo na conta.
+function esqueciPin(){
+  if(!confirm('Para criar outra senha você vai precisar entrar de novo com seu e-mail e a senha da conta. Continuar?')) return;
+  localStorage.removeItem('ff_pin');
+  document.getElementById('pinTela')?.remove();
+  try{ (window.doLogout || doLogout)(); }catch(e){ location.reload(); }
+}
+try{ pedirPin(); document.addEventListener('visibilitychange', () => { if(document.hidden && temPin()) setTimeout(() => { if(document.hidden) pedirPin(); }, 60000); }); }catch(e){}
+
 function renderSettings(){
   const s=state.settings;
   const hasScript=s.scriptUrl&&!s.scriptUrl.includes('SEU_SCRIPT');
   return`
   <h2 style="font-size:18px;font-weight:700;margin-bottom:20px;">Configurações</h2>
+
+  <div class="card">
+    <div class="section-title">🔒 SENHA DE 4 DÍGITOS</div>
+    <p class="muted small" style="margin-bottom:14px;">${temPin() ? 'Ativada. O app pede a senha toda vez que é aberto neste aparelho.' : 'Peça uma senha de 4 dígitos sempre que o app for aberto neste aparelho.'}</p>
+    ${temPin()
+      ? '<button class="btn btn-secondary btn-sm" style="width:100%;" onclick="removerPin()">Desativar senha</button>'
+      : '<button class="btn btn-secondary btn-sm" style="width:100%;" onclick="criarPin()">Criar senha</button>'}
+  </div>
 
   <div class="card">
     <div class="section-title">🔔 LEMBRETES DE CONTAS</div>
@@ -5789,6 +5860,8 @@ async function loadFixedFromFirestore(){
       // nuvem continua sincronizando; quem não tem usa só o Firestore.
       if(Array.isArray(d.cards)){ state.settings.cards = d.cards; saveSettings(); }
       if(d.paidValores && typeof d.paidValores === 'object'){ state.settings.paidValores = d.paidValores; saveSettings(); }
+      // Registra o último acesso, para saber quem parou de usar.
+      try{ const u = _currentUser?.uid; if(u) fb.setDoc(fb.doc(fb.db,'users',u), { ultimoAcesso: new Date().toISOString() }, { merge: true }).catch(()=>{}); }catch(e){}
       if(Array.isArray(d.investimentos)){ state.settings.investimentos = d.investimentos; }
       if(d.metas && typeof d.metas === 'object'){ state.settings.metas = d.metas; }
       if(d.faturaAjuste && typeof d.faturaAjuste === 'object'){ state.settings.faturaAjuste = d.faturaAjuste; }
