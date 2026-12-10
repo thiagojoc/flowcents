@@ -1199,7 +1199,7 @@ function animarReceita(valor){
       { opacity: 1, transform: 'translate(-50%,-50%) scale(1.08)', offset: .25 },
       { opacity: 1, transform: 'translate(-50%,-70%) scale(1)', offset: .7 },
       { opacity: 0, transform: 'translate(-50%,-130%) scale(.95)' }
-    ], { duration: 2300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    ], { duration: 3400, easing: 'cubic-bezier(.2,.8,.2,1)' });
     a.onfinish = () => el.remove();
     for(let i = 0; i < 12; i++){
       const m = document.createElement('div');
@@ -1207,7 +1207,7 @@ function animarReceita(valor){
       m.style.cssText = `position:fixed;left:${6 + Math.random()*86}%;top:-50px;z-index:9998;pointer-events:none;`;
       document.body.appendChild(m);
       const b = m.animate([{ transform: 'translateY(0) rotate(0deg)', opacity: 1 }, { transform: `translateY(${window.innerHeight + 90}px) rotate(${(Math.random()*540-270)|0}deg)`, opacity: .95 }],
-        { duration: 1750 + Math.random()*1100, delay: Math.random()*600, easing: 'cubic-bezier(.3,.1,.7,1)' });
+        { duration: 3000 + Math.random()*1600, delay: Math.random()*900, easing: 'cubic-bezier(.35,.2,.75,.9)' });
       b.onfinish = () => m.remove();
     }
   }catch(e){}
@@ -1224,7 +1224,7 @@ function animarDespesa(valor){
       { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', offset: .18 },
       { opacity: 1, transform: 'translate(-30%,-90%) scale(.9) rotate(18deg)', offset: .5 },
       { opacity: 0, transform: 'translate(160%,-420%) scale(.25) rotate(140deg)' }
-    ], { duration: 2100, easing: 'cubic-bezier(.4,0,.8,.4)' });
+    ], { duration: 3200, easing: 'cubic-bezier(.4,0,.7,.6)' });
     a.onfinish = () => el.remove();
   }catch(e){}
 }
@@ -1765,9 +1765,6 @@ async function destravarAudio(){
     _audioDestravado = true;
     // Deixa os sons já carregados, para o primeiro toque em "Paguei" tocar na hora
     try{ if(somLigado()) Object.values(SONS).forEach(a => _carregarSom(a).catch(()=>{})); }catch(e){}
-    // O iPhone só deixa uma tag de áudio tocar depois de ter sido acionada
-    // dentro de um toque. Aciona todas em silêncio aqui, uma única vez.
-    try{ Object.values(SONS).forEach(f => { const a = _tagSom(f); a.muted = true; const p = a.play(); if(p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); }); }catch(e){}
     // Janela larga: no iPhone o primeiro toque costuma vir depois do splash
     tocarMarca();   // só toca se o splash ainda estiver na tela
   }catch(e){}
@@ -1925,26 +1922,11 @@ async function tocarArquivo(arquivo, vol){
 // Toca o estilo escolhido para o evento, caindo na síntese quando a
 // Toca o arquivo do evento. A síntese fica como rede de segurança para o
 // caso de o arquivo não carregar, por exemplo offline na primeira vez.
-// Cada som também existe como <audio>. No iPhone, o Web Audio fica mudo
-// quando a chave lateral está no silencioso e depois que o app volta do
-// segundo plano; a tag de áudio é o caminho mais confiável, então ela é a
-// primeira tentativa e o Web Audio fica de reserva.
-const _tagsSom = {};
-function _tagSom(arquivo){
-  if(!_tagsSom[arquivo]){ const a = new Audio('sons/' + arquivo + '.mp3'); a.preload = 'auto'; _tagsSom[arquivo] = a; }
-  return _tagsSom[arquivo];
-}
 function tocarEvento(evento, fallbackSintetizado){
   if(!somLigado()) return;
-  const reserva = () => _carregarSom(SONS[evento])
+  _carregarSom(SONS[evento])
     .then(() => tocarArquivo(SONS[evento]))
     .catch(() => { try{ fallbackSintetizado(); }catch(e){} });
-  try{
-    const a = _tagSom(SONS[evento]);
-    a.muted = false; a.volume = 0.8; a.currentTime = 0;
-    const p = a.play();
-    if(p && p.catch) p.catch(reserva);
-  }catch(e){ reserva(); }
 }
 
 // ── OS SONS (SÍNTESE) ───────────────────────────────
