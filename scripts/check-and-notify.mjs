@@ -148,6 +148,55 @@ async function processUser(uid, data, now){
     if(casa){ fonte = casa; de = 'casa ' + String(data.casaId).slice(0, 8); }
   }
 
+  // Dia e mês de hoje no horário de Brasília, para aniversários e clientes.
+  const br = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const [anoBR, mesBR, diaBR] = br.split('-');
+  const extras = new Set();
+
+  // Aniversário de quem usa o app.
+  if(typeof data.nascimento === 'string' && data.nascimento.slice(5) === `${mesBR}-${diaBR}`){
+    const nome = String(data.nome || '').trim().split(/\s+/)[0];
+    (await sendPush(tokens, {
+      titulo: `🎂 Feliz aniversário${nome ? ', ' + nome : ''}!`,
+      corpo: 'Que o novo ano venha com as contas em dia e muita coisa boa para comemorar.'
+    }, label)).forEach(t => extras.add(t));
+  }
+
+  // Modo profissional: quem vence hoje, quem atrasou e quem faz anos.
+  if(fonte.modoPro && Array.isArray(fonte.clientes) && fonte.clientes.length){
+    const mk = `${anoBR}-${mesBR}`, hoje = Number(diaBR);
+    const ultimo = new Date(Number(anoBR), Number(mesBR), 0).getDate();
+    const pagos = (fonte.clientesPagos || {})[mk] || {};
+    const ativos = fonte.clientes.filter(c => c && c.ativo !== false && String(c.criadoEm || '').slice(0, 7) <= mk);
+    const p1 = c => String(c.nome || '').trim().split(/\s+/)[0];
+    const vence = [], atras = [];
+    ativos.forEach(c => {
+      if(pagos[c.id]) return;
+      const dia = Math.min(parseInt(c.dia) || 1, ultimo);
+      if(dia === hoje) vence.push(p1(c)); else if(dia < hoje) atras.push(p1(c));
+    });
+    const niver = ativos.filter(c => String(c.nascimento || '').slice(5) === `${mesBR}-${diaBR}`).map(p1);
+    const partes = [];
+    if(vence.length) partes.push('Vence hoje: ' + vence.join(', '));
+    if(atras.length) partes.push(atras.length + ' em atraso');
+    if(niver.length) partes.push('Aniversário: ' + niver.join(', '));
+    if(partes.length){
+      (await sendPush(tokens, { titulo: '👥 Seus clientes hoje', corpo: partes.join(' · ') }, label)).forEach(t => extras.add(t));
+    }
+  }
+  // Agenda do dia, para quem usa o modo profissional.
+  if(fonte.modoPro && Array.isArray(fonte.agenda) && fonte.agenda.length){
+    const iso = `${anoBR}-${mesBR}-${diaBR}`;
+    const ds = new Date(Number(anoBR), Number(mesBR) - 1, Number(diaBR)).getDay();
+    const diaSem = d => { const [y, m, dd] = String(d).split('-').map(Number); return new Date(y, m - 1, dd).getDay(); };
+    const doDia = fonte.agenda.filter(a => a && !(a.excecoes || []).includes(iso) && (a.semanal ? (iso >= a.data && diaSem(a.data) === ds && (!a.ate || iso <= a.ate)) : a.data === iso))
+      .sort((x, y) => String(x.hora).localeCompare(String(y.hora)));
+    if(doDia.length){
+      (await sendPush(tokens, { titulo: `🗓 ${doDia.length} horário${doDia.length > 1 ? 's' : ''} hoje`, corpo: 'O primeiro é às ' + doDia[0].hora + '.' }, label)).forEach(t => extras.add(t));
+    }
+  }
+  if(extras.size) await removeInvalidTokens(uid, extras);
+
   const fixedExpenses = Array.isArray(fonte.fixedExpenses) ? fonte.fixedExpenses : [];
   if(!fixedExpenses.length){
     console.log(`  [${label}] nenhuma conta cadastrada (${de}).`);

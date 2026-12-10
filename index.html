@@ -335,6 +335,16 @@
     <div id="loginError" class="login-error"></div>
     <div id="loginSuccess" class="login-success"></div>
 
+    <div id="loginCadastroWrap" style="display:none;">
+      <div style="display:flex;gap:8px;">
+        <div class="login-input-wrap" style="flex:1;"><input id="loginNome" class="login-input" type="text" placeholder="Nome" autocomplete="given-name" autocapitalize="words" maxlength="40"></div>
+        <div class="login-input-wrap" style="flex:1;"><input id="loginSobrenome" class="login-input" type="text" placeholder="Sobrenome" autocomplete="family-name" autocapitalize="words" maxlength="60"></div>
+      </div>
+      <div class="login-input-wrap">
+        <label for="loginNasc" style="display:block;text-align:left;font-size:11px;color:#6b7a92;margin:0 0 4px 4px;">Data de nascimento</label>
+        <input id="loginNasc" class="login-input" type="date" autocomplete="bday">
+      </div>
+    </div>
     <div class="login-input-wrap">
       <input id="loginEmail" class="login-input" type="email" placeholder="E-mail" autocomplete="email" autocapitalize="none">
     </div>
@@ -1210,6 +1220,9 @@ function parcelasFuturas(apartirDe){
 
 function calcIncome(txs){return txs.filter(t=>t.type==="income").reduce((s,t)=>s+t.value,0);}
 function calcExpense(txs){return txs.filter(t=>t.type==="expense").reduce((s,t)=>s+t.value,0);}
+// Nome da categoria como se escreve, com acento (a chave interna não tem).
+function nomeCat(k){ return (CATS[normCat(k)] && CATS[normCat(k)].label) || CATS[k]?.label || (k ? String(k).charAt(0).toUpperCase() + String(k).slice(1) : ''); }
+
 function getCatTotals(txs){
   const map={};
   txs.filter(t=>t.type==="expense").forEach(t=>{map[t.category]=(map[t.category]||0)+t.value;});
@@ -1250,7 +1263,7 @@ function render(){
       </div>
     </div>
     <div class="content" id="content">${renderView()}</div>
-    <nav class="nav"><div class="nav-ind" id="navInd"></div>${NAV.map(n=>`
+    <nav class="nav"><div class="nav-ind" id="navInd"></div>${navItens().map(n=>`
       <button class="nav-btn ${state.view===n.id?'active':''}" data-nav="${n.id}" onclick="navigate('${n.id}')">
         <span>${n.icon}</span><span>${n.label}</span>
       </button>`).join('')}</nav>`;
@@ -1262,6 +1275,7 @@ function renderView(){
     case'dashboard':return renderDashboard();
     case'launch':return renderLaunch();
     case'history':return renderHistory();
+    case'clients':return modoPro()?renderPro():renderDashboard();
     case'planning':return renderPlanning();
     case'charts':return renderCharts();
     case'settings':return renderSettings();
@@ -2924,9 +2938,12 @@ function passosIniciais(){
   let lembretes = ('Notification' in window) && Notification.permission === 'granted';
   try{ if(localStorage.getItem('ff_lembretes_ok') === '1') lembretes = true; }catch(e){}
   const emDupla   = ((_casaDoc?.membros)||[]).length >= 2;
+  let temFoto = !!(_currentUser && _currentUser.photoURL);
+  try{ if(localStorage.getItem('ff_avatar')) temFoto = true; }catch(e){}
   return [
     { feito: temLanc,   titulo: 'Lance seu primeiro gasto',        texto: 'Digite o valor, escolha a categoria, pronto. Ou fale: "mercado 150 no pix".', acao: "navigate('launch')" },
     { feito: temConta,  titulo: 'Cadastre uma conta a pagar',      texto: 'Aluguel, luz, cartão. O app avisa antes de vencer.',                        acao: "navigate('planning')" },
+    { feito: temFoto,   titulo: 'Coloque sua foto',                texto: 'Deixa o app com a sua cara. Você enquadra na hora.',                        acao: "openProfile();setTimeout(triggerAvatarUpload,400)" },
     { feito: lembretes, titulo: 'Ative os lembretes',              texto: 'Para o aviso de vencimento chegar no celular.',                             acao: "requestNotifPermission()" },
     ehSolo() ? null : { feito: emDupla,   titulo: 'Convide quem divide as contas',   texto: 'A outra pessoa entra na mesma casa, sem pagar de novo.',                    acao: "navigate('settings');setTimeout(()=>document.getElementById('cardCasa')?.scrollIntoView({behavior:'smooth'}),300)" }
   ].filter(Boolean);
@@ -3068,13 +3085,14 @@ function renderDashboard(){
     </div>`:''}
   </div>`;
 
+  html += cartaoClientesInicio();
   html += renderMetaDashboard(balance - aPagar);
 
   alerts.forEach(c=>{
     const b=budgetProgress(c.name,c.value);
     html+=b.pct>=100
-      ?`<div class="budget-alert">🚨 ${c.icon} ${c.name}: ${BRL(c.value)} de ${BRL(b.budget)} · estourou ${b.pct-100}%</div>`
-      :`<div class="budget-warn">⚠️ ${c.icon} ${c.name}: ${BRL(c.value)} de ${BRL(b.budget)} (${b.pct}%)</div>`;
+      ?`<div class="budget-alert">🚨 ${c.icon} ${nomeCat(c.name)}: ${BRL(c.value)} de ${BRL(b.budget)} · estourou ${b.pct-100}%</div>`
+      :`<div class="budget-warn">⚠️ ${c.icon} ${nomeCat(c.name)}: ${BRL(c.value)} de ${BRL(b.budget)} (${b.pct}%)</div>`;
   });
 
 
@@ -3082,7 +3100,7 @@ function renderDashboard(){
   if(catTotals.length>0){
     html+=`<div class="card"><div class="section-title">POR CATEGORIA</div>${catTotals.slice(0,6).map(c=>{
       const bp=budgetProgress(c.name,c.value);
-      return`<div style="margin-bottom:12px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span style="font-size:13px;color:#8892a4;">${c.icon} ${c.name}</span><span style="font-size:13px;font-weight:600;">${BRL(c.value)}${bp?' / '+BRL(bp.budget):''}</span></div>${bp?`<div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,bp.pct)}%;background:${bp.color};"></div></div>`:''}</div>`;
+      return`<div style="margin-bottom:12px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span style="font-size:13px;color:#8892a4;">${c.icon} ${nomeCat(c.name)}</span><span style="font-size:13px;font-weight:600;">${BRL(c.value)}${bp?' / '+BRL(bp.budget):''}</span></div>${bp?`<div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,bp.pct)}%;background:${bp.color};"></div></div>`:''}</div>`;
     }).join('')}</div>`;
   }
 
@@ -3483,6 +3501,461 @@ function getHistTx(){
 let _histTipo = '';
 function setHistTipo(t){ _histTipo = (_histTipo === t ? '' : t); render(); }
 
+// ═══════════════════════════════════════════════════
+// MODO PROFISSIONAL: CLIENTES
+// ═══════════════════════════════════════════════════
+// Para quem atende gente e cobra por mês (personal, psicólogo, professor).
+// Cada cliente tem valor e dia de vencimento. "Pagou" lança a receita no
+// financeiro. O app lembra vencimento e aniversário e já abre o WhatsApp
+// com a mensagem pronta. Os dados ficam na mesma conta do app.
+function modoPro(){ return !!state.settings.modoPro; }
+function navItens(){
+  if(!modoPro()) return NAV;
+  const n = NAV.slice();
+  n.splice(1, 0, { id:'clients', icon:'👥', label:'Clientes' });
+  return n;
+}
+function alternarModoPro(){
+  state.settings.modoPro = !state.settings.modoPro;
+  saveSettings(); saveFixedToFirestore();
+  mostrarAviso(state.settings.modoPro ? 'Modo profissional ativado' : 'Modo profissional desativado', state.settings.modoPro ? '#00e09e' : '#f59e0b');
+  if(state.settings.modoPro) state.view = 'clients';
+  render();
+}
+const escCli = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function clientes(){ return state.settings.clientes || (state.settings.clientes = []); }
+function salvarClientes(){ saveSettings(); saveFixedToFirestore(); }
+function mesAtualReal(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
+
+// Cliente conta num mês se já existia e ainda não tinha saído.
+function clienteNoMes(c, mes){
+  if((c.criadoEm || '').slice(0,7) > mes) return false;
+  if(c.ativo === false && c.inativoEm && c.inativoEm.slice(0,7) <= mes) return false;
+  if(c.ativo === false && !c.inativoEm) return false;
+  return true;
+}
+function pagoCliente(c, mes){ return ((state.settings.clientesPagos || {})[mes] || {})[c.id] || null; }
+function diaVencimento(c, mes){
+  const [y, m] = mes.split('-').map(Number);
+  return Math.min(parseInt(c.dia) || 1, new Date(y, m, 0).getDate());
+}
+// 'pago', 'atrasado', 'hoje' ou 'aberto'
+function statusCliente(c, mes){
+  if(pagoCliente(c, mes)) return 'pago';
+  const real = mesAtualReal();
+  if(mes < real) return 'atrasado';
+  if(mes > real) return 'aberto';
+  const hoje = new Date().getDate(), dia = diaVencimento(c, mes);
+  return hoje > dia ? 'atrasado' : hoje === dia ? 'hoje' : 'aberto';
+}
+function resumoClientes(mes){
+  mes = mes || state.month;
+  const doMes = clientes().filter(c => clienteNoMes(c, mes));
+  let previsto = 0, recebido = 0, atrasado = 0, nAtrasados = 0, nPagos = 0;
+  doMes.forEach(c => {
+    const p = pagoCliente(c, mes), v = Number(c.valor) || 0;
+    previsto += p ? Number(p.valor) || 0 : v;
+    if(p){ recebido += Number(p.valor) || 0; nPagos++; }
+    else if(statusCliente(c, mes) === 'atrasado'){ atrasado += v; nAtrasados++; }
+  });
+  return { doMes, previsto, recebido, aReceber: previsto - recebido, atrasado, nAtrasados, nPagos,
+    ativos: clientes().filter(c => c.ativo !== false).length, inativos: clientes().filter(c => c.ativo === false).length };
+}
+
+async function clientePagou(id){
+  const c = clientes().find(x => x.id === id); if(!c) return;
+  const mes = state.month;
+  const pg = state.settings.clientesPagos = state.settings.clientesPagos || {};
+  pg[mes] = pg[mes] || {};
+  if(pg[mes][id]){
+    // Desfaz: tira a receita que tinha sido lançada.
+    const txId = pg[mes][id].txId;
+    delete pg[mes][id];
+    const alvo = state.transactions.find(t => String(t.id) === String(txId));
+    if(alvo){
+      state.transactions = state.transactions.filter(t => String(t.id) !== String(txId));
+      saveTxLocally();
+      nuvemApagarTx(txId, mesDoLancamento(alvo)).catch(()=>{});
+      deleteTxFromSheets(txId).catch(()=>{});
+    }
+    salvarClientes(); mostrarAviso('Pagamento de ' + c.nome + ' desfeito', '#f59e0b'); render();
+    return;
+  }
+  const valor = Number(c.valor) || 0;
+  if(!(valor > 0)){ alert('Cadastre o valor deste cliente antes de marcar como pago.'); return; }
+  // Mês passado em aberto entra com a data de hoje: é quando o dinheiro chegou.
+  const tx = await saveTx({ type:'income', value: valor, description: 'Mensalidade · ' + c.nome, category:'freelance',
+    paymentMethod: null, cardName: null, installments: 1, date: todayStr(), time: nowTimeStr(),
+    obs: 'Cliente · referente a ' + mes.split('-').reverse().join('/'), valid: true });
+  pg[mes][id] = { valor, txId: tx.id, em: todayStr() };
+  salvarClientes(); animarReceita(valor); render();
+}
+
+// ── Mensagens prontas ───────────────────────────────
+function primeiroNome(n){ return String(n || '').trim().split(/\s+/)[0] || ''; }
+function textoCobranca(c, mes){
+  const st = statusCliente(c, mes), nome = primeiroNome(c.nome), v = BRL(c.valor), dia = String(diaVencimento(c, mes)).padStart(2,'0') + '/' + mes.slice(5,7);
+  if(st === 'atrasado') return `Oi, ${nome}, tudo bem?\n\nPassando para lembrar da mensalidade de ${v}, que venceu dia ${dia}.\n\nConsegue acertar hoje? Se já pagou, me avisa que eu dou baixa aqui.`;
+  if(st === 'hoje') return `Oi, ${nome}, tudo bem?\n\nSó lembrando que a mensalidade de ${v} vence hoje.\n\nQualquer coisa me chama. Obrigado!`;
+  return `Oi, ${nome}, tudo bem?\n\nPassando para lembrar que a mensalidade de ${v} vence dia ${dia}.\n\nObrigado!`;
+}
+function textoAniversario(c){ return `Oi, ${primeiroNome(c.nome)}! Hoje é o seu dia.\n\nFeliz aniversário! Muita saúde e um ano cheio de conquistas.\n\nConte comigo.`; }
+function abrirWhats(id, tipo){
+  const c = clientes().find(x => x.id === id); if(!c) return;
+  let fone = String(c.celular || '').replace(/\D/g,'');
+  if(!fone){ alert('Cadastre o celular deste cliente para enviar mensagem.'); return; }
+  if(fone.length <= 11) fone = '55' + fone;
+  const txt = tipo === 'niver' ? textoAniversario(c) : textoCobranca(c, state.month);
+  window.open('https://wa.me/' + fone + '?text=' + encodeURIComponent(txt), '_blank');
+}
+
+// ── Aniversários ────────────────────────────────────
+function diasParaAniversario(c){
+  if(!c.nascimento) return null;
+  const [, m, d] = c.nascimento.split('-').map(Number);
+  if(!m || !d) return null;
+  const hoje = new Date(); hoje.setHours(0,0,0,0);
+  let prox = new Date(hoje.getFullYear(), m - 1, d);
+  if(prox < hoje) prox = new Date(hoje.getFullYear() + 1, m - 1, d);
+  return Math.round((prox - hoje) / 86400000);
+}
+function aniversariantes(dias){
+  return clientes().filter(c => c.ativo !== false).map(c => ({ c, em: diasParaAniversario(c) }))
+    .filter(x => x.em !== null && x.em <= dias).sort((a, b) => a.em - b.em);
+}
+
+// ── Cadastro ────────────────────────────────────────
+let _cliForm = null, _cliFiltro = 'todos';
+function maskCPF(el){ const d = el.value.replace(/\D/g,'').slice(0,11); el.value = d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'); }
+function maskFone(el){ const d = el.value.replace(/\D/g,'').slice(0,11); el.value = d.length > 10 ? d.replace(/(\d{2})(\d{5})(\d{0,4})/,'($1) $2-$3') : d.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3'); }
+function cpfValido(cpf){
+  const d = String(cpf).replace(/\D/g,'');
+  if(d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  const dv = n => { let s = 0; for(let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+}
+function abrirCliente(id){ _cliForm = id || 'novo'; render(); setTimeout(() => document.getElementById('cliNome')?.focus(), 60); }
+function fecharCliente(){ _cliForm = null; render(); }
+function salvarCliente(){
+  const g = i => (document.getElementById(i)?.value || '').trim();
+  const nome = g('cliNome'), valor = parseMaskedMoney(g('cliValor')) || 0, dia = parseInt(g('cliDia'));
+  const cpf = g('cliCpf'), email = g('cliEmail');
+  if(!nome){ alert('Informe o nome.'); return; }
+  if(!(dia >= 1 && dia <= 31)){ alert('Informe o dia de vencimento, de 1 a 31.'); return; }
+  if(cpf && !cpfValido(cpf)){ alert('Esse CPF não é válido. Confira os números ou deixe em branco.'); return; }
+  if(email && !/^\S+@\S+\.\S+$/.test(email)){ alert('Esse e-mail não parece certo.'); return; }
+  const dados = { nome, celular: g('cliFone'), email, cpf, nascimento: g('cliNasc'), valor, dia, obs: g('cliObs') };
+  if(_cliForm === 'novo') clientes().push({ id: 'cli_' + Date.now(), ativo: true, criadoEm: todayStr(), ...dados });
+  else Object.assign(clientes().find(c => c.id === _cliForm) || {}, dados);
+  _cliForm = null; salvarClientes(); mostrarAviso(nome + ' salvo', '#00e09e'); render();
+}
+function alternarAtivo(id){
+  const c = clientes().find(x => x.id === id); if(!c) return;
+  if(c.ativo === false){ c.ativo = true; delete c.inativoEm; }
+  else { if(!confirm('Marcar ' + c.nome + ' como inativo? Ele sai das cobranças, mas o histórico fica.')) return; c.ativo = false; c.inativoEm = todayStr(); }
+  salvarClientes(); render();
+}
+function excluirCliente(id){
+  const c = clientes().find(x => x.id === id); if(!c) return;
+  if(!confirm('Excluir ' + c.nome + ' de vez? As receitas já lançadas continuam no histórico. Para só parar de cobrar, use "Inativar".')) return;
+  state.settings.clientes = clientes().filter(x => x.id !== id);
+  _cliForm = null; salvarClientes(); render();
+}
+
+function formCliente(){
+  const c = _cliForm === 'novo' ? {} : (clientes().find(x => x.id === _cliForm) || {});
+  const dinheiro = v => v ? Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+  return `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div class="section-title" style="margin:0;">${_cliForm === 'novo' ? 'NOVO CLIENTE' : 'EDITAR CLIENTE'}</div>
+      <button onclick="fecharCliente()" style="background:none;border:0;color:#6b7a92;font-size:22px;cursor:pointer;">×</button>
+    </div>
+    <div class="input-group"><div class="input-label">NOME</div><input id="cliNome" class="input" maxlength="60" value="${escCli(c.nome)}"></div>
+    <div class="grid2" style="margin-bottom:14px;">
+      <div><div class="input-label">VALOR MENSAL (R$)</div><input id="cliValor" class="input" inputmode="numeric" placeholder="0,00" value="${dinheiro(c.valor)}" oninput="maskMoney(this)"></div>
+      <div><div class="input-label">VENCE TODO DIA</div><input id="cliDia" class="input" type="number" min="1" max="31" placeholder="10" value="${c.dia || ''}"></div>
+    </div>
+    <div class="grid2" style="margin-bottom:14px;">
+      <div><div class="input-label">CELULAR (WHATSAPP)</div><input id="cliFone" class="input" inputmode="tel" placeholder="(82) 99999-9999" value="${escCli(c.celular)}" oninput="maskFone(this)"></div>
+      <div><div class="input-label">NASCIMENTO</div><input id="cliNasc" class="input" type="date" value="${escCli(c.nascimento)}"></div>
+    </div>
+    <div class="grid2" style="margin-bottom:14px;">
+      <div><div class="input-label">CPF · opcional</div><input id="cliCpf" class="input" inputmode="numeric" placeholder="000.000.000-00" value="${escCli(c.cpf)}" oninput="maskCPF(this)"></div>
+      <div><div class="input-label">E-MAIL · opcional</div><input id="cliEmail" class="input" type="email" value="${escCli(c.email)}"></div>
+    </div>
+    <div class="input-group"><div class="input-label">OBSERVAÇÃO · opcional</div><input id="cliObs" class="input" maxlength="120" placeholder="Ex: plano 3x por semana" value="${escCli(c.obs)}"></div>
+    <button class="btn btn-primary" onclick="salvarCliente()">Salvar</button>
+    ${_cliForm !== 'novo' ? `<div class="grid2" style="margin-top:8px;">
+      <button class="btn btn-secondary btn-sm" onclick="alternarAtivo('${c.id}')">${c.ativo === false ? 'Reativar' : 'Inativar'}</button>
+      <button class="btn btn-secondary btn-sm" style="color:#ff4d6d;" onclick="excluirCliente('${c.id}')">Excluir</button>
+    </div>` : ''}
+    <p class="muted small" style="margin-top:12px;line-height:1.5;">Esses dados são dos seus clientes. Guarde só o que você usa e não compartilhe o acesso do app com quem não deve ver.</p>
+  </div>`;
+}
+
+function evolucaoClientes(){
+  const pg = state.settings.clientesPagos || {};
+  const somaMes = m => Object.values(pg[m] || {}).reduce((s, p) => s + (Number(p.valor) || 0), 0);
+  const [y, m] = mesAtualReal().split('-').map(Number);
+  const meses = [];
+  for(let i = 5; i >= 0; i--){ const d = new Date(y, m - 1 - i, 1); meses.push(d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0')); }
+  const vals = meses.map(somaMes), max = Math.max(1, ...vals);
+  let out = `<div style="display:flex;align-items:flex-end;gap:8px;height:110px;margin:6px 0 4px;">${meses.map((mk, i) => `
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;">
+      <div style="font-size:9px;color:#8892a4;margin-bottom:3px;">${vals[i] ? Math.round(vals[i]).toLocaleString('pt-BR') : ''}</div>
+      <div style="width:100%;border-radius:6px 6px 0 0;background:${mk === mesAtualReal() ? '#00e09e' : 'rgba(0,224,158,.35)'};height:${Math.max(2, Math.round(vals[i] / max * 78))}px;"></div>
+      <div style="font-size:10px;color:#6b7a92;margin-top:4px;">${MONTHS[Number(mk.slice(5)) - 1].slice(0,3)}</div>
+    </div>`).join('')}</div>`;
+  const anos = [...new Set(Object.keys(pg).map(k => k.slice(0,4)).concat(clientes().map(c => (c.criadoEm || '').slice(0,4)).filter(Boolean)))].sort().reverse();
+  if(anos.length) out += `<div style="margin-top:14px;border-top:1px solid rgba(255,255,255,.06);padding-top:10px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:6px;font-size:10px;color:#6b7a92;font-weight:600;margin-bottom:6px;"><span>ANO</span><span>NOVOS</span><span>ATIVOS NO FIM</span><span style="text-align:right;">RECEBIDO</span></div>
+    ${anos.map(a => {
+      const novos = clientes().filter(c => (c.criadoEm || '').slice(0,4) === a).length;
+      const ativosFim = clientes().filter(c => (c.criadoEm || '').slice(0,4) <= a && !(c.ativo === false && (c.inativoEm || '0').slice(0,4) <= a)).length;
+      const rec = Object.keys(pg).filter(k => k.slice(0,4) === a).reduce((s, k) => s + somaMes(k), 0);
+      return `<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:6px;font-size:13px;padding:5px 0;"><b>${a}</b><span>${novos}</span><span>${ativosFim}</span><span style="text-align:right;color:#00e09e;font-weight:700;">${BRL(rec)}</span></div>`;
+    }).join('')}</div>`;
+  return out;
+}
+
+function renderClientes(){
+  if(_cliForm) return formCliente();
+  const [y, m] = state.month.split('-').map(Number);
+  const r = resumoClientes(state.month);
+  const niver = aniversariantes(7);
+  const cor = { pago:'#00e09e', atrasado:'#ff4d6d', hoje:'#f59e0b', aberto:'#8892a4' };
+  const rot = { pago:'Pago', atrasado:'Atrasado', hoje:'Vence hoje', aberto:'Em aberto' };
+  let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2 style="font-size:18px;font-weight:700;">Clientes</h2>
+      <button class="btn btn-primary btn-sm" style="width:auto;padding:8px 14px;" onclick="abrirCliente()">+ Novo</button>
+    </div>
+    <div class="month-nav" style="margin-bottom:12px;"><button onclick="navMonth(-1)">‹</button><h2>${MONTHS[m-1]} ${y}</h2><button onclick="navMonth(1)">›</button></div>`;
+  if(!clientes().length){
+    return html + `<div class="card" style="text-align:center;padding:34px 20px;">
+      <div style="font-size:44px;margin-bottom:10px;">👥</div>
+      <div style="font-weight:700;margin-bottom:6px;">Cadastre seu primeiro cliente</div>
+      <p class="muted small" style="line-height:1.5;margin-bottom:16px;">Informe o valor e o dia de vencimento. O app avisa quem vence, quem atrasou e quem faz aniversário, e já deixa a mensagem pronta.</p>
+      <button class="btn btn-primary" onclick="abrirCliente()">+ Cadastrar cliente</button>
+    </div>`;
+  }
+  html += `<div class="card">
+    <div class="grid2">
+      <div><div style="font-size:11px;color:#8892a4;font-weight:600;">RECEBIDO</div><div style="font-size:22px;font-weight:800;color:#00e09e;">${BRL(r.recebido)}</div></div>
+      <div style="text-align:right;"><div style="font-size:11px;color:#8892a4;font-weight:600;">FALTA RECEBER</div><div style="font-size:22px;font-weight:800;">${BRL(r.aReceber)}</div></div>
+    </div>
+    <div class="progress-track" style="margin:12px 0 10px;"><div class="progress-fill" style="width:${r.previsto > 0 ? Math.round(r.recebido / r.previsto * 100) : 0}%;background:#00e09e;"></div></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;">
+      ${[['Ativos', r.ativos, '#fff'], ['Pagaram', r.nPagos, '#00e09e'], ['Atrasados', r.nAtrasados, r.nAtrasados ? '#ff4d6d' : '#fff'], ['Inativos', r.inativos, '#8892a4']].map(x => `<div style="background:rgba(255,255,255,.03);border-radius:10px;padding:8px 2px;"><div style="font-size:18px;font-weight:800;color:${x[2]};">${x[1]}</div><div style="font-size:10px;color:#6b7a92;">${x[0]}</div></div>`).join('')}
+    </div>
+    ${r.nAtrasados ? `<div style="margin-top:10px;font-size:12px;color:#ff4d6d;font-weight:600;">${BRL(r.atrasado)} em atraso neste mês</div>` : ''}
+  </div>`;
+  if(niver.length) html += `<div class="card">
+    <div class="section-title">🎂 ANIVERSÁRIOS</div>
+    ${niver.map(x => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;">
+      <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;">${escCli(x.c.nome)}</div><div style="font-size:11px;color:${x.em === 0 ? '#f59e0b' : '#6b7a92'};">${x.em === 0 ? 'É hoje' : x.em === 1 ? 'Amanhã' : 'Em ' + x.em + ' dias'}</div></div>
+      <button class="btn btn-secondary btn-sm" style="width:auto;padding:7px 12px;" onclick="abrirWhats('${x.c.id}','niver')">Dar parabéns</button>
+    </div>`).join('')}
+  </div>`;
+  const ordem = { atrasado:0, hoje:1, aberto:2, pago:3 };
+  const filtros = [['todos','Todos'],['atrasado','Atrasados'],['aberto','Em aberto'],['pago','Pagos'],['inativos','Inativos']];
+  html += `<div style="display:flex;gap:8px;margin-bottom:12px;overflow-x:auto;padding-bottom:2px;">${filtros.map(f => `<button onclick="_cliFiltro='${f[0]}';render()" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_cliFiltro === f[0] ? '#00e09e' : 'rgba(255,255,255,0.1)'};background:${_cliFiltro === f[0] ? 'rgba(0,224,158,.12)' : 'transparent'};color:${_cliFiltro === f[0] ? '#00e09e' : '#8892a4'};font:600 12px Sora,sans-serif;cursor:pointer;">${f[1]}</button>`).join('')}</div>`;
+  let lista;
+  if(_cliFiltro === 'inativos') lista = clientes().filter(c => c.ativo === false).map(c => ({ c, st: 'inativo' }));
+  else {
+    lista = r.doMes.map(c => ({ c, st: statusCliente(c, state.month) })).sort((a, b) => ordem[a.st] - ordem[b.st] || diaVencimento(a.c, state.month) - diaVencimento(b.c, state.month));
+    if(_cliFiltro === 'atrasado') lista = lista.filter(x => x.st === 'atrasado' || x.st === 'hoje');
+    else if(_cliFiltro !== 'todos') lista = lista.filter(x => x.st === _cliFiltro);
+  }
+  if(!lista.length) html += `<div style="text-align:center;padding:30px 0;color:#6b7a92;font-size:13px;">Ninguém nesta lista.</div>`;
+  html += lista.map(({ c, st }) => `<div class="card" style="padding:14px;margin-bottom:10px;${st === 'inativo' ? 'opacity:.6;' : ''}">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="flex:1;min-width:0;cursor:pointer;" onclick="abrirCliente('${c.id}')">
+        <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(c.nome)}</div>
+        <div style="font-size:11px;margin-top:2px;color:${cor[st] || '#6b7a92'};font-weight:600;">${st === 'inativo' ? 'Inativo' + (c.inativoEm ? ' desde ' + c.inativoEm.split('-').reverse().join('/') : '') : rot[st] + ' · dia ' + diaVencimento(c, state.month)}</div>
+      </div>
+      <div style="font-size:15px;font-weight:800;flex-shrink:0;">${BRL(c.valor)}</div>
+    </div>
+    ${st === 'inativo' ? '' : `<div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="btn btn-sm ${st === 'pago' ? 'btn-secondary' : 'btn-primary'}" style="flex:1;" onclick="clientePagou('${c.id}')">${st === 'pago' ? '✓ Pago · desfazer' : 'Pagou'}</button>
+      ${st === 'pago' ? '' : `<button class="btn btn-secondary btn-sm" style="flex:1;" onclick="abrirWhats('${c.id}','cobrar')">${st === 'aberto' ? 'Lembrar' : 'Cobrar'} no WhatsApp</button>`}
+    </div>`}
+  </div>`).join('');
+  html += `<div class="card"><div class="section-title">📈 EVOLUÇÃO</div><p class="muted small" style="margin-bottom:6px;">Recebido de clientes nos últimos 6 meses e o resumo por ano.</p>${evolucaoClientes()}</div>`;
+  return html;
+}
+
+function cartaoClientesInicio(){
+  if(!modoPro() || (!clientes().length && !agenda().length)) return '';
+  const r = resumoClientes(mesAtualReal());
+  const agHoje = horariosDoDia(isoDia(new Date())).filter(a => !(a.feitos || {})[isoDia(new Date())]);
+  const hoje = r.doMes.filter(c => statusCliente(c, mesAtualReal()) === 'hoje').length;
+  const niver = aniversariantes(0).length;
+  const avisos = [r.nAtrasados ? `<span style="color:#ff4d6d;">${r.nAtrasados} atrasado${r.nAtrasados > 1 ? 's' : ''}</span>` : '', hoje ? `<span style="color:#f59e0b;">${hoje} vence${hoje > 1 ? 'm' : ''} hoje</span>` : '', niver ? `<span style="color:#f59e0b;">🎂 ${niver} aniversário${niver > 1 ? 's' : ''} hoje</span>` : ''].filter(Boolean).join(' · ');
+  return `<div class="card" onclick="navigate('clients')" style="cursor:pointer;">
+    <div class="section-title" style="margin-bottom:8px;">👥 CLIENTES · ${MONTHS[new Date().getMonth()].toUpperCase()}</div>
+    <div class="grid2">
+      <div><div style="font-size:11px;color:#8892a4;">Recebido</div><div style="font-size:18px;font-weight:800;color:#00e09e;">${BRL(r.recebido)}</div></div>
+      <div style="text-align:right;"><div style="font-size:11px;color:#8892a4;">Falta receber</div><div style="font-size:18px;font-weight:800;">${BRL(r.aReceber)}</div></div>
+    </div>
+    ${avisos ? `<div style="margin-top:10px;font-size:12px;font-weight:600;">${avisos}</div>` : ''}
+    ${agHoje.length ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06);font-size:12px;color:#c5cfdd;">🗓 Hoje: ${agHoje.slice(0,4).map(a => '<b>' + escCli(a.hora) + '</b> ' + escCli(primeiroNome(nomeDoHorario(a)))).join(' · ')}${agHoje.length > 4 ? ' e mais ' + (agHoje.length - 4) : ''}</div>` : ''}
+  </div>`;
+}
+
+// Aviso do dia, uma vez: quem vence hoje, quem atrasou e quem faz anos.
+function lembrarClientesHoje(){
+  try{
+    if(!modoPro() || !clientes().length) return;
+    if(localStorage.getItem('ff_cli_aviso') === todayStr()) return;
+    const mes = mesAtualReal(), r = resumoClientes(mes);
+    const hoje = r.doMes.filter(c => statusCliente(c, mes) === 'hoje').map(c => primeiroNome(c.nome));
+    const niver = aniversariantes(0).map(x => primeiroNome(x.c.nome));
+    const partes = [];
+    if(hoje.length) partes.push('Vence hoje: ' + hoje.join(', '));
+    if(r.nAtrasados) partes.push(r.nAtrasados + ' em atraso');
+    if(niver.length) partes.push('Aniversário: ' + niver.join(', '));
+    if(!partes.length) return;
+    localStorage.setItem('ff_cli_aviso', todayStr());
+    if('Notification' in window && Notification.permission === 'granted') new Notification('FlowCents · Clientes', { body: partes.join(' · '), icon: 'icon-192.png', tag: 'clientes_' + todayStr() });
+    else mostrarAviso(partes.join(' · '), '#f59e0b', 7000);
+  }catch(e){}
+}
+
+// ═══════════════════════════════════════════════════
+// MODO PROFISSIONAL: AGENDA DE HORÁRIOS
+// ═══════════════════════════════════════════════════
+// Horário avulso ou que se repete toda semana (o aluno das terças às 7h).
+let _proAba = 'cobrancas', _agDia = null, _agForm = null;
+function agenda(){ return state.settings.agenda || (state.settings.agenda = []); }
+function isoDia(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function diaDe(iso){ const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
+function horariosDoDia(iso){
+  const ds = diaDe(iso).getDay();
+  return agenda().filter(a => {
+    if((a.excecoes || []).includes(iso)) return false;
+    if(a.semanal) return iso >= a.data && diaDe(a.data).getDay() === ds && (!a.ate || iso <= a.ate);
+    return a.data === iso;
+  }).sort((x, y) => String(x.hora).localeCompare(String(y.hora)));
+}
+function nomeDoHorario(a){ const c = a.clienteId && clientes().find(x => x.id === a.clienteId); return c ? c.nome : (a.titulo || 'Horário'); }
+function fimDoHorario(a){ const [h, m] = String(a.hora || '00:00').split(':').map(Number); const t = h * 60 + m + (Number(a.dur) || 60); return String(Math.floor(t / 60) % 24).padStart(2,'0') + ':' + String(t % 60).padStart(2,'0'); }
+function salvarAgenda(){ saveSettings(); saveFixedToFirestore(); }
+
+function abrirHorario(id){ _agForm = id || 'novo'; render(); }
+function fecharHorario(){ _agForm = null; render(); }
+function salvarHorario(){
+  const g = i => (document.getElementById(i)?.value || '').trim();
+  const clienteId = g('agCliente'), titulo = g('agTitulo'), data = g('agData'), hora = g('agHora'), dur = parseInt(g('agDur')) || 60;
+  const semanal = !!document.getElementById('agSemanal')?.checked;
+  if(!clienteId && !titulo){ alert('Escolha um cliente ou escreva um título.'); return; }
+  if(!data || !hora){ alert('Informe o dia e a hora.'); return; }
+  const novo = { clienteId: clienteId || null, titulo, data, hora, dur, semanal, obs: g('agObs') };
+  // Avisa se bater com outro horário do mesmo dia.
+  const ini = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const bate = horariosDoDia(data).find(a => a.id !== _agForm && ini(hora) < ini(a.hora) + (Number(a.dur) || 60) && ini(a.hora) < ini(hora) + dur);
+  if(bate && !confirm('Esse horário bate com ' + nomeDoHorario(bate) + ' às ' + bate.hora + '. Salvar mesmo assim?')) return;
+  if(_agForm === 'novo') agenda().push({ id: 'ag_' + Date.now(), ...novo });
+  else Object.assign(agenda().find(a => a.id === _agForm) || {}, novo);
+  _agForm = null; _agDia = data; salvarAgenda(); mostrarAviso('Horário salvo', '#00e09e'); render();
+}
+function concluirHorario(id, iso){
+  const a = agenda().find(x => x.id === id); if(!a) return;
+  a.feitos = a.feitos || {};
+  if(a.feitos[iso]) delete a.feitos[iso]; else a.feitos[iso] = true;
+  salvarAgenda(); render();
+}
+function excluirHorario(id, iso){
+  const a = agenda().find(x => x.id === id); if(!a) return;
+  if(a.semanal){
+    if(confirm('Tirar só o dia ' + iso.split('-').reverse().join('/') + '?\n\nOK tira só este dia. Cancelar pergunta se quer encerrar a repetição.')){ (a.excecoes = a.excecoes || []).push(iso); }
+    else if(confirm('Encerrar a repetição semanal de ' + nomeDoHorario(a) + ' a partir deste dia?')){ const d = diaDe(iso); d.setDate(d.getDate() - 1); a.ate = isoDia(d); if(a.ate < a.data) state.settings.agenda = agenda().filter(x => x.id !== id); }
+    else return;
+  } else {
+    if(!confirm('Excluir este horário?')) return;
+    state.settings.agenda = agenda().filter(x => x.id !== id);
+  }
+  _agForm = null; salvarAgenda(); render();
+}
+function lembrarHorario(id, iso){
+  const a = agenda().find(x => x.id === id), c = a && a.clienteId && clientes().find(x => x.id === a.clienteId);
+  if(!c){ alert('Este horário não está ligado a um cliente cadastrado.'); return; }
+  let fone = String(c.celular || '').replace(/\D/g,'');
+  if(!fone){ alert('Cadastre o celular deste cliente para enviar mensagem.'); return; }
+  if(fone.length <= 11) fone = '55' + fone;
+  const quando = iso === isoDia(new Date()) ? 'hoje' : 'dia ' + iso.slice(8) + '/' + iso.slice(5, 7);
+  const txt = `Oi, ${primeiroNome(c.nome)}, tudo bem?\n\nPassando para confirmar o nosso horário de ${quando}, às ${a.hora}.\n\nTudo certo?`;
+  window.open('https://wa.me/' + fone + '?text=' + encodeURIComponent(txt), '_blank');
+}
+
+function formHorario(){
+  const a = _agForm === 'novo' ? { data: _agDia || isoDia(new Date()), hora: '', dur: 60 } : (agenda().find(x => x.id === _agForm) || {});
+  const cs = clientes().filter(c => c.ativo !== false);
+  return `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div class="section-title" style="margin:0;">${_agForm === 'novo' ? 'NOVO HORÁRIO' : 'EDITAR HORÁRIO'}</div>
+      <button onclick="fecharHorario()" style="background:none;border:0;color:#6b7a92;font-size:22px;cursor:pointer;">×</button>
+    </div>
+    <div class="input-group"><div class="input-label">CLIENTE</div>
+      <select id="agCliente" class="input"><option value="">Outro (escreva abaixo)</option>${cs.map(c => `<option value="${c.id}" ${a.clienteId === c.id ? 'selected' : ''}>${escCli(c.nome)}</option>`).join('')}</select></div>
+    <div class="input-group"><div class="input-label">TÍTULO · se não for cliente cadastrado</div><input id="agTitulo" class="input" maxlength="60" placeholder="Ex: aula experimental" value="${escCli(a.titulo)}"></div>
+    <div class="grid2" style="margin-bottom:14px;">
+      <div><div class="input-label">DIA</div><input id="agData" class="input" type="date" value="${escCli(a.data)}"></div>
+      <div><div class="input-label">HORA</div><input id="agHora" class="input" type="time" value="${escCli(a.hora)}"></div>
+    </div>
+    <div class="input-group"><div class="input-label">DURAÇÃO</div>
+      <select id="agDur" class="input">${[30,45,50,60,90,120].map(d => `<option value="${d}" ${Number(a.dur) === d ? 'selected' : ''}>${d} minutos</option>`).join('')}</select></div>
+    <label style="display:flex;gap:10px;align-items:center;font-size:13px;color:#c5cfdd;margin-bottom:14px;cursor:pointer;">
+      <input type="checkbox" id="agSemanal" ${a.semanal ? 'checked' : ''} style="width:18px;height:18px;accent-color:#2BC598;"> Repete toda semana, no mesmo dia e hora
+    </label>
+    <div class="input-group"><div class="input-label">OBSERVAÇÃO · opcional</div><input id="agObs" class="input" maxlength="120" value="${escCli(a.obs)}"></div>
+    <button class="btn btn-primary" onclick="salvarHorario()">Salvar</button>
+  </div>`;
+}
+
+function renderAgenda(){
+  if(_agForm) return formHorario();
+  const hoje = isoDia(new Date());
+  if(!_agDia) _agDia = hoje;
+  const sel = diaDe(_agDia), ini = new Date(sel); ini.setDate(sel.getDate() - sel.getDay());
+  const sem = ['D','S','T','Q','Q','S','S'];
+  let html = `<div style="display:flex;align-items:center;gap:6px;margin-bottom:12px;">
+    <button onclick="mudarSemana(-7)" style="background:none;border:0;color:#8892a4;font-size:22px;cursor:pointer;padding:0 6px;">‹</button>
+    <div style="flex:1;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${[0,1,2,3,4,5,6].map(i => { const d = new Date(ini); d.setDate(ini.getDate() + i); const iso = isoDia(d), n = horariosDoDia(iso).length, on = iso === _agDia;
+      return `<button onclick="_agDia='${iso}';render()" style="padding:7px 0;border-radius:12px;border:1px solid ${on ? '#00e09e' : iso === hoje ? 'rgba(0,224,158,.4)' : 'rgba(255,255,255,.08)'};background:${on ? 'rgba(0,224,158,.14)' : 'transparent'};color:#fff;cursor:pointer;font-family:Sora,sans-serif;">
+        <div style="font-size:10px;color:#6b7a92;">${sem[i]}</div><div style="font-size:15px;font-weight:700;">${d.getDate()}</div><div style="height:5px;width:5px;border-radius:50%;margin:3px auto 0;background:${n ? '#00e09e' : 'transparent'};"></div></button>`; }).join('')}</div>
+    <button onclick="mudarSemana(7)" style="background:none;border:0;color:#8892a4;font-size:22px;cursor:pointer;padding:0 6px;">›</button>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+    <div style="font-size:14px;font-weight:700;">${_agDia === hoje ? 'Hoje · ' : ''}${sel.getDate()} de ${MONTHS[sel.getMonth()]}</div>
+    <button class="btn btn-primary btn-sm" style="width:auto;padding:8px 14px;" onclick="abrirHorario()">+ Horário</button>
+  </div>`;
+  const lista = horariosDoDia(_agDia);
+  if(!lista.length) html += `<div class="card" style="text-align:center;padding:30px 20px;color:#6b7a92;font-size:13px;">Nenhum horário neste dia.</div>`;
+  html += lista.map(a => { const ok = !!(a.feitos || {})[_agDia];
+    return `<div class="card" style="padding:14px;margin-bottom:10px;${ok ? 'opacity:.6;' : ''}">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="text-align:center;flex-shrink:0;min-width:52px;"><div style="font-size:16px;font-weight:800;">${escCli(a.hora)}</div><div style="font-size:10px;color:#6b7a92;">até ${fimDoHorario(a)}</div></div>
+        <div style="flex:1;min-width:0;cursor:pointer;" onclick="abrirHorario('${a.id}')">
+          <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${ok ? 'text-decoration:line-through;' : ''}">${escCli(nomeDoHorario(a))}</div>
+          <div style="font-size:11px;color:#6b7a92;margin-top:2px;">${a.semanal ? 'Toda semana' : 'Avulso'}${a.obs ? ' · ' + escCli(a.obs) : ''}</div>
+        </div>
+        <button onclick="excluirHorario('${a.id}','${_agDia}')" style="background:none;border:0;color:#6b7a92;font-size:16px;cursor:pointer;">🗑️</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button class="btn btn-sm ${ok ? 'btn-secondary' : 'btn-primary'}" style="flex:1;" onclick="concluirHorario('${a.id}','${_agDia}')">${ok ? '✓ Feito · desfazer' : 'Concluir'}</button>
+        ${a.clienteId ? `<button class="btn btn-secondary btn-sm" style="flex:1;" onclick="lembrarHorario('${a.id}','${_agDia}')">Confirmar no WhatsApp</button>` : ''}
+      </div>
+    </div>`; }).join('');
+  return html;
+}
+function mudarSemana(n){ const d = diaDe(_agDia || isoDia(new Date())); d.setDate(d.getDate() + n); _agDia = isoDia(d); render(); }
+
+function abasPro(){
+  const b = (id, t) => `<button onclick="_proAba='${id}';_cliForm=null;_agForm=null;render()" style="flex:1;padding:10px 0;border-radius:12px;border:0;background:${_proAba === id ? 'rgba(0,224,158,.16)' : 'transparent'};color:${_proAba === id ? '#00e09e' : '#8892a4'};font:700 13px Sora,sans-serif;cursor:pointer;">${t}</button>`;
+  return `<div style="display:flex;gap:6px;background:rgba(255,255,255,.04);border-radius:14px;padding:4px;margin-bottom:14px;">${b('cobrancas','💰 Cobranças')}${b('agenda','🗓 Agenda')}</div>`;
+}
+function renderPro(){ return abasPro() + (_proAba === 'agenda' ? renderAgenda() : renderClientes()); }
+
 function renderHistory(){
   const [y,m]=state.month.split('-').map(Number);
   const mt = getHistTx();
@@ -3585,7 +4058,7 @@ function renderHistory(){
         <div><div class="input-label">VALOR (R$)</div><input id="editValue" type="number" class="input" step="0.01"></div>
       </div>
       <div class="grid2" style="margin-bottom:14px;">
-        <div><div class="input-label">CATEGORIA</div><select id="editCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${k}</option>`).join('')}</select></div>
+        <div><div class="input-label">CATEGORIA</div><select id="editCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${v.label||k}</option>`).join('')}</select></div>
         <div style="${ehSolo()?'display:none;':''}"><div class="input-label">QUEM</div><select id="editPerson" class="input"><option value="eu">👑 Patrão</option><option value="esposa">👸 Patroa</option></select></div>
       </div>
       <div class="grid2" style="margin-bottom:18px;">
@@ -3822,7 +4295,7 @@ function initCharts(){
   const catCtx=document.getElementById('catChart');
   if(catCtx){
     if(catTotals.length===0){catCtx.parentElement.innerHTML+='<p style="text-align:center;padding:20px;color:#6b7a92;font-size:13px;">Sem despesas neste mês</p>';}
-    else{chartInstances.cat=new Chart(catCtx,{type:'doughnut',data:{labels:catTotals.map(c=>c.name),datasets:[{data:catTotals.map(c=>c.value),backgroundColor:catTotals.map(c=>c.color),borderWidth:2,borderColor:'#0d1525'}]},options:{responsive:true,plugins:{legend:{display:true,position:'bottom',labels:{color:'#8892a4',font:{size:11},padding:12}},tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${BRL(ctx.raw)}`}}}}});}
+    else{chartInstances.cat=new Chart(catCtx,{type:'doughnut',data:{labels:catTotals.map(c=>nomeCat(c.name)),datasets:[{data:catTotals.map(c=>c.value),backgroundColor:catTotals.map(c=>c.color),borderWidth:2,borderColor:'#0d1525'}]},options:{responsive:true,plugins:{legend:{display:true,position:'bottom',labels:{color:'#8892a4',font:{size:11},padding:12}},tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${BRL(ctx.raw)}`}}}}});}
   }
   const daysInMonth=new Date(y,m,0).getDate();
   const dailyData=Array.from({length:daysInMonth},(_,i)=>{const d=String(i+1).padStart(2,'0'),dt=`${state.month}-${d}`;return{day:i+1,exp:mt.filter(t=>t.date===dt&&t.type==='expense').reduce((s,t)=>s+t.value,0),inc:mt.filter(t=>t.date===dt&&t.type==='income').reduce((s,t)=>s+t.value,0)};}).filter(d=>d.exp>0||d.inc>0);
@@ -4289,7 +4762,7 @@ function renderPlanning(){
     <div style="display:flex;flex-direction:column;gap:10px;">
       <input id="fName" class="input" placeholder="Nome (ex: Escola Nicolas, Netflix, Aluguel)">
       <div class="grid2">
-        <select id="fCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${k}</option>`).join('')}</select>
+        <select id="fCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${v.label||k}</option>`).join('')}</select>
         <input id="fAmount" type="text" inputmode="numeric" class="input" placeholder="0,00" oninput="maskMoney(this)">
       </div>
       <div class="grid2">
@@ -4375,6 +4848,12 @@ function renderSettings(){
   const hasScript=s.scriptUrl&&!s.scriptUrl.includes('SEU_SCRIPT');
   return`
   <h2 style="font-size:18px;font-weight:700;margin-bottom:20px;">Configurações</h2>
+
+  <div class="card">
+    <div class="section-title">💼 MODO PROFISSIONAL</div>
+    <p class="muted small" style="margin-bottom:14px;">${modoPro() ? 'Ativado. A aba Clientes aparece no menu.' : 'Para quem atende clientes e cobra por mês. Cadastre clientes, controle quem pagou, receba lembrete de vencimento e aniversário e mande a cobrança pronta pelo WhatsApp.'}</p>
+    <button class="btn ${modoPro() ? 'btn-secondary' : 'btn-primary'} btn-sm" style="width:100%;" onclick="alternarModoPro()">${modoPro() ? 'Desativar' : 'Ativar modo profissional'}</button>
+  </div>
 
   <div class="card">
     <div class="section-title">🔒 SENHA DE 4 DÍGITOS</div>
@@ -5397,7 +5876,7 @@ async function saveFixedToFirestore(){
     if(!ref) return;
     // A casa é a única fonte de verdade. O script de lembrete varre as casas
     // e avisa todos os membros, não um login por vez.
-    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {} }, { merge: true });
+    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {}, modoPro: !!state.settings.modoPro, clientes: state.settings.clientes || [], clientesPagos: state.settings.clientesPagos || {}, agenda: state.settings.agenda || [] }, { merge: true });
   }catch(e){
     console.warn('[FlowCents] Não salvou gastos no Firestore:', e);
   }
@@ -5527,8 +6006,8 @@ function checkBudgetAlertsPush(){
       localStorage.setItem(storKey, '1');
       const icon = c.icon || '📊';
       const msg = thr >= 100
-        ? `${icon} ${c.name} estourou o orçamento! ${BRL(c.value)} de ${BRL(b.budget)} (${b.pct}%)`
-        : `${icon} ${c.name} atingiu ${b.pct}% do orçamento (${BRL(c.value)} de ${BRL(b.budget)})`;
+        ? `${icon} ${nomeCat(c.name)} estourou o orçamento! ${BRL(c.value)} de ${BRL(b.budget)} (${b.pct}%)`
+        : `${icon} ${nomeCat(c.name)} atingiu ${b.pct}% do orçamento (${BRL(c.value)} de ${BRL(b.budget)})`;
       try{
         new Notification('💸 Alerta de Orçamento', {
           body: msg,
@@ -5867,8 +6346,22 @@ async function loadFixedFromFirestore(){
       if(Array.isArray(d.cards)){ state.settings.cards = d.cards; saveSettings(); }
       if(d.paidValores && typeof d.paidValores === 'object'){ state.settings.paidValores = d.paidValores; saveSettings(); }
       // Registra o último acesso, para saber quem parou de usar.
-      try{ const u = _currentUser?.uid; if(u) fb.setDoc(fb.doc(fb.db,'users',u), { ultimoAcesso: new Date().toISOString() }, { merge: true }).catch(()=>{}); }catch(e){}
+      try{
+        const u = _currentUser?.uid;
+        if(u){
+          const dadosUser = { ultimoAcesso: new Date().toISOString() };
+          if(_currentUser.email) dadosUser.email = _currentUser.email;
+          let pend = null; try{ pend = JSON.parse(localStorage.getItem('ff_cadastro_pendente') || 'null'); }catch(e){}
+          if(pend && (!pend.email || pend.email === _currentUser.email)) Object.assign(dadosUser, { nome: pend.nome, sobrenome: pend.sobrenome, nascimento: pend.nascimento, criadoEm: new Date().toISOString() });
+          fb.setDoc(fb.doc(fb.db,'users',u), dadosUser, { merge: true }).then(() => { try{ localStorage.removeItem('ff_cadastro_pendente'); }catch(e){} }).catch(()=>{});
+        }
+      }catch(e){}
       if(Array.isArray(d.investimentos)){ state.settings.investimentos = d.investimentos; }
+      if(typeof d.modoPro === 'boolean'){ state.settings.modoPro = d.modoPro; }
+      if(Array.isArray(d.clientes)){ state.settings.clientes = d.clientes; }
+      if(Array.isArray(d.agenda)){ state.settings.agenda = d.agenda; }
+      if(d.clientesPagos && typeof d.clientesPagos === 'object'){ state.settings.clientesPagos = d.clientesPagos; }
+      setTimeout(lembrarClientesHoje, 1500);
       if(d.metas && typeof d.metas === 'object'){ state.settings.metas = d.metas; }
       if(d.faturaAjuste && typeof d.faturaAjuste === 'object'){ state.settings.faturaAjuste = d.faturaAjuste; }
       { const a = marcarFaturasProvaveis(), b = prepararFaturas(); if(a || b){ saveSettings(); saveFixedToFirestore(); salvarCartoesNaNuvem(); } else saveSettings(); }
@@ -6091,6 +6584,11 @@ async function doLogin(){
   const codigo = normalizarCodigo(document.getElementById('loginCodigo')?.value);
   if(criando && pwd.length < 6){ _showLoginErr('A senha precisa de pelo menos 6 caracteres.'); return; }
   if(criando && !codigo){ _showLoginErr('Digite o código que você recebeu.'); return; }
+  const cadNome = (document.getElementById('loginNome')?.value || '').trim();
+  const cadSobrenome = (document.getElementById('loginSobrenome')?.value || '').trim();
+  const cadNasc = document.getElementById('loginNasc')?.value || '';
+  if(criando && (!cadNome || !cadSobrenome)){ _showLoginErr('Preencha nome e sobrenome.'); return; }
+  if(criando && (!cadNasc || cadNasc > todayStr() || cadNasc < '1900-01-01')){ _showLoginErr('Informe a sua data de nascimento.'); return; }
   btn.disabled = true;
   btn.textContent = criando ? 'Criando...' : 'Entrando...';
   // A senha fica só na memória, e só pelo tempo de buscar no projeto antigo
@@ -6100,7 +6598,12 @@ async function doLogin(){
   try{
     const auth = await _getAuth();
     const m = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
-    if(criando) await m.createUserWithEmailAndPassword(auth, email, pwd);
+    if(criando){
+      // O cadastro fica guardado para ser gravado assim que a conta abrir.
+      try{ localStorage.setItem('ff_cadastro_pendente', JSON.stringify({ nome: cadNome, sobrenome: cadSobrenome, nascimento: cadNasc, email })); }catch(e){}
+      const cred = await m.createUserWithEmailAndPassword(auth, email, pwd);
+      try{ await m.updateProfile(cred.user, { displayName: cadNome + ' ' + cadSobrenome }); }catch(e){}
+    }
     else        await m.signInWithEmailAndPassword(auth, email, pwd);
     // onAuthStateChanged cuida do resto
   } catch(e){
@@ -6120,6 +6623,7 @@ function alternarModoLogin(){
   card.querySelector('.login-title').textContent = criar ? 'Criar sua conta' : 'Bem-vindo de volta';
   card.querySelector('.login-sub').textContent   = criar ? 'Use o código que você recebeu na compra' : 'Entre com seu e-mail e senha';
   document.getElementById('loginCodigoWrap').style.display = criar ? '' : 'none';
+  document.getElementById('loginCadastroWrap').style.display = criar ? '' : 'none';
   document.getElementById('loginForgotBtn').style.display  = criar ? 'none' : '';
   document.getElementById('loginBtn').textContent     = criar ? 'Criar conta' : 'Entrar';
   document.getElementById('loginModoBtn').textContent = criar ? 'Já tenho conta' : 'Criar conta';
@@ -6211,22 +6715,74 @@ function closeProfile(){
 function triggerAvatarUpload(){
   document.getElementById('avatarInput').click();
 }
-async function handleAvatarChange(input){
+// Ao escolher a foto, abre o enquadramento: arrasta para posicionar e usa a
+// barra para aproximar. Só depois de confirmar a foto é salva.
+let _crop = null;
+function handleAvatarChange(input){
   const file = input.files[0];
+  input.value = '';
   if(!file) return;
-
-  // Mostra preview local imediatamente
-  const reader = new FileReader();
-  reader.onload = e=>{
-    const data = e.target.result;
-    const img = document.getElementById('prfAvatarImg');
-    const def = document.getElementById('prfAvatarDefault');
-    if(img){ img.src = data; img.style.display=''; }
-    if(def) def.style.display='none';
-    // Salva no localStorage como cache local temporário
-    try{ localStorage.setItem('ff_avatar', data); }catch(err){}
-  };
-  reader.readAsDataURL(file);
+  const img = new Image();
+  img.onload = () => abrirEnquadramento(img);
+  img.onerror = () => alert('Não consegui abrir essa imagem. Tente outra foto.');
+  img.src = URL.createObjectURL(file);
+}
+function abrirEnquadramento(img){
+  document.getElementById('cropTela')?.remove();
+  const L = Math.min(300, window.innerWidth - 48);
+  const base = Math.max(L / img.naturalWidth, L / img.naturalHeight);
+  _crop = { img, L, base, zoom: 1, x: 0, y: 0 };
+  const t = document.createElement('div');
+  t.id = 'cropTela';
+  t.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(7,11,18,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;font-family:Sora,sans-serif;color:#fff;';
+  t.innerHTML = `<div style="font-size:16px;font-weight:700;">Enquadre a foto</div>
+    <div style="font-size:12px;color:#8892a4;margin-top:-10px;">Arraste para posicionar</div>
+    <div id="cropArea" style="width:${L}px;height:${L}px;border-radius:50%;overflow:hidden;position:relative;touch-action:none;cursor:grab;border:3px solid #2ee6ad;background:#0b1220;">
+      <img id="cropImg" src="${img.src}" draggable="false" style="position:absolute;left:50%;top:50%;max-width:none;user-select:none;pointer-events:none;">
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;width:${L}px;"><span style="font-size:13px;">−</span><input id="cropZoom" type="range" min="1" max="4" step="0.01" value="1" style="flex:1;accent-color:#2ee6ad;"><span style="font-size:17px;">+</span></div>
+    <div style="display:flex;gap:10px;width:${L}px;">
+      <button class="btn btn-secondary" style="flex:1;" onclick="fecharEnquadramento()">Cancelar</button>
+      <button class="btn btn-primary" style="flex:1;" id="cropOk" onclick="confirmarEnquadramento()">Usar foto</button>
+    </div>`;
+  document.body.appendChild(t);
+  const area = document.getElementById('cropArea');
+  let pt = null;
+  area.addEventListener('pointerdown', e => { pt = { x: e.clientX, y: e.clientY, ox: _crop.x, oy: _crop.y }; area.setPointerCapture(e.pointerId); });
+  area.addEventListener('pointermove', e => { if(!pt) return; _crop.x = pt.ox + (e.clientX - pt.x); _crop.y = pt.oy + (e.clientY - pt.y); desenharEnquadramento(); });
+  ['pointerup','pointercancel'].forEach(ev => area.addEventListener(ev, () => { pt = null; }));
+  document.getElementById('cropZoom').addEventListener('input', e => { _crop.zoom = Number(e.target.value); desenharEnquadramento(); });
+  desenharEnquadramento();
+}
+function desenharEnquadramento(){
+  const c = _crop; if(!c) return;
+  const w = c.img.naturalWidth * c.base * c.zoom, h = c.img.naturalHeight * c.base * c.zoom;
+  // Não deixa aparecer borda vazia dentro do círculo.
+  const mx = Math.max(0, (w - c.L) / 2), my = Math.max(0, (h - c.L) / 2);
+  c.x = Math.max(-mx, Math.min(mx, c.x)); c.y = Math.max(-my, Math.min(my, c.y));
+  const el = document.getElementById('cropImg');
+  if(el){ el.style.width = w + 'px'; el.style.height = h + 'px'; el.style.transform = `translate(calc(-50% + ${c.x}px), calc(-50% + ${c.y}px))`; }
+}
+function fecharEnquadramento(){ document.getElementById('cropTela')?.remove(); if(_crop){ try{ URL.revokeObjectURL(_crop.img.src); }catch(e){} } _crop = null; }
+async function confirmarEnquadramento(){
+  const c = _crop; if(!c) return;
+  const btn = document.getElementById('cropOk'); if(btn){ btn.disabled = true; btn.textContent = 'Salvando...'; }
+  const T = 512, cv = document.createElement('canvas'); cv.width = T; cv.height = T;
+  const k = T / c.L, w = c.img.naturalWidth * c.base * c.zoom * k, h = c.img.naturalHeight * c.base * c.zoom * k;
+  cv.getContext('2d').drawImage(c.img, T / 2 - w / 2 + c.x * k, T / 2 - h / 2 + c.y * k, w, h);
+  const data = cv.toDataURL('image/jpeg', 0.88);
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88));
+  fecharEnquadramento();
+  await salvarAvatar(blob, data);
+}
+async function salvarAvatar(file, data){
+  const img = document.getElementById('prfAvatarImg');
+  const def = document.getElementById('prfAvatarDefault');
+  if(img){ img.src = data; img.style.display=''; }
+  if(def) def.style.display='none';
+  // Guarda no aparelho na hora; a nuvem vem em seguida.
+  try{ localStorage.setItem('ff_avatar', data); }catch(err){}
+  render();
 
   // Faz upload para o Firebase Storage
   try{
@@ -6235,7 +6791,7 @@ async function handleAvatarChange(input){
     const uid = _currentUser?.uid;
     if(!uid) return;
     const storageRef = ref(storage, `avatars/${uid}/photo`);
-    const snap = await uploadBytes(storageRef, file);
+    const snap = await uploadBytes(storageRef, file, { contentType: 'image/jpeg' });
     const url  = await getDownloadURL(snap.ref);
 
     // Salva a URL no perfil do usuário (sobrevive reinstalação)
@@ -6476,7 +7032,7 @@ if(MODO_DEMO){
   if(!sel) return;
   Object.entries(CATS).forEach(([k,v])=>{
     const o=document.createElement('option');
-    o.value=k;o.textContent=v.icon+' '+k;
+    o.value=k;o.textContent=v.icon+' '+(v.label||k);
     sel.appendChild(o);
   });
 })();

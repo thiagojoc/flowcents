@@ -198,3 +198,38 @@ function testar() {
   });
   Logger.log(r.getContent());
 }
+
+// ── Parabéns por e-mail ──────────────────────────────────────────────────
+// Rode instalarAniversarios() uma vez pelo editor. Depois disso, todo dia de
+// manhã o script procura quem faz aniversário e manda o e-mail.
+function instalarAniversarios() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'aniversarios') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('aniversarios').timeBased().everyDays(1).atHour(8).inTimezone('America/Sao_Paulo').create();
+}
+function aniversarios() {
+  var tok = tokenFirebase();
+  var projeto = PropertiesService.getScriptProperties().getProperty('PROJETO');
+  var hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'MM-dd');
+  var base = 'https://firestore.googleapis.com/v1/projects/' + projeto + '/databases/(default)/documents/users?pageSize=300&mask.fieldPaths=nome&mask.fieldPaths=email&mask.fieldPaths=nascimento';
+  var pagina = '', enviados = 0;
+  do {
+    var r = JSON.parse(UrlFetchApp.fetch(base + (pagina ? '&pageToken=' + pagina : ''), { headers: { Authorization: 'Bearer ' + tok } }).getContentText());
+    (r.documents || []).forEach(function (d) {
+      var f = d.fields || {};
+      var nasc = f.nascimento && f.nascimento.stringValue, email = f.email && f.email.stringValue;
+      if (!nasc || !email || nasc.slice(5) !== hoje) return;
+      var nome = ((f.nome && f.nome.stringValue) || '').split(' ')[0];
+      MailApp.sendEmail({
+        to: email, name: 'FlowCents', replyTo: SUPORTE,
+        subject: 'Feliz aniversário' + (nome ? ', ' + nome : '') + '!',
+        htmlBody: '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0b1220;line-height:1.6">' +
+          '<h2 style="margin:0 0 12px">Feliz aniversário' + (nome ? ', ' + nome : '') + '! 🎂</h2>' +
+          '<p>Hoje o dia é seu. Que o novo ano venha com saúde, tranquilidade e as contas sempre em dia.</p>' +
+          '<p>Obrigado por organizar a sua vida financeira com a gente.</p><p>Um abraço,<br>Equipe FlowCents</p></div>'
+      });
+      enviados++;
+    });
+    pagina = r.nextPageToken || '';
+  } while (pagina);
+  Logger.log('Parabéns enviados: ' + enviados);
+}
