@@ -3086,7 +3086,13 @@ function cartaoHoje(sobra, catTotals, income){
     return `<div class="card">${topo('acenando', 'COMECE POR AQUI', 'Lance a primeira', '#fff', 'Anote o que entrou ou o primeiro gasto. Leva dez segundos.')}${chama}</div>`;
   }
   if(sobra >= 0){
-    return `<div class="card">${topo('parado', 'SEU LIMITE DE HOJE', BRL(sobra / restam), '#00e09e', `É o teto do dia para o mês fechar no azul, já com todas as contas pagas. O que ficar abaixo disso vira sobra para guardar.`)}${chama}</div>`;
+    // Só o retrato do dia: o que entrou e o que saiu. Sem sugerir gasto.
+    const iso = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
+    const doDia = (state.transactions || []).filter(t => String(t.date || '').slice(0, 10) === iso);
+    const entrou = doDia.filter(t => t.type === 'income').reduce((x, t) => x + (Number(t.value) || 0), 0);
+    const saiu = doDia.filter(t => t.type === 'expense').reduce((x, t) => x + (Number(t.value) || 0), 0);
+    const linhas = `<span style="font-size:20px;"><span style="color:#00e09e;">Entrou ${BRL(entrou)}</span><br><span style="color:#ff4d6d;">Saiu ${BRL(saiu)}</span></span>`;
+    return `<div class="card">${topo(saiu > entrou ? 'pensando' : 'parado', 'HOJE', linhas, '#fff', doDia.length ? `Com ${doDia.length} lançamento${doDia.length > 1 ? 's' : ''} anotado${doDia.length > 1 ? 's' : ''} hoje.` : 'Nada anotado hoje ainda.')}${chama}</div>`;
   }
   // Mês que não fecha: sem bronca, com caminho. Sugere cortar um pouco
   // onde mais pesa, sem contar moradia, que não se corta de um dia para o outro.
