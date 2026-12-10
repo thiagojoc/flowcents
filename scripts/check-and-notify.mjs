@@ -30,6 +30,10 @@ const TEST_PUSH = process.env.TEST_PUSH === 'true';
 const ESPACO_MS = Math.max(0, Number(process.env.ESPACO_MIN ?? 5)) * 60000;
 // Modo de limpeza: apaga os tokens salvos de todos os usuários.
 const CLEAR_TOKENS = process.env.CLEAR_TOKENS === 'true';
+// Modo de criar licenças de teste: quantidade pedida, plano e de quem são.
+const CRIAR_LICENCAS = Math.min(20, Math.max(0, parseInt(process.env.CRIAR_LICENCAS || '0') || 0));
+const LICENCA_PLANO = process.env.LICENCA_PLANO === 'individual' ? 'individual' : 'casal';
+const DONO_EMAIL = String(process.env.DONO_EMAIL || '').trim().toLowerCase();
 
 // Quantos dias faltam até o vencimento, tratando virada de mês e meses
 // curtos (dia 31 em fevereiro cai no último dia do mês).
@@ -285,7 +289,30 @@ async function migrarTokensAntigos(){
   await legacyRef.set({ fcmTokens: [] }, { merge: true });
 }
 
+// Cria licenças de teste e deixa os códigos na conta do dono, onde só ele
+// enxerga (aba Mais do app). Os códigos nunca vão para o registro da rodada,
+// que é público.
+async function criarLicencas(){
+  const { randomInt } = await import('node:crypto');
+  const snap = await db.collection('users').get();
+  let dono = snap.docs.find(d => String((d.data() || {}).email || '').toLowerCase() === DONO_EMAIL);
+  if(!dono && snap.size === 1) dono = snap.docs[0];
+  if(!dono){ console.error('Não achei a conta do dono para guardar os códigos. Nada foi criado.'); process.exit(1); }
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', novos = [];
+  for(let i = 0; i < CRIAR_LICENCAS; i++){
+    let c = 'FC'; for(let k = 0; k < 10; k++) c += letras[randomInt(letras.length)];
+    const ref = db.doc('licencas/' + c);
+    if((await ref.get()).exists){ i--; continue; }
+    const criadaEm = new Date().toISOString();
+    await ref.set({ plano: LICENCA_PLANO, origem: 'teste', criadaEm });
+    novos.push({ codigo: c, plano: LICENCA_PLANO, criadoEm: criadaEm });
+  }
+  await dono.ref.set({ codigosTeste: admin.firestore.FieldValue.arrayUnion(...novos) }, { merge: true });
+  console.log(`${novos.length} licença(s) de teste criada(s), plano ${LICENCA_PLANO}. Os códigos estão na conta ${dono.id.slice(0, 6)}, na aba Mais do app.`);
+}
+
 async function main(){
+  if(CRIAR_LICENCAS > 0){ await criarLicencas(); return; }
   try{
     await migrarTokensAntigos();
   }catch(err){

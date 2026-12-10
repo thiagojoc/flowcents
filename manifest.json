@@ -1,7 +1,7 @@
 {
   "name": "FlowCents",
   "short_name": "FlowCents",
-  "description": "Controle financeiro familiar do Thiago e Ise.",
+  "description": "Controle financeiro da casa: contas, lançamentos e lembretes de vencimento.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -23,6 +23,20 @@ on:
           - normal
           - teste_push
           - limpar_tokens
+          - criar_licencas
+      quantidade:
+        description: 'Quantas licenças de teste criar (só no modo criar_licencas)'
+        default: '5'
+      plano:
+        description: 'Plano das licenças de teste'
+        type: choice
+        default: casal
+        options:
+          - casal
+          - individual
+      dono:
+        description: 'E-mail da conta que vai guardar os códigos'
+        default: 'tcaetano1706@gmail.com'
 
 jobs:
   notify:
@@ -47,4 +61,7 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           TEST_PUSH: ${{ github.event.inputs.modo == 'teste_push' && 'true' || 'false' }}
           CLEAR_TOKENS: ${{ github.event.inputs.modo == 'limpar_tokens' && 'true' || 'false' }}
+          CRIAR_LICENCAS: ${{ github.event.inputs.modo == 'criar_licencas' && github.event.inputs.quantidade || '0' }}
+          LICENCA_PLANO: ${{ github.event.inputs.plano || 'casal' }}
+          DONO_EMAIL: ${{ github.event.inputs.dono || '' }}
         run: node check-and-notify.mjs

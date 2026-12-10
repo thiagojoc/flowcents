@@ -61,11 +61,12 @@
 
     .nav{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:460px;background:linear-gradient(180deg,rgba(255,255,255,0.038),rgba(255,255,255,0.010));backdrop-filter:blur(38px) saturate(210%);-webkit-backdrop-filter:blur(38px) saturate(210%);border:1px solid rgba(255,255,255,0.07);border-radius:26px;box-shadow:0 10px 34px rgba(0,0,0,0.42);display:flex;padding:7px 6px;z-index:100;}
     .nav-ind{position:absolute;top:7px;bottom:7px;left:0;width:0;border-radius:18px;background:linear-gradient(160deg,rgba(0,224,158,0.17),rgba(79,158,255,0.11));border:1px solid rgba(255,255,255,0.09);box-shadow:0 2px 10px rgba(0,224,158,0.13), inset 0 1px 0 rgba(255,255,255,0.11);transition:transform .38s cubic-bezier(.22,.9,.3,1.1),width .38s cubic-bezier(.22,.9,.3,1.1);pointer-events:none;z-index:0;}
-    .nav-btn{position:relative;z-index:1;flex:1 1 0;min-width:0;background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;opacity:.6;transition:all .15s;}
-    .nav-btn.active{opacity:1;}
+    .nav-btn{position:relative;z-index:1;flex:1 1 0;min-width:0;background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;transition:all .15s;}
+    .nav-btn span:first-child{opacity:.7;}
+    .nav-btn.active span:first-child{opacity:1;}
     .nav-btn span:first-child{font-size:18px;line-height:1;}
-    .nav-btn span:last-child{font-size:9px;color:#8892a4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
-    .nav-btn.active span:last-child{color:#00e09e;}
+    .nav-btn span:last-child{font-size:10px;font-weight:600;color:#c8d4e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+    .nav-btn.active span:last-child{color:#00e09e;font-weight:700;}
     .nav-btn.active span:first-child{filter:drop-shadow(0 0 4px rgba(0,224,158,0.5));}
 
     .card{position:relative;background:linear-gradient(155deg,rgba(255,255,255,0.035),rgba(255,255,255,0.008));backdrop-filter:blur(26px) saturate(185%);-webkit-backdrop-filter:blur(26px) saturate(185%);border-radius:20px;padding:20px;margin-bottom:14px;border:1px solid rgba(255,255,255,0.05);box-shadow:0 8px 28px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.05);}
@@ -882,7 +883,7 @@ async function retryPending(){
       const res = await fetch(url+"?action=add",{method:"POST",body:JSON.stringify({...tx,category:catLabel,coupleCode:COUPLE_CODE})});
       const data = await res.json().catch(()=>({}));
       if(data.success) success.push(tx.id);
-    }catch(e){}
+    }catch(e){ registrarErro('planilha: envio', e); }
   }
   if(success.length > 0){
     const remaining = pending.filter(t=>!success.includes(t.id));
@@ -893,13 +894,13 @@ async function retryPending(){
 async function initSheetStructure(){
   const url = state.settings.scriptUrl;
   if(!url||url.includes("SEU_SCRIPT")) return;
-  try{ await fetch(url+"?action=init",{method:"POST",body:JSON.stringify({coupleCode:COUPLE_CODE})}); }catch(e){}
+  try{ await fetch(url+"?action=init",{method:"POST",body:JSON.stringify({coupleCode:COUPLE_CODE})}); }catch(e){ registrarErro('planilha: início', e); }
 }
 
 async function deleteTxFromSheets(id){
   const url = state.settings.scriptUrl;
   if(!url||url.includes("SEU_SCRIPT")) return;
-  try{ await fetch(url+"?action=delete",{method:"POST",body:JSON.stringify({id,coupleCode:COUPLE_CODE})}); }catch(e){}
+  try{ await fetch(url+"?action=delete",{method:"POST",body:JSON.stringify({id,coupleCode:COUPLE_CODE})}); }catch(e){ registrarErro('planilha: apagar', e); }
 }
 
 async function fetchFromSheets(){
@@ -946,7 +947,7 @@ async function fetchFromSheets(){
     console.warn("Sheets sync error:", e);
   }
   // A planilha acabou de reescrever a lista deste aparelho: reconcilia com a casa.
-  try{ await sincronizarLancamentos(true); }catch(e){}
+  try{ await sincronizarLancamentos(true); }catch(e){ registrarErro('sincronia', e); }
 }
 
 // ═══════════════════════════════════════════════════
@@ -1295,6 +1296,7 @@ function render(){
   posicionarIndicador();
   try{ botaoMascote(); }catch(e){}
   if(state.view==='charts') setTimeout(initCharts,50);
+  if(state.view==='settings') carregarCodigosTeste();
 }
 function renderView(){
   switch(state.view){
@@ -1442,7 +1444,9 @@ async function savePaidFixedToFirestore(){
     const ref = refCompartilhado(fb);
     if(!ref) return;
     await fb.setDoc(ref, { paidFixed: _paidFixedCloud }, { merge: true });
+    salvouOk();
   }catch(e){
+    falhaAoSalvar(e, 'contas pagas');
     console.warn('[FlowCents] Não salvou os pagos no Firestore:', e);
   }
 }
@@ -2004,6 +2008,126 @@ async function tocarMarca(){
   }catch(e){}
 }
 
+
+// ═══════════════════════════════════════════════════
+// SAÚDE DO APP
+// ═══════════════════════════════════════════════════
+// Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
+// Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
+// o relato que a pessoa pode mandar.
+const VERSAO_APP = '10/12/2026 noite';
+let _erros = [];
+try{ _erros = JSON.parse(localStorage.getItem('ff_erros') || '[]') || []; }catch(e){ _erros = []; }
+function registrarErro(onde, e){
+  try{
+    const msg = String((e && (e.code || e.message)) || e || 'erro').slice(0, 220);
+    _erros.push({ em: new Date().toISOString(), onde: String(onde).slice(0, 60), msg, tela: (typeof state !== 'undefined' && state.view) || '' });
+    if(_erros.length > 30) _erros = _erros.slice(-30);
+    localStorage.setItem('ff_erros', JSON.stringify(_erros));
+  }catch(x){}
+}
+window.addEventListener('error', ev => registrarErro('tela', ev.error || ev.message));
+window.addEventListener('unhandledrejection', ev => registrarErro('promessa', ev.reason));
+
+let _naoSalvo = false, _retentar = null;
+function faixaSaude(texto, comBotao){
+  let f = document.getElementById('faixaSaude');
+  if(!texto){ if(f) f.remove(); return; }
+  if(!f){
+    f = document.createElement('div'); f.id = 'faixaSaude';
+    f.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top,0px));z-index:9500;background:#3a2a08;border:1px solid rgba(245,158,11,.55);color:#fde7b8;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.4;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.5);';
+    document.body.appendChild(f);
+  }
+  f.innerHTML = '<span style="flex:1;"></span>' + (comBotao ? '<button onclick="tentarSalvar(true)" style="flex-shrink:0;background:#f59e0b;color:#231803;border:none;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;">Tentar agora</button>' : '');
+  f.firstChild.textContent = texto;
+}
+function falhaAoSalvar(e, oque){
+  registrarErro('salvar: ' + oque, e);
+  if(_naoSalvo) return;
+  _naoSalvo = true;
+  faixaSaude('Não consegui salvar na nuvem. Está tudo guardado neste aparelho e eu continuo tentando.', true);
+  if(!_retentar) _retentar = setInterval(() => tentarSalvar(false), 30000);
+}
+function salvouOk(){
+  if(!_naoSalvo) return;
+  _naoSalvo = false;
+  if(_retentar){ clearInterval(_retentar); _retentar = null; }
+  faixaSaude(navigator.onLine === false ? 'Sem internet. O que você lançar fica guardado aqui e sobe quando a conexão voltar.' : null);
+  try{ mostrarAviso('Tudo salvo na nuvem', '#00e09e'); }catch(e){}
+}
+function tentarSalvar(manual){
+  try{ saveFixedToFirestore(); }catch(e){}
+  try{ savePaidFixedToFirestore(); }catch(e){}
+  try{ sincronizarLancamentos(true); }catch(e){}
+  if(manual){ try{ mostrarAviso('Tentando salvar...', '#f59e0b'); }catch(e){} }
+}
+window.addEventListener('offline', () => { if(!_naoSalvo) faixaSaude('Sem internet. O que você lançar fica guardado aqui e sobe quando a conexão voltar.'); });
+window.addEventListener('online', () => { if(_naoSalvo) tentarSalvar(false); else faixaSaude(null); });
+
+// Relato de problema: a pessoa escreve o que aconteceu e o app junta o que
+// ajuda a investigar (versão, aparelho, tela e os últimos erros registrados).
+function contarProblema(){
+  const antigo = document.getElementById('telaRelato'); if(antigo) antigo.remove();
+  const t = document.createElement('div'); t.id = 'telaRelato';
+  t.style.cssText = 'position:fixed;inset:0;z-index:10002;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:18px;';
+  t.innerHTML = `<div style="width:100%;max-width:440px;background:#0d1525;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:20px;">
+    <div style="font-size:16px;font-weight:700;margin-bottom:4px;">Contar um problema ou ideia</div>
+    <div style="font-size:12px;color:#8892a4;margin-bottom:12px;line-height:1.45;">Escreva do seu jeito o que aconteceu, o que esperava ou o que gostou. Vai junto a versão do app e a tela em que você estava.</div>
+    <textarea id="relatoTxt" rows="5" placeholder="Ex.: marquei a conta como paga e o saldo não mudou" style="width:100%;background:#141f30;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px;color:#fff;font-size:15px;font-family:inherit;resize:vertical;"></textarea>
+    <div id="relatoErro" style="font-size:12px;color:#f59e0b;min-height:16px;margin:6px 0;"></div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn btn-primary" onclick="enviarRelato('email')">Enviar por e-mail</button>
+      <button class="btn btn-secondary" onclick="enviarRelato('copiar')">Copiar o texto</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('telaRelato').remove()">Cancelar</button>
+    </div></div>`;
+  document.body.appendChild(t);
+}
+function textoRelato(){
+  const txt = (document.getElementById('relatoTxt') || {}).value || '';
+  const ult = _erros.slice(-5).map(e => `- ${e.em.slice(0,16).replace('T',' ')} | ${e.onde} | ${e.msg}`).join('\n') || '- nenhum';
+  return `${txt.trim()}\n\n---\nVersão: ${VERSAO_APP}\nTela: ${(state && state.view) || '-'}\nMês aberto: ${(state && state.month) || '-'}\nAparelho: ${navigator.userAgent}\nInstalado como app: ${window.matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'sim' : 'não'}\nÁudio: ${(typeof _audioCtx !== 'undefined' && _audioCtx) ? _audioCtx.state : 'não criado'}, som ${somLigado() ? 'ligado' : 'desligado'}\nÚltimos erros registrados:\n${ult}`;
+}
+async function enviarRelato(como){
+  const el = document.getElementById('relatoTxt'), er = document.getElementById('relatoErro');
+  if(!el.value.trim()){ er.textContent = 'Escreva o que aconteceu primeiro.'; return; }
+  const corpo = textoRelato();
+  if(como === 'copiar'){
+    try{ await navigator.clipboard.writeText(corpo); mostrarAviso('Texto copiado. Cole no WhatsApp ou no e-mail.', '#00e09e', 3500); document.getElementById('telaRelato').remove(); }
+    catch(e){ er.textContent = 'Não consegui copiar. Selecione o texto e copie à mão.'; }
+    return;
+  }
+  location.href = 'mailto:' + EMAIL_SUPORTE + '?subject=' + encodeURIComponent('FlowCents: relato') + '&body=' + encodeURIComponent(corpo);
+  setTimeout(() => { const t = document.getElementById('telaRelato'); if(t) t.remove(); }, 800);
+}
+
+// Códigos de teste: aparecem só para quem tem códigos gerados na própria conta.
+async function carregarCodigosTeste(){
+  const alvo = document.getElementById('codigosTeste'); if(!alvo) return;
+  try{
+    const uid = _currentUser?.uid; if(!uid) return;
+    const fb = await _fbInit();
+    const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid));
+    const lista = (snap.exists() && Array.isArray(snap.data().codigosTeste)) ? snap.data().codigosTeste : [];
+    if(!lista.length) return;
+    const linhas = await Promise.all(lista.map(async c => {
+      let usado = null;
+      try{ const l = await fb.getDoc(fb.doc(fb.db, 'licencas', String(c.codigo))); usado = l.exists() ? !!l.data().usadaPor : null; }catch(e){}
+      return { codigo: String(c.codigo), plano: String(c.plano || ''), usado };
+    }));
+    alvo.innerHTML = '<div class="card"><div class="section-title">🎟️ CÓDIGOS DE TESTE</div><p class="muted small" style="margin-bottom:10px;">Um código por pessoa. Toque para copiar e mande junto com o endereço do app.</p><div id="codigosLista"></div></div>';
+    const cx = document.getElementById('codigosLista');
+    linhas.forEach(c => {
+      const b = document.createElement('button');
+      b.style.cssText = 'display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;background:#141f30;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 12px;margin-bottom:6px;color:#fff;font-family:inherit;cursor:pointer;';
+      const a = document.createElement('span'); a.style.cssText = 'font-weight:700;letter-spacing:1px;font-size:14px;'; a.textContent = c.codigo;
+      const d = document.createElement('span'); d.style.cssText = 'font-size:11px;font-weight:700;color:' + (c.usado ? '#8892a4' : '#00e09e') + ';'; d.textContent = (c.plano ? c.plano + ' · ' : '') + (c.usado === null ? 'sem leitura' : c.usado ? 'já usado' : 'livre');
+      b.appendChild(a); b.appendChild(d);
+      b.addEventListener('click', async () => { try{ await navigator.clipboard.writeText(c.codigo); mostrarAviso('Código copiado', '#00e09e'); }catch(e){ mostrarAviso('Não consegui copiar', '#f59e0b'); } });
+      cx.appendChild(b);
+    });
+  }catch(e){ registrarErro('códigos de teste', e); }
+}
+
 function mostrarAviso(texto, cor, duracao){
   try{
     cor = cor || '#4f9eff';
@@ -2364,6 +2488,7 @@ async function carregarIndiceComprovantes(){
     const snap = await fb.getDoc(ref);
     _comprovantesIndex = (snap.exists() && snap.data().comprovantesIndex) || {};
   }catch(e){
+    registrarErro('índice de comprovantes', e);
     console.warn('[FlowCents] índice de comprovantes:', e);
     _comprovantesIndex = _comprovantesIndex || {};
   }
@@ -2521,7 +2646,7 @@ async function desenharVisor(){
   v.innerHTML = '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:#6b7a92;font-size:13px;">Carregando...</div>';
 
   let doc = null;
-  try{ doc = await lerComprovanteDoc(meta.id); }catch(e){}
+  try{ doc = await lerComprovanteDoc(meta.id); }catch(e){ registrarErro('comprovante: ler', e); }
   if(!doc || !doc.data){
     v.innerHTML = `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#8892a4;font-size:13px;padding:20px;text-align:center;">
       Não consegui carregar este comprovante.
@@ -2646,7 +2771,7 @@ async function verificarValidadeComprovantes(){
     const baixar = confirm(`${vencidos.length} comprovante(s) passaram de 12 meses e serão apagados agora.\n\nToque em OK para baixar antes, ou Cancelar para apagar direto.`);
     if(baixar) await baixarComprovantes(vencidos);
     for(const it of vencidos){
-      try{ await apagarComprovanteDoc(it.fid, it.mes, it.id); }catch(e){}
+      try{ await apagarComprovanteDoc(it.fid, it.mes, it.id); }catch(e){ registrarErro('comprovante: apagar', e); }
     }
     mostrarAviso(`${vencidos.length} comprovante(s) antigos apagados`, '#8892a4');
     render();
@@ -2778,6 +2903,31 @@ function marcarTodasLidas(){
 function fecharNotificacoes(){
   const p = document.getElementById('painelNotif');
   if(p) p.remove();
+}
+
+// Teste de som com diagnóstico: mostra em que estado o áudio estava e, se o
+// aparelho deixou o áudio travado, cria um novo antes de tocar.
+async function testarSom(){
+  const sai = document.getElementById('somDiag');
+  const diz = t => { if(sai) sai.textContent = t; };
+  if(!somLigado()){ diz('O som está desligado aqui no app. Ligue no botão acima.'); return; }
+  let antes = 'sem áudio criado', refeito = false;
+  try{
+    if(_audioCtx) antes = _audioCtx.state;
+    let ctx = _ctxAudio();
+    await Promise.race([ctx.resume().catch(()=>{}), new Promise(r => setTimeout(r, 600))]);
+    if(ctx.state !== 'running'){
+      try{ ctx.close(); }catch(e){}
+      _audioCtx = null; ctx = _ctxAudio(); refeito = true;
+      await Promise.race([ctx.resume().catch(()=>{}), new Promise(r => setTimeout(r, 600))]);
+    }
+    somReceita();
+    const agora = ctx.state;
+    registrarErro('teste de som', 'antes ' + antes + ', agora ' + agora + (refeito ? ', refeito' : ''));
+    diz(agora === 'running'
+      ? 'Áudio do app funcionando (estava "' + antes + '"' + (refeito ? ', precisei recriar' : '') + '). Se não ouviu nada agora, o bloqueio é do aparelho: confira a chave de silencioso e o volume de mídia.'
+      : 'O aparelho não liberou o áudio (estado "' + agora + '"). Feche o app por completo e abra de novo.');
+  }catch(e){ registrarErro('teste de som', e); diz('Não consegui testar: ' + (e.message || e)); }
 }
 
 function toggleSom(){
@@ -4750,7 +4900,7 @@ async function salvarCartoesNaNuvem(){
     const ref = refCompartilhado(fb);
     if(!ref) return;
     await fb.setDoc(ref, { cards: state.settings.cards||[] }, { merge:true });
-  }catch(e){ console.warn('[FlowCents] cartões:', e); }
+  }catch(e){ registrarErro('cartões', e); console.warn('[FlowCents] cartões:', e); }
 }
 
 function renderParcelasFuturas(){
@@ -5048,19 +5198,29 @@ function cartaoVenceHoje(){
     .map(f => ({ f, pago: fixedPago(f, paid), v: valorConta(f) }))
     .sort((x, y) => (x.pago - y.pago) || (y.v - x.v));
   const aberto = lista.filter(x => !x.pago), total = aberto.reduce((t, x) => t + x.v, 0);
-  const linha = x => `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,0.06);">
+  const linha = x => `<div onclick="irParaConta('${x.f.id}')" style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,0.06);cursor:pointer;">
       <span style="flex:1;min-width:0;font-size:14px;color:${x.pago ? '#6b7a92' : '#e8eef9'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${x.pago ? 'text-decoration:line-through;' : ''}">${x.f.name}</span>
       <span style="font-size:14px;font-weight:700;color:${x.pago ? '#6b7a92' : '#fff'};flex-shrink:0;">${BRL(x.v)}</span>
       ${x.pago
         ? `<span style="font-size:12px;font-weight:700;color:#00e09e;flex-shrink:0;width:58px;text-align:right;">Pago</span>`
-        : `<button onclick="toggleFixedPaid('${x.f.id}')" style="flex-shrink:0;width:58px;background:rgba(0,224,158,0.14);color:#00e09e;border:1px solid rgba(0,224,158,0.35);border-radius:9px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">Paguei</button>`}
+        : `<button onclick="event.stopPropagation();toggleFixedPaid('${x.f.id}')" style="flex-shrink:0;width:58px;background:rgba(0,224,158,0.14);color:#00e09e;border:1px solid rgba(0,224,158,0.35);border-radius:9px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">Paguei</button>`}
     </div>`;
   return `<div class="card" style="border-left:3px solid ${aberto.length ? '#ff4d6d' : '#00e09e'};">
     <div class="section-title">📅 VENCE HOJE</div>
     ${lista.length
-      ? `<p class="muted small" style="margin-bottom:6px;">${aberto.length ? `${aberto.length} conta${aberto.length > 1 ? 's' : ''} em aberto, somando <b style="color:#fff;">${BRL(total)}</b>.` : 'Tudo que vencia hoje já está pago.'}</p>${lista.map(linha).join('')}`
+      ? `<p class="muted small" style="margin-bottom:6px;">${aberto.length ? `${aberto.length} conta${aberto.length > 1 ? 's' : ''} em aberto, somando <b style="color:#fff;">${BRL(total)}</b>.` : 'Tudo que vencia hoje já está pago.'}</p>${aberto.map(linha).join('')}`
       : `<p class="muted small" style="margin:0;">Nenhuma conta vence hoje.</p>`}
   </div>`;
+}
+
+// Leva até a conta na lista de contas a pagar e pisca o cartão dela.
+function irParaConta(id){
+  const el = document.querySelector('.fixed-card[data-fid="' + id + '"]');
+  if(!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.style.transition = 'box-shadow .3s';
+  el.style.boxShadow = '0 0 0 2px #00e09e, 0 0 22px rgba(0,224,158,.45)';
+  setTimeout(() => { el.style.boxShadow = ''; }, 2200);
 }
 
 function renderPlanning(){
@@ -5071,8 +5231,32 @@ function renderPlanning(){
   ${cartaoVenceHoje()}
 
   <div class="card">
+    <div class="section-title">🧾 CONTAS A PAGAR · ${MONTHS[parseInt(state.month.split('-')[1])-1]}</div>
+    <p class="muted small" style="margin-bottom:10px;">Marque o que já foi pago neste mês: o valor sai do saldo na hora. A fatura de cada cartão aparece aqui sozinha, com a soma das compras. Toque no valor dela para ajustar.</p>
+    <div id="fixedList">${renderFixedList()}</div>
+    <div style="height:1px;background:rgba(255,255,255,0.06);margin:16px 0;"></div>
+    <div class="section-title" style="margin-bottom:12px;">+ NOVA CONTA A PAGAR</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <input id="fName" class="input" placeholder="Nome (ex: Escola Nicolas, Netflix, Aluguel)">
+      <div class="grid2">
+        <select id="fCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${v.label||k}</option>`).join('')}</select>
+        <input id="fAmount" type="text" inputmode="numeric" class="input" placeholder="0,00" oninput="maskMoney(this)">
+      </div>
+      <div class="grid2">
+        <input id="fDay" type="number" class="input" placeholder="Vence dia..." min="1" max="31">
+        <select id="fPayment" class="input"><option value="pix">Pix</option><option value="débito">Débito</option><option value="crédito">Crédito</option><option value="dinheiro">Dinheiro</option></select>
+      </div>
+      <label style="display:flex;gap:10px;align-items:flex-start;font-size:12px;color:#8892a4;line-height:1.45;cursor:pointer;">
+        <input type="checkbox" id="fFatura" style="margin-top:2px;width:18px;height:18px;accent-color:#2BC598;flex-shrink:0;">
+        <span>É fatura de cartão. As compras no crédito ficam guardadas na fatura e saem do saldo de uma vez, quando você marca a fatura como paga.</span>
+      </label>
+      <button class="btn btn-primary" style="margin-top:2px;" onclick="addFixed()">+ Adicionar conta</button>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="section-title">💳 CARTÕES DE CRÉDITO</div>
-    <p class="muted small" style="margin-bottom:12px;">A compra no crédito soma na fatura do cartão, no mês em que ela vence. Ela só sai do saldo quando você marca a fatura como paga, em Contas a pagar, logo abaixo.</p>
+    <p class="muted small" style="margin-bottom:12px;">A compra no crédito soma na fatura do cartão, no mês em que ela vence. Ela só sai do saldo quando você marca a fatura como paga, em Contas a pagar, logo acima.</p>
     <div id="listaCartoes">${renderListaCartoes()}</div>
     <div style="height:1px;background:rgba(255,255,255,0.06);margin:14px 0;"></div>
     <div style="display:flex;flex-direction:column;gap:10px;">
@@ -5108,30 +5292,6 @@ function renderPlanning(){
     <p class="muted small" style="margin-bottom:14px;">Limites definidos na planilha · Gastos calculados do histórico local</p>
     <div id="budgetTable">${renderBudgetTable(s)}</div>
     <button class="btn btn-secondary" style="margin-top:8px;width:100%;" onclick="syncBudgetFromSheet()">↕️ Sincronizar limites da planilha</button>
-  </div>
-
-  <div class="card">
-    <div class="section-title">🧾 CONTAS A PAGAR · ${MONTHS[parseInt(state.month.split('-')[1])-1]}</div>
-    <p class="muted small" style="margin-bottom:10px;">Marque o que já foi pago neste mês: o valor sai do saldo na hora. A fatura de cada cartão aparece aqui sozinha, com a soma das compras. Toque no valor dela para ajustar.</p>
-    <div id="fixedList">${renderFixedList()}</div>
-    <div style="height:1px;background:rgba(255,255,255,0.06);margin:16px 0;"></div>
-    <div class="section-title" style="margin-bottom:12px;">+ NOVA CONTA A PAGAR</div>
-    <div style="display:flex;flex-direction:column;gap:10px;">
-      <input id="fName" class="input" placeholder="Nome (ex: Escola Nicolas, Netflix, Aluguel)">
-      <div class="grid2">
-        <select id="fCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${v.label||k}</option>`).join('')}</select>
-        <input id="fAmount" type="text" inputmode="numeric" class="input" placeholder="0,00" oninput="maskMoney(this)">
-      </div>
-      <div class="grid2">
-        <input id="fDay" type="number" class="input" placeholder="Vence dia..." min="1" max="31">
-        <select id="fPayment" class="input"><option value="pix">Pix</option><option value="débito">Débito</option><option value="crédito">Crédito</option><option value="dinheiro">Dinheiro</option></select>
-      </div>
-      <label style="display:flex;gap:10px;align-items:flex-start;font-size:12px;color:#8892a4;line-height:1.45;cursor:pointer;">
-        <input type="checkbox" id="fFatura" style="margin-top:2px;width:18px;height:18px;accent-color:#2BC598;flex-shrink:0;">
-        <span>É fatura de cartão. As compras no crédito ficam guardadas na fatura e saem do saldo de uma vez, quando você marca a fatura como paga.</span>
-      </label>
-      <button class="btn btn-primary" style="margin-top:2px;" onclick="addFixed()">+ Adicionar conta</button>
-    </div>
   </div>
 
   `;
@@ -5228,10 +5388,20 @@ function renderSettings(){
     <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="checkRemindersNow()">🧪 Testar agora</button>
   </div>
 
+  <div id="codigosTeste"></div>
+  <div class="card">
+    <div class="section-title">💬 AJUDE A MELHORAR</div>
+    <p class="muted small" style="margin-bottom:14px;">Algo não funcionou, ficou confuso ou você teve uma ideia? Conte aqui. Leva um minuto.</p>
+    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="contarProblema()">Contar um problema ou ideia</button>
+    <p class="muted small" style="margin:10px 0 0;text-align:center;">Versão ${VERSAO_APP}</p>
+  </div>
+
   <div class="card">
     <div class="section-title">🔊 SOM DO APP</div>
     <p class="muted small" style="margin-bottom:14px;">Toca um aviso curto a cada lançamento e quando uma conta é paga.</p>
     <button id="btnSom" class="btn btn-secondary btn-sm" style="width:100%;" onclick="toggleSom()">${somLigado()?'🔊 Som ligado':'🔇 Som desligado'}</button>
+    <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="testarSom()">🧪 Testar som</button>
+    <p id="somDiag" class="muted small" style="margin:10px 0 0;min-height:14px;"></p>
   </div>
 
   <div class="card">
@@ -5324,8 +5494,10 @@ async function nuvemSalvarTx(tx, mesAntigo){
       await fb.updateDoc(refMes(fb, mesAntigo), { ['itens.' + id]: fb.deleteField() }).catch(()=>{});
     }
     const vistos = _lerSet(NUVEM_IDS_KEY); vistos.add(id); _gravarSet(NUVEM_IDS_KEY, vistos);
+    salvouOk();
     return true;
   }catch(e){
+    falhaAoSalvar(e, 'lançamento');
     console.warn('[FlowCents] lançamento não subiu, fica para a próxima sincronia:', e);
     return false;
   }
@@ -5415,7 +5587,7 @@ async function sincronizarLancamentos(forcar){
       try{
         await fb.updateDoc(refMes(fb, a.mes), { ['itens.' + a.id]: fb.deleteField() });
         delete fila[a.id];
-      }catch(e){}
+      }catch(e){ registrarErro('nuvem: apagar lançamento', e); }
     }
     Object.keys(fila).forEach(id => { if(!nuvem[id]) delete fila[id]; });
     try{ localStorage.setItem(NUVEM_APAGAR_KEY, JSON.stringify(fila)); }catch(e){}
@@ -5433,7 +5605,7 @@ async function sincronizarLancamentos(forcar){
       try{
         await fb.setDoc(refMes(fb, mes), { itens }, { merge: true });
         Object.keys(itens).forEach(id => subiram.add(id));
-      }catch(e){ console.warn('[FlowCents] mês ' + mes + ' não subiu:', e); }
+      }catch(e){ falhaAoSalvar(e, 'mês ' + mes); console.warn('[FlowCents] mês ' + mes + ' não subiu:', e); }
     }
 
     // "Visto na casa" só vale para o que de fato está lá agora.
@@ -5448,6 +5620,7 @@ async function sincronizarLancamentos(forcar){
     _ultimaSincronia = Date.now();
     return mudou;
   }catch(e){
+    registrarErro('sincronia de lançamentos', e);
     console.warn('[FlowCents] sincronia de lançamentos:', e);
     return false;
   }finally{
@@ -6029,7 +6202,7 @@ async function migrarDoProjetoAntigo(credManual){
         try{
           const sc = await F.getDoc(F.doc(dbA, 'casas', d.casaId));
           if(sc.exists()){ d = { ...d, ...sc.data() }; }
-        }catch(e){}
+        }catch(e){ registrarErro('casa: leitura', e); }
       }
       const casaRef = fb.doc(fb.db, 'casas', _casaId);
       const atual = (await fb.getDoc(casaRef)).data() || {};
@@ -6140,7 +6313,7 @@ async function entrarNaCasa(codigoBruto){
   await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() });
   // A lista dentro da casa é só para mostrar quantos são na tela. Se falhar,
   // não impede ninguém de nada.
-  try{ await fb.updateDoc(fb.doc(fb.db, 'casas', cid), { membros: fb.arrayUnion(uid) }); }catch(e){}
+  try{ await fb.updateDoc(fb.doc(fb.db, 'casas', cid), { membros: fb.arrayUnion(uid) }); }catch(e){ registrarErro('casa: entrar', e); }
   await fb.setDoc(fb.doc(fb.db, 'users', uid), { casaId: cid }, { merge: true });
   _casaId = cid;
   await carregarCasa();
@@ -6234,7 +6407,9 @@ async function saveFixedToFirestore(){
     // A casa é a única fonte de verdade. O script de lembrete varre as casas
     // e avisa todos os membros, não um login por vez.
     await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {}, modoPro: !!state.settings.modoPro, clientes: state.settings.clientes || [], clientesPagos: state.settings.clientesPagos || {}, agenda: state.settings.agenda || [] }, { merge: true });
+    salvouOk();
   }catch(e){
+    falhaAoSalvar(e, 'contas e ajustes');
     console.warn('[FlowCents] Não salvou gastos no Firestore:', e);
   }
 }
@@ -6578,7 +6753,7 @@ async function saveEdit(){
   if(url && !url.includes('SEU_SCRIPT')){
     try{
       await fetch(url+'?action=update',{method:'POST',body:JSON.stringify({...updated,coupleCode:'flowfinance_family'})});
-    }catch(e){}
+    }catch(e){ registrarErro('planilha: atualizar', e); }
   }
   closeEdit();
   render();
@@ -6959,7 +7134,7 @@ async function doLogin(){
       // O cadastro fica guardado para ser gravado assim que a conta abrir.
       try{ localStorage.setItem('ff_cadastro_pendente', JSON.stringify({ nome: cadNome, sobrenome: cadSobrenome, nascimento: cadNasc, email })); }catch(e){}
       const cred = await m.createUserWithEmailAndPassword(auth, email, pwd);
-      try{ await m.updateProfile(cred.user, { displayName: cadNome + ' ' + cadSobrenome }); }catch(e){}
+      try{ await m.updateProfile(cred.user, { displayName: cadNome + ' ' + cadSobrenome }); }catch(e){ registrarErro('cadastro: nome', e); }
     }
     else        await m.signInWithEmailAndPassword(auth, email, pwd);
     // onAuthStateChanged cuida do resto
@@ -7161,6 +7336,7 @@ async function salvarAvatar(file, data){
     // Atualiza o header sem precisar recarregar
     render();
   }catch(err){
+    registrarErro('salvar foto', err);
     console.warn('[FlowCents] Erro ao salvar avatar:', err);
   }
 }
