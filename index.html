@@ -1268,6 +1268,7 @@ function render(){
         <span>${n.icon}</span><span>${n.label}</span>
       </button>`).join('')}</nav>`;
   posicionarIndicador();
+  try{ botaoMascote(); }catch(e){}
   if(state.view==='charts') setTimeout(initCharts,50);
 }
 function renderView(){
@@ -3955,6 +3956,192 @@ function abasPro(){
   return `<div style="display:flex;gap:6px;background:rgba(255,255,255,.04);border-radius:14px;padding:4px;margin-bottom:14px;">${b('cobrancas','💰 Cobranças')}${b('agenda','🗓 Agenda')}</div>`;
 }
 function renderPro(){ return abasPro() + (_proAba === 'agenda' ? renderAgenda() : renderClientes()); }
+
+// ═══════════════════════════════════════════════════
+// MASCOTE (Nico) E AJUDA
+// ═══════════════════════════════════════════════════
+// Desenho em SVG, animado por CSS. Os traços ficam em NICO para ajustar a
+// aparência sem redesenhar. Responde com os dados do próprio app e com
+// contas simples. Não usa internet nem serviço pago, e não recomenda
+// investimento: só explica e simula.
+const NICO = { nome: 'Nico', pele: '#e8b48a', peleSombra: '#d49a6f', cabelo: '#3a2a1e', oculos: '#12314a', camisa: '#12a57c' };
+
+function estiloMascote(){
+  if(document.getElementById('nicoCss')) return;
+  const st = document.createElement('style'); st.id = 'nicoCss';
+  st.textContent = `
+  .nico{overflow:visible}
+  .nico .corpo{animation:nicoResp 3.2s ease-in-out infinite;transform-origin:60px 110px}
+  .nico .olho{animation:nicoPisca 4.4s infinite;transform-origin:center;transform-box:fill-box}
+  .nico.acenando .bracoD{animation:nicoAcena .7s ease-in-out infinite;transform-origin:84px 96px}
+  .nico.feliz .tudo{animation:nicoPula .6s ease-in-out infinite}
+  .nico.feliz .bracoD{transform:rotate(-78deg);transform-origin:84px 96px}
+  .nico.feliz .bracoE{transform:rotate(78deg);transform-origin:36px 96px}
+  .nico.pensando .ponto{animation:nicoPonto 1.2s infinite}
+  .nico.pensando .ponto:nth-child(2){animation-delay:.2s}.nico.pensando .ponto:nth-child(3){animation-delay:.4s}
+  .nico.preocupado .tudo{animation:nicoTreme 1.6s ease-in-out infinite}
+  @keyframes nicoResp{50%{transform:scaleY(1.025)}}
+  @keyframes nicoPisca{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+  @keyframes nicoAcena{0%,100%{transform:rotate(-58deg)}50%{transform:rotate(-22deg)}}
+  @keyframes nicoPula{50%{transform:translateY(-7px)}}
+  @keyframes nicoPonto{0%,100%{opacity:.2}50%{opacity:1}}
+  @keyframes nicoTreme{25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
+  #nicoBotao{position:fixed;right:14px;bottom:96px;z-index:900;width:58px;height:58px;border-radius:50%;border:2px solid #2ee6ad;background:#0b1220;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:0;cursor:pointer;overflow:hidden}
+  @media (prefers-reduced-motion: reduce){.nico *{animation:none!important}}`;
+  document.head.appendChild(st);
+}
+
+// estado: 'parado', 'acenando', 'pensando', 'feliz' ou 'preocupado'
+function mascote(estado, tam){
+  estado = estado || 'parado'; tam = tam || 120;
+  const n = NICO;
+  const boca = estado === 'feliz' ? '<path d="M49 63 Q60 76 71 63 Z" fill="#7a2e2e"/><path d="M53 68 Q60 73 67 68" fill="#f28b82"/>'
+    : estado === 'preocupado' ? '<path d="M52 68 Q60 62 68 68" fill="none" stroke="#7a2e2e" stroke-width="2.4" stroke-linecap="round"/>'
+    : estado === 'pensando' ? '<path d="M54 66 H66" stroke="#7a2e2e" stroke-width="2.4" stroke-linecap="round"/>'
+    : '<path d="M52 64 Q60 71 68 64" fill="none" stroke="#7a2e2e" stroke-width="2.4" stroke-linecap="round"/>';
+  const sobr = estado === 'preocupado' ? '<path d="M41 41 L52 37" /><path d="M79 41 L68 37"/>'
+    : estado === 'pensando' ? '<path d="M41 37 L52 37"/><path d="M68 34 L79 36"/>' : '<path d="M41 38 Q46 35 52 37"/><path d="M68 37 Q74 35 79 38"/>';
+  const olhoY = estado === 'pensando' ? 46 : 48;
+  const bracoD = estado === 'pensando'
+    ? `<path d="M84 98 Q92 92 78 78" fill="none" stroke="${n.camisa}" stroke-width="11" stroke-linecap="round"/><circle cx="76" cy="76" r="6.5" fill="${n.pele}"/>`
+    : `<g class="bracoD"><path d="M84 98 Q96 104 98 116" fill="none" stroke="${n.camisa}" stroke-width="11" stroke-linecap="round"/><circle cx="98" cy="118" r="6.5" fill="${n.pele}"/></g>`;
+  return `<svg class="nico ${estado}" width="${tam}" height="${tam}" viewBox="0 0 120 120" role="img" aria-label="${n.nome}">
+    <g class="tudo">
+      <g class="corpo">
+        <g class="bracoE"><path d="M36 98 Q24 104 22 116" fill="none" stroke="${n.camisa}" stroke-width="11" stroke-linecap="round"/><circle cx="22" cy="118" r="6.5" fill="${n.pele}"/></g>
+        <path d="M32 122 Q32 90 60 90 Q88 90 88 122 Z" fill="${n.camisa}"/>
+        <path d="M52 90 Q60 99 68 90" fill="${n.pele}"/>
+        ${bracoD}
+      </g>
+      <rect x="53" y="76" width="14" height="14" rx="5" fill="${n.peleSombra}"/>
+      <circle cx="31" cy="52" r="6" fill="${n.pele}"/><circle cx="89" cy="52" r="6" fill="${n.pele}"/>
+      <ellipse cx="60" cy="50" rx="29" ry="31" fill="${n.pele}"/>
+      <path d="M31 46 Q28 16 60 15 Q92 16 89 46 Q84 30 70 28 Q54 34 40 29 Q33 34 31 46 Z" fill="${n.cabelo}"/>
+      <g fill="none" stroke="${n.cabelo}" stroke-width="2.6" stroke-linecap="round">${sobr}</g>
+      <g fill="#1b1b1f"><ellipse class="olho" cx="47" cy="${olhoY}" rx="3.4" ry="4.2"/><ellipse class="olho" cx="73" cy="${olhoY}" rx="3.4" ry="4.2"/></g>
+      <g fill="rgba(255,255,255,.16)" stroke="${n.oculos}" stroke-width="3"><circle cx="47" cy="48" r="10.5"/><circle cx="73" cy="48" r="10.5"/></g>
+      <path d="M57.5 47 Q60 44.5 62.5 47 M36.5 46 L31 44 M83.5 46 L89 44" fill="none" stroke="${n.oculos}" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="40" cy="60" r="4.5" fill="#f28b82" opacity=".35"/><circle cx="80" cy="60" r="4.5" fill="#f28b82" opacity=".35"/>
+      ${boca}
+      ${estado === 'pensando' ? '<g fill="#2ee6ad"><circle class="ponto" cx="96" cy="26" r="3"/><circle class="ponto" cx="105" cy="18" r="3.6"/><circle class="ponto" cx="114" cy="9" r="4.2"/></g>' : ''}
+    </g></svg>`;
+}
+
+// ── O que ele sabe responder ────────────────────────
+function numerosDaPergunta(t){
+  return (t.match(/\d[\d.]*(?:,\d+)?/g) || []).map(x => parseFloat(x.replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'))).filter(n => !isNaN(n));
+}
+function respostaMascote(pergunta){
+  const p = normCat(pergunta || ''), mes = state.month, mt = getMonthTx(mes);
+  const entrou = calcIncome(mt), saiu = saidaDoMes(mt, mes);
+  const pagos = pagosDoMes(mes);
+  const aPagar = (state.settings.fixedExpenses || []).filter(f => f.active !== false && !(f.id && pagos.includes(f.id))).reduce((s, f) => s + valorConta(f, mes), 0);
+  const sobra = entrou - saiu - aPagar, nums = numerosDaPergunta(pergunta || '');
+  const R = (texto, estado) => ({ texto, estado: estado || 'parado' });
+
+  if(/\b(acao|acoes|bolsa|bitcoin|cripto|fundo imobiliario|fii|qual investimento|onde investir|vale a pena investir|comprar)\b/.test(p))
+    return R('Eu não digo o que comprar ou vender: isso é trabalho de um profissional certificado. O que eu posso fazer é explicar como cada tipo de investimento funciona e simular quanto um valor rende com o tempo. Tente: "200 por mês por 5 anos a 0,8%".', 'pensando');
+  if(/(por mes|ao mes|mensal|mensais)/.test(p) && /(ano|meses)/.test(p) && nums.length >= 2){
+    const aporte = nums[0], tempo = nums[1], meses = /ano/.test(p) ? tempo * 12 : tempo;
+    const taxa = nums[2] !== undefined ? nums[2] / 100 : 0;
+    const fim = taxa > 0 ? aporte * ((Math.pow(1 + taxa, meses) - 1) / taxa) : aporte * meses;
+    return R(`Guardando ${BRL(aporte)} por mês durante ${meses} meses${taxa > 0 ? `, rendendo ${String(nums[2]).replace('.', ',')}% ao mês` : ''}, você chega a ${BRL(fim)}. ${taxa > 0 ? `Disso, ${BRL(aporte * meses)} saíram do seu bolso e ${BRL(fim - aporte * meses)} são rendimento. A taxa é a que você informou, não é promessa.` : 'Essa conta é sem rendimento. Diga uma taxa mensal para eu simular com juros.'}`, 'feliz');
+  }
+  if(/(juntar|guardar|chegar|meta|alcancar)/.test(p) && nums.length >= 2 && /(mes|ano)/.test(p)){
+    const alvo = nums[0], meses = /ano/.test(p) ? nums[1] * 12 : nums[1];
+    return R(`Para juntar ${BRL(alvo)} em ${meses} meses, sem contar rendimento, é preciso guardar ${BRL(alvo / meses)} por mês.${sobra > 0 ? ` Neste mês a sua sobra está em ${BRL(sobra)}.` : ''}`, 'pensando');
+  }
+  if(/(parcela|parcelad)/.test(p) && nums.length >= 2){
+    // "12 parcelas de 150" ou "150 em 12 vezes": acha qual número é a quantidade.
+    const mq = (pergunta || '').match(/(\d+)\s*(x|vezes|parcelas)/i);
+    let n = mq ? Number(mq[1]) : Math.min(nums[0], nums[1]);
+    const v = nums.find(x => x !== n) ?? nums[0];
+    return R(`${n} parcelas de ${BRL(v)} somam ${BRL(v * n)}. É esse o total que vai sair do seu bolso, um pedaço a cada mês.`, 'pensando');
+  }
+  if(/(sobra|sobrou|saldo|quanto tenho|posso gastar)/.test(p))
+    return R(`Neste mês entrou ${BRL(entrou)} e já saiu ${BRL(saiu)}. Ainda faltam ${BRL(aPagar)} em contas. Depois de tudo, ${sobra >= 0 ? 'sobram ' + BRL(sobra) : 'faltam ' + BRL(-sobra)}.`, sobra >= 0 ? 'feliz' : 'preocupado');
+  if(/(falta pagar|a pagar|contas|vence|atrasad|boleto)/.test(p)){
+    const abertas = (state.settings.fixedExpenses || []).filter(f => f.active !== false && !(f.id && pagos.includes(f.id)));
+    if(!abertas.length) return R('Todas as contas deste mês estão pagas. Mês quitado!', 'feliz');
+    return R(`Faltam ${abertas.length} conta${abertas.length > 1 ? 's' : ''}, somando ${BRL(aPagar)}: ${abertas.slice(0, 5).map(f => f.name + ' (dia ' + (f.dueDay || '?') + ')').join(', ')}${abertas.length > 5 ? ' e outras' : ''}.`, 'pensando');
+  }
+  if(/(fatura|cartao)/.test(p)){
+    const cs = state.settings.cards || [];
+    if(!cs.length) return R('Você ainda não cadastrou cartão. Cadastre em Contas, com o dia de fechamento e o de vencimento, e eu passo a somar as compras na fatura.', 'pensando');
+    return R(cs.map(c => `${c.nome}: ${BRL(faturaDoCartao(c.nome, mes).total)} na fatura deste mês (fecha dia ${c.fechamento}, vence dia ${c.vencimento})`).join('. ') + '.', 'pensando');
+  }
+  const tot = getCatTotals(mt);
+  const cat = tot.find(c => p.includes(normCat(c.name)) || p.includes(normCat(nomeCat(c.name)))) || (/(mercado|comida)/.test(p) ? tot.find(c => c.name === 'alimentacao') : null);
+  if(cat) return R(`Em ${nomeCat(cat.name)} foram ${BRL(cat.value)} neste mês${entrou > 0 ? ', o que dá ' + Math.round(cat.value / entrou * 100) + '% do que entrou' : ''}.`, 'pensando');
+  if(/(mais gast|maior gasto|onde gast|para onde)/.test(p)){
+    if(!tot.length) return R('Ainda não há gastos lançados neste mês.', 'parado');
+    return R(`O que mais pesou neste mês: ${tot.slice(0, 3).map(c => nomeCat(c.name) + ' com ' + BRL(c.value)).join(', ')}.`, 'pensando');
+  }
+  if(/(entrou|receb|ganhei|receita|renda)/.test(p)) return R(`Neste mês entrou ${BRL(entrou)}.`, entrou > 0 ? 'feliz' : 'parado');
+  if(/(gastei|gasto total|saiu|despesa)/.test(p)) return R(`Neste mês já saiu ${BRL(saiu)} do seu bolso, contando contas e faturas pagas.`, 'pensando');
+  if(/(investi|guardad|patrimonio)/.test(p)) return R(totalInvestido() > 0 ? `Você tem ${BRL(totalInvestido())} anotados em investimentos.` : 'Você ainda não anotou investimentos. Dá para cadastrar em Contas, na parte de Investimentos.', 'pensando');
+  if(/(lancar|lanco|como uso|como faco|anotar)/.test(p)) return R('Toque em Lançar, digite o valor, escolha onde foi e como pagou. Se preferir, fale: "mercado 150 no pix".', 'acenando');
+  if(/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/.test(p)) return R(`Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.`, 'acenando');
+  return R('Essa eu ainda não sei responder. Posso dizer quanto sobra no mês, o que falta pagar, onde você mais gastou, quanto está a fatura, e fazer contas como "guardar 10000 em 12 meses" ou "200 por mês por 5 anos a 0,8%".', 'pensando');
+}
+
+// ── Painel ──────────────────────────────────────────
+let _nicoVoz = false;
+function botaoMascote(){
+  estiloMascote();
+  if(document.getElementById('nicoBotao')) return;
+  const b = document.createElement('button');
+  b.id = 'nicoBotao'; b.title = 'Pergunte ao ' + NICO.nome; b.setAttribute('aria-label', 'Pergunte ao ' + NICO.nome);
+  b.innerHTML = '<div style="margin:6px 0 0 -3px;">' + mascote('parado', 62) + '</div>';
+  b.onclick = abrirMascote;
+  document.body.appendChild(b);
+}
+function abrirMascote(){
+  estiloMascote();
+  document.getElementById('nicoPainel')?.remove();
+  const chips = ['Quanto sobra este mês?', 'O que falta pagar?', 'Onde mais gastei?', 'Como está a fatura?', 'Guardar 10000 em 12 meses'];
+  const t = document.createElement('div');
+  t.id = 'nicoPainel';
+  t.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(7,11,18,.72);display:flex;align-items:flex-end;justify-content:center;';
+  t.onclick = e => { if(e.target === t) fecharMascote(); };
+  t.innerHTML = `<div style="background:#0d1525;border-radius:24px 24px 0 0;border:1px solid rgba(255,255,255,.08);width:100%;max-width:520px;padding:18px 18px 22px;font-family:Sora,sans-serif;color:#fff;max-height:88vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <button onclick="alternarVozMascote()" id="nicoVozBtn" style="background:none;border:1px solid rgba(255,255,255,.12);border-radius:20px;color:#8892a4;font:600 11px Sora,sans-serif;padding:6px 12px;cursor:pointer;">${_nicoVoz ? '🔊 Voz ligada' : '🔇 Voz desligada'}</button>
+      <button onclick="fecharMascote()" style="background:none;border:0;color:#6b7a92;font-size:24px;cursor:pointer;">×</button>
+    </div>
+    <div style="display:flex;gap:12px;align-items:flex-end;margin:4px 0 14px;">
+      <div id="nicoFig" style="flex-shrink:0;">${mascote('acenando', 104)}</div>
+      <div id="nicoFala" style="flex:1;background:rgba(46,230,173,.1);border:1px solid rgba(46,230,173,.25);border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:13.5px;line-height:1.5;">Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.</div>
+    </div>
+    <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;">${chips.map(c => `<button onclick="perguntarMascote('${c}')" style="flex-shrink:0;padding:8px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#c5cfdd;font:600 12px Sora,sans-serif;cursor:pointer;">${c}</button>`).join('')}</div>
+    <div style="display:flex;gap:8px;">
+      <input id="nicoPergunta" class="input" placeholder="Escreva sua pergunta" maxlength="160" style="flex:1;" onkeydown="if(event.key==='Enter')perguntarMascote()">
+      <button class="btn btn-primary" style="width:auto;padding:0 18px;" onclick="perguntarMascote()">Enviar</button>
+    </div>
+    <p style="font-size:10.5px;color:#6b7a92;margin:12px 0 0;line-height:1.5;">O ${NICO.nome} responde com os dados do seu app e faz simulações. Não é recomendação de investimento.</p>
+  </div>`;
+  document.body.appendChild(t);
+}
+function fecharMascote(){ try{ speechSynthesis.cancel(); }catch(e){} document.getElementById('nicoPainel')?.remove(); }
+function alternarVozMascote(){
+  _nicoVoz = !_nicoVoz;
+  const b = document.getElementById('nicoVozBtn'); if(b) b.textContent = _nicoVoz ? '🔊 Voz ligada' : '🔇 Voz desligada';
+  if(!_nicoVoz){ try{ speechSynthesis.cancel(); }catch(e){} }
+}
+function perguntarMascote(texto){
+  const inp = document.getElementById('nicoPergunta');
+  const q = (texto || inp?.value || '').trim(); if(!q) return;
+  if(inp) inp.value = '';
+  const fig = document.getElementById('nicoFig'), fala = document.getElementById('nicoFala');
+  if(fig) fig.innerHTML = mascote('pensando', 104);
+  if(fala) fala.textContent = '...';
+  setTimeout(() => {
+    const r = respostaMascote(q);
+    if(fig) fig.innerHTML = mascote(r.estado, 104);
+    if(fala) fala.textContent = r.texto;
+    if(_nicoVoz){ try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(r.texto.replace(/R\$\s?/g, '')); u.lang = 'pt-BR'; u.pitch = 1.5; u.rate = 1.05; speechSynthesis.speak(u); }catch(e){} }
+  }, 550);
+}
 
 function renderHistory(){
   const [y,m]=state.month.split('-').map(Number);
