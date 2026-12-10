@@ -3240,6 +3240,7 @@ const Q_PLACES = [
   {id:'padaria',    label:'Padaria',     icon:'🍞'},
   {id:'outros',     label:'Outros',      icon:'📦'},
   {id:'acougue',    label:'Açougue',     icon:'🥩'},
+  {id:'farmacia',   label:'Farmácia',    icon:'💊'},
   {id:'moradia',    label:'Moradia',     icon:'🏠'},
   {id:'oficina',    label:'Oficina',     icon:'🔧'},
   {id:'servicos',   label:'Serviços',    icon:'🔑'},
@@ -3448,7 +3449,7 @@ async function handleQuickSubmit(){
   const catMap = {
     padaria:'alimentacao', feira:'alimentacao', acougue:'alimentacao',
     supermercado:'alimentacao', lanchonete:'alimentacao', restaurante:'alimentacao',
-    oficina:'transporte', transporte:'transporte',
+    oficina:'transporte', transporte:'transporte', farmacia:'saude',
     lazer:'lazer', vestuario:'vestuario', moradia:'moradia',
     educacao:'educacao', servicos:'servicos', outros:'outros',
   };
