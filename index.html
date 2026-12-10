@@ -3973,6 +3973,9 @@ function estiloMascote(){
   st.textContent = `
   .nick{display:block;border-radius:22%;object-fit:cover;background:#0b1220;animation:nickResp 1.6s ease-in-out infinite}
   .nick-anim{animation:nickQuica .8s ease-in-out infinite}
+  .nick-anim.feliz{animation:nickPula .42s ease-in-out infinite}
+  .nick-anim.preocupado{animation:nickTreme .5s ease-in-out infinite}
+  .nick-anim.pensando{animation:nickPensa 1s ease-in-out infinite;transform-origin:50% 90%}
   @keyframes nickQuica{50%{transform:translateY(-5px)}}
   .nick.acenando{animation:nickAcena .45s ease-in-out infinite;transform-origin:50% 90%}
   .nick.feliz{animation:nickPula .42s ease-in-out infinite}
@@ -3990,7 +3993,7 @@ function estiloMascote(){
   @media (prefers-reduced-motion: reduce){.nick,.nick-anim{animation:none!important}}`;
   document.head.appendChild(st);
   // Deixa as poses carregadas para a troca não piscar.
-  NICK_POSES.forEach(p => { const i = new Image(); i.src = 'nick/' + p + '.webp?v=3'; });
+  ['parado','acenando'].forEach(p => { const i = new Image(); i.src = 'nick/' + p + '-anim.webp?v=1'; });
 }
 
 // estado: 'parado', 'acenando', 'pensando', 'feliz', 'preocupado' ou 'explicando'
@@ -3999,11 +4002,16 @@ function estiloMascote(){
 const NICK_ANIM = { parado: { n: 40, cols: 8, fps: 13 }, acenando: { n: 32, cols: 8, fps: 20 } };
 function mascote(estado, tam, animar){
   estado = NICK_POSES.includes(estado) ? estado : 'parado'; tam = tam || 120;
-  const a = animar !== false && NICK_ANIM[estado];
+  // Por enquanto só existem os movimentos de parado e de aceno, tirados do
+  // mesmo vídeo. Para o rosto ser sempre o mesmo, os outros estados usam um
+  // desses dois e mudam só o jeito de se mexer.
+  const base = (estado === 'feliz' || estado === 'explicando' || estado === 'acenando') ? 'acenando' : 'parado';
+  if(animar === false) return `<img class="nick" src="nick/${base}.webp?v=3" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
+  const a = NICK_ANIM[base];
   if(a){
     const fh = tam * 4 / 3, linhas = Math.ceil(a.n / a.cols);
     setTimeout(tocarNicks, 0);
-    return `<div class="nick-anim" role="img" aria-label="${NICO.nome}" data-n="${a.n}" data-cols="${a.cols}" data-fps="${a.fps}" data-tam="${tam}" style="width:${tam}px;height:${tam}px;border-radius:22%;background:#0b1220 url(nick/${estado}-anim.webp?v=1) 0 0 / ${a.cols * tam}px ${linhas * fh}px no-repeat;"></div>`;
+    return `<div class="nick-anim ${estado}" role="img" aria-label="${NICO.nome}" data-n="${a.n}" data-cols="${a.cols}" data-fps="${a.fps}" data-tam="${tam}" style="width:${tam}px;height:${tam}px;border-radius:22%;background:#0b1220 url(nick/${base}-anim.webp?v=1) 0 0 / ${a.cols * tam}px ${linhas * fh}px no-repeat;"></div>`;
   }
   return `<img class="nick ${estado}" src="nick/${estado}.webp?v=3" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
 }
