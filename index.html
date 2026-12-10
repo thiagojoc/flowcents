@@ -4101,11 +4101,14 @@ function abrirMascote(){
   t.onclick = e => { if(e.target === t) fecharMascote(); };
   t.innerHTML = `<div style="background:#0d1525;border-radius:24px 24px 0 0;border:1px solid rgba(255,255,255,.08);width:100%;max-width:520px;padding:18px 18px 22px;font-family:Sora,sans-serif;color:#fff;max-height:88vh;overflow-y:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <div style="font-size:12px;font-weight:700;color:#2ee6ad;">${NICO.nome}</div>
+      <span></span>
       <button onclick="fecharMascote()" style="background:none;border:0;color:#6b7a92;font-size:24px;cursor:pointer;">×</button>
     </div>
     <div style="display:flex;gap:12px;align-items:flex-end;margin:4px 0 14px;">
-      <div id="nicoFig" style="flex-shrink:0;">${mascote('acenando', 104)}</div>
+      <div style="flex-shrink:0;position:relative;">
+        <div id="nicoFig">${mascote('acenando', 104)}</div>
+        <span style="position:absolute;left:50%;bottom:5px;transform:translateX(-50%);background:rgba(7,11,18,.78);color:#2ee6ad;font:700 9.5px Sora,sans-serif;letter-spacing:.6px;padding:2px 8px;border-radius:9px;pointer-events:none;">${NICO.nome.toUpperCase()}</span>
+      </div>
       <div id="nicoFala" style="flex:1;background:rgba(46,230,173,.1);border:1px solid rgba(46,230,173,.25);border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:13.5px;line-height:1.5;">Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.</div>
     </div>
     <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;">${chips.map(c => `<button onclick="perguntarMascote('${c}')" style="flex-shrink:0;padding:8px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#c5cfdd;font:600 12px Sora,sans-serif;cursor:pointer;">${c}</button>`).join('')}</div>
