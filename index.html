@@ -481,7 +481,7 @@ const CATS = {
 // Helper para normalizar categoria
 function normCat(c){ return String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); }
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'history',icon:'📋',label:'Histórico'},{id:'planning',icon:'🧾',label:'Contas'},{id:'charts',icon:'📊',label:'Gráficos'},{id:'settings',icon:'⚙️',label:'Config'}];
+const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'history',icon:'📋',label:'Histórico'},{id:'planning',icon:'🧾',label:'Contas'},{id:'charts',icon:'📊',label:'Gráficos'},{id:'settings',icon:'☰',label:'Mais'}];
 const DEFAULT_BUDGETS = {alimentacao:0,transporte:0,saude:0,lazer:0,moradia:0,educacao:0,vestuario:0,servicos:0,outros:0};
 // Planilha do Google é OPCIONAL e individual: cada conta guarda a sua em
 // users/{uid}.scriptUrl. Conta nova nasce sem planilha e usa só o Firestore.
@@ -5036,7 +5036,7 @@ function renderSettings(){
   const s=state.settings;
   const hasScript=s.scriptUrl&&!s.scriptUrl.includes('SEU_SCRIPT');
   return`
-  <h2 style="font-size:18px;font-weight:700;margin-bottom:20px;">Configurações</h2>
+  <h2 style="font-size:18px;font-weight:700;margin-bottom:20px;">Mais</h2>
 
   <div class="card">
     <div class="section-title">💼 MODO PROFISSIONAL</div>
@@ -5364,7 +5364,7 @@ async function compartilharCasa(){
   const texto = `Entra na nossa casa no FlowCents pra gente ver as mesmas contas.\n\n`
     + `1. Abra ${location.origin + location.pathname}\n`
     + `2. Crie sua conta ou entre na sua\n`
-    + `3. Config > A casa > Entrar em outra casa\n`
+    + `3. Mais > A casa > Entrar em outra casa\n`
     + `4. Digite o código: ${codigo}`;
   try{
     if(navigator.share){ await navigator.share({ title:'FlowCents', text:texto }); return; }

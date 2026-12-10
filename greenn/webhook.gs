@@ -177,7 +177,7 @@ function enviarEmail(email, nome, codigo, plano) {
     'Quando pedir o código, digite: <b>' + codigo + '</b>',
     'Para deixar na tela do celular: no iPhone, toque em Compartilhar e depois em "Adicionar à Tela de Início". No Android, toque nos três pontinhos e em "Instalar app".'
   ];
-  if (casal) passos.push('Para a outra pessoa entrar: dentro do app, em Config, copie o código de convite da casa e envie para ela.');
+  if (casal) passos.push('Para a outra pessoa entrar: dentro do app, em Mais, copie o código de convite da casa e envie para ela.');
   var html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0b1220;line-height:1.55">' +
     '<h2 style="margin:0 0 12px">Seu FlowCents está liberado</h2>' +
     '<p>' + oi + ' Obrigado pela compra. Este é o seu código de acesso' + (casal ? ' (plano casal)' : '') + ':</p>' +
