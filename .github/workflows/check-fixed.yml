@@ -7,7 +7,12 @@ name: Lembretes de gastos fixos
 # FIREBASE_SERVICE_ACCOUNT para o projeto flowfinance-e25d8.
 on:
   schedule:
-    - cron: '0 11 * * *'
+    # 8h07 de Brasília, fora do minuto cheio, que é quando o GitHub mais pula
+    # agendamentos. As duas seguintes são reserva: só enviam se a primeira
+    # não tiver rodado no dia.
+    - cron: '7 11 * * *'
+    - cron: '37 12 * * *'
+    - cron: '7 15 * * *'
   workflow_dispatch:
     inputs:
       modo:
@@ -22,6 +27,7 @@ on:
 jobs:
   notify:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - name: Baixa o repositório
         uses: actions/checkout@v4

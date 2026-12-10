@@ -26,6 +26,8 @@ const db = admin.firestore();
 
 // Modo de teste: manda notificação agora sem checar vencimentos.
 const TEST_PUSH = process.env.TEST_PUSH === 'true';
+// Intervalo entre os avisos de contas de um mesmo usuário (minutos).
+const ESPACO_MS = Math.max(0, Number(process.env.ESPACO_MIN ?? 5)) * 60000;
 // Modo de limpeza: apaga os tokens salvos de todos os usuários.
 const CLEAR_TOKENS = process.env.CLEAR_TOKENS === 'true';
 
@@ -225,8 +227,19 @@ async function processUser(uid, data, now){
     return;
   }
 
+  // Um aviso por vez, com intervalo entre eles: várias contas no mesmo dia
+  // não chegam todas juntas. Primeiro o que vence hoje, depois o atrasado,
+  // por último o que vence amanhã.
+  const ordem = { hoje: 0, atrasada: 1, amanha: 2 };
+  toNotify.sort((a, b) => (ordem[a.sit.estado] ?? 3) - (ordem[b.sit.estado] ?? 3) || (Number(b.amount) || 0) - (Number(a.amount) || 0));
   const invalid = new Set();
+  let primeiro = true;
   for(const f of toNotify){
+    if(!primeiro && ESPACO_MS > 0){
+      console.log(`  [${label}] aguardando ${Math.round(ESPACO_MS / 60000)} min até o próximo aviso.`);
+      await new Promise(r => setTimeout(r, ESPACO_MS));
+    }
+    primeiro = false;
     const s = f.sit;
     const titulo = s.estado === 'atrasada'
       ? `⚠️ Em atraso: ${f.name}${formatBRL(f.amount)} · venceu dia ${s.dia}`
@@ -289,7 +302,21 @@ async function main(){
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
   console.log(`${snap.size} usuário(s) · ${now.toLocaleDateString('pt-BR')}`);
 
-  for(const doc of snap.docs){
+  // Rodadas agendadas de reserva: o GitHub às vezes pula um horário. Há três
+  // tentativas por dia e só a primeira que rodar envia.
+  if(process.env.GITHUB_EVENT_NAME === 'schedule'){
+    const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const ref = db.doc('ff_app/lembretes');
+    const ja = await ref.get();
+    if(ja.exists && (ja.data() || {}).dia === dia){
+      console.log(`Lembretes de ${dia} já enviados por uma rodada anterior. Nada a fazer.`);
+      return;
+    }
+    await ref.set({ dia, em: new Date().toISOString() }, { merge: true });
+  }
+
+  // Cada usuário em paralelo: o intervalo entre os avisos de um não atrasa os do outro.
+  await Promise.all(snap.docs.map(async doc => {
     console.log(`Usuário ${doc.id.slice(0, 6)}:`);
     try{
       await processUser(doc.id, doc.data() || {}, now);
@@ -297,7 +324,7 @@ async function main(){
       // Falha em um usuário não pode derrubar os outros
       console.error(`  [${doc.id.slice(0, 6)}] erro:`, err && err.message || err);
     }
-  }
+  }));
 }
 
 main().catch(err => {
