@@ -4082,7 +4082,6 @@ function respostaMascote(pergunta){
 }
 
 // ── Painel ──────────────────────────────────────────
-let _nicoVoz = false;
 function botaoMascote(){
   estiloMascote();
   if(document.getElementById('nicoBotao')) return;
@@ -4102,7 +4101,7 @@ function abrirMascote(){
   t.onclick = e => { if(e.target === t) fecharMascote(); };
   t.innerHTML = `<div style="background:#0d1525;border-radius:24px 24px 0 0;border:1px solid rgba(255,255,255,.08);width:100%;max-width:520px;padding:18px 18px 22px;font-family:Sora,sans-serif;color:#fff;max-height:88vh;overflow-y:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <button onclick="alternarVozMascote()" id="nicoVozBtn" style="background:none;border:1px solid rgba(255,255,255,.12);border-radius:20px;color:#8892a4;font:600 11px Sora,sans-serif;padding:6px 12px;cursor:pointer;">${_nicoVoz ? '🔊 Voz ligada' : '🔇 Voz desligada'}</button>
+      <div style="font-size:12px;font-weight:700;color:#2ee6ad;">${NICO.nome}</div>
       <button onclick="fecharMascote()" style="background:none;border:0;color:#6b7a92;font-size:24px;cursor:pointer;">×</button>
     </div>
     <div style="display:flex;gap:12px;align-items:flex-end;margin:4px 0 14px;">
@@ -4118,12 +4117,7 @@ function abrirMascote(){
   </div>`;
   document.body.appendChild(t);
 }
-function fecharMascote(){ try{ speechSynthesis.cancel(); }catch(e){} document.getElementById('nicoPainel')?.remove(); }
-function alternarVozMascote(){
-  _nicoVoz = !_nicoVoz;
-  const b = document.getElementById('nicoVozBtn'); if(b) b.textContent = _nicoVoz ? '🔊 Voz ligada' : '🔇 Voz desligada';
-  if(!_nicoVoz){ try{ speechSynthesis.cancel(); }catch(e){} }
-}
+function fecharMascote(){ document.getElementById('nicoPainel')?.remove(); }
 function perguntarMascote(texto){
   const inp = document.getElementById('nicoPergunta');
   const q = (texto || inp?.value || '').trim(); if(!q) return;
@@ -4137,7 +4131,6 @@ function perguntarMascote(texto){
     if(fala) fala.textContent = r.texto;
     clearTimeout(window._nickVolta);
     window._nickVolta = setTimeout(() => { const f = document.getElementById('nicoFig'); if(f) f.innerHTML = mascote('parado', 104); }, 6000);
-    if(_nicoVoz){ try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(r.texto.replace(/R\$\s?/g, '')); u.lang = 'pt-BR'; u.pitch = 1.5; u.rate = 1.05; speechSynthesis.speak(u); }catch(e){} }
   }, 550);
 }
 
