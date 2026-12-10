@@ -3978,6 +3978,9 @@ function estiloMascote(){
   .nick.preocupado{animation:nickTreme 1.4s ease-in-out infinite}
   .nick.explicando{animation:nickPensa 1.8s ease-in-out infinite;transform-origin:50% 90%}
   .nick.entra{animation:nickEntra .28s ease-out}
+  .nick-anim.feliz{animation:nickPula .65s ease-in-out infinite}
+  .nick-anim.preocupado{animation:nickTreme 1.4s ease-in-out infinite}
+  .nick-anim.pensando{animation:nickPensa 2.4s ease-in-out infinite;transform-origin:50% 90%}
   @keyframes nickResp{50%{transform:scale(1.025)}}
   @keyframes nickAcena{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
   @keyframes nickPula{50%{transform:translateY(-8px) scale(1.03)}}
@@ -3997,11 +4000,17 @@ function estiloMascote(){
 const NICK_ANIM = { parado: { n: 40, cols: 8, fps: 5.6 }, acenando: { n: 32, cols: 8, fps: 10 } };
 function mascote(estado, tam, animar){
   estado = NICK_POSES.includes(estado) ? estado : 'parado'; tam = tam || 120;
-  const a = animar !== false && NICK_ANIM[estado];
+  // Só existem dois movimentos do personagem certo: parado e aceno, tirados
+  // do mesmo vídeo. Para o rosto ser sempre o mesmo, os outros estados usam
+  // um desses dois e mudam só o jeito de se mexer, até os clipes próprios
+  // ficarem prontos.
+  const base = (estado === 'feliz' || estado === 'explicando' || estado === 'acenando') ? 'acenando' : 'parado';
+  if(animar === false) return `<img class="nick" src="nick/${base}.webp?v=3" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
+  const a = NICK_ANIM[base];
   if(a){
     const fh = tam * 4 / 3, linhas = Math.ceil(a.n / a.cols);
     setTimeout(tocarNicks, 0);
-    return `<div class="nick-anim" role="img" aria-label="${NICO.nome}" data-n="${a.n}" data-cols="${a.cols}" data-fps="${a.fps}" data-tam="${tam}" style="width:${tam}px;height:${tam}px;border-radius:22%;background:#0b1220 url(nick/${estado}-anim.webp?v=1) 0 0 / ${a.cols * tam}px ${linhas * fh}px no-repeat;"></div>`;
+    return `<div class="nick-anim ${estado}" role="img" aria-label="${NICO.nome}" data-n="${a.n}" data-cols="${a.cols}" data-fps="${a.fps}" data-tam="${tam}" style="width:${tam}px;height:${tam}px;border-radius:22%;background:#0b1220 url(nick/${base}-anim.webp?v=1) 0 0 / ${a.cols * tam}px ${linhas * fh}px no-repeat;"></div>`;
   }
   return `<img class="nick ${estado}" src="nick/${estado}.webp?v=3" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
 }
@@ -4107,7 +4116,7 @@ function abrirMascote(){
     <div style="display:flex;gap:12px;align-items:flex-end;margin:4px 0 14px;">
       <div style="flex-shrink:0;position:relative;">
         <div id="nicoFig">${mascote('acenando', 104)}</div>
-        <span style="position:absolute;right:4px;bottom:4px;background:rgba(7,11,18,.7);color:#2ee6ad;font:600 8px Sora,sans-serif;letter-spacing:.3px;padding:1px 5px;border-radius:6px;pointer-events:none;">${NICO.nome}</span>
+        <span style="position:absolute;right:4px;bottom:4px;color:#2ee6ad;font:600 8px Sora,sans-serif;letter-spacing:.3px;pointer-events:none;">${NICO.nome}</span>
       </div>
       <div id="nicoFala" style="flex:1;background:rgba(46,230,173,.1);border:1px solid rgba(46,230,173,.25);border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:13.5px;line-height:1.5;">Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.</div>
     </div>
