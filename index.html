@@ -1178,7 +1178,11 @@ function ajustarFatura(fixedId){
   render();
 }
 
-// Um "+R$" subindo na tela quando entra dinheiro.
+// Moeda do FlowCents, usada nas animações de receita e de gasto.
+function moedaCents(tam){
+  return `<svg width="${tam}" height="${tam}" viewBox="0 0 64 64"><defs><linearGradient id="mcG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#e0a100"/></linearGradient></defs><circle cx="32" cy="32" r="30" fill="url(#mcG)" stroke="#b97f00" stroke-width="3"/><circle cx="32" cy="32" r="23" fill="none" stroke="#fff3b8" stroke-width="1.5" opacity=".8"/><text x="32" y="37.5" text-anchor="middle" font-family="Sora,Arial,sans-serif" font-weight="800" font-size="15" fill="#7a5200">cents</text></svg>`;
+}
+// Receita: o valor sobe na tela e cai uma chuva de moedas "cents".
 function animarReceita(valor){
   try{
     const el = document.createElement('div');
@@ -1192,15 +1196,31 @@ function animarReceita(valor){
       { opacity: 0, transform: 'translate(-50%,-130%) scale(.95)' }
     ], { duration: 1700, easing: 'cubic-bezier(.2,.8,.2,1)' });
     a.onfinish = () => el.remove();
-    for(let i = 0; i < 14; i++){
+    for(let i = 0; i < 12; i++){
       const m = document.createElement('div');
-      m.textContent = '💰';
-      m.style.cssText = `position:fixed;left:${8 + Math.random()*84}%;top:-30px;z-index:9998;font-size:${18 + Math.random()*14}px;pointer-events:none;`;
+      m.innerHTML = moedaCents(26 + Math.round(Math.random() * 16));
+      m.style.cssText = `position:fixed;left:${6 + Math.random()*86}%;top:-50px;z-index:9998;pointer-events:none;`;
       document.body.appendChild(m);
-      const b = m.animate([{ transform: 'translateY(0) rotate(0deg)', opacity: 1 }, { transform: `translateY(${window.innerHeight + 60}px) rotate(${(Math.random()*360-180)|0}deg)`, opacity: .9 }],
-        { duration: 1300 + Math.random()*900, delay: Math.random()*350, easing: 'cubic-bezier(.3,.1,.7,1)' });
+      const b = m.animate([{ transform: 'translateY(0) rotate(0deg)', opacity: 1 }, { transform: `translateY(${window.innerHeight + 90}px) rotate(${(Math.random()*540-270)|0}deg)`, opacity: .95 }],
+        { duration: 1200 + Math.random()*900, delay: Math.random()*400, easing: 'cubic-bezier(.3,.1,.7,1)' });
       b.onfinish = () => m.remove();
     }
+  }catch(e){}
+}
+// Gasto: uma moeda "cents" sai voando e some, com o valor em vermelho.
+function animarDespesa(valor){
+  try{
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;left:50%;top:48%;z-index:9999;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;';
+    el.innerHTML = moedaCents(64) + `<div style="font:800 22px Sora,sans-serif;color:#ff4d6d;white-space:nowrap;text-shadow:0 4px 18px rgba(255,77,109,.4);">- ${BRL(valor)}</div>`;
+    document.body.appendChild(el);
+    const a = el.animate([
+      { opacity: 0, transform: 'translate(-50%,-50%) scale(.6) rotate(0deg)' },
+      { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', offset: .18 },
+      { opacity: 1, transform: 'translate(-30%,-90%) scale(.9) rotate(18deg)', offset: .5 },
+      { opacity: 0, transform: 'translate(160%,-420%) scale(.25) rotate(140deg)' }
+    ], { duration: 1500, easing: 'cubic-bezier(.4,0,.8,.4)' });
+    a.onfinish = () => el.remove();
   }catch(e){}
 }
 
@@ -3417,6 +3437,7 @@ async function handleQuickSubmit(){
     paymentMethod: _qPay, cardName, installments,
     date: todayStr(), time: nowTimeStr(), obs, valid: true
   };
+  animarDespesa(value);
   const savedTx = await saveTx(parsed);
   state.lastResult = {ok:true, tx:savedTx};
   state.processing = false;
@@ -3978,9 +3999,6 @@ function estiloMascote(){
   .nick.preocupado{animation:nickTreme 1.4s ease-in-out infinite}
   .nick.explicando{animation:nickPensa 1.8s ease-in-out infinite;transform-origin:50% 90%}
   .nick.entra{animation:nickEntra .28s ease-out}
-  .nick-anim.feliz{animation:nickPula .65s ease-in-out infinite}
-  .nick-anim.preocupado{animation:nickTreme 1.4s ease-in-out infinite}
-  .nick-anim.pensando{animation:nickPensa 2.4s ease-in-out infinite;transform-origin:50% 90%}
   @keyframes nickResp{50%{transform:scale(1.025)}}
   @keyframes nickAcena{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
   @keyframes nickPula{50%{transform:translateY(-8px) scale(1.03)}}
@@ -3997,20 +4015,18 @@ function estiloMascote(){
 // estado: 'parado', 'acenando', 'pensando', 'feliz', 'preocupado' ou 'explicando'
 // 'parado' e 'acenando' têm movimento de verdade: são quadros tirados de um
 // vídeo, guardados lado a lado numa imagem só e trocados em sequência.
-const NICK_ANIM = { parado: { n: 40, cols: 8, fps: 5.6 }, acenando: { n: 32, cols: 8, fps: 10 } };
+const NICK_ANIM = { parado: { n: 40, cols: 8, fps: 5.6 }, acenando: { n: 32, cols: 8, fps: 10 },
+  feliz: { n: 32, cols: 8, fps: 8 }, pensando: { n: 32, cols: 8, fps: 8 }, preocupado: { n: 32, cols: 8, fps: 8 }, explicando: { n: 32, cols: 8, fps: 8 } };
 function mascote(estado, tam, animar){
   estado = NICK_POSES.includes(estado) ? estado : 'parado'; tam = tam || 120;
-  // Só existem dois movimentos do personagem certo: parado e aceno, tirados
-  // do mesmo vídeo. Para o rosto ser sempre o mesmo, os outros estados usam
-  // um desses dois e mudam só o jeito de se mexer, até os clipes próprios
-  // ficarem prontos.
-  const base = (estado === 'feliz' || estado === 'explicando' || estado === 'acenando') ? 'acenando' : 'parado';
-  if(animar === false) return `<img class="nick" src="nick/${base}.webp?v=3" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
+  // Todos os estados têm movimento próprio, tirado de vídeos do mesmo personagem.
+  const base = estado;
+  if(animar === false) return `<img class="nick" src="nick/parado.webp?v=3" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
   const a = NICK_ANIM[base];
   if(a){
     const fh = tam * 4 / 3, linhas = Math.ceil(a.n / a.cols);
     setTimeout(tocarNicks, 0);
-    return `<div class="nick-anim ${estado}" role="img" aria-label="${NICO.nome}" data-n="${a.n}" data-cols="${a.cols}" data-fps="${a.fps}" data-tam="${tam}" style="width:${tam}px;height:${tam}px;border-radius:22%;background:#0b1220 url(nick/${base}-anim.webp?v=1) 0 0 / ${a.cols * tam}px ${linhas * fh}px no-repeat;"></div>`;
+    return `<div class="nick-anim ${estado}" role="img" aria-label="${NICO.nome}" data-n="${a.n}" data-cols="${a.cols}" data-fps="${a.fps}" data-tam="${tam}" style="width:${tam}px;height:${tam}px;border-radius:22%;background:#0b1220 url(nick/${base}-anim.webp?v=2) 0 0 / ${a.cols * tam}px ${linhas * fh}px no-repeat;"></div>`;
   }
   return `<img class="nick ${estado}" src="nick/${estado}.webp?v=3" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
 }
@@ -5569,7 +5585,7 @@ function handleManualSubmit(){
   const cardName=payment==='crédito'?(document.getElementById('mCard')?.value||null):null;
   const installments=payment==='crédito'?parseInt(document.getElementById('mInstallments')?.value||'1'):1;
   const obs=(document.getElementById('mObs')?.value||'').trim()||null;
-  if(type==='income') animarReceita(value);
+  if(type==='income') animarReceita(value); else animarDespesa(value);
   saveTx({type,value,description:desc,category:cat,person,paymentMethod:payment,cardName,installments,date,time:nowTimeStr(),obs,valid:true}).then(savedTx=>{
     state.lastResult={ok:true,tx:savedTx};render();
   });
