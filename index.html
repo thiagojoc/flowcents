@@ -3958,73 +3958,43 @@ function abasPro(){
 function renderPro(){ return abasPro() + (_proAba === 'agenda' ? renderAgenda() : renderClientes()); }
 
 // ═══════════════════════════════════════════════════
-// MASCOTE (Nico) E AJUDA
+// MASCOTE (Nick) E AJUDA
 // ═══════════════════════════════════════════════════
-// Desenho em SVG, animado por CSS. Os traços ficam em NICO para ajustar a
-// aparência sem redesenhar. Responde com os dados do próprio app e com
-// contas simples. Não usa internet nem serviço pago, e não recomenda
+// Personagem em 3D, com seis poses em nick/*.webp. A troca de pose e um
+// movimento leve em CSS dão o gesto. Responde com os dados do próprio app e
+// com contas simples. Não usa internet nem serviço pago, e não recomenda
 // investimento: só explica e simula.
-const NICO = { nome: 'Nico', pele: '#e8b48a', peleSombra: '#d49a6f', cabelo: '#3a2a1e', oculos: '#12314a', camisa: '#12a57c' };
+const NICO = { nome: 'Nick' };
+const NICK_POSES = ['parado','acenando','pensando','feliz','preocupado','explicando'];
 
 function estiloMascote(){
   if(document.getElementById('nicoCss')) return;
   const st = document.createElement('style'); st.id = 'nicoCss';
   st.textContent = `
-  .nico{overflow:visible}
-  .nico .corpo{animation:nicoResp 3.2s ease-in-out infinite;transform-origin:60px 110px}
-  .nico .olho{animation:nicoPisca 4.4s infinite;transform-origin:center;transform-box:fill-box}
-  .nico.acenando .bracoD{animation:nicoAcena .7s ease-in-out infinite;transform-origin:84px 96px}
-  .nico.feliz .tudo{animation:nicoPula .6s ease-in-out infinite}
-  .nico.feliz .bracoD{transform:rotate(-78deg);transform-origin:84px 96px}
-  .nico.feliz .bracoE{transform:rotate(78deg);transform-origin:36px 96px}
-  .nico.pensando .ponto{animation:nicoPonto 1.2s infinite}
-  .nico.pensando .ponto:nth-child(2){animation-delay:.2s}.nico.pensando .ponto:nth-child(3){animation-delay:.4s}
-  .nico.preocupado .tudo{animation:nicoTreme 1.6s ease-in-out infinite}
-  @keyframes nicoResp{50%{transform:scaleY(1.025)}}
-  @keyframes nicoPisca{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
-  @keyframes nicoAcena{0%,100%{transform:rotate(-58deg)}50%{transform:rotate(-22deg)}}
-  @keyframes nicoPula{50%{transform:translateY(-7px)}}
-  @keyframes nicoPonto{0%,100%{opacity:.2}50%{opacity:1}}
-  @keyframes nicoTreme{25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
-  #nicoBotao{position:fixed;right:14px;bottom:96px;z-index:900;width:58px;height:58px;border-radius:50%;border:2px solid #2ee6ad;background:#0b1220;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:0;cursor:pointer;overflow:hidden}
-  @media (prefers-reduced-motion: reduce){.nico *{animation:none!important}}`;
+  .nick{display:block;border-radius:22%;object-fit:cover;background:#0b1220;animation:nickResp 3.4s ease-in-out infinite}
+  .nick.acenando{animation:nickAcena .9s ease-in-out infinite;transform-origin:50% 90%}
+  .nick.feliz{animation:nickPula .65s ease-in-out infinite}
+  .nick.pensando{animation:nickPensa 2.4s ease-in-out infinite;transform-origin:50% 90%}
+  .nick.preocupado{animation:nickTreme 1.4s ease-in-out infinite}
+  .nick.explicando{animation:nickPensa 1.8s ease-in-out infinite;transform-origin:50% 90%}
+  .nick.entra{animation:nickEntra .28s ease-out}
+  @keyframes nickResp{50%{transform:scale(1.025)}}
+  @keyframes nickAcena{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+  @keyframes nickPula{50%{transform:translateY(-8px) scale(1.03)}}
+  @keyframes nickPensa{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+  @keyframes nickTreme{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+  @keyframes nickEntra{from{opacity:.3;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+  #nicoBotao{position:fixed;right:14px;bottom:96px;z-index:900;width:60px;height:60px;border-radius:50%;border:2px solid #2ee6ad;background:#0b1220;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:0;cursor:pointer;overflow:hidden}
+  @media (prefers-reduced-motion: reduce){.nick{animation:none!important}}`;
   document.head.appendChild(st);
+  // Deixa as poses carregadas para a troca não piscar.
+  NICK_POSES.forEach(p => { const i = new Image(); i.src = 'nick/' + p + '.webp'; });
 }
 
-// estado: 'parado', 'acenando', 'pensando', 'feliz' ou 'preocupado'
+// estado: 'parado', 'acenando', 'pensando', 'feliz', 'preocupado' ou 'explicando'
 function mascote(estado, tam){
-  estado = estado || 'parado'; tam = tam || 120;
-  const n = NICO;
-  const boca = estado === 'feliz' ? '<path d="M49 63 Q60 76 71 63 Z" fill="#7a2e2e"/><path d="M53 68 Q60 73 67 68" fill="#f28b82"/>'
-    : estado === 'preocupado' ? '<path d="M52 68 Q60 62 68 68" fill="none" stroke="#7a2e2e" stroke-width="2.4" stroke-linecap="round"/>'
-    : estado === 'pensando' ? '<path d="M54 66 H66" stroke="#7a2e2e" stroke-width="2.4" stroke-linecap="round"/>'
-    : '<path d="M52 64 Q60 71 68 64" fill="none" stroke="#7a2e2e" stroke-width="2.4" stroke-linecap="round"/>';
-  const sobr = estado === 'preocupado' ? '<path d="M41 41 L52 37" /><path d="M79 41 L68 37"/>'
-    : estado === 'pensando' ? '<path d="M41 37 L52 37"/><path d="M68 34 L79 36"/>' : '<path d="M41 38 Q46 35 52 37"/><path d="M68 37 Q74 35 79 38"/>';
-  const olhoY = estado === 'pensando' ? 46 : 48;
-  const bracoD = estado === 'pensando'
-    ? `<path d="M84 98 Q92 92 78 78" fill="none" stroke="${n.camisa}" stroke-width="11" stroke-linecap="round"/><circle cx="76" cy="76" r="6.5" fill="${n.pele}"/>`
-    : `<g class="bracoD"><path d="M84 98 Q96 104 98 116" fill="none" stroke="${n.camisa}" stroke-width="11" stroke-linecap="round"/><circle cx="98" cy="118" r="6.5" fill="${n.pele}"/></g>`;
-  return `<svg class="nico ${estado}" width="${tam}" height="${tam}" viewBox="0 0 120 120" role="img" aria-label="${n.nome}">
-    <g class="tudo">
-      <g class="corpo">
-        <g class="bracoE"><path d="M36 98 Q24 104 22 116" fill="none" stroke="${n.camisa}" stroke-width="11" stroke-linecap="round"/><circle cx="22" cy="118" r="6.5" fill="${n.pele}"/></g>
-        <path d="M32 122 Q32 90 60 90 Q88 90 88 122 Z" fill="${n.camisa}"/>
-        <path d="M52 90 Q60 99 68 90" fill="${n.pele}"/>
-        ${bracoD}
-      </g>
-      <rect x="53" y="76" width="14" height="14" rx="5" fill="${n.peleSombra}"/>
-      <circle cx="31" cy="52" r="6" fill="${n.pele}"/><circle cx="89" cy="52" r="6" fill="${n.pele}"/>
-      <ellipse cx="60" cy="50" rx="29" ry="31" fill="${n.pele}"/>
-      <path d="M31 46 Q28 16 60 15 Q92 16 89 46 Q84 30 70 28 Q54 34 40 29 Q33 34 31 46 Z" fill="${n.cabelo}"/>
-      <g fill="none" stroke="${n.cabelo}" stroke-width="2.6" stroke-linecap="round">${sobr}</g>
-      <g fill="#1b1b1f"><ellipse class="olho" cx="47" cy="${olhoY}" rx="3.4" ry="4.2"/><ellipse class="olho" cx="73" cy="${olhoY}" rx="3.4" ry="4.2"/></g>
-      <g fill="rgba(255,255,255,.16)" stroke="${n.oculos}" stroke-width="3"><circle cx="47" cy="48" r="10.5"/><circle cx="73" cy="48" r="10.5"/></g>
-      <path d="M57.5 47 Q60 44.5 62.5 47 M36.5 46 L31 44 M83.5 46 L89 44" fill="none" stroke="${n.oculos}" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="40" cy="60" r="4.5" fill="#f28b82" opacity=".35"/><circle cx="80" cy="60" r="4.5" fill="#f28b82" opacity=".35"/>
-      ${boca}
-      ${estado === 'pensando' ? '<g fill="#2ee6ad"><circle class="ponto" cx="96" cy="26" r="3"/><circle class="ponto" cx="105" cy="18" r="3.6"/><circle class="ponto" cx="114" cy="9" r="4.2"/></g>' : ''}
-    </g></svg>`;
+  estado = NICK_POSES.includes(estado) ? estado : 'parado'; tam = tam || 120;
+  return `<img class="nick ${estado}" src="nick/${estado}.webp" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
 }
 
 // ── O que ele sabe responder ────────────────────────
@@ -4040,23 +4010,23 @@ function respostaMascote(pergunta){
   const R = (texto, estado) => ({ texto, estado: estado || 'parado' });
 
   if(/\b(acao|acoes|bolsa|bitcoin|cripto|fundo imobiliario|fii|qual investimento|onde investir|vale a pena investir|comprar)\b/.test(p))
-    return R('Eu não digo o que comprar ou vender: isso é trabalho de um profissional certificado. O que eu posso fazer é explicar como cada tipo de investimento funciona e simular quanto um valor rende com o tempo. Tente: "200 por mês por 5 anos a 0,8%".', 'pensando');
+    return R('Eu não digo o que comprar ou vender: isso é trabalho de um profissional certificado. O que eu posso fazer é explicar como cada tipo de investimento funciona e simular quanto um valor rende com o tempo. Tente: "200 por mês por 5 anos a 0,8%".', 'explicando');
   if(/(por mes|ao mes|mensal|mensais)/.test(p) && /(ano|meses)/.test(p) && nums.length >= 2){
     const aporte = nums[0], tempo = nums[1], meses = /ano/.test(p) ? tempo * 12 : tempo;
     const taxa = nums[2] !== undefined ? nums[2] / 100 : 0;
     const fim = taxa > 0 ? aporte * ((Math.pow(1 + taxa, meses) - 1) / taxa) : aporte * meses;
-    return R(`Guardando ${BRL(aporte)} por mês durante ${meses} meses${taxa > 0 ? `, rendendo ${String(nums[2]).replace('.', ',')}% ao mês` : ''}, você chega a ${BRL(fim)}. ${taxa > 0 ? `Disso, ${BRL(aporte * meses)} saíram do seu bolso e ${BRL(fim - aporte * meses)} são rendimento. A taxa é a que você informou, não é promessa.` : 'Essa conta é sem rendimento. Diga uma taxa mensal para eu simular com juros.'}`, 'feliz');
+    return R(`Guardando ${BRL(aporte)} por mês durante ${meses} meses${taxa > 0 ? `, rendendo ${String(nums[2]).replace('.', ',')}% ao mês` : ''}, você chega a ${BRL(fim)}. ${taxa > 0 ? `Disso, ${BRL(aporte * meses)} saíram do seu bolso e ${BRL(fim - aporte * meses)} são rendimento. A taxa é a que você informou, não é promessa.` : 'Essa conta é sem rendimento. Diga uma taxa mensal para eu simular com juros.'}`, 'explicando');
   }
   if(/(juntar|guardar|chegar|meta|alcancar)/.test(p) && nums.length >= 2 && /(mes|ano)/.test(p)){
     const alvo = nums[0], meses = /ano/.test(p) ? nums[1] * 12 : nums[1];
-    return R(`Para juntar ${BRL(alvo)} em ${meses} meses, sem contar rendimento, é preciso guardar ${BRL(alvo / meses)} por mês.${sobra > 0 ? ` Neste mês a sua sobra está em ${BRL(sobra)}.` : ''}`, 'pensando');
+    return R(`Para juntar ${BRL(alvo)} em ${meses} meses, sem contar rendimento, é preciso guardar ${BRL(alvo / meses)} por mês.${sobra > 0 ? ` Neste mês a sua sobra está em ${BRL(sobra)}.` : ''}`, 'explicando');
   }
   if(/(parcela|parcelad)/.test(p) && nums.length >= 2){
     // "12 parcelas de 150" ou "150 em 12 vezes": acha qual número é a quantidade.
     const mq = (pergunta || '').match(/(\d+)\s*(x|vezes|parcelas)/i);
     let n = mq ? Number(mq[1]) : Math.min(nums[0], nums[1]);
     const v = nums.find(x => x !== n) ?? nums[0];
-    return R(`${n} parcelas de ${BRL(v)} somam ${BRL(v * n)}. É esse o total que vai sair do seu bolso, um pedaço a cada mês.`, 'pensando');
+    return R(`${n} parcelas de ${BRL(v)} somam ${BRL(v * n)}. É esse o total que vai sair do seu bolso, um pedaço a cada mês.`, 'explicando');
   }
   if(/(sobra|sobrou|saldo|quanto tenho|posso gastar)/.test(p))
     return R(`Neste mês entrou ${BRL(entrou)} e já saiu ${BRL(saiu)}. Ainda faltam ${BRL(aPagar)} em contas. Depois de tudo, ${sobra >= 0 ? 'sobram ' + BRL(sobra) : 'faltam ' + BRL(-sobra)}.`, sobra >= 0 ? 'feliz' : 'preocupado');
@@ -4092,7 +4062,7 @@ function botaoMascote(){
   if(document.getElementById('nicoBotao')) return;
   const b = document.createElement('button');
   b.id = 'nicoBotao'; b.title = 'Pergunte ao ' + NICO.nome; b.setAttribute('aria-label', 'Pergunte ao ' + NICO.nome);
-  b.innerHTML = '<div style="margin:6px 0 0 -3px;">' + mascote('parado', 62) + '</div>';
+  b.innerHTML = mascote('parado', 56);
   b.onclick = abrirMascote;
   document.body.appendChild(b);
 }
