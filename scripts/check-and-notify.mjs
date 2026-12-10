@@ -73,7 +73,9 @@ async function sendPush(tokens, dados, label){
   res.responses.forEach((r, i) => {
     if(r.success) return;
     const code = r.error && r.error.code;
-    if(code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token'){
+    // invalid-argument é o que o Firebase devolve para token de aparelho
+    // antigo ou malformado: também sai da lista, senão falha todo dia.
+    if(code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token' || code === 'messaging/invalid-argument'){
       invalid.add(tokens[i]);
     }
     console.warn(`  [${label}] falha no token ...${tokens[i].slice(-8)}: ${code || (r.error && r.error.message)}`);
