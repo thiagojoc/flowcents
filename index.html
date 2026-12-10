@@ -5767,7 +5767,10 @@ function renderFixedList(){
     </div>`;
   }
 
-  out+=list.map((f,i)=>{
+  // Sempre em ordem de vencimento. A posição original (i) segue junto porque
+  // editar e apagar usam ela.
+  const ordenada=list.map((f,i)=>({f,i})).sort((x,y)=>((parseInt(x.f.dueDay)||99)-(parseInt(y.f.dueDay)||99))||(x.i-y.i));
+  out+=ordenada.map(({f,i})=>{
     const isPaid=fixedPago(f,paidIdx);
     const icon=CATS[f.category]?.icon||'📦';
     const dueDay=f.dueDay||null;
