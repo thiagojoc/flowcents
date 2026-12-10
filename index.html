@@ -3971,21 +3971,23 @@ function estiloMascote(){
   if(document.getElementById('nicoCss')) return;
   const st = document.createElement('style'); st.id = 'nicoCss';
   st.textContent = `
-  .nick{display:block;border-radius:22%;object-fit:cover;background:#0b1220;animation:nickResp 3.4s ease-in-out infinite}
-  .nick.acenando{animation:nickAcena .9s ease-in-out infinite;transform-origin:50% 90%}
-  .nick.feliz{animation:nickPula .65s ease-in-out infinite}
-  .nick.pensando{animation:nickPensa 2.4s ease-in-out infinite;transform-origin:50% 90%}
-  .nick.preocupado{animation:nickTreme 1.4s ease-in-out infinite}
-  .nick.explicando{animation:nickPensa 1.8s ease-in-out infinite;transform-origin:50% 90%}
+  .nick{display:block;border-radius:22%;object-fit:cover;background:#0b1220;animation:nickResp 1.6s ease-in-out infinite}
+  .nick-anim{animation:nickQuica .8s ease-in-out infinite}
+  @keyframes nickQuica{50%{transform:translateY(-5px)}}
+  .nick.acenando{animation:nickAcena .45s ease-in-out infinite;transform-origin:50% 90%}
+  .nick.feliz{animation:nickPula .42s ease-in-out infinite}
+  .nick.pensando{animation:nickPensa 1s ease-in-out infinite;transform-origin:50% 90%}
+  .nick.preocupado{animation:nickTreme .5s ease-in-out infinite}
+  .nick.explicando{animation:nickPula .7s ease-in-out infinite;transform-origin:50% 90%}
   .nick.entra{animation:nickEntra .28s ease-out}
   @keyframes nickResp{50%{transform:scale(1.025)}}
-  @keyframes nickAcena{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
-  @keyframes nickPula{50%{transform:translateY(-8px) scale(1.03)}}
+  @keyframes nickAcena{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+  @keyframes nickPula{50%{transform:translateY(-12px) scale(1.05)}}
   @keyframes nickPensa{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
   @keyframes nickTreme{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
   @keyframes nickEntra{from{opacity:.3;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
   #nicoBotao{position:fixed;right:14px;bottom:96px;z-index:900;width:60px;height:60px;border-radius:50%;border:2px solid #2ee6ad;background:#0b1220;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:0;cursor:pointer;overflow:hidden}
-  @media (prefers-reduced-motion: reduce){.nick{animation:none!important}}`;
+  @media (prefers-reduced-motion: reduce){.nick,.nick-anim{animation:none!important}}`;
   document.head.appendChild(st);
   // Deixa as poses carregadas para a troca não piscar.
   NICK_POSES.forEach(p => { const i = new Image(); i.src = 'nick/' + p + '.webp?v=3'; });
@@ -3994,7 +3996,7 @@ function estiloMascote(){
 // estado: 'parado', 'acenando', 'pensando', 'feliz', 'preocupado' ou 'explicando'
 // 'parado' e 'acenando' têm movimento de verdade: são quadros tirados de um
 // vídeo, guardados lado a lado numa imagem só e trocados em sequência.
-const NICK_ANIM = { parado: { n: 40, cols: 8, fps: 5.6 }, acenando: { n: 32, cols: 8, fps: 10 } };
+const NICK_ANIM = { parado: { n: 40, cols: 8, fps: 13 }, acenando: { n: 32, cols: 8, fps: 20 } };
 function mascote(estado, tam, animar){
   estado = NICK_POSES.includes(estado) ? estado : 'parado'; tam = tam || 120;
   const a = animar !== false && NICK_ANIM[estado];
@@ -4033,10 +4035,11 @@ function respostaMascote(pergunta){
   const pagos = pagosDoMes(mes);
   const aPagar = (state.settings.fixedExpenses || []).filter(f => f.active !== false && !(f.id && pagos.includes(f.id))).reduce((s, f) => s + valorConta(f, mes), 0);
   const sobra = entrou - saiu - aPagar, nums = numerosDaPergunta(pergunta || '');
-  const R = (texto, estado) => ({ texto, estado: estado || 'parado' });
+  const ABRE = { feliz: ['Eba! ', 'Boa! ', 'Aí sim! '], preocupado: ['Opa, atenção! ', 'Eita! '], explicando: ['Fiz a conta! ', 'Deixa comigo! ', 'Olha só! '], pensando: ['Achei! ', 'Olha só! ', 'Tá na mão! '] };
+  const R = (texto, estado, seco) => { estado = estado || 'parado'; const a = !seco && ABRE[estado]; return { texto: (a ? a[Math.floor(Math.random() * a.length)] : '') + texto, estado }; };
 
   if(/\b(acao|acoes|bolsa|bitcoin|cripto|fundo imobiliario|fii|qual investimento|onde investir|vale a pena investir|comprar)\b/.test(p))
-    return R('Eu não digo o que comprar ou vender: isso é trabalho de um profissional certificado. O que eu posso fazer é explicar como cada tipo de investimento funciona e simular quanto um valor rende com o tempo. Tente: "200 por mês por 5 anos a 0,8%".', 'explicando');
+    return R('Essa parte eu deixo para os adultos certificados! Eu não digo o que comprar ou vender: isso é trabalho de um profissional certificado. O que eu posso fazer é explicar como cada tipo de investimento funciona e simular quanto um valor rende com o tempo. Tente: "200 por mês por 5 anos a 0,8%".', 'explicando', true);
   if(/(por mes|ao mes|mensal|mensais)/.test(p) && /(ano|meses)/.test(p) && nums.length >= 2){
     const aporte = nums[0], tempo = nums[1], meses = /ano/.test(p) ? tempo * 12 : tempo;
     const taxa = nums[2] !== undefined ? nums[2] / 100 : 0;
@@ -4077,12 +4080,11 @@ function respostaMascote(pergunta){
   if(/(gastei|gasto total|saiu|despesa)/.test(p)) return R(`Neste mês já saiu ${BRL(saiu)} do seu bolso, contando contas e faturas pagas.`, 'pensando');
   if(/(investi|guardad|patrimonio)/.test(p)) return R(totalInvestido() > 0 ? `Você tem ${BRL(totalInvestido())} anotados em investimentos.` : 'Você ainda não anotou investimentos. Dá para cadastrar em Contas, na parte de Investimentos.', 'pensando');
   if(/(lancar|lanco|como uso|como faco|anotar)/.test(p)) return R('Toque em Lançar, digite o valor, escolha onde foi e como pagou. Se preferir, fale: "mercado 150 no pix".', 'acenando');
-  if(/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/.test(p)) return R(`Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.`, 'acenando');
-  return R('Essa eu ainda não sei responder. Posso dizer quanto sobra no mês, o que falta pagar, onde você mais gastou, quanto está a fatura, e fazer contas como "guardar 10000 em 12 meses" ou "200 por mês por 5 anos a 0,8%".', 'pensando');
+  if(/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/.test(p)) return R(`E aí! Eu sou o ${NICO.nome}! Bora ver como está o seu mês?`, 'acenando');
+  return R('Xi, essa eu ainda não sei! Mas posso dizer quanto sobra no mês, o que falta pagar, onde você mais gastou, quanto está a fatura, e fazer contas como "guardar 10000 em 12 meses" ou "200 por mês por 5 anos a 0,8%".', 'pensando', true);
 }
 
 // ── Painel ──────────────────────────────────────────
-let _nicoVoz = false;
 function botaoMascote(){
   estiloMascote();
   if(document.getElementById('nicoBotao')) return;
@@ -4102,12 +4104,12 @@ function abrirMascote(){
   t.onclick = e => { if(e.target === t) fecharMascote(); };
   t.innerHTML = `<div style="background:#0d1525;border-radius:24px 24px 0 0;border:1px solid rgba(255,255,255,.08);width:100%;max-width:520px;padding:18px 18px 22px;font-family:Sora,sans-serif;color:#fff;max-height:88vh;overflow-y:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <button onclick="alternarVozMascote()" id="nicoVozBtn" style="background:none;border:1px solid rgba(255,255,255,.12);border-radius:20px;color:#8892a4;font:600 11px Sora,sans-serif;padding:6px 12px;cursor:pointer;">${_nicoVoz ? '🔊 Voz ligada' : '🔇 Voz desligada'}</button>
+      <div style="font-size:12px;font-weight:700;color:#2ee6ad;">${NICO.nome}</div>
       <button onclick="fecharMascote()" style="background:none;border:0;color:#6b7a92;font-size:24px;cursor:pointer;">×</button>
     </div>
     <div style="display:flex;gap:12px;align-items:flex-end;margin:4px 0 14px;">
       <div id="nicoFig" style="flex-shrink:0;">${mascote('acenando', 104)}</div>
-      <div id="nicoFala" style="flex:1;background:rgba(46,230,173,.1);border:1px solid rgba(46,230,173,.25);border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:13.5px;line-height:1.5;">Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.</div>
+      <div id="nicoFala" style="flex:1;background:rgba(46,230,173,.1);border:1px solid rgba(46,230,173,.25);border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:13.5px;line-height:1.5;">E aí! Eu sou o ${NICO.nome}! Bora ver como está o seu mês?</div>
     </div>
     <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;">${chips.map(c => `<button onclick="perguntarMascote('${c}')" style="flex-shrink:0;padding:8px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#c5cfdd;font:600 12px Sora,sans-serif;cursor:pointer;">${c}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;">
@@ -4118,12 +4120,7 @@ function abrirMascote(){
   </div>`;
   document.body.appendChild(t);
 }
-function fecharMascote(){ try{ speechSynthesis.cancel(); }catch(e){} document.getElementById('nicoPainel')?.remove(); }
-function alternarVozMascote(){
-  _nicoVoz = !_nicoVoz;
-  const b = document.getElementById('nicoVozBtn'); if(b) b.textContent = _nicoVoz ? '🔊 Voz ligada' : '🔇 Voz desligada';
-  if(!_nicoVoz){ try{ speechSynthesis.cancel(); }catch(e){} }
-}
+function fecharMascote(){ document.getElementById('nicoPainel')?.remove(); }
 function perguntarMascote(texto){
   const inp = document.getElementById('nicoPergunta');
   const q = (texto || inp?.value || '').trim(); if(!q) return;
@@ -4136,9 +4133,8 @@ function perguntarMascote(texto){
     if(fig) fig.innerHTML = mascote(r.estado, 104);
     if(fala) fala.textContent = r.texto;
     clearTimeout(window._nickVolta);
-    window._nickVolta = setTimeout(() => { const f = document.getElementById('nicoFig'); if(f) f.innerHTML = mascote('parado', 104); }, 6000);
-    if(_nicoVoz){ try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(r.texto.replace(/R\$\s?/g, '')); u.lang = 'pt-BR'; u.pitch = 1.5; u.rate = 1.05; speechSynthesis.speak(u); }catch(e){} }
-  }, 550);
+    window._nickVolta = setTimeout(() => { const f = document.getElementById('nicoFig'); if(f) f.innerHTML = mascote('parado', 104); }, 4500);
+  }, 260);
 }
 
 function renderHistory(){
