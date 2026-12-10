@@ -3988,13 +3988,39 @@ function estiloMascote(){
   @media (prefers-reduced-motion: reduce){.nick{animation:none!important}}`;
   document.head.appendChild(st);
   // Deixa as poses carregadas para a troca não piscar.
-  NICK_POSES.forEach(p => { const i = new Image(); i.src = 'nick/' + p + '.webp?v=2'; });
+  NICK_POSES.forEach(p => { const i = new Image(); i.src = 'nick/' + p + '.webp?v=3'; });
 }
 
 // estado: 'parado', 'acenando', 'pensando', 'feliz', 'preocupado' ou 'explicando'
-function mascote(estado, tam){
+// 'parado' e 'acenando' têm movimento de verdade: são quadros tirados de um
+// vídeo, guardados lado a lado numa imagem só e trocados em sequência.
+const NICK_ANIM = { parado: { n: 40, cols: 8, fps: 5.6 }, acenando: { n: 32, cols: 8, fps: 10 } };
+function mascote(estado, tam, animar){
   estado = NICK_POSES.includes(estado) ? estado : 'parado'; tam = tam || 120;
-  return `<img class="nick ${estado}" src="nick/${estado}.webp?v=2" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
+  const a = animar !== false && NICK_ANIM[estado];
+  if(a){
+    const fh = tam * 4 / 3, linhas = Math.ceil(a.n / a.cols);
+    setTimeout(tocarNicks, 0);
+    return `<div class="nick-anim" role="img" aria-label="${NICO.nome}" data-n="${a.n}" data-cols="${a.cols}" data-fps="${a.fps}" data-tam="${tam}" style="width:${tam}px;height:${tam}px;border-radius:22%;background:#0b1220 url(nick/${estado}-anim.webp?v=1) 0 0 / ${a.cols * tam}px ${linhas * fh}px no-repeat;"></div>`;
+  }
+  return `<img class="nick ${estado}" src="nick/${estado}.webp?v=3" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
+}
+let _nickRodando = false;
+function tocarNicks(){
+  if(_nickRodando) return;
+  _nickRodando = true;
+  const passo = agora => {
+    const els = document.querySelectorAll('.nick-anim');
+    if(!els.length){ _nickRodando = false; return; }
+    els.forEach(el => {
+      if(!el._t0) el._t0 = agora;
+      const n = +el.dataset.n, cols = +el.dataset.cols, tam = +el.dataset.tam;
+      const q = Math.floor((agora - el._t0) / 1000 * +el.dataset.fps) % n;
+      if(q !== el._q){ el._q = q; el.style.backgroundPosition = `${-(q % cols) * tam}px ${-Math.floor(q / cols) * tam * 4 / 3}px`; }
+    });
+    requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
 }
 
 // ── O que ele sabe responder ────────────────────────
@@ -4062,7 +4088,7 @@ function botaoMascote(){
   if(document.getElementById('nicoBotao')) return;
   const b = document.createElement('button');
   b.id = 'nicoBotao'; b.title = 'Pergunte ao ' + NICO.nome; b.setAttribute('aria-label', 'Pergunte ao ' + NICO.nome);
-  b.innerHTML = mascote('parado', 56);
+  b.innerHTML = mascote('parado', 56, false);
   b.onclick = abrirMascote;
   document.body.appendChild(b);
 }
@@ -4109,6 +4135,8 @@ function perguntarMascote(texto){
     const r = respostaMascote(q);
     if(fig) fig.innerHTML = mascote(r.estado, 104);
     if(fala) fala.textContent = r.texto;
+    clearTimeout(window._nickVolta);
+    window._nickVolta = setTimeout(() => { const f = document.getElementById('nicoFig'); if(f) f.innerHTML = mascote('parado', 104); }, 6000);
     if(_nicoVoz){ try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(r.texto.replace(/R\$\s?/g, '')); u.lang = 'pt-BR'; u.pitch = 1.5; u.rate = 1.05; speechSynthesis.speak(u); }catch(e){} }
   }, 550);
 }
