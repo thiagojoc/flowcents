@@ -3988,13 +3988,13 @@ function estiloMascote(){
   @media (prefers-reduced-motion: reduce){.nick{animation:none!important}}`;
   document.head.appendChild(st);
   // Deixa as poses carregadas para a troca não piscar.
-  NICK_POSES.forEach(p => { const i = new Image(); i.src = 'nick/' + p + '.webp'; });
+  NICK_POSES.forEach(p => { const i = new Image(); i.src = 'nick/' + p + '.webp?v=2'; });
 }
 
 // estado: 'parado', 'acenando', 'pensando', 'feliz', 'preocupado' ou 'explicando'
 function mascote(estado, tam){
   estado = NICK_POSES.includes(estado) ? estado : 'parado'; tam = tam || 120;
-  return `<img class="nick ${estado}" src="nick/${estado}.webp" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
+  return `<img class="nick ${estado}" src="nick/${estado}.webp?v=2" width="${tam}" height="${tam}" alt="${NICO.nome}" draggable="false">`;
 }
 
 // ── O que ele sabe responder ────────────────────────
