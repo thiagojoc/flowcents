@@ -4948,6 +4948,10 @@ function renderInvestimentos(){
     <div style="display:flex;flex-direction:column;gap:10px;">
       <input id="invNome" class="input" placeholder="Onde está (ex: Poupança, CDB Inter, Tesouro Selic)" maxlength="40">
       <input id="invValor" class="input" type="text" inputmode="numeric" placeholder="Quanto tem hoje (R$)" oninput="maskMoney(this)">
+      <label style="display:flex;align-items:flex-start;gap:10px;font-size:12px;color:#aab6cc;line-height:1.4;cursor:pointer;">
+        <input type="checkbox" id="invSai" checked style="margin-top:2px;width:18px;height:18px;accent-color:#2BC598;flex-shrink:0;">
+        <span>Esse dinheiro está saindo do meu saldo agora. Desmarque se for algo que você já tinha guardado antes de usar o app.</span>
+      </label>
       <button class="btn btn-primary" onclick="addInvestimento()">+ Adicionar</button>
     </div>`;
   return out;
@@ -4959,9 +4963,16 @@ function addInvestimento(){
   if(!nome){ alert('Diga onde o dinheiro está.'); return; }
   if(!(valor > 0)){ alert('Informe quanto tem hoje.'); return; }
   state.settings.investimentos = state.settings.investimentos || [];
+  const sai = document.getElementById('invSai')?.checked !== false;
   state.settings.investimentos.push({ id: 'inv_' + Date.now(), nome, valor, em: todayStr() });
+  if(sai) lancarAporte(nome, valor);
   salvarInvestimentos();
-  mostrarAviso(nome + ' adicionado', '#00e09e');
+  mostrarAviso(sai ? nome + ' adicionado. ' + BRL(valor) + ' saiu do saldo.' : nome + ' adicionado', '#00e09e', 3500);
+}
+// Dinheiro investido sai do saldo: vira um lançamento na categoria Investimento.
+function lancarAporte(nome, valor){
+  return saveTx({ type:'expense', value:valor, description:'Investimento: ' + nome, category:'investimento',
+    paymentMethod:null, date:todayStr(), time:nowTimeStr(), valid:true }).catch(e => registrarErro('aporte', e));
 }
 function atualizarInvestimento(id){
   const i = (state.settings.investimentos||[]).find(x => x.id === id);
@@ -4970,7 +4981,10 @@ function atualizarInvestimento(id){
   if(txt === null) return;
   const v = parseFloat(txt.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'));
   if(!(v >= 0)){ alert('Não entendi o valor.'); return; }
+  const dif = Math.round((v - Number(i.valor || 0)) * 100) / 100;
   i.valor = v; i.em = todayStr();
+  // Subiu: pode ser dinheiro novo (sai do saldo) ou só rendimento (não sai).
+  if(dif > 0 && confirm('Aumentou ' + BRL(dif) + '.\n\nOK: coloquei esse dinheiro agora, tirar do saldo.\nCancelar: foi rendimento, não mexer no saldo.')) lancarAporte(i.nome, dif);
   salvarInvestimentos();
 }
 function removerInvestimento(id){
