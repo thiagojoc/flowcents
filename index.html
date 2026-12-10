@@ -4094,7 +4094,7 @@ function botaoMascote(){
 function abrirMascote(){
   estiloMascote();
   document.getElementById('nicoPainel')?.remove();
-  const chips = ['Quanto sobra este mês?', 'O que falta pagar?', 'Onde mais gastei?', 'Como está a fatura?', 'Guardar 10000 em 12 meses'];
+  const chips = ['Quanto sobra este mês?', 'O que falta pagar?', 'Onde mais gastei?', 'Como está a fatura?'];
   const t = document.createElement('div');
   t.id = 'nicoPainel';
   t.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(7,11,18,.72);display:flex;align-items:flex-end;justify-content:center;';
@@ -4113,7 +4113,6 @@ function abrirMascote(){
       <input id="nicoPergunta" class="input" placeholder="Escreva sua pergunta" maxlength="160" style="flex:1;" onkeydown="if(event.key==='Enter')perguntarMascote()">
       <button class="btn btn-primary" style="width:auto;padding:0 18px;" onclick="perguntarMascote()">Enviar</button>
     </div>
-    <p style="font-size:10.5px;color:#6b7a92;margin:12px 0 0;line-height:1.5;">O ${NICO.nome} responde com os dados do seu app e faz simulações. Não é recomendação de investimento.</p>
   </div>`;
   document.body.appendChild(t);
 }
