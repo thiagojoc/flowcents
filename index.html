@@ -3200,6 +3200,34 @@ function selectQFonte(id){ _qFonte = (_qFonte === id ? '' : id); render(); }
 
 // Caixa seletora de pagamento: mostra os campos de crédito sem redesenhar
 // a tela, para o valor já digitado não se perder.
+// Atalhos: as mesmas opções da caixa de seleção, em botões. Ficam
+// escondidos e abrem ao tocar em "ver opções". O app lembra a escolha.
+function atalhosAbertos(id){ try{ return localStorage.getItem('ff_atalhos_' + id) === '1'; }catch(e){ return false; } }
+function linkAtalhos(id){
+  return `<button type="button" id="lnk_${id}" onclick="alternarAtalhos('${id}')" style="background:none;border:0;color:#4f9eff;font:600 11px Sora,sans-serif;cursor:pointer;padding:0;text-transform:none;letter-spacing:0;">${atalhosAbertos(id) ? 'esconder opções' : 'ver opções'}</button>`;
+}
+function gradeAtalhos(id, lista, atual){
+  return `<div id="grd_${id}" style="display:${atalhosAbertos(id) ? 'flex' : 'none'};flex-wrap:wrap;gap:7px;margin-top:9px;">${lista.map(p => `<button type="button" data-v="${p.id}" onclick="escolherAtalho('${id}','${p.id}')" style="padding:8px 12px;border-radius:20px;border:1px solid ${atual === p.id ? '#00e09e' : 'rgba(255,255,255,0.1)'};background:${atual === p.id ? 'rgba(0,224,158,.14)' : 'rgba(255,255,255,0.03)'};color:${atual === p.id ? '#00e09e' : '#c5cfdd'};font:600 12.5px Sora,sans-serif;cursor:pointer;">${p.label}</button>`).join('')}</div>`;
+}
+function alternarAtalhos(id){
+  const abre = !atalhosAbertos(id);
+  try{ localStorage.setItem('ff_atalhos_' + id, abre ? '1' : '0'); }catch(e){}
+  const g = document.getElementById('grd_' + id), l = document.getElementById('lnk_' + id);
+  if(g) g.style.display = abre ? 'flex' : 'none';
+  if(l) l.textContent = abre ? 'esconder opções' : 'ver opções';
+}
+function escolherAtalho(id, valor){
+  const sel = document.getElementById(id); if(!sel) return;
+  sel.value = valor;
+  sel.dispatchEvent(new Event('change'));
+}
+function marcarAtalho(id){
+  const sel = document.getElementById(id), g = document.getElementById('grd_' + id);
+  if(!sel || !g) return;
+  g.querySelectorAll('button').forEach(b => { const on = b.dataset.v === sel.value;
+    b.style.borderColor = on ? '#00e09e' : 'rgba(255,255,255,0.1)'; b.style.background = on ? 'rgba(0,224,158,.14)' : 'rgba(255,255,255,0.03)'; b.style.color = on ? '#00e09e' : '#c5cfdd'; });
+}
+
 function selectQPaySel(v){
   _qPay = v;
   const campos = document.getElementById('qCreditFields');
@@ -3282,19 +3310,21 @@ function renderLaunch(){
       </div>
 
       <div class="input-group">
-        <div class="input-label">${ehReceita?'DE ONDE VEIO':'ONDE FOI'}</div>
-        <select id="qSelOrigem" class="input" onchange="${ehReceita?'_qFonte':'_qPlace'}=this.value">
+        <div class="input-label" style="display:flex;justify-content:space-between;align-items:center;">${ehReceita?'DE ONDE VEIO':'ONDE FOI'}${linkAtalhos('qSelOrigem')}</div>
+        <select id="qSelOrigem" class="input" onchange="${ehReceita?'_qFonte':'_qPlace'}=this.value;marcarAtalho('qSelOrigem')">
           <option value="">Selecione...</option>
           ${(ehReceita?Q_FONTES:Q_PLACES).map(p=>`<option value="${p.id}" ${((ehReceita?_qFonte:_qPlace)===p.id)?'selected':''}>${p.label}</option>`).join('')}
         </select>
+        ${gradeAtalhos('qSelOrigem', ehReceita?Q_FONTES:Q_PLACES, ehReceita?_qFonte:_qPlace)}
       </div>
 
       ${ehReceita ? '' : `<div class="input-group">
-        <div class="input-label">PAGAMENTO</div>
-        <select id="qSelPay" class="input" onchange="selectQPaySel(this.value)">
+        <div class="input-label" style="display:flex;justify-content:space-between;align-items:center;">PAGAMENTO${linkAtalhos('qSelPay')}</div>
+        <select id="qSelPay" class="input" onchange="selectQPaySel(this.value);marcarAtalho('qSelPay')">
           <option value="">Selecione...</option>
           ${Q_PAYS.map(p=>`<option value="${p.id}" ${_qPay===p.id?'selected':''}>${p.label}</option>`).join('')}
         </select>
+        ${gradeAtalhos('qSelPay', Q_PAYS, _qPay)}
       </div>`}
 
       <div class="input-group">
