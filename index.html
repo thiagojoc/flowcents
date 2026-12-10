@@ -5056,11 +5056,37 @@ function renderImportar(){
   </div>`;
 }
 
+// Tudo que vence hoje, pago ou não, no topo da aba Contas.
+function cartaoVenceHoje(){
+  const hoje = new Date();
+  if(state.month !== mesAtualReal()) return '';
+  const paid = getPaidFixed();
+  const lista = (state.settings.fixedExpenses || [])
+    .filter(f => f.active !== false && daysUntilDue(parseInt(f.dueDay) || 1, hoje) === 0)
+    .map(f => ({ f, pago: fixedPago(f, paid), v: valorConta(f) }))
+    .sort((x, y) => (x.pago - y.pago) || (y.v - x.v));
+  const aberto = lista.filter(x => !x.pago), total = aberto.reduce((t, x) => t + x.v, 0);
+  const linha = x => `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,0.06);">
+      <span style="flex:1;min-width:0;font-size:14px;color:${x.pago ? '#6b7a92' : '#e8eef9'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${x.pago ? 'text-decoration:line-through;' : ''}">${x.f.name}</span>
+      <span style="font-size:14px;font-weight:700;color:${x.pago ? '#6b7a92' : '#fff'};flex-shrink:0;">${BRL(x.v)}</span>
+      ${x.pago
+        ? `<span style="font-size:12px;font-weight:700;color:#00e09e;flex-shrink:0;width:58px;text-align:right;">Pago</span>`
+        : `<button onclick="toggleFixedPaid('${x.f.id}')" style="flex-shrink:0;width:58px;background:rgba(0,224,158,0.14);color:#00e09e;border:1px solid rgba(0,224,158,0.35);border-radius:9px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">Paguei</button>`}
+    </div>`;
+  return `<div class="card" style="border-left:3px solid ${aberto.length ? '#ff4d6d' : '#00e09e'};">
+    <div class="section-title">📅 VENCE HOJE</div>
+    ${lista.length
+      ? `<p class="muted small" style="margin-bottom:6px;">${aberto.length ? `${aberto.length} conta${aberto.length > 1 ? 's' : ''} em aberto, somando <b style="color:#fff;">${BRL(total)}</b>.` : 'Tudo que vencia hoje já está pago.'}</p>${lista.map(linha).join('')}`
+      : `<p class="muted small" style="margin:0;">Nenhuma conta vence hoje.</p>`}
+  </div>`;
+}
+
 function renderPlanning(){
   const s = state.settings;
   return`
   <h2 style="font-size:18px;font-weight:700;margin-bottom:4px;">Contas</h2>
   <p class="muted small" style="margin-bottom:20px;">Orçamento, contas a pagar e cartões</p>
+  ${cartaoVenceHoje()}
 
   <div class="card">
     <div class="section-title">💳 CARTÕES DE CRÉDITO</div>
