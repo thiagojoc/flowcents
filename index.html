@@ -5616,8 +5616,8 @@ function renderFixedList(){
         <div class="fixed-card-meta">Dia ${dueDay||'-'} · ${f.fatura?(f.cartao?'soma das compras no '+f.cartao:'fatura de cartão'):(f.paymentMethod||'-')}</div>
         ${badge?`<div style="margin-top:5px;">${badge}</div>`:''}
         ${temComprovante(f.id)
-          ? `<button onclick="verComprovante('${f.id}','${state.month}')" style="margin-top:7px;background:rgba(0,224,158,0.12);color:#00e09e;border:1px solid rgba(0,224,158,0.32);border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;">📎 Ver comprovante${listaComprovantes(f.id).length>1?' ('+listaComprovantes(f.id).length+')':''}</button>`
-          : (isPaid ? `<button onclick="anexarComprovante('${f.id}','${state.month}')" style="margin-top:7px;background:none;color:#8892a4;border:1px dashed rgba(255,255,255,0.18);border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit;">📎 Anexar comprovante</button>` : '')}
+          ? `<button onclick="verComprovante('${f.id}','${state.month}')" style="display:block;margin-top:4px;background:none;color:#00e09e;border:none;padding:2px 0;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;text-align:left;">📎 Ver comprovante${listaComprovantes(f.id).length>1?' ('+listaComprovantes(f.id).length+')':''}</button>`
+          : (isPaid ? `<button onclick="anexarComprovante('${f.id}','${state.month}')" style="display:block;margin-top:4px;background:none;color:#6b7a92;border:none;padding:2px 0;font-size:11px;font-weight:500;cursor:pointer;font-family:inherit;text-align:left;">📎 Anexar comprovante</button>` : '')}
       </div>
       <div class="fixed-card-right">
         <div class="fixed-card-amount" ${f.fatura?`onclick="ajustarFatura('${f.id}')" style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;" title="Ajustar valor da fatura"`:''}>${BRL(valorConta(f))}</div>
