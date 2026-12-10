@@ -5146,7 +5146,7 @@ function renderPlanning(){
       </div>
       <label style="display:flex;gap:10px;align-items:flex-start;font-size:12px;color:#8892a4;line-height:1.45;cursor:pointer;">
         <input type="checkbox" id="fFatura" style="margin-top:2px;width:18px;height:18px;accent-color:#2BC598;flex-shrink:0;">
-        <span>É fatura de cartão. As compras já são lançadas uma a uma, então pagar a fatura não conta como despesa de novo.</span>
+        <span>É fatura de cartão. As compras no crédito ficam guardadas na fatura e saem do saldo de uma vez, quando você marca a fatura como paga.</span>
       </label>
       <button class="btn btn-primary" style="margin-top:2px;" onclick="addFixed()">+ Adicionar conta</button>
     </div>
@@ -7392,7 +7392,7 @@ if(MODO_DEMO){
       </div>
       <label style="display:flex;gap:10px;align-items:flex-start;font-size:12px;color:#8892a4;line-height:1.45;cursor:pointer;">
         <input type="checkbox" id="efFatura" style="margin-top:2px;width:18px;height:18px;accent-color:#2BC598;flex-shrink:0;">
-        <span>É fatura de cartão. Pagar não conta como despesa de novo.</span>
+        <span>É fatura de cartão. O valor sai do saldo quando você marca a fatura como paga.</span>
       </label>
       <button class="btn btn-primary" onclick="saveEditFixed()" style="margin-top:4px;">Salvar</button>
       <button class="btn btn-secondary" onclick="closeEditFixed()">Cancelar</button>
