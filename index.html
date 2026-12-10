@@ -996,10 +996,13 @@ function impactosDaTransacao(t){
   if(!ehCredito || !t.date) return [{ mes:(t.date||'').slice(0,7), valor:t.value, parcela:1, total:1 }];
   const n = Math.max(1, Math.min(48, parseInt(t.installments) || 1));
   const primeiro = mesDaFatura(t);
-  const porParcela = t.value / n;
+  // Cada parcela em centavos inteiros; a última leva a sobra, para a soma
+  // das parcelas bater exatamente com o valor da compra.
+  const porParcela = Math.floor((t.value / n) * 100) / 100;
   const out = [];
   for(let i = 0; i < n; i++){
-    out.push({ mes: somarMes(primeiro, i), valor: porParcela, parcela: i+1, total: n });
+    const v = i === n - 1 ? Math.round((t.value - porParcela * (n - 1)) * 100) / 100 : porParcela;
+    out.push({ mes: somarMes(primeiro, i), valor: v, parcela: i+1, total: n });
   }
   return out;
 }
@@ -1510,7 +1513,12 @@ function toggleFixedPaid(fixedId){
         if(dig >= 0) v = dig;
       }
       pv[state.month][fixedId] = Number(v) || 0;
-    } else delete pv[state.month][fixedId];
+      const pe = state.settings.paidEm = state.settings.paidEm || {};
+      (pe[state.month] = pe[state.month] || {})[fixedId] = todayStr();
+    } else {
+      delete pv[state.month][fixedId];
+      if(state.settings.paidEm && state.settings.paidEm[state.month]) delete state.settings.paidEm[state.month][fixedId];
+    }
     saveSettings(); saveFixedToFirestore();
   }
   render();
@@ -2237,10 +2245,10 @@ function compararMeses(mes){
   const corte = diaDeCorte(mes);
   const atualTx = getMonthTx(mes), antTx = txDoTrecho(ant, corte);
   // Média dos 3 meses anteriores, ignorando meses sem movimento
-  const medias = [1,2,3].map(n => calcExpense(txDoTrecho(_mesAnterior(mes,n), corte))).filter(v => v > 0);
+  const medias = [1,2,3].map(n => saidaDoMes(txDoTrecho(_mesAnterior(mes,n), corte), _mesAnterior(mes,n))).filter(v => v > 0);
   const media = medias.length ? medias.reduce((a,b)=>a+b,0)/medias.length : 0;
   return {
-    despesaAtual: calcExpense(atualTx), despesaAnterior: calcExpense(antTx),
+    despesaAtual: saidaDoMes(atualTx, mes), despesaAnterior: saidaDoMes(antTx, ant),
     receitaAtual: calcIncome(atualTx),  receitaAnterior: calcIncome(antTx),
     mediaTres: media, mesAnterior: ant, corte
   };
@@ -3222,9 +3230,13 @@ function cartaoHoje(sobra, catTotals, income){
     const iso = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
     const doDia = (state.transactions || []).filter(t => String(t.date || '').slice(0, 10) === iso);
     const entrou = doDia.filter(t => t.type === 'income').reduce((x, t) => x + (Number(t.value) || 0), 0);
-    const saiu = doDia.filter(t => t.type === 'expense').reduce((x, t) => x + (Number(t.value) || 0), 0);
+    const pagasHoje = Object.entries(((state.settings.paidEm || {})[state.month]) || {})
+      .filter(([id, em]) => em === iso && getPaidFixed().includes(id))
+      .map(([id]) => (state.settings.fixedExpenses || []).find(f => f.id === id)).filter(Boolean);
+    const saiu = doDia.filter(t => t.type === 'expense').reduce((x, t) => x + (Number(t.value) || 0), 0)
+      + pagasHoje.reduce((x, f) => x + valorConta(f), 0);
     const linhas = `<span style="font-size:20px;"><span style="color:#00e09e;">Entrou ${BRL(entrou)}</span><br><span style="color:#ff4d6d;">Saiu ${BRL(saiu)}</span></span>`;
-    return `<div class="card">${topo(saiu > entrou ? 'pensando' : 'parado', 'HOJE', linhas, '#fff', doDia.length ? `Com ${doDia.length} lançamento${doDia.length > 1 ? 's' : ''} anotado${doDia.length > 1 ? 's' : ''} hoje.` : 'Nada anotado hoje ainda.')}${chama}</div>`;
+    return `<div class="card">${topo(saiu > entrou ? 'pensando' : 'parado', 'HOJE', linhas, '#fff', (doDia.length || pagasHoje.length) ? [doDia.length ? `${doDia.length} lançamento${doDia.length > 1 ? 's' : ''}` : '', pagasHoje.length ? `${pagasHoje.length} conta${pagasHoje.length > 1 ? 's' : ''} paga${pagasHoje.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' e ') + ' hoje.' : 'Nada anotado hoje ainda.')}${chama}</div>`;
   }
   // Mês que não fecha: sem bronca, com caminho. Sugere cortar um pouco
   // onde mais pesa, sem contar moradia, que não se corta de um dia para o outro.
@@ -4783,7 +4795,7 @@ function initCharts(){
   const cOpts={plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${BRL(ctx.parsed.y)}`}}},scales:{x:{grid:{display:false},ticks:{color:'#6b7a92',font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#6b7a92',font:{size:10},callback:v=>BRL(v)}}}};
   const dailyCtx=document.getElementById('dailyChart');
   if(dailyCtx){chartInstances.daily=new Chart(dailyCtx,{type:'bar',data:{labels:dailyData.map(d=>d.day),datasets:[{label:'Despesa',data:dailyData.map(d=>d.exp),backgroundColor:'rgba(255,77,109,0.7)',borderRadius:3},{label:'Receita',data:dailyData.map(d=>d.inc),backgroundColor:'rgba(0,224,158,0.7)',borderRadius:3}]},options:{...cOpts,plugins:{...cOpts.plugins,legend:{display:true,position:'bottom',labels:{color:'#8892a4',font:{size:11},padding:10}}}}});}
-  const last6=Array.from({length:6},(_,i)=>{const dt=new Date(y,m-1-i,1),mk=getYM(dt),mTxs=state.transactions.filter(t=>t.date?.startsWith(mk));return{name:MONTHS[dt.getMonth()].slice(0,3),exp:calcExpense(mTxs),inc:calcIncome(mTxs)};}).reverse();
+  const last6=Array.from({length:6},(_,i)=>{const dt=new Date(y,m-1-i,1),mk=getYM(dt),mTxs=getMonthTx(mk);return{name:MONTHS[dt.getMonth()].slice(0,3),exp:saidaDoMes(mTxs,mk),inc:calcIncome(mTxs)};}).reverse();
   const trendCtx=document.getElementById('trendChart');
   if(trendCtx){chartInstances.trend=new Chart(trendCtx,{type:'bar',data:{labels:last6.map(m=>m.name),datasets:[{label:'Receita',data:last6.map(m=>m.inc),backgroundColor:'rgba(0,224,158,0.7)',borderRadius:3},{label:'Despesa',data:last6.map(m=>m.exp),backgroundColor:'rgba(255,77,109,0.7)',borderRadius:3}]},options:{...cOpts,plugins:{...cOpts.plugins,legend:{display:true,position:'bottom',labels:{color:'#8892a4',font:{size:11},padding:12}}}}});}
 
@@ -5788,7 +5800,7 @@ function renderFixedList(){
     const isPaid=fixedPago(f,paidIdx);
     const icon=CATS[f.category]?.icon||'📦';
     const dueDay=f.dueDay||null;
-    const diff=dueDay?dueDay-todayDay:null;
+    const diff=(dueDay&&state.month===mesAtualReal())?dueDay-todayDay:null;
     let badge='';
     if(!isPaid && diff!==null){
       if(diff===0) badge=`<span class="fixed-badge badge-today">Vence hoje!</span>`;
@@ -6423,7 +6435,7 @@ async function saveFixedToFirestore(){
     if(!ref) return;
     // A casa é a única fonte de verdade. O script de lembrete varre as casas
     // e avisa todos os membros, não um login por vez.
-    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {}, modoPro: !!state.settings.modoPro, clientes: state.settings.clientes || [], clientesPagos: state.settings.clientesPagos || {}, agenda: state.settings.agenda || [] }, { merge: true });
+    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, paidEm: state.settings.paidEm || {}, faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {}, modoPro: !!state.settings.modoPro, clientes: state.settings.clientes || [], clientesPagos: state.settings.clientesPagos || {}, agenda: state.settings.agenda || [] }, { merge: true });
     salvouOk();
   }catch(e){
     falhaAoSalvar(e, 'contas e ajustes');
@@ -6892,6 +6904,7 @@ async function loadFixedFromFirestore(){
       // Planilha do Google é opcional e individual. Quem tem uma salva na
       // nuvem continua sincronizando; quem não tem usa só o Firestore.
       if(Array.isArray(d.cards)){ state.settings.cards = d.cards; saveSettings(); }
+      if(d.paidEm && typeof d.paidEm === 'object'){ state.settings.paidEm = d.paidEm; }
       if(d.paidValores && typeof d.paidValores === 'object'){ state.settings.paidValores = d.paidValores; saveSettings(); }
       // Registra o último acesso, para saber quem parou de usar.
       try{
