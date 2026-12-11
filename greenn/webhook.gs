@@ -20,7 +20,7 @@ var APP_URL = 'https://flowcents.com.br/app/';
 var SUPORTE = 'suporteflowcents@gmail.com';
 var INSTAGRAM = '@flowcents.io';
 var ABA = 'Vendas';
-var COLUNAS = ['Quando', 'Venda', 'Status', 'Plano', 'Nome', 'E-mail', 'Telefone', 'Código', 'E-mail enviado', 'Dados brutos'];
+var COLUNAS = ['Quando', 'Venda', 'Status', 'Plano', 'Nome', 'E-mail', 'Telefone', 'Código', 'E-mail enviado', 'Dados brutos', 'Cadência'];
 
 function doPost(e) {
   var trava = LockService.getScriptLock();
@@ -180,11 +180,12 @@ function enviarEmail(email, nome, codigo, plano) {
   if (casal) passos.push('Para a outra pessoa entrar: dentro do app, em Mais, copie o código de convite da casa e envie para ela.');
   var html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0b1220;line-height:1.55">' +
     '<h2 style="margin:0 0 12px">Seu FlowCents está liberado</h2>' +
-    '<p>' + oi + ' Obrigado pela compra. Este é o seu código de acesso' + (casal ? ' (plano casal)' : '') + ':</p>' +
+    '<p>' + oi + ' Aqui é o Thiago, do FlowCents. Obrigado por confiar na gente. Este é o seu código de acesso' + (casal ? ' (plano casal)' : '') + ', pode guardar com carinho:</p>' +
     '<p style="font-size:26px;font-weight:bold;letter-spacing:3px;background:#f1f1ec;padding:14px;border-radius:10px;text-align:center">' + codigo + '</p>' +
     '<ol style="padding-left:20px">' + passos.map(function (p) { return '<li style="margin-bottom:8px">' + p + '</li>'; }).join('') + '</ol>' +
     '<p>O acesso é seu para sempre, sem mensalidade. Guarde este e-mail.</p>' +
-    '<p>Qualquer dúvida, responda este e-mail ou fale com a gente no Instagram ' + INSTAGRAM + '.</p></div>';
+    '<p>Travou em algum passo? Responda este e-mail, sou eu que leio. Ou chame no Instagram ' + INSTAGRAM + '.</p>' +
+    '<p>Um abraço,<br>Thiago</p></div>';
   MailApp.sendEmail({ to: email, subject: 'Seu acesso ao FlowCents chegou', htmlBody: html, name: 'FlowCents', replyTo: SUPORTE });
 }
 
@@ -197,6 +198,84 @@ function testar() {
     postData: { contents: JSON.stringify({ currentStatus: 'paid', sale: { id: 'TESTE-' + Date.now() }, client: { name: 'Teste da Silva', email: 'COLOQUE-SEU-EMAIL@gmail.com' } }) }
   });
   Logger.log(r.getContent());
+}
+
+// ── Cadência de boas-vindas ──────────────────────────────────────────────
+// Rode instalarCadencia() uma vez pelo editor. Depois disso, todo dia de
+// manhã o script olha a aba Vendas e manda o próximo e-mail de quem comprou.
+// A coluna "Cadência" guarda o número do último e-mail enviado para a pessoa.
+var CADENCIA = [
+  { dia: 1, assunto: 'O boleto não avisa. A gente avisa.', corpo: function (c) { return [
+    'Boleto tem um talento: vencer bem no dia em que a gente esquece dele.',
+    'Então o primeiro passo é tirar isso da sua cabeça e deixar com o app. Leva dois minutos:',
+    '<ol style="padding-left:20px"><li style="margin-bottom:6px">Abra o FlowCents e toque em <b>Contas</b>.</li><li style="margin-bottom:6px">Cadastre o que se repete todo mês: aluguel, luz, internet, cartão.</li><li style="margin-bottom:6px">Toque em <b>Mais</b>, depois em <b>Ajustes</b>, e ligue os lembretes.</li></ol>',
+    'Pronto. A partir daí o celular te cutuca antes do vencimento, e juros vira problema dos outros.',
+    'Se travar em qualquer parte, responda este e-mail. Sou eu que leio.'
+  ]; } },
+  { dia: 3, assunto: 'Pode falar com o app. Ele entende.', corpo: function (c) { return [
+    'Ninguém desiste de anotar gasto por preguiça. Desiste porque dá trabalho.',
+    'Por isso o FlowCents aceita do jeito que você fala. Em <b>Lançar</b>, toque em <b>Texto livre</b> e escreva, ou dite pelo microfone do teclado:',
+    '<p style="background:#f1f1ec;padding:12px 14px;border-radius:10px;font-weight:bold">gastei 32 na padaria no pix</p>',
+    'Ele entende o valor, onde foi e como você pagou. Dá para fazer na fila, antes de guardar o celular.',
+    'Faça o teste com o próximo gasto de hoje. Se ele entender errado, me conte o que você escreveu que eu corrijo.'
+  ]; } },
+  { dia: 6, assunto: 'E aí, o mês está se comportando?', corpo: function (c) { return [
+    'Quase uma semana de FlowCents. Já dá para o app te contar umas verdades.',
+    'Na tela inicial, o <b>Saldo do mês</b> mostra o que entrou, o que saiu e o que ainda falta pagar. Em <b>Mais</b>, depois <b>Gráficos</b>, a auditoria diz em português claro o que subiu e o que caiu.',
+    'Tem gente que leva um susto na primeira vez. Faz parte, é melhor o susto agora do que no fim do mês.',
+    'E me diga uma coisa: tem algo no app que você não entendeu ou que te irritou? Responda este e-mail com uma linha. É assim que ele melhora.'
+  ]; } },
+  { dia: 14, assunto: 'Posso te pedir 30 segundos?', corpo: function (c) { return [
+    'Duas semanas juntos. Já somos quase íntimos.',
+    'Queria te pedir duas coisas, e as duas cabem em 30 segundos:',
+    '<ol style="padding-left:20px"><li style="margin-bottom:6px">Responda este e-mail contando o que mudou nas suas contas desde que começou. Uma frase já ajuda. Se eu puder mostrar para outras pessoas, me avise na resposta.</li><li style="margin-bottom:6px">Se conhece alguém que vive esquecendo boleto, mande para essa pessoa: <a href="https://flowcents.com.br">flowcents.com.br</a></li></ol>',
+    'O FlowCents é feito por pouca gente e cresce no boca a boca. A sua indicação pesa de verdade.',
+    'Obrigado por estar aqui desde o começo.'
+  ]; } }
+];
+function instalarCadencia() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cadencia') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('cadencia').timeBased().everyDays(1).atHour(9).inTimezone('America/Sao_Paulo').create();
+}
+function desligarCadencia() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cadencia') ScriptApp.deleteTrigger(t); });
+}
+function cadencia() {
+  var aba = abaVendas();
+  var v = aba.getDataRange().getValues();
+  var agora = Date.now(), enviados = 0, jaHoje = {};
+  for (var i = 1; i < v.length && enviados < 80; i++) {
+    var quando = v[i][0], status = String(v[i][2]), email = String(v[i][5] || '').trim().toLowerCase(), codigo = v[i][7];
+    if (status !== 'paga' || !email || !codigo || !(quando instanceof Date) || jaHoje[email]) continue;
+    var feito = Number(v[i][10]) || 0;
+    if (feito >= CADENCIA.length) continue;
+    var passo = CADENCIA[feito];
+    var dias = Math.floor((agora - quando.getTime()) / 86400000);
+    if (dias < passo.dia) continue;
+    // Quem comprou há muito tempo e ficou para trás não recebe a fila toda de uma vez: um por dia.
+    try {
+      enviarCadencia(email, String(v[i][4] || ''), passo);
+      aba.getRange(i + 1, 11).setValue(feito + 1);
+      jaHoje[email] = true; enviados++;
+    } catch (err) {
+      try { MailApp.sendEmail(SUPORTE, 'FlowCents: erro na cadência', email + '\n' + String(err && err.stack || err)); } catch (e2) {}
+    }
+  }
+  Logger.log('Cadência: ' + enviados + ' e-mails');
+}
+function enviarCadencia(email, nome, passo) {
+  var primeiro = (nome || '').split(' ')[0];
+  var oi = primeiro ? 'Oi, ' + primeiro + ', tudo bem?' : 'Oi, tudo bem?';
+  var partes = passo.corpo().map(function (t) { return /^<(ol|p)/.test(t) ? t : '<p>' + t + '</p>'; }).join('');
+  var html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0b1220;line-height:1.6">' +
+    '<p>' + oi + '</p>' + partes + '<p>Um abraço,<br>Thiago, do FlowCents</p>' +
+    '<p style="font-size:12px;color:#6b7a92;margin-top:24px">Você recebe este e-mail porque comprou o FlowCents. Se não quiser mais receber, é só responder com a palavra sair.</p></div>';
+  MailApp.sendEmail({ to: email, subject: passo.assunto, htmlBody: html, name: 'Thiago, do FlowCents', replyTo: SUPORTE });
+}
+// Manda os quatro e-mails da cadência para o seu próprio e-mail, para você ler antes de ligar.
+function testarCadencia() {
+  var para = Session.getEffectiveUser().getEmail();
+  CADENCIA.forEach(function (p) { enviarCadencia(para, 'Thiago', p); });
 }
 
 // ── Parabéns por e-mail ──────────────────────────────────────────────────
