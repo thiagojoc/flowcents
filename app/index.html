@@ -6679,6 +6679,7 @@ async function resolverCasa(){
     try{ await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() }, { merge: true }); }catch(e){}
     await carregarCasa().catch(()=>{});
     _casaEstado = 'ok';
+    conferirReembolso();
     return cid;
   }catch(e){
     // Sem internet não dá para saber. Quem já tinha casa neste aparelho
@@ -6736,6 +6737,7 @@ async function ativarComCodigo(codigoBruto){
   try{ snap = await fb.getDoc(ref); }
   catch(e){ throw new Error('Não consegui conferir o código. Verifique a internet.'); }
   if(!snap.exists()) throw new Error('Código não encontrado. Confira se digitou igual ao do e-mail.');
+  if(snap.data().reembolsada) throw new Error('Esta compra foi reembolsada e o código não vale mais. Dúvida? Escreva para ' + EMAIL_SUPORTE + '.');
   const dono = snap.data().usadaPor || null;
   if(dono && dono !== uid) throw new Error('Esse código já foi usado em outra conta. Se a compra é sua, escreva para ' + EMAIL_SUPORTE + '.');
   if(!dono){
@@ -6917,6 +6919,24 @@ function marcarComprovantesLegados(indice, uid){
   return out;
 }
 
+// Compra reembolsada encerra o acesso da casa. A marca é feita pelo aviso da
+// Greenn na licença; aqui o app só lê. Sem internet, não bloqueia ninguém.
+async function conferirReembolso(){
+  try{
+    const lic = _casaDoc && _casaDoc.licenca; if(!lic || MODO_DEMO) return;
+    const fb = await _fbInit();
+    const snap = await fb.getDoc(fb.doc(fb.db, 'licencas', String(lic)));
+    if(!snap.exists() || !snap.data().reembolsada || document.getElementById('telaReembolso')) return;
+    const t = document.createElement('div'); t.id = 'telaReembolso';
+    t.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#070b12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px;text-align:center;font-family:Sora,sans-serif;color:#fff;';
+    t.innerHTML = `<img src="icon-192.png" alt="" style="width:64px;height:64px;border-radius:18px;">
+      <div style="font-size:20px;font-weight:800;">Acesso encerrado</div>
+      <div style="font-size:14px;color:#8892a4;line-height:1.6;max-width:320px;">A compra desta conta foi reembolsada, então o acesso ao FlowCents foi encerrado. Se foi engano, escreva para ${EMAIL_SUPORTE}.</div>
+      <a href="../#planos" style="background:#2BC598;color:#070b12;font-weight:800;border-radius:999px;padding:13px 26px;text-decoration:none;font-size:14px;">Ver os planos</a>
+      <button onclick="try{(window.doLogout||doLogout)()}catch(e){location.reload()}" style="border:0;background:none;color:#6b7a92;font:500 13px Sora,sans-serif;text-decoration:underline;cursor:pointer;">Sair da conta</button>`;
+    document.body.appendChild(t);
+  }catch(e){}
+}
 async function carregarCasa(){
   if(!_casaId) return null;
   const fb = await _fbInit();
