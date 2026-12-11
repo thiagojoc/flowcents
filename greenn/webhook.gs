@@ -34,11 +34,20 @@ function doPost(e) {
     var dados;
     try { dados = JSON.parse(bruto); } catch (err) { dados = e.parameter || {}; }
 
-    var status = String(achar(dados, ['currentStatus', 'status', 'sale_status']) || '').toLowerCase();
-    var email = String(achar(dados, ['email']) || '').trim().toLowerCase();
-    var nome = String(achar(dados, ['client_name', 'name', 'nome']) || '').trim();
-    var fone = String(achar(dados, ['cellphone', 'phone', 'telefone']) || '').trim();
-    var venda = String(achar(dados, ['sale_id', 'saleId', 'transaction', 'id']) || '');
+    // Formato da Greenn (docs: webhooks/saleUpdated): currentStatus, sale.id e
+    // client.{name,email,cellphone}. O aviso também traz seller e affiliate com
+    // e-mail e nome, por isso os campos do cliente são lidos pelo caminho exato.
+    // A busca genérica fica só como reserva para outro formato.
+    var temCli = !!(dados && dados.client && typeof dados.client === 'object');
+    var cli = temCli ? dados.client : {};
+    var sal = (dados && typeof dados.sale === 'object' && dados.sale) || {};
+    var status = String(dados.currentStatus || sal.status || achar(dados, ['currentStatus', 'status', 'sale_status']) || '').toLowerCase();
+    // Com o objeto client presente, nunca cai na busca genérica: ela acharia o
+    // e-mail do vendedor e mandaria o código para a pessoa errada.
+    var email = String(temCli ? (cli.email || '') : (achar(dados, ['client_email', 'email']) || '')).trim().toLowerCase();
+    var nome = String(temCli ? (cli.name || '') : (achar(dados, ['client_name', 'nome']) || '')).trim();
+    var fone = String(temCli ? (cli.cellphone || cli.phone || '') : (achar(dados, ['cellphone', 'phone', 'telefone']) || '')).trim();
+    var venda = String(sal.id || achar(dados, ['sale_id', 'saleId', 'transaction']) || '');
     var plano = q.plano === 'casal' ? 'casal' : 'individual';
 
     var aba = abaVendas();
