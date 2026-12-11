@@ -3316,7 +3316,7 @@ function renderDashboard(){
   }
 
   html += renderPrimeirosPassos();
-  html += cartaoHoje(balance - aPagar, catTotals, income);
+  // o cartão de Entrou e Saiu saiu do topo: os mesmos números estão em "Saldo do mês"
   html += cartaoAprender();
 
   html += `<div style="background:linear-gradient(135deg,rgba(79,158,255,0.08),rgba(0,224,158,0.06));border:1px solid rgba(79,158,255,0.15);border-radius:14px;padding:14px 16px;margin-bottom:14px;">
