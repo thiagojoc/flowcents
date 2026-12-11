@@ -2094,7 +2094,26 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '10/12/2026 noite';
+const VERSAO_APP = '20261211224719';
+
+// Versão nova publicada: o servidor guarda a página por até 10 minutos, então
+// o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
+// tela, e recarrega quando há versão nova.
+async function conferirVersaoNova(){
+  try{
+    if(MODO_DEMO || VERSAO_APP === '0') return;
+    const r = await fetch('versao.json?t=' + Date.now(), { cache: 'no-store' });
+    if(!r.ok) return;
+    const v = String((await r.json()).v || '');
+    if(!v || v === VERSAO_APP) return;
+    const k = 'ff_recarregou_' + v;
+    if(sessionStorage.getItem(k)) return;
+    sessionStorage.setItem(k, '1');
+    location.replace(location.pathname + '?v=' + encodeURIComponent(v));
+  }catch(e){}
+}
+setTimeout(conferirVersaoNova, 4000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) conferirVersaoNova(); });
 let _erros = [];
 try{ _erros = JSON.parse(localStorage.getItem('ff_erros') || '[]') || []; }catch(e){ _erros = []; }
 function registrarErro(onde, e){
@@ -3339,7 +3358,7 @@ function renderDashboard(){
   const dq=getDailyQuote();
   let html=`<div class="month-nav">
     <button onclick="navMonth(-1)">‹</button>
-    <h2>${MONTHS[m-1]} ${y}</h2>
+    <h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:11px;color:#6b7a92;">▾</span></h2>
     <button onclick="navMonth(1)">›</button>
   </div>`;
 
@@ -3393,22 +3412,7 @@ function renderDashboard(){
     html+=`<div style="text-align:center;margin-bottom:12px;"><span class="sync-badge ${sc}">${st}</span></div>`;
   }
 
-  // Date reference — styled month/year dropdowns
-  const [_y,_m] = state.month.split('-').map(Number);
-  html+=`<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px;background:#0d1525;border-radius:12px;padding:10px 14px;border:1px solid rgba(255,255,255,0.06);">
-    <span style="font-size:12px;color:#6b7a92;font-weight:600;flex-shrink:0;">DATA DE REFERÊNCIA:</span>
-    <select onchange="setMonthRefFromSelects()" id="refMonth" style="background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:6px 8px;color:#fff;font-size:13px;font-family:'Sora',sans-serif;flex:1;min-width:0;">
-      ${['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'].map((n,i)=>
-        `<option value="${i+1}" ${i+1===_m?'selected':''}>${n}</option>`
-      ).join('')}
-    </select>
-    <select onchange="setMonthRefFromSelects()" id="refYear" style="background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:6px 8px;color:#fff;font-size:13px;font-family:'Sora',sans-serif;min-width:0;width:90px;">
-      ${Array.from({length:10},(_,i)=>{
-        const yr = new Date().getFullYear() - 4 + i;
-        return `<option value="${yr}" ${yr===_y?'selected':''}>${yr}</option>`;
-      }).join('')}
-    </select>
-  </div>`;
+  // A escolha de mês fica no título do topo (toque em "Dezembro 2026" para ir a qualquer mês).
   html+=`<div class="card-hero">
     <div style="font-size:11px;color:#6b7a92;font-weight:700;letter-spacing:.5px;margin-bottom:6px;">SALDO DO MÊS</div>
     <div class="big-num ${balance>=0?'green':''}" ${balance>=0?'':'style="color:#f59e0b;"'}>${BRL(balance)}</div>
@@ -3698,7 +3702,7 @@ function renderLaunch(){
         <div class="tx-icon ${tx.type}" style="width:52px;height:52px;border-radius:14px;font-size:26px;">${CATS[tx.category]?.icon||'📦'}</div>
         <div><div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:3px;">${tx.type==='income'?'Receita':'Despesa'} registrada</div><div style="font-size:26px;font-weight:800;">${BRL(tx.value)}</div></div>
       </div>
-      <div class="grid2">${[['Descrição',tx.description],['Categoria',CATS[tx.category]?.label||tx.category],['Quem',ehSolo()?'Você':(tx.person==='eu'?'👑 Patrão':'👸 Patroa')],['Pagamento',tx.paymentMethod||'-'],['Cartão',tx.cardName||(tx.paymentMethod==='crédito'?'-':'N/A')],['Parcelas',tx.paymentMethod==='crédito'?(tx.installments>1?tx.installments+'x':'À vista'):'-'],['Data',tx.date+(tx.time?' · '+tx.time:'')],['Sheets',state.settings.scriptUrl&&!state.settings.scriptUrl.includes('SEU_SCRIPT')?'✓ Enviado':'-']].map(([l,v])=>`<div class="stat-box"><div style="font-size:10px;color:#6b7a92;margin-bottom:2px;">${l}</div><div style="font-size:13px;font-weight:600;text-transform:capitalize;">${v}</div></div>`).join('')}</div>
+      <div class="grid2">${[['Descrição',tx.description],['Categoria',CATS[tx.category]?.label||tx.category],['Quem',ehSolo()?'Você':(tx.person==='eu'?'👑 Patrão':'👸 Patroa')],...(tx.type==='income'?[]:[['Pagamento',tx.paymentMethod||'Não informado']]),...(tx.paymentMethod==='crédito'?[['Cartão',tx.cardName||'Não informado'],['Parcelas',tx.installments>1?tx.installments+'x':'À vista']]:[]),['Data',String(tx.date||'').split('-').reverse().join('/')+(tx.time?' · '+tx.time:'')],...(state.settings.scriptUrl&&!state.settings.scriptUrl.includes('SEU_SCRIPT')?[['Planilha','✓ Enviado']]:[])].map(([l,v])=>`<div class="stat-box"><div style="font-size:10px;color:#6b7a92;margin-bottom:2px;">${l}</div><div style="font-size:13px;font-weight:600;text-transform:capitalize;">${v}</div></div>`).join('')}</div>
       ${tx.obs?`<div style="margin-top:12px;font-size:12px;color:#8892a4;font-style:italic;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${tx.obs}</div>`:''}
       <div style="display:flex;gap:10px;margin-top:16px;">
         <button class="btn btn-secondary" style="flex:1;" onclick="openEditFromResult()">✏️ Editar</button>
@@ -3759,7 +3763,7 @@ async function handleQuickSubmit(){
     const tx = await saveTx({
       type:'income', value,
       description: fonte ? fonte.label : _qFonte,
-      category:'outros', paymentMethod:null, cardName:null, installments:1,
+      category: ({ salario:'salario', freela:'freelance', comissao:'salario', rendimento:'investimento' })[_qFonte] || 'outros', paymentMethod:null, cardName:null, installments:1,
       date: todayStr(), time: nowTimeStr(), obs, valid:true
     });
     animarReceita(value);
@@ -4221,7 +4225,7 @@ function renderClientes(){
       <button class="btn btn-primary btn-sm" style="width:auto;padding:8px 14px;" onclick="abrirCliente()">+ Novo</button>
     </div>
     ${cartaoProfissao()}
-    <div class="month-nav" style="margin-bottom:12px;"><button onclick="navMonth(-1)">‹</button><h2>${MONTHS[m-1]} ${y}</h2><button onclick="navMonth(1)">›</button></div>`;
+    <div class="month-nav" style="margin-bottom:12px;"><button onclick="navMonth(-1)">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:11px;color:#6b7a92;">▾</span></h2><button onclick="navMonth(1)">›</button></div>`;
   if(!clientes().length){
     return html + `<div class="card" style="text-align:center;padding:34px 20px;">
       <div style="font-size:44px;margin-bottom:10px;">👥</div>
@@ -4680,7 +4684,7 @@ function renderHistory(){
   </div>`;
 
   if(_histFilter==='month'){
-    html+=`<div class="month-nav" style="margin-bottom:12px;"><button onclick="navMonth(-1)">‹</button><h2>${MONTHS[m-1]} ${y}</h2><button onclick="navMonth(1)">›</button></div>`;
+    html+=`<div class="month-nav" style="margin-bottom:12px;"><button onclick="navMonth(-1)">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:11px;color:#6b7a92;">▾</span></h2><button onclick="navMonth(1)">›</button></div>`;
   } else if(_histFilter==='period'){
     html+=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
       <input type="date" id="hFrom" class="input" value="${_histFrom}" style="flex:1;min-width:130px;" placeholder="De">
@@ -4821,7 +4825,7 @@ function renderCharts(){
   const mt=getMonthTx();
   const income=calcIncome(mt),expense=saidaDoMes(mt, state.month);
   const savRate=income>0?Math.round((income-expense)/income*100):0;
-  let html=`<div class="month-nav"><button onclick="navMonth(-1)">‹</button><h2>${MONTHS[m-1]} ${y}</h2><button onclick="navMonth(1)">›</button></div>`;
+  let html=`<div class="month-nav"><button onclick="navMonth(-1)">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:11px;color:#6b7a92;">▾</span></h2><button onclick="navMonth(1)">›</button></div>`;
   if(income>0||expense>0){
     html+=`<div class="card"><div class="section-title">RESUMO DO MÊS</div><div class="grid3">${[{l:'Receitas',v:BRL(income),c:'#00e09e'},{l:'Despesas',v:BRL(expense),c:'#ff4d6d'},{l:'Poupança',v:savRate+'%',c:savRate>=20?'#00e09e':'#ff4d6d'}].map(i=>`<div class="stat-box" style="text-align:center;"><div style="font-size:10px;color:#6b7a92;margin-bottom:4px;">${i.l}</div><div style="font-size:14px;font-weight:700;color:${i.c};">${i.v}</div></div>`).join('')}</div></div>`;
   }
@@ -6517,6 +6521,15 @@ window.addEventListener('resize', posicionarIndicador);
 function navigate(view){state.view=view;state.lastResult=null;state.listening=false;render();}
 function navMonth(dir){const[y,m]=state.month.split('-').map(Number),dt=new Date(y,m-1+dir,1);state.month=getYM(dt);render();}
 function setMonthRef(val){state.month=val;render();}
+// Toque no nome do mês: abre o seletor de mês do próprio aparelho.
+function escolherMes(){
+  let el = document.getElementById('seletorMes');
+  if(!el){ el = document.createElement('input'); el.type = 'month'; el.id = 'seletorMes'; el.style.cssText = 'position:fixed;left:50%;top:80px;opacity:0;width:1px;height:1px;pointer-events:none;'; document.body.appendChild(el);
+    el.addEventListener('change', () => { if(/^\d{4}-\d{2}$/.test(el.value)){ setMonthRef(el.value); } }); }
+  el.value = state.month;
+  try{ if(el.showPicker){ el.showPicker(); return; } }catch(e){}
+  el.style.pointerEvents = 'auto'; el.focus(); el.click(); setTimeout(() => { el.style.pointerEvents = 'none'; }, 500);
+}
 function setMonthRefFromSelects(){
   const m = document.getElementById('refMonth')?.value;
   const y = document.getElementById('refYear')?.value;
