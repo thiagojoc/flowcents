@@ -683,7 +683,11 @@ function callAI(text){
   return new Promise(resolve=>{
     const t=text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 .,]/g," ");
     const incomeWords=["recebi","ganhei","entrou","salario","freela","renda","me pagaram","caiu","rendimento","dividendo","comissao","lucro","reembolso","recebemos"];
-    const type=incomeWords.some(w=>t.includes(w))?"income":"expense";
+    // Investir é dinheiro saindo do saldo, mesmo quando a frase cita
+    // "rendimento" ou "fundo". Só vira entrada se a pessoa disser que recebeu
+    // ou resgatou.
+    const ehInvest=/\b(investi|investir|investimento|apliquei|aplicacao|aporte|aportei|guardei|poupei|cdb|lci|lca|tesouro|poupanca|previdencia)\b/.test(t) && !/\b(recebi|recebemos|rendeu|resgatei|resgate|caiu|entrou)\b/.test(t);
+    const type=ehInvest?"expense":(incomeWords.some(w=>t.includes(w))?"income":"expense");
     // Converte números por extenso para algarismos
     function numExtenso(txt) {
       const unidades = {zero:0,um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,quatorze:14,catorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,duzentas:200,trezentos:300,trezentas:300,quatrocentos:400,quatrocentas:400,quinhentos:500,quinhentas:500,seiscentos:600,seiscentas:600,setecentos:700,setecentas:700,oitocentos:800,oitocentas:800,novecentos:900,novecentas:900};
@@ -749,11 +753,15 @@ function callAI(text){
     let cardName=null;
     let installments=1;
     if(t.includes("pix")) paymentMethod="pix";
-    else if(/credito|cartao|nubank|inter|\bbb\b/.test(t)) paymentMethod="crédito";
+    // Nome de banco só vira crédito fora de investimento: "investi no Inter"
+    // é onde o dinheiro foi parar, não compra no cartão. E "inter" precisa
+    // ser palavra inteira, senão "internet" virava cartão Inter.
+    else if(/credito|cartao/.test(t) || (!ehInvest && /\b(nubank|inter|bb)\b/.test(t))) paymentMethod="crédito";
     else if(/debito/.test(t)) paymentMethod="débito";
     else if(/dinheiro|especie|cash/.test(t)) paymentMethod="dinheiro";
-    if(t.includes("nubank")) cardName="Nubank";
-    else if(t.includes("inter")) cardName="Inter";
+    if(paymentMethod!=="crédito"){ /* sem cartão */ }
+    else if(t.includes("nubank")) cardName="Nubank";
+    else if(/\binter\b/.test(t)) cardName="Inter";
     else if(/\bbb\b|banco do brasil/.test(t)) cardName="BB";
     const parcelMatch=t.match(/(\d+)\s*(?:x|vezes|parcelas)/);
     if(parcelMatch) installments=Math.min(24,parseInt(parcelMatch[1]));
@@ -773,6 +781,7 @@ function callAI(text){
     ];
     let category=type==="income"?"freelance":"outros";
     for(const rule of catRules){if(rule.words.some(w=>t.includes(w))){category=rule.cat;break;}}
+    if(ehInvest) category="investimento";
     // Extrai descrição de forma inteligente — captura "o quê" e "onde" juntos
     // Ex: "gastei 50 com remédio na farmácia" → "Remédio na Farmácia"
     // Ex: "comprei sofá no shopping em 9x" → "Sofá no Shopping"
@@ -4984,7 +4993,7 @@ function addInvestimento(){
 // Dinheiro investido sai do saldo: vira um lançamento na categoria Investimento.
 function lancarAporte(nome, valor){
   return saveTx({ type:'expense', value:valor, description:'Investimento: ' + nome, category:'investimento',
-    paymentMethod:null, date:todayStr(), time:nowTimeStr(), valid:true }).catch(e => registrarErro('aporte', e));
+    paymentMethod:null, date:todayStr(), time:nowTimeStr(), valid:true, _aporte:true }).catch(e => registrarErro('aporte', e));
 }
 function atualizarInvestimento(id){
   const i = (state.settings.investimentos||[]).find(x => x.id === id);
@@ -5958,6 +5967,17 @@ async function saveTx(parsed){
     if(instEl&&tx.paymentMethod==='crédito') tx.installments=parseInt(instEl.value)||1;
   }
   tx.atualizadoEm = Date.now();
+  if(tx.type === 'expense' && tx.category === 'investimento' && !parsed._aporte){
+    try{
+      const lista = state.settings.investimentos = state.settings.investimentos || [];
+      const nome = String(tx.description || '').replace(/^(investimento|investi|apliquei|aportei|guardei|poupei|coloquei|aporte)\b:?\s*/i, '').replace(/^(no|na|em|de|do|da)\s+/i, '').trim() || 'Investimentos';
+      const ja = lista.find(i => String(i.nome).toLowerCase() === nome.toLowerCase());
+      if(ja){ ja.valor = Math.round(((Number(ja.valor) || 0) + tx.value) * 100) / 100; ja.em = todayStr(); }
+      else lista.push({ id: 'inv_' + Date.now(), nome, valor: tx.value, em: todayStr() });
+      saveSettings(); saveFixedToFirestore();
+    }catch(e){ registrarErro('investimento no lançamento', e); }
+  }
+  delete tx._aporte;
   state.transactions.unshift(tx);
   saveTxLocally();
   avisarMovimentacao(tx);
