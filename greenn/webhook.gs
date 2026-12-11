@@ -262,10 +262,16 @@ function instalar() {
   var firebase = 'ok';
   try { CacheService.getScriptCache().remove('tok'); tokenFirebase(); } catch (err) { firebase = 'FALHOU: ' + err; }
   abaVendas();
-  var url = ScriptApp.getService().getUrl() || 'AINDA NÃO PUBLICADO';
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var aba = ss.getSheetByName('Instalação') || ss.insertSheet('Instalação');
+  // Rodando pelo editor, o Google devolve o endereço de teste (/dev), que só
+  // abre para quem está logado. O endereço publicado (/exec) vem da célula B7
+  // desta aba, colado uma vez, e fica guardado.
+  var colado = String(aba.getRange(7, 2).getValue() || '').trim();
+  if (/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(colado)) prop.setProperty('URL_PUBLICA', colado);
+  var url = prop.getProperty('URL_PUBLICA') || ScriptApp.getService().getUrl() || 'AINDA NÃO PUBLICADO';
   aba.clear();
+  aba.getRange(7, 1, 1, 2).setValues([['Endereço publicado (termina em /exec)', prop.getProperty('URL_PUBLICA') || 'cole aqui e rode instalar de novo']]);
   aba.getRange(1, 1, 5, 2).setValues([
     ['Conta que envia os e-mails', Session.getEffectiveUser().getEmail()],
     ['Firebase', firebase],
