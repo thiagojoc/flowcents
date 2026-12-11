@@ -290,7 +290,7 @@ async function migrarTokensAntigos(){
 }
 
 // Cria licenças de teste e deixa os códigos na conta do dono, onde só ele
-// enxerga (aba Mais do app). Os códigos nunca vão para o registro da rodada,
+// enxerga (Mais, em Ajustes do app). Os códigos nunca vão para o registro da rodada,
 // que é público.
 async function criarLicencas(){
   const { randomInt } = await import('node:crypto');
@@ -308,7 +308,7 @@ async function criarLicencas(){
     novos.push({ codigo: c, plano: LICENCA_PLANO, criadoEm: criadaEm });
   }
   await dono.ref.set({ codigosTeste: admin.firestore.FieldValue.arrayUnion(...novos) }, { merge: true });
-  console.log(`${novos.length} licença(s) de teste criada(s), plano ${LICENCA_PLANO}. Os códigos estão na conta ${dono.id.slice(0, 6)}, na aba Mais do app.`);
+  console.log(`${novos.length} licença(s) de teste criada(s), plano ${LICENCA_PLANO}. Os códigos estão na conta ${dono.id.slice(0, 6)}, em Mais, Ajustes, no app.`);
 }
 
 async function main(){

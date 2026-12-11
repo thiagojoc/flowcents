@@ -487,7 +487,7 @@ const CATS = {
 // Helper para normalizar categoria
 function normCat(c){ return String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); }
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'history',icon:'📋',label:'Histórico'},{id:'planning',icon:'🧾',label:'Contas'},{id:'charts',icon:'📊',label:'Gráficos'},{id:'settings',icon:'☰',label:'Mais'}];
+const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'history',icon:'📋',label:'Histórico'},{id:'planning',icon:'🧾',label:'Contas'},{id:'mais',icon:'☰',label:'Mais'}];
 const DEFAULT_BUDGETS = {alimentacao:0,transporte:0,saude:0,lazer:0,moradia:0,educacao:0,vestuario:0,servicos:0,outros:0};
 // Planilha do Google é OPCIONAL e individual: cada conta guarda a sua em
 // users/{uid}.scriptUrl. Conta nova nasce sem planilha e usa só o Firestore.
@@ -1302,7 +1302,7 @@ function render(){
     </div>
     <div class="content" id="content">${renderView()}</div>
     <nav class="nav"><div class="nav-ind" id="navInd"></div>${navItens().map(n=>`
-      <button class="nav-btn ${state.view===n.id?'active':''}" data-nav="${n.id}" onclick="navigate('${n.id}')">
+      <button class="nav-btn ${navAtivo(n.id)?'active':''}" data-nav="${n.id}" onclick="${n.id==='mais'?'abrirMais()':`navigate('${n.id}')`}">
         <span>${n.icon}</span><span>${n.label}</span>
       </button>`).join('')}</nav>`;
   posicionarIndicador();
@@ -1319,6 +1319,8 @@ function renderView(){
     case'planning':return renderPlanning();
     case'charts':return renderCharts();
     case'settings':return renderSettings();
+    case'aprender':return renderAprender();
+    case'compras':return renderCompras();
     default:return renderDashboard();
   }
 }
@@ -3322,6 +3324,7 @@ function renderDashboard(){
 
   html += renderPrimeirosPassos();
   html += cartaoHoje(balance - aPagar, catTotals, income);
+  html += cartaoAprender();
 
   html += `<div style="background:linear-gradient(135deg,rgba(79,158,255,0.08),rgba(0,224,158,0.06));border:1px solid rgba(79,158,255,0.15);border-radius:14px;padding:14px 16px;margin-bottom:14px;">
     <div style="font-size:10px;color:#4f9eff;font-weight:700;letter-spacing:.6px;margin-bottom:8px;">💡 FRASE DO DIA</div>
@@ -5399,7 +5402,7 @@ function renderSettings(){
   const s=state.settings;
   const hasScript=s.scriptUrl&&!s.scriptUrl.includes('SEU_SCRIPT');
   return`
-  <h2 style="font-size:18px;font-weight:700;margin-bottom:20px;">Mais</h2>
+  <h2 style="font-size:18px;font-weight:700;margin-bottom:20px;">Ajustes</h2>
 
   <div class="card">
     <div class="section-title">💼 MODO PROFISSIONAL</div>
@@ -5847,6 +5850,333 @@ function renderFixedList(){
 // ═══════════════════════════════════════════════════
 // Mede o botão ativo e leva a pastilha até ele. Medir em vez de calcular
 // por fração mantém o alinhamento mesmo se o número de abas mudar.
+
+// ═══════════════════════════════════════════════════
+// PAINEL DO MAIS
+// ═══════════════════════════════════════════════════
+// O botão Mais abre um painel com os blocos. Cada bloco leva a uma tela.
+const VISTAS_DO_MAIS = ['settings', 'charts', 'aprender', 'compras'];
+function navAtivo(id){ return id === 'mais' ? VISTAS_DO_MAIS.includes(state.view) : state.view === id; }
+function fecharMais(){ const p = document.getElementById('painelMais'); if(p) p.remove(); }
+function irDoMais(v){ fecharMais(); if(v === 'aprender') _aulaAberta = null; navigate(v); try{ document.getElementById('content').scrollTop = 0; window.scrollTo(0, 0); }catch(e){} }
+function abrirMais(){
+  fecharMais();
+  const ap = progressoAprender(), cp = (state.settings.compras || []).filter(i => !i.ok).length;
+  const blocos = [
+    { v:'aprender', i:'🎓', t:'Aprender', s: ap.feitas ? ap.feitas + ' de ' + ap.total + ' aulas' : ap.total + ' aulas em vídeo' },
+    { v:'compras',  i:'🛒', t:'Lista de compras', s: cp ? cp + (cp > 1 ? ' itens' : ' item') + ' na lista' : 'Nada na lista' },
+    { v:'charts',   i:'📊', t:'Gráficos', s:'Para onde o dinheiro foi' },
+    { v:'settings', i:'⚙️', t:'Ajustes', s:'Lembretes, som, senha, casa' },
+  ];
+  const p = document.createElement('div'); p.id = 'painelMais';
+  p.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;';
+  p.addEventListener('click', e => { if(e.target === p) fecharMais(); });
+  p.innerHTML = `<div class="edit-modal" style="width:100%;max-width:520px;background:#0d1525;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));">
+    <div style="width:40px;height:4px;border-radius:4px;background:rgba(255,255,255,.18);margin:0 auto 14px;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      ${blocos.map(b => `<button onclick="irDoMais('${b.v}')" style="text-align:left;background:${state.view === b.v ? 'rgba(0,224,158,.10)' : 'rgba(255,255,255,.04)'};border:1px solid ${state.view === b.v ? 'rgba(0,224,158,.4)' : 'rgba(255,255,255,.08)'};border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;">
+        <div style="font-size:26px;line-height:1;margin-bottom:8px;">${b.i}</div>
+        <div style="font-size:14px;font-weight:700;">${b.t}</div>
+        <div style="font-size:11px;color:#8892a4;margin-top:3px;">${b.s}</div>
+      </button>`).join('')}
+    </div>
+    <button onclick="fecharMais();contarProblema()" style="width:100%;margin-top:10px;background:none;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px;color:#c8d4e8;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;">💬 Contar um problema ou ideia</button>
+  </div>`;
+  document.body.appendChild(p);
+}
+
+// ═══════════════════════════════════════════════════
+// APRENDER
+// ═══════════════════════════════════════════════════
+// Aulas em vídeo do YouTube, organizadas em trilhas. O vídeo é do canal
+// indicado em cada aula. O resumo e a prática são do FlowCents, escritos
+// sobre o tema da aula, não uma transcrição do vídeo.
+const TRILHAS = [
+  { id:'organizar', icone:'🗂️', nome:'Organizar o mês', sub:'Saber quanto entra, quanto sai e para onde vai', aulas:[
+    { id:'1vGVHGyqg0U', t:'Como se organizar com pouco dinheiro', canal:'Nath Finanças',
+      resumo:['Organização começa por anotar tudo, mesmo o gasto pequeno. Sem registro, a sensação engana.','Separe o que é fixo (aluguel, luz, escola) do que varia (mercado, lazer). O fixo se planeja, o variável se acompanha.','Renda apertada pede prioridade clara: primeiro o que mantém a casa de pé, depois o resto.','O objetivo do primeiro mês não é economizar, é enxergar.'],
+      pratica:{ txt:'Lance hoje tudo o que saiu do seu bolso, até o cafezinho.', v:'launch', btn:'Ir para Lançar' } },
+    { id:'oBhh5stJ3rU', t:'Organizar o dinheiro sem planilha', canal:'Me Poupe!',
+      resumo:['Planejamento simples funciona melhor do que planilha perfeita que ninguém abre.','Liste suas entradas do mês e depois os gastos por grupo: casa, comida, transporte, lazer.','Dê um teto para cada grupo antes do mês começar. Decidir antes é mais fácil do que cortar depois.','Revise uma vez por semana, em dez minutos. Revisão curta e frequente vence revisão longa e rara.'],
+      pratica:{ txt:'Defina um limite por categoria e acompanhe na tela inicial.', v:'planning', btn:'Ir para Contas' } },
+    { id:'3FM5ODkjOBY', t:'Orçamento pessoal simples, passo a passo', canal:'Cíntia Marques',
+      resumo:['Orçamento é um plano para o dinheiro que ainda vai entrar, não um relatório do que já foi.','Comece pela renda líquida, a que cai de fato na conta.','Coloque no orçamento também o que não é mensal: IPVA, material escolar, presente. Divida por doze.','Se o plano não fecha, o ajuste é em gasto variável primeiro. Gasto fixo demora mais para mudar.'],
+      pratica:{ txt:'Cadastre suas contas fixas com o dia de vencimento.', v:'planning', btn:'Ir para Contas' } },
+  ]},
+  { id:'dividas', icone:'🧯', nome:'Sair das dívidas', sub:'Colocar ordem, negociar e não voltar', aulas:[
+    { id:'KeexbiCCw8Y', t:'10 dicas para sair das dívidas', canal:'Serasa Ensina',
+      resumo:['Liste todas as dívidas em um lugar só: para quem deve, quanto, juros e atraso.','Ataque primeiro a dívida com o juro mais alto. Em geral é cartão e cheque especial.','Só feche acordo com parcela que cabe no mês. Acordo quebrado costuma piorar a situação.','Enquanto paga, pare de criar dívida nova no mesmo lugar.'],
+      pratica:{ txt:'Cadastre cada parcela de acordo como uma conta a pagar, com o dia certo.', v:'planning', btn:'Ir para Contas' } },
+    { id:'WL4yc_mGKLg', t:'Dívida de cartão e contas atrasadas: por onde começar', canal:'Me Poupe!',
+      resumo:['Quando o salário some no dia em que cai, o problema é o tamanho das parcelas, não a falta de esforço.','Separe conta essencial (moradia, luz, água, comida) de dívida financeira. O essencial vem primeiro.','Trocar uma dívida cara por uma mais barata pode ajudar, desde que a antiga seja de fato quitada.','Negociação boa é a que você consegue cumprir até o fim.'],
+      pratica:{ txt:'Veja na tela inicial quanto ainda falta pagar este mês.', v:'dashboard', btn:'Ir para o Início' } },
+  ]},
+  { id:'cartao', icone:'💳', nome:'Cartão de crédito', sub:'Usar a favor, sem cair no rotativo', aulas:[
+    { id:'BSWx42IelI8', t:'Como funciona o crédito rotativo', canal:'Banco do Brasil',
+      resumo:['Rotativo é o juro cobrado sobre a parte da fatura que você não pagou.','Pagar só o mínimo joga o restante para o mês seguinte, com um dos juros mais altos do mercado.','Compra no crédito não é dinheiro extra: é o salário do mês que vem, já comprometido.','Fechamento e vencimento são datas diferentes. Compra depois do fechamento cai na fatura seguinte.'],
+      pratica:{ txt:'Cadastre seu cartão com o dia de fechamento e o de vencimento.', v:'planning', btn:'Ir para Contas' } },
+    { id:'sx8fz8dyPEk', t:'Juros rotativos: o que são e como fugir', canal:'Acordo Certo',
+      resumo:['O caminho para fora do rotativo é pagar a fatura inteira. Se não der, parcelar costuma custar menos do que rolar.','Antes de parcelar a fatura, compare o custo total, não só o valor da parcela.','Limite alto não é renda. Um bom teto é a fatura caber no que sobra depois das contas fixas.','Parcela pequena engana: some todas as parcelas já assumidas antes de comprar de novo.'],
+      pratica:{ txt:'Confira as parcelas já assumidas para os próximos meses.', v:'planning', btn:'Ir para Contas' } },
+  ]},
+  { id:'reserva', icone:'🛟', nome:'Reserva de emergência', sub:'O colchão que evita a próxima dívida', aulas:[
+    { id:'fn6pyUNE0Lg', t:'Reserva de emergência com pouco dinheiro', canal:'Nath Finanças',
+      resumo:['Reserva é dinheiro para imprevisto: desemprego, saúde, conserto. Não é para viagem nem para promoção.','Comece pelo valor possível. Guardar pouco todo mês cria o hábito, e o hábito é o que importa no início.','Uma primeira meta alcançável é um mês das suas despesas essenciais.','Guarde no dia em que o dinheiro entra, não com o que sobrar no fim.'],
+      pratica:{ txt:'Crie uma meta de quanto quer que sobre por mês.', v:'planning', btn:'Ir para Contas' } },
+    { id:'egtTW_zvqJM', t:'5 passos para montar a reserva', canal:'Me Poupe!',
+      resumo:['Calcule seu custo mensal real. Sem esse número, qualquer meta de reserva é chute.','A referência mais usada é de três a seis meses de despesas. Quem tem renda variável costuma mirar mais.','Defina um valor fixo por mês e trate como conta a pagar.','Usou a reserva? Repor vira prioridade antes de qualquer outro objetivo.'],
+      pratica:{ txt:'Veja seu gasto médio nos gráficos para calcular o tamanho da reserva.', v:'charts', btn:'Ir para Gráficos' } },
+    { id:'6JfNfnSyH8E', t:'Onde deixar a reserva de emergência', canal:'Me Poupe!',
+      resumo:['Reserva pede três coisas: segurança, resgate rápido e rendimento que ao menos acompanhe os juros básicos.','Dinheiro parado na conta corrente perde valor para a inflação.','Evite para a reserva tudo o que oscila ou que trava o resgate por prazo longo.','Rentabilidade vem por último aqui. A reserva existe para estar disponível.'],
+      pratica:{ txt:'Anote o que você já tem guardado em Investimentos.', v:'planning', btn:'Ir para Contas' } },
+  ]},
+  { id:'casal', icone:'💑', nome:'Dinheiro a dois', sub:'Combinar regras antes de virar briga', aulas:[
+    { id:'LAK-fHXgDmA', t:'Como organizar as finanças do casal', canal:'Saldo Extra',
+      resumo:['O primeiro passo é os dois saberem os números: quanto cada um ganha, deve e gasta.','Escolham um lugar só para registrar as despesas da casa. Dois controles separados nunca batem.','Definam quem paga o quê e em que dia. Combinado claro evita cobrança.','Uma conversa curta por mês sobre dinheiro resolve mais do que uma discussão longa por ano.'],
+      pratica:{ txt:'Convide a outra pessoa para a mesma casa no app.', v:'settings', btn:'Ir para Ajustes' } },
+    { id:'WYC2FBWJD58', t:'4 formas de organizar o dinheiro do casal', canal:'Casule',
+      resumo:['Há mais de um modelo: tudo junto, tudo separado, proporcional à renda ou conta comum mais contas individuais.','Dividir meio a meio só é justo quando as rendas são parecidas. Proporcional costuma pesar igual para os dois.','Ter um valor livre para cada um, sem prestar contas, reduz atrito.','O modelo certo é o que os dois aceitam e conseguem manter.'],
+      pratica:{ txt:'Na tela inicial, compare quanto cada um gastou no mês.', v:'dashboard', btn:'Ir para o Início' } },
+    { id:'fQGC7Xi1qxo', t:'Construir o futuro financeiro juntos', canal:'Finanças Dominadas',
+      resumo:['Objetivo comum dá sentido ao aperto do mês: casa, viagem, filhos, tranquilidade.','Transformem o sonho em valor e prazo. Sem número, o objetivo não entra no orçamento.','Dívida de um afeta os dois. Tratar como problema do casal acelera a saída.','Revejam as metas quando a vida mudar: emprego novo, filho, mudança de cidade.'],
+      pratica:{ txt:'Definam juntos a meta de quanto deve sobrar por mês.', v:'planning', btn:'Ir para Contas' } },
+  ]},
+  { id:'autonomo', icone:'🧰', nome:'Autônomo e MEI', sub:'Separar o dinheiro do trabalho do dinheiro da casa', aulas:[
+    { id:'pa-UnYMFmGA', t:'Separar despesas da pessoa e da empresa', canal:'Canal Futura',
+      resumo:['Misturar as contas esconde se o negócio dá lucro ou se você está tirando do próprio bolso.','Tenha contas separadas. Mesmo sem conta de empresa, uma conta só para o trabalho já resolve muito.','Defina um valor fixo que você tira para viver. O que passar disso fica no negócio.','Despesa da casa não se paga com o caixa do negócio, e o contrário também vale.'],
+      pratica:{ txt:'Ative o modo profissional para controlar clientes e recebimentos.', v:'settings', btn:'Ir para Ajustes' } },
+    { id:'hBCgAuuCxpI', t:'Controle financeiro para o MEI', canal:'TV MEI Fácil',
+      resumo:['Faturamento não é lucro. Lucro é o que sobra depois de todos os custos e do seu próprio salário.','Anote toda entrada e toda saída do negócio, inclusive as pequenas.','Guarde todo mês um pouco para os meses fracos. Renda variável precisa de fôlego maior.','Imposto e taxa do negócio entram como custo fixo, não como surpresa.'],
+      pratica:{ txt:'Lance suas entradas de trabalho assim que receber.', v:'launch', btn:'Ir para Lançar' } },
+    { id:'YkgTahm9PTM', t:'Como definir o seu pró-labore', canal:'Regina Feitoza',
+      resumo:['Pró-labore é o salário de quem trabalha no próprio negócio.','Ele parte de duas contas: quanto você precisa para viver e quanto o negócio aguenta pagar sem ficar no vermelho.','Retirada fixa em dia fixo dá previsibilidade para a casa.','Se o negócio não sustenta o valor de que você precisa, o ajuste é em preço, custo ou volume, não em tirar mais.'],
+      pratica:{ txt:'Lance o pró-labore como entrada todo mês, no mesmo dia.', v:'launch', btn:'Ir para Lançar' } },
+  ]},
+  { id:'investir', icone:'🌱', nome:'Primeiros passos para investir', sub:'Entender antes de colocar dinheiro', aulas:[
+    { id:'YCgqLXlgd4U', t:'Tesouro Direto para iniciantes', canal:'Centavo a Centavo',
+      resumo:['No Tesouro Direto você empresta dinheiro para o governo federal e recebe juros por isso.','Há títulos que acompanham a taxa básica de juros, títulos com taxa fixa e títulos ligados à inflação.','Cada tipo serve a um prazo. Vender antes do vencimento pode dar valor diferente do esperado em alguns deles.','Investir vem depois de quitar dívida cara e de ter a reserva montada.'],
+      pratica:{ txt:'Registre um aporte: ele sai do saldo e entra no total guardado.', v:'planning', btn:'Ir para Contas' } },
+    { id:'wYoLD_7h_hk', t:'Como rende o Tesouro Selic', canal:'Tesouro Direto',
+      resumo:['O Tesouro Selic acompanha a taxa básica de juros da economia.','Por oscilar pouco, é um título muito citado para reserva de emergência e objetivos de curto prazo.','O rendimento tem desconto de imposto de renda, menor quanto mais tempo o dinheiro fica aplicado.','Entender como rende não é recomendação de compra. A decisão depende do seu objetivo e do seu prazo.'],
+      pratica:{ txt:'Atualize o valor dos seus investimentos para acompanhar a evolução.', v:'planning', btn:'Ir para Contas' } },
+  ]},
+  { id:'filhos', icone:'🧒', nome:'Filhos e dinheiro', sub:'Ensinar em casa, no dia a dia', aulas:[
+    { id:'KvXhMSkbNis', t:'Como ensinar criança a lidar com dinheiro', canal:'Banco Central do Brasil',
+      resumo:['Criança aprende vendo. Falar de dinheiro em casa com naturalidade já é educação financeira.','Conceitos simples funcionam: dinheiro acaba, escolher uma coisa é abrir mão de outra, esperar faz parte.','Mesada ou semanada pequena ensina a planejar, desde que a criança decida e arque com a escolha.','Envolver a criança em decisões pequenas, como a lista do mercado, ensina mais do que sermão.'],
+      pratica:{ txt:'Monte a lista de compras junto e combine um valor antes de sair.', v:'compras', btn:'Ir para a lista' } },
+    { id:'BcjojHO5840', t:'Como ensinar finanças na adolescência', canal:'Banco Central do Brasil',
+      resumo:['Na adolescência entram planejamento, poupança e crédito, já com situações reais.','Um objetivo próprio, como um celular ou um curso, é o melhor motivo para aprender a guardar.','Explicar juros com exemplos do dia a dia prepara para o primeiro cartão.','Autonomia com limite claro: o adolescente decide dentro de um valor combinado.'],
+      pratica:{ txt:'Mostre no app como a família acompanha os gastos do mês.', v:'dashboard', btn:'Ir para o Início' } },
+  ]},
+];
+const TODAS_AULAS = TRILHAS.flatMap(t => t.aulas.map(a => ({ ...a, trilha: t.id, trilhaNome: t.nome })));
+let _aulaAberta = null;
+function lerAprender(){ try{ const d = JSON.parse(localStorage.getItem('ff_aprender') || '{}') || {}; d.feitas = d.feitas || {}; d.notas = d.notas || {}; return d; }catch(e){ return { feitas:{}, notas:{} }; } }
+function gravarAprender(d){ try{ localStorage.setItem('ff_aprender', JSON.stringify(d)); }catch(e){ registrarErro('aprender: gravar', e); } }
+function progressoAprender(){
+  const d = lerAprender();
+  const feitas = TODAS_AULAS.filter(a => d.feitas[a.id]).length;
+  return { feitas, total: TODAS_AULAS.length, proxima: TODAS_AULAS.find(a => !d.feitas[a.id]) || null, dados: d };
+}
+function abrirAula(id){ _aulaAberta = id; const d = lerAprender(); d.ultima = id; gravarAprender(d); state.view = 'aprender'; render(); try{ document.getElementById('content').scrollTop = 0; window.scrollTo(0, 0); }catch(e){} }
+function fecharAula(){ _aulaAberta = null; render(); }
+function tocarAula(id){
+  const cx = document.getElementById('aulaPlayer'); if(!cx) return;
+  cx.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1" title="Vídeo da aula" style="position:absolute;inset:0;width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+}
+let _notaTimer = null;
+function salvarNota(id, txt){
+  clearTimeout(_notaTimer);
+  _notaTimer = setTimeout(() => {
+    const d = lerAprender();
+    if(txt.trim()) d.notas[id] = txt; else delete d.notas[id];
+    gravarAprender(d);
+    const s = document.getElementById('notaStatus'); if(s) s.textContent = 'Anotação salva neste aparelho';
+  }, 500);
+}
+// Marca sem redesenhar a tela, para não interromper o vídeo.
+function alternarAulaFeita(id){
+  const d = lerAprender();
+  if(d.feitas[id]) delete d.feitas[id]; else d.feitas[id] = todayStr();
+  gravarAprender(d);
+  const b = document.getElementById('btnAulaFeita');
+  if(b){ const ok = !!d.feitas[id]; b.textContent = ok ? '✓ Aula concluída' : 'Marcar como concluída'; b.className = 'btn ' + (ok ? 'btn-secondary' : 'btn-primary'); if(ok){ b.style.borderColor = '#00e09e'; b.style.color = '#00e09e'; } else { b.style.borderColor = ''; b.style.color = ''; } }
+  if(d.feitas[id]){
+    const p = progressoAprender();
+    mostrarAviso(p.feitas === p.total ? 'Você concluiu todas as aulas! 🎓' : 'Aula concluída. ' + p.feitas + ' de ' + p.total + '.', '#00e09e', 3000);
+  }
+}
+function copiarCaderno(){
+  const d = lerAprender();
+  const txt = TODAS_AULAS.filter(a => d.notas[a.id]).map(a => a.trilhaNome + ' · ' + a.t + '\n' + d.notas[a.id]).join('\n\n');
+  if(!txt){ mostrarAviso('Você ainda não anotou nada', '#f59e0b'); return; }
+  navigator.clipboard.writeText('Meu caderno do FlowCents\n\n' + txt).then(() => mostrarAviso('Caderno copiado', '#00e09e')).catch(() => mostrarAviso('Não consegui copiar', '#f59e0b'));
+}
+function miniatura(id){ return 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg'; }
+function renderAula(a){
+  const d = lerAprender(), feita = !!d.feitas[a.id];
+  const i = TODAS_AULAS.findIndex(x => x.id === a.id), prox = TODAS_AULAS[i + 1];
+  return `
+  <button onclick="fecharAula()" style="background:none;border:none;color:#8892a4;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;padding:0 0 12px;">‹ Todas as aulas</button>
+  <div id="aulaPlayer" onclick="tocarAula('${a.id}')" style="position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000 url('${miniatura(a.id)}') center/cover;cursor:pointer;margin-bottom:14px;">
+    <div style="position:absolute;inset:0;background:rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;">
+      <div style="width:64px;height:64px;border-radius:50%;background:#00e09e;display:flex;align-items:center;justify-content:center;font-size:26px;color:#04130e;padding-left:5px;box-shadow:0 8px 30px rgba(0,224,158,.45);">▶</div>
+    </div>
+  </div>
+  <div style="font-size:11px;color:#00e09e;font-weight:700;letter-spacing:.4px;margin-bottom:4px;">${escCli(a.trilhaNome).toUpperCase()} · AULA ${i + 1} DE ${TODAS_AULAS.length}</div>
+  <h2 style="font-size:18px;font-weight:700;line-height:1.3;margin-bottom:4px;">${escCli(a.t)}</h2>
+  <p class="muted small" style="margin-bottom:14px;">Vídeo do canal ${escCli(a.canal)}, no YouTube. <a href="https://www.youtube.com/watch?v=${a.id}" target="_blank" rel="noopener" style="color:#8892a4;">Abrir no YouTube</a></p>
+  <button id="btnAulaFeita" class="btn ${feita ? 'btn-secondary' : 'btn-primary'}" style="${feita ? 'border-color:#00e09e;color:#00e09e;' : ''}margin-bottom:14px;" onclick="alternarAulaFeita('${a.id}')">${feita ? '✓ Aula concluída' : 'Marcar como concluída'}</button>
+
+  <div class="card">
+    <div class="section-title">📌 RESUMO DO TEMA</div>
+    ${a.resumo.map(r => `<div style="display:flex;gap:10px;padding:7px 0;font-size:13.5px;line-height:1.5;color:#dfe7f5;"><span style="color:#00e09e;flex-shrink:0;">•</span><span>${escCli(r)}</span></div>`).join('')}
+    <p class="muted small" style="margin:10px 0 0;">Resumo escrito pelo FlowCents sobre o tema da aula. Não é a transcrição do vídeo.</p>
+  </div>
+
+  <div class="card" style="border-left:3px solid #00e09e;">
+    <div class="section-title">✅ NA PRÁTICA, NO FLOWCENTS</div>
+    <p style="font-size:13.5px;line-height:1.5;color:#dfe7f5;margin-bottom:12px;">${escCli(a.pratica.txt)}</p>
+    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="irDoMais('${a.pratica.v}')">${escCli(a.pratica.btn)}</button>
+  </div>
+
+  <div class="card">
+    <div class="section-title">📝 MINHAS ANOTAÇÕES</div>
+    <textarea class="textarea" rows="6" placeholder="O que você quer lembrar desta aula? O que vai fazer diferente?" oninput="salvarNota('${a.id}', this.value)" style="width:100%;">${escCli(d.notas[a.id] || '')}</textarea>
+    <p id="notaStatus" class="muted small" style="margin:8px 0 0;min-height:14px;">${d.notas[a.id] ? 'Anotação salva neste aparelho' : 'Salva sozinha enquanto você escreve'}</p>
+  </div>
+
+  ${prox ? `<button class="btn btn-secondary" onclick="abrirAula('${prox.id}')">Próxima aula: ${escCli(prox.t)} ›</button>` : ''}
+  `;
+}
+function renderAprender(){
+  const aula = _aulaAberta && TODAS_AULAS.find(a => a.id === _aulaAberta);
+  if(aula) return renderAula(aula);
+  const p = progressoAprender(), d = p.dados, pct = Math.round(p.feitas / p.total * 100);
+  const notas = TODAS_AULAS.filter(a => d.notas[a.id]);
+  const linhaAula = a => `<div onclick="abrirAula('${a.id}')" style="display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.06);cursor:pointer;">
+      <div style="position:relative;flex-shrink:0;width:96px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#141f30 url('${miniatura(a.id)}') center/cover;">
+        ${d.feitas[a.id] ? '<div style="position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;color:#00e09e;font-size:22px;font-weight:800;">✓</div>' : ''}
+      </div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13.5px;font-weight:600;line-height:1.35;color:${d.feitas[a.id] ? '#8892a4' : '#fff'};">${escCli(a.t)}</div>
+        <div style="font-size:11px;color:#6b7a92;margin-top:3px;">${escCli(a.canal)}${d.notas[a.id] ? ' · 📝 com anotação' : ''}</div>
+      </div>
+      <span style="color:#6b7a92;font-size:18px;flex-shrink:0;">›</span>
+    </div>`;
+  return `
+  <h2 style="font-size:18px;font-weight:700;margin-bottom:4px;">Aprender</h2>
+  <p class="muted small" style="margin-bottom:16px;">Aulas curtas em vídeo, com resumo, prática no app e espaço para anotar.</p>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;">
+      <span style="font-size:13px;font-weight:700;">${p.feitas} de ${p.total} aulas concluídas</span>
+      <span style="font-size:13px;font-weight:800;color:#00e09e;">${pct}%</span>
+    </div>
+    <div class="fixed-progress"><div class="fixed-progress-fill" style="width:${pct}%"></div></div>
+    ${p.proxima ? `<button class="btn btn-primary" style="margin-top:14px;" onclick="abrirAula('${p.proxima.id}')">${p.feitas ? 'Continuar' : 'Começar'}: ${escCli(p.proxima.t)}</button>` : '<p class="muted small" style="margin:12px 0 0;">Você concluiu todas as aulas. 🎓</p>'}
+  </div>
+
+  ${TRILHAS.map(t => {
+    const fe = t.aulas.filter(a => d.feitas[a.id]).length;
+    return `<div class="card">
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:8px;">
+        <div style="font-size:26px;flex-shrink:0;">${t.icone}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:15px;font-weight:700;">${escCli(t.nome)}</div>
+          <div style="font-size:11.5px;color:#8892a4;margin-top:2px;">${escCli(t.sub)}</div>
+        </div>
+        <div style="font-size:11px;font-weight:700;color:${fe === t.aulas.length ? '#00e09e' : '#8892a4'};flex-shrink:0;">${fe}/${t.aulas.length}</div>
+      </div>
+      ${t.aulas.map(a => linhaAula({ ...a, trilhaNome: t.nome })).join('')}
+    </div>`;
+  }).join('')}
+
+  <div class="card">
+    <div class="section-title">📓 MEU CADERNO</div>
+    ${notas.length
+      ? notas.map(a => `<div onclick="abrirAula('${a.id}')" style="padding:10px 0;border-top:1px solid rgba(255,255,255,.06);cursor:pointer;">
+          <div style="font-size:12px;font-weight:700;color:#00e09e;margin-bottom:4px;">${escCli(a.t)}</div>
+          <div style="font-size:13px;color:#dfe7f5;line-height:1.5;white-space:pre-wrap;">${escCli(d.notas[a.id])}</div>
+        </div>`).join('') + '<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;" onclick="copiarCaderno()">Copiar tudo</button>'
+      : '<p class="muted small" style="margin:0;">Suas anotações de cada aula aparecem aqui, juntas.</p>'}
+  </div>
+  <p class="muted small" style="text-align:center;margin:4px 0 20px;">Os vídeos são dos canais indicados e tocam pelo YouTube. Conteúdo educativo, não é recomendação de investimento.</p>
+  `;
+}
+// Chamada na tela inicial: a próxima aula, em uma linha.
+function cartaoAprender(){
+  const p = progressoAprender();
+  if(!p.proxima) return '';
+  return `<div class="card" onclick="abrirAula('${p.proxima.id}')" style="cursor:pointer;display:flex;gap:12px;align-items:center;padding-top:12px;padding-bottom:12px;">
+    <div style="flex-shrink:0;width:72px;aspect-ratio:16/9;border-radius:9px;background:#141f30 url('${miniatura(p.proxima.id)}') center/cover;"></div>
+    <div style="flex:1;min-width:0;">
+      <div style="font-size:10.5px;color:#00e09e;font-weight:700;letter-spacing:.4px;">🎓 ${p.feitas ? 'PRÓXIMA AULA · ' + p.feitas + '/' + p.total : 'APRENDER'}</div>
+      <div style="font-size:13px;font-weight:600;line-height:1.35;margin-top:2px;">${escCli(p.proxima.t)}</div>
+    </div>
+    <span style="color:#6b7a92;font-size:18px;flex-shrink:0;">›</span>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+// LISTA DE COMPRAS
+// ═══════════════════════════════════════════════════
+// Uma lista da casa, compartilhada. Ao terminar, vira um lançamento.
+function listaCompras(){ return state.settings.compras || (state.settings.compras = []); }
+function salvarCompras(foco){
+  saveSettings(); saveFixedToFirestore(); render();
+  if(foco){ const i = document.getElementById('cpNome'); if(i) i.focus(); }
+}
+function addCompra(){
+  const el = document.getElementById('cpNome'); const nome = (el?.value || '').trim();
+  if(!nome) return;
+  nome.split(',').map(x => x.trim()).filter(Boolean).forEach((n, k) => listaCompras().push({ id: 'cp_' + Date.now() + '_' + k, nome: n.slice(0, 60), ok: false }));
+  salvarCompras(true);
+}
+function marcarCompra(id){ const i = listaCompras().find(x => x.id === id); if(!i) return; i.ok = !i.ok; salvarCompras(false); }
+function removerCompra(id){ state.settings.compras = listaCompras().filter(x => x.id !== id); salvarCompras(false); }
+function limparComprados(){ state.settings.compras = listaCompras().filter(x => !x.ok); salvarCompras(false); }
+function fecharCompra(){
+  const feitos = listaCompras().filter(x => x.ok);
+  if(!feitos.length){ mostrarAviso('Marque o que você comprou primeiro', '#f59e0b'); return; }
+  const txt = prompt('Quanto deu a compra? (R$)');
+  if(txt === null) return;
+  const v = parseFloat(txt.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'));
+  if(!(v > 0)){ alert('Não entendi o valor.'); return; }
+  saveTx({ type:'expense', value:v, description:'Compras (' + feitos.length + (feitos.length > 1 ? ' itens' : ' item') + ')', category:'alimentacao', paymentMethod:null, date:todayStr(), time:nowTimeStr(), valid:true })
+    .then(() => { state.settings.compras = listaCompras().filter(x => !x.ok); salvarCompras(false); mostrarAviso('Compra lançada: ' + BRL(v), '#00e09e', 3000); })
+    .catch(e => { registrarErro('compras: lançar', e); mostrarAviso('Não consegui lançar a compra', '#f59e0b'); });
+}
+function renderCompras(){
+  const l = listaCompras(), falta = l.filter(x => !x.ok), feitos = l.filter(x => x.ok);
+  const linha = i => `<div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid rgba(255,255,255,.06);">
+      <input type="checkbox" ${i.ok ? 'checked' : ''} onchange="marcarCompra('${i.id}')" style="width:22px;height:22px;accent-color:#00e09e;cursor:pointer;flex-shrink:0;">
+      <span onclick="marcarCompra('${i.id}')" style="flex:1;min-width:0;font-size:15px;cursor:pointer;color:${i.ok ? '#6b7a92' : '#fff'};${i.ok ? 'text-decoration:line-through;' : ''}">${escCli(i.nome)}</span>
+      <button class="fixed-btn fixed-btn-del" onclick="removerCompra('${i.id}')">🗑️</button>
+    </div>`;
+  return `
+  <h2 style="font-size:18px;font-weight:700;margin-bottom:4px;">Lista de compras</h2>
+  <p class="muted small" style="margin-bottom:16px;">Uma lista só para a casa. Quem mora junto vê a mesma.</p>
+  <div class="card">
+    <div style="display:flex;gap:8px;">
+      <input id="cpNome" class="input" placeholder="Arroz, feijão, café..." maxlength="200" onkeydown="if(event.key==='Enter')addCompra()" style="flex:1;">
+      <button class="btn btn-primary" style="width:auto;padding:0 18px;flex-shrink:0;" onclick="addCompra()">+</button>
+    </div>
+    <p class="muted small" style="margin:8px 0 0;">Separe por vírgula para colocar vários de uma vez.</p>
+  </div>
+  <div class="card">
+    <div class="section-title">🛒 FALTA COMPRAR · ${falta.length}</div>
+    ${falta.length ? falta.map(linha).join('') : '<p class="muted small" style="margin:0;">' + (l.length ? 'Tudo marcado.' : 'A lista está vazia.') + '</p>'}
+  </div>
+  ${feitos.length ? `<div class="card">
+    <div class="section-title">✓ NO CARRINHO · ${feitos.length}</div>
+    ${feitos.map(linha).join('')}
+    <button class="btn btn-primary" style="margin-top:14px;" onclick="fecharCompra()">Terminei: lançar o valor da compra</button>
+    <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="limparComprados()">Só tirar os marcados da lista</button>
+  </div>` : ''}
+  `;
+}
+
 function posicionarIndicador(){
   requestAnimationFrame(()=>{
     const ind = document.getElementById('navInd');
@@ -6455,7 +6785,7 @@ async function saveFixedToFirestore(){
     if(!ref) return;
     // A casa é a única fonte de verdade. O script de lembrete varre as casas
     // e avisa todos os membros, não um login por vez.
-    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, paidEm: state.settings.paidEm || {}, faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {}, modoPro: !!state.settings.modoPro, clientes: state.settings.clientes || [], clientesPagos: state.settings.clientesPagos || {}, agenda: state.settings.agenda || [] }, { merge: true });
+    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, paidEm: state.settings.paidEm || {}, compras: state.settings.compras || [], faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {}, modoPro: !!state.settings.modoPro, clientes: state.settings.clientes || [], clientesPagos: state.settings.clientesPagos || {}, agenda: state.settings.agenda || [] }, { merge: true });
     salvouOk();
   }catch(e){
     falhaAoSalvar(e, 'contas e ajustes');
@@ -6925,6 +7255,7 @@ async function loadFixedFromFirestore(){
       // nuvem continua sincronizando; quem não tem usa só o Firestore.
       if(Array.isArray(d.cards)){ state.settings.cards = d.cards; saveSettings(); }
       if(d.paidEm && typeof d.paidEm === 'object'){ state.settings.paidEm = d.paidEm; }
+      if(Array.isArray(d.compras)){ state.settings.compras = d.compras; }
       if(d.paidValores && typeof d.paidValores === 'object'){ state.settings.paidValores = d.paidValores; saveSettings(); }
       // Registra o último acesso, para saber quem parou de usar.
       try{
