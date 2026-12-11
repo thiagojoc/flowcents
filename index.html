@@ -604,12 +604,10 @@
 </footer>
 
 <script>
-  // Para onde vão os botões de compra. Enquanto o checkout não existe, o
-  // botão abre um e-mail pronto para o suporte. Quando existir, é só
-  // trocar os dois endereços abaixo pelos links de pagamento.
+  // Para onde vão os botões de compra: o checkout de cada plano na Greenn.
   const COMPRA = {
-    individual: 'mailto:suporteflowcents@gmail.com?subject=' + encodeURIComponent('Quero o FlowCents (plano individual)') + '&body=' + encodeURIComponent('Olá! Quero comprar o plano individual, de R$ 47.'),
-    casal:      'mailto:suporteflowcents@gmail.com?subject=' + encodeURIComponent('Quero o FlowCents (plano casal)') + '&body=' + encodeURIComponent('Olá! Quero comprar o plano casal, de R$ 57.')
+    individual: 'https://payfast.greenn.com.br/212547/offer/Ox7hcF',
+    casal:      'https://payfast.greenn.com.br/212548/offer/8ueoBs'
   };
   document.querySelectorAll('[data-compra]').forEach(a => { a.href = COMPRA[a.dataset.compra]; });
 
