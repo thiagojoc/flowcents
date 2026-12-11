@@ -647,7 +647,9 @@ const state = {
 };
 let chartInstances = {};
 
-function getYM(d){return d.toISOString().slice(0,7);}
+// Datas sempre no fuso do aparelho. toISOString usa UTC e, no Brasil, depois
+// das 21h já devolve o dia seguinte.
+function getYM(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 function todayStr(){
   var d=new Date();
   var offset=d.getTimezoneOffset();
@@ -838,12 +840,13 @@ function callAI(text){
     let txDate = todayStr();
     const tDate = text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
     const today = new Date();
-    if(/ontem/.test(tDate)){
-      const y = new Date(today); y.setDate(y.getDate()-1);
-      txDate = y.toISOString().slice(0,10);
-    } else if(/anteontem|antes de ontem/.test(tDate)){
+    // "anteontem" contém "ontem": precisa ser testado antes.
+    if(/anteontem|antes de ontem/.test(tDate)){
       const y = new Date(today); y.setDate(y.getDate()-2);
-      txDate = y.toISOString().slice(0,10);
+      txDate = isoDia(y);
+    } else if(/ontem/.test(tDate)){
+      const y = new Date(today); y.setDate(y.getDate()-1);
+      txDate = isoDia(y);
     } else {
       const diasSem = {segunda:1,'segunda-feira':1,terca:2,'terca-feira':2,quarta:3,'quarta-feira':3,quinta:4,'quinta-feira':4,sexta:5,'sexta-feira':5,sabado:6,'sabado':6,domingo:0};
       for(const [nome, diaNum] of Object.entries(diasSem)){
@@ -851,7 +854,7 @@ function callAI(text){
           const diff = (today.getDay() - diaNum + 7) % 7;
           if(diff > 0){
             const y = new Date(today); y.setDate(y.getDate()-diff);
-            txDate = y.toISOString().slice(0,10);
+            txDate = isoDia(y);
           }
           break;
         }
@@ -2094,7 +2097,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261211224719';
+const VERSAO_APP = '20261211233749';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -2161,6 +2164,11 @@ function tentarSalvar(manual){
 }
 window.addEventListener('offline', () => { if(!_naoSalvo) faixaSaude('Sem internet. O que você lançar fica guardado aqui e sobe quando a conexão voltar.'); });
 window.addEventListener('online', () => { if(_naoSalvo) tentarSalvar(false); else faixaSaude(null); });
+// O mesmo service worker dos avisos guarda o app para abrir sem internet.
+// Registra logo na abertura, e não só quando a pessoa liga os lembretes.
+if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
+  window.addEventListener('load', () => { navigator.serviceWorker.register('firebase-messaging-sw.js').catch(e => registrarErro('cache do app', e)); });
+}
 
 // Relato de problema: a pessoa escreve o que aconteceu e o app junta o que
 // ajuda a investigar (versão, aparelho, tela e os últimos erros registrados).
@@ -2225,6 +2233,31 @@ async function carregarCodigosTeste(){
     });
   }catch(e){ registrarErro('códigos de teste', e); }
 }
+
+// Aviso do próprio app no lugar da caixa do navegador, que no iPhone instalado
+// aparece com o endereço do site no título. Não trava a tela: quem chamava
+// alert já seguia (ou parava com return) logo depois.
+(function(){
+  const fila = [];
+  function proximo(){
+    if(document.getElementById('avisoApp') || !fila.length) return;
+    const msg = fila.shift();
+    const t = document.createElement('div'); t.id = 'avisoApp';
+    t.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:22px;';
+    const card = document.createElement('div');
+    card.style.cssText = 'width:100%;max-width:380px;background:#0d1525;border:1px solid rgba(0,224,158,.28);border-radius:18px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.6);';
+    const txt = document.createElement('div');
+    txt.style.cssText = 'font-size:15px;line-height:1.5;color:#e8eef9;white-space:pre-line;margin-bottom:16px;';
+    txt.textContent = String(msg == null ? '' : msg).replace(/^[✅❌]\s*/, '');
+    const bt = document.createElement('button');
+    bt.className = 'btn btn-primary'; bt.style.width = '100%'; bt.textContent = 'Entendi';
+    bt.onclick = () => { t.remove(); proximo(); };
+    card.appendChild(txt); card.appendChild(bt); t.appendChild(card);
+    document.body.appendChild(t);
+    try{ bt.focus(); }catch(e){}
+  }
+  window.alert = function(msg){ fila.push(msg); if(document.body) proximo(); else document.addEventListener('DOMContentLoaded', proximo, { once: true }); };
+})();
 
 function mostrarAviso(texto, cor, duracao){
   try{
@@ -6032,7 +6065,9 @@ function renderFixedList(){
     const isPaid=fixedPago(f,paidIdx);
     const icon=CATS[f.category]?.icon||'📦';
     const dueDay=f.dueDay||null;
-    const diff=(dueDay&&state.month===mesAtualReal())?dueDay-todayDay:null;
+    // Dia 31 em mês de 30 (ou fevereiro) vence no último dia do mês, como no aviso do celular.
+    const ultimoDoMes=new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate();
+    const diff=(dueDay&&state.month===mesAtualReal())?Math.min(dueDay,ultimoDoMes)-todayDay:null;
     let badge='';
     if(!isPaid && diff!==null){
       if(diff===0) badge=`<span class="fixed-badge badge-today">Vence hoje!</span>`;

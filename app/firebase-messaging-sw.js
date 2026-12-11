@@ -128,3 +128,52 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
+
+// ── Abrir sem internet ─────────────────────────────────────────────
+// O app promete guardar o que a pessoa lança sem conexão, então ele também
+// precisa abrir sem conexão. Páginas e arquivos do próprio site: tenta a
+// rede primeiro (para a versão nova chegar na hora) e cai na cópia guardada
+// se a rede falhar ou demorar. Bibliotecas do Firebase e fontes têm versão
+// no endereço e não mudam: vêm da cópia guardada quando existe.
+const CACHE_APP = 'flowcents-app-v1';
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE_APP).then(c => c.addAll(['./', './index.html', './manifest.json'])).catch(() => {}));
+  self.skipWaiting();
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('flowcents-app-') && k !== CACHE_APP).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+function _redeComPrazo(req, ms){
+  return new Promise((ok, falha) => {
+    const t = setTimeout(() => falha(new Error('demorou')), ms);
+    fetch(req).then(r => { clearTimeout(t); ok(r); }, e => { clearTimeout(t); falha(e); });
+  });
+}
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if(req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const mesmoSite = url.origin === self.location.origin;
+  const imutavel = url.hostname === 'www.gstatic.com' || url.hostname === 'fonts.gstatic.com' || url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'cdnjs.cloudflare.com';
+  const fontesCss = url.hostname === 'fonts.googleapis.com';
+  if(!mesmoSite && !imutavel && !fontesCss) return;      // banco, login e o resto seguem direto
+  if(mesmoSite && url.pathname.endsWith('versao.json')) return; // conferência de versão sempre na rede
+
+  if(imutavel){
+    e.respondWith(caches.match(req).then(c => c || fetch(req).then(r => {
+      if(r && (r.ok || r.type === 'opaque')){ const cp = r.clone(); caches.open(CACHE_APP).then(ca => ca.put(req, cp)); }
+      return r;
+    })));
+    return;
+  }
+
+  e.respondWith(_redeComPrazo(req, req.mode === 'navigate' ? 4000 : 6000).then(r => {
+    if(r && r.ok){ const cp = r.clone(); caches.open(CACHE_APP).then(ca => ca.put(req, cp)); }
+    return r;
+  }).catch(() => caches.match(req, { ignoreSearch: req.mode === 'navigate' })
+    .then(c => c || (req.mode === 'navigate' ? caches.match('./index.html') : undefined))
+    .then(c => c || Response.error())));
+});
