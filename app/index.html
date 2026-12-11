@@ -704,29 +704,44 @@ function saveTxLocally(){higienizar(state.transactions);localStorage.setItem('ff
 function callAI(text){
   return new Promise(resolve=>{
     const t=text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 .,]/g," ");
-    const incomeWords=["recebi","ganhei","entrou","salario","freela","renda","me pagaram","caiu","rendimento","dividendo","comissao","lucro","reembolso","recebemos"];
+    const incomeWords=["recebi","ganhei","entrou","salario","freela","renda","me pagaram","caiu","rendimento","dividendo","comissao","lucro","reembolso","recebemos","vendi","vendemos","estorno","estornaram","devolveram","me devolveu","pagou","pagaram","rendeu","renderam","resgatei","resgate"];
+    // Palavra inteira (com plural): "gas" não pode casar com "gastei", nem "99" com "299,90".
+    const temPalavra = (w) => new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(s|es)?(?![a-z0-9])').test(t);
     // Investir é dinheiro saindo do saldo, mesmo quando a frase cita
     // "rendimento" ou "fundo". Só vira entrada se a pessoa disser que recebeu
     // ou resgatou.
     const ehInvest=/\b(investi|investir|investimento|apliquei|aplicacao|aporte|aportei|guardei|poupei|cdb|lci|lca|tesouro|poupanca|previdencia)\b/.test(t) && !/\b(recebi|recebemos|rendeu|resgatei|resgate|caiu|entrou)\b/.test(t);
-    const type=ehInvest?"expense":(incomeWords.some(w=>t.includes(w))?"income":"expense");
+    const type=ehInvest?"expense":(incomeWords.some(temPalavra) && !/\b(paguei|gastei|comprei|gastou|comprou|gastamos|compramos)\b/.test(t) && !/\b(ela|ele|esposa|marido|mulher)\s+(pagou|pagaram)\b/.test(t)?"income":"expense");
     // Converte números por extenso para algarismos
     function numExtenso(txt) {
       const unidades = {zero:0,um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,quatorze:14,catorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,duzentas:200,trezentos:300,trezentas:300,quatrocentos:400,quatrocentas:400,quinhentos:500,quinhentas:500,seiscentos:600,seiscentas:600,setecentos:700,setecentas:700,oitocentos:800,oitocentas:800,novecentos:900,novecentas:900};
       const milhares = {mil:1000,milhao:1000000,milhões:1000000,bilhao:1000000000};
       let words = txt.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
         .replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(Boolean);
-      let total = 0, current = 0;
-      for (let w of words) {
+      let total = 0, current = 0, centavos = 0;
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i];
         if (unidades[w] !== undefined) { current += unidades[w]; }
-        else if (w === 'e') { continue; }
+        else if (w === 'e') {
+          // "X e Y" só é um número quando Y cabe numa casa vazia de X:
+          // "cento e vinte", "vinte e cinco", "mil e duzentos". Fora disso
+          // ("doze e cinquenta", "vinte e cinco e noventa") o resto são centavos.
+          const prox = unidades[words[i+1]];
+          if (prox === undefined) continue;
+          const baixo = current % 1000;
+          const cabe = baixo === 0 || (baixo % 100 === 0 && prox < 100) || (baixo % 10 === 0 && baixo % 100 >= 20 && prox < 10);
+          if (!cabe) {
+            for (let j = i + 1; j < words.length; j++) if (unidades[words[j]] !== undefined) centavos += unidades[words[j]];
+            break;
+          }
+        }
         else if (milhares[w] !== undefined) {
           current = current || 1;
           if (milhares[w] >= 1000000) { total += current * milhares[w]; current = 0; }
           else { current *= milhares[w]; }
         }
       }
-      return total + current;
+      return total + current + (centavos > 0 && centavos < 100 ? centavos / 100 : 0);
     }
 
     // Parse value — handles: "5 mil" → 5000 | "cinquenta centavos" → 0.50 | "quatro reais e cinquenta centavos" → 4.50 | "89,90" → 89.90
@@ -753,8 +768,15 @@ function callAI(text){
       return parseFloat(s.replace(/\./g,'').replace(',','.'));
     }
 
-    if (milM) {
+    const eCentM = tRaw.match(/(?:^|[^\d.,])(\d{1,6})\s+e\s+(\d{1,2})(?![\d.,]|\s*(?:mil|x|vezes|parcelas))/);
+    const milEM = tRaw.match(/(\d+(?:[.,]\d+)?)\s*mil\s+e\s+(\d{1,3})(?![\d.,])/);
+    if (milEM) {
+      value = parseFloat(milEM[1].replace(',','.')) * 1000 + parseInt(milEM[2]);
+    } else if (milM) {
       value = parseFloat(milM[1].replace(',','.')) * 1000;
+    } else if (eCentM && !/\d+\s*(reais|real)\s+e\s+\d+\s*centavos?/.test(tRaw)) {
+      // "12 e 50" falado vira 12,50
+      value = parseInt(eCentM[1]) + parseInt(eCentM[2].padEnd(2,'0')) / 100;
     } else if (realExtensoM && numExtenso(realExtensoM[1].trim()) > 0) {
       const reais = numExtenso(realExtensoM[1].trim());
       const centavos = realExtensoM[2] ? numExtenso(realExtensoM[2].trim()) : 0;
@@ -767,8 +789,18 @@ function callAI(text){
       value = (rM ? parseInt(rM[1]) : 0) + (cM ? parseInt(cM[1]) : 0) / 100;
     } else {
       // Pega o número mais longo encontrado no texto
-      const numM = tRaw.match(/(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d+[.,]\d{1,2}(?!\d)|\d+)/);
-      if (numM) value = parseNumero(numM[1]);
+      const re = /(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d+[.,]\d{1,2}(?!\d)|\d+)/g;
+      const cands = []; let mm;
+      while((mm = re.exec(tRaw))){
+        const antes = tRaw.slice(Math.max(0, mm.index - 5), mm.index), depois = tRaw.slice(mm.index + mm[0].length, mm.index + mm[0].length + 12);
+        const contagem = /^\s*(x\b|vezes|parcelas?|h\b|hs?\b|horas?|%|unidades?|pizzas?|pacotes?|caixas?|kg|kilos?|quilos?|litros?|l\b|pecas?|itens?)/.test(depois) || /dia\s*$/.test(antes) || /\d+\s+[a-z]+s\s+(por|de|a)\s+\d/.test(tRaw.slice(mm.index, mm.index + 30)) && cands.length === 0 && /\b(por|de)\s+r?\$?\s*\d/.test(tRaw.slice(mm.index + mm[0].length));
+        cands.push({ v: parseNumero(mm[1]), contagem });
+      }
+      const validos = cands.filter(c => !c.contagem);
+      const usar = validos.length ? validos : cands;
+      const numM = usar.length;
+      if (numM) value = Math.max(...usar.map(c => c.v));
+      else value = numExtenso(t);   // tudo por extenso: "mil e duzentos no conserto"
     }
     if(!(value > 0) || value > 99999999) value = 0;   // acima de 99 milhões é erro de digitação
     const person=/esposa|mulher|\bela\b|patroa/.test(t)?'esposa':'eu';
@@ -789,22 +821,25 @@ function callAI(text){
     const parcelMatch=t.match(/(\d+)\s*(?:x|vezes|parcelas)/);
     if(parcelMatch) installments=Math.min(24,parseInt(parcelMatch[1]));
     const catRules=[
-      {cat:"alimentacao",words:["mercado","supermercado","conveniencia","feira","padaria","acougue","restaurante","lanche","pizza","hamburguer","comida","alimento","pacoca","sorvete","cafe","ifood","rappi","delivery","hortifruti","bolo","salgado","fruta","carne","frango","peixe","acai"]},
-      {cat:"transporte",words:["gasolina","combustivel","uber","99","taxi","onibus","metro","estacionamento","pedagio","posto","mototaxi","oleo","pneu","carro"]},
+      {cat:"alimentacao",words:["almoco","jantar","janta","cafe da manha","pao","paes","lanchonete","marmita","mcdonalds","quitanda","bebida","cerveja","refrigerante","mercado","supermercado","conveniencia","feira","padaria","acougue","restaurante","lanche","pizza","hamburguer","comida","alimento","pacoca","sorvete","cafe","ifood","rappi","delivery","hortifruti","bolo","salgado","fruta","carne","frango","peixe","acai"]},
+      {cat:"transporte",words:["gasolina","combustivel","uber","99 pop","99pop","99 taxi","taxi","onibus","metro","estacionamento","pedagio","posto","mototaxi","oleo","pneu","carro"]},
       {cat:"saude",words:["farmacia","remedio","medico","consulta","exame","hospital","clinica","dentista","plano","unimed","academia","gym","suplemento","vitamina"]},
       {cat:"lazer",words:["cinema","teatro","show","netflix","spotify","streaming","viagem","hotel","passeio","praia","parque","jogo","game","bar","balada","festa","churrasco","piscina","serie"]},
       {cat:"transporte",words:["oficina","mecanico","funilaria","borracheiro","autocentro","auto center","troca de oleo","revisao","freio","bateria do carro","pneu","alignment","alinhamento","balanceamento","retifica"]},
-      {cat:"moradia",words:["aluguel","condominio","iptu","agua","luz","energia","gas","internet","telefone","celular","manutencao","reforma"]},
-      {cat:"educacao",words:["escola","faculdade","curso","livro","material","mensalidade","matricula","nicolas","jiu jitsu","jiu-jitsu","ingles","idioma","apostila"]},
+      {cat:"moradia",words:["geladeira","fogao","sofa","movel","moveis","eletrodomestico","cama","colchao","maquina de lavar","aluguel","condominio","iptu","agua","luz","energia","gas","internet","telefone","celular","manutencao","reforma"]},
+      {cat:"educacao",words:["escola","faculdade","curso","livro","material","mensalidade","matricula","jiu jitsu","jiu-jitsu","ingles","idioma","apostila"]},
       {cat:"vestuario",words:["roupa","sapato","tenis","blusa","calca","vestido","camisa","shorts","moda","calcado"]},
       {cat:"servicos",words:["cabelo","barbearia","salao","manicure","servico","reparo","conserto","faxina","diarista","mecanico","pintura","eletricista"]},
       {cat:"salario",words:["salario","pro-labore","pro labore","prolabore","holerite"]},
-      {cat:"freelance",words:["freela","freelance","projeto","cliente","comissao","servico prestado","flowsales"]},
+      {cat:"freelance",words:["freela","freelance","projeto","cliente","comissao","servico prestado"]},
       {cat:"investimento",words:["investimento","aplicacao","poupanca","dividendo","rendimento","tesouro","fundo"]},
     ];
     let category=type==="income"?"freelance":"outros";
-    for(const rule of catRules){if(rule.words.some(w=>t.includes(w))){category=rule.cat;break;}}
+    for(const rule of catRules){if(rule.words.some(temPalavra)){category=rule.cat;break;}}
+    if(type==="income" && /\b(vendi|vendemos|venda)\b/.test(t) && category==="freelance") category="outros";
     if(ehInvest) category="investimento";
+    if(type==="income" && /\b(rendeu|renderam|resgatei|resgate|dividendos?)\b/.test(t)) category="investimento";
+    else if(type==="income" && !["salario","freelance","investimento","outros"].includes(category)) category="outros";
     // Extrai descrição de forma inteligente — captura "o quê" e "onde" juntos
     // Ex: "gastei 50 com remédio na farmácia" → "Remédio na Farmácia"
     // Ex: "comprei sofá no shopping em 9x" → "Sofá no Shopping"
@@ -818,10 +853,23 @@ function callAI(text){
       .replace(/^(?:um|uma|uns|umas)\s+/gi, '')
       .replace(/\s+/g, ' ').trim();
 
+    const NUM_EXT = '(?:zero|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzent[oa]s|trezent[oa]s|quatrocent[oa]s|quinhent[oa]s|seiscent[oa]s|setecent[oa]s|oitocent[oa]s|novecent[oa]s|mil|centavos?)';
     let description = dTmp
-      .replace(/^(?:de|do|da|num|numa|para|pro|pra|com)\s+/gi, '')
-      .replace(/\s+(?:de|do|da|dos|das|um|uma)\s*$/gi, '')
-      .trim();
+      .replace(new RegExp('\\b' + NUM_EXT + '(?:\\s+e\\s+' + NUM_EXT + ')*\\b', 'gi'), ' ')
+      .replace(/\b(?:anteontem|antes de ontem|ontem|hoje|agora|dia\s*\d*|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)(?:-feira)?\b/gi, ' ')
+      .replace(/\b\d*\s*k\b/gi, ' ')
+      .replace(/^\s*(?:(?:ela|ele|eu|nos|nós|minha esposa|meu marido|minha mulher)\s+)?(?:transferi|mandei|enviei|fiz|dei|vendi|vendemos|devolvi|coloquei|botei|torrei|foi|foram|deu|pix|investi|apliquei|aportei|guardei|rendeu|renderam|resgatei|troquei|gastou|gastamos|comprou|compramos|pagou|pagamos|paguei|gastei|comprei|recebi|recebemos|ganhei)\b/gi, ' ')
+      .replace(/[,;:]+/g, ' ')
+      .replace(/\s+e\s+(?=\s|$)/gi, ' ')
+      .replace(/\s+/g, ' ').trim();
+    for(let k = 0; k < 3; k++){
+      description = description
+        .replace(/^(?:de|do|da|num|numa|para|pro|pra|com|por|a|o|meu|minha|meus|minhas|e|em|no|na|um|uma)\s+/gi, '')
+        .replace(/\s+(?:de|do|da|dos|das|um|uma|e|por|em|no|na|com|pra|pro|para)\s*$/gi, '')
+        .replace(/^(?:conta|boleto)\s+(?:de|do|da)\s+(?=\S)/i, m => m)   // "conta de luz" fica como está
+        .trim();
+    }
+    description = description.replace(/\b(pix|pagamento)\s+(?:de|do|da)\s+(?:pra|pro|para)\s+/i, '$1 para ').replace(/^pra\s+|^pro\s+/i, '');
 
     // Se a descrição é só "no/na X" (sem item antes), remove a preposição: "no shopping" → "shopping"
     const onlyLocMatch = description.match(/^(?:no|na|nos|nas)\s+(.+)$/i);
@@ -829,13 +877,16 @@ function callAI(text){
 
     // Capitaliza cada palavra significativa (exceto preposições internas) para leitura melhor
     if(description){
-      const prepos=['no','na','nos','nas','de','do','da','dos','das','com','e','o','a','os','as'];
+      const prepos=['no','na','nos','nas','de','do','da','dos','das','com','e','o','a','os','as','pro','pra','para','por','em','ao','à'];
       description = description.split(' ').map((w,i)=>{
         if(i>0 && prepos.includes(w.toLowerCase())) return w.toLowerCase();
         return w.charAt(0).toUpperCase()+w.slice(1);
       }).join(' ');
     }
-    if(!description||description.length<3) description=text.trim().slice(0,40);
+    // "pix de 80 pra maria" vira "Pix para Maria", não só "Maria"
+    const pixPara = t.match(/\bpix\b.*?\b(?:pra|pro|para)\s+([a-z][a-z ]{1,30})$/);
+    if(pixPara && description && description.toLowerCase() === pixPara[1].trim()) description = 'Pix para ' + description;
+    if(!description||description.length<3||/^\d|^(recebi|gastei|paguei)\b/i.test(description)) description = type === 'income' ? 'Receita' : (description && description.length >= 3 && !/^(recebi|gastei|paguei)\b/i.test(description) ? description : 'Gasto');
     // ── DATAS RELATIVAS ──────────────────────────────────────
     let txDate = todayStr();
     const tDate = text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
@@ -863,8 +914,13 @@ function callAI(text){
       const diaM = tDate.match(/\bdia\s+(\d{1,2})\b/);
       if(diaM){
         const dia = parseInt(diaM[1]);
-        const y = today.getFullYear(), mo = today.getMonth()+1;
-        txDate = `${y}-${String(mo).padStart(2,'0')}-${String(dia).padStart(2,'0')}`;
+        if(dia >= 1 && dia <= 31){
+          // Lançamento é de algo que já aconteceu: dia maior que hoje é do mês passado.
+          let ref = new Date(today.getFullYear(), today.getMonth(), 1);
+          if(dia > today.getDate()) ref = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+          const ultimo = new Date(ref.getFullYear(), ref.getMonth() + 1, 0).getDate();
+          txDate = isoDia(new Date(ref.getFullYear(), ref.getMonth(), Math.min(dia, ultimo)));
+        }
       }
     }
     // ────────────────────────────────────────────────────────
@@ -2097,7 +2153,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261211233749';
+const VERSAO_APP = '20261211234357';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
