@@ -175,7 +175,8 @@ async function processUser(uid, data, now){
     const mk = `${anoBR}-${mesBR}`, hoje = Number(diaBR);
     const ultimo = new Date(Number(anoBR), Number(mesBR), 0).getDate();
     const pagos = (fonte.clientesPagos || {})[mk] || {};
-    const ativos = fonte.clientes.filter(c => c && c.ativo !== false && String(c.criadoEm || '').slice(0, 7) <= mk);
+    // lembrar === false: o profissional silenciou os avisos só deste cliente.
+    const ativos = fonte.clientes.filter(c => c && c.ativo !== false && c.lembrar !== false && String(c.criadoEm || '').slice(0, 7) <= mk);
     const p1 = c => String(c.nome || '').trim().split(/\s+/)[0];
     const vence = [], atras = [];
     ativos.forEach(c => {
@@ -197,10 +198,14 @@ async function processUser(uid, data, now){
     const iso = `${anoBR}-${mesBR}-${diaBR}`;
     const ds = new Date(Number(anoBR), Number(mesBR) - 1, Number(diaBR)).getDay();
     const diaSem = d => { const [y, m, dd] = String(d).split('-').map(Number); return new Date(y, m - 1, dd).getDay(); };
+    const cliDe = a => a.clienteId && (fonte.clientes || []).find(c => c && c.id === a.clienteId);
     const doDia = fonte.agenda.filter(a => a && !(a.excecoes || []).includes(iso) && (a.semanal ? (iso >= a.data && diaSem(a.data) === ds && (!a.ate || iso <= a.ate)) : a.data === iso))
+      .filter(a => { const c = cliDe(a); return !c || c.lembrar !== false; })
       .sort((x, y) => String(x.hora).localeCompare(String(y.hora)));
     if(doDia.length){
-      (await sendPush(tokens, { titulo: `🗓 ${doDia.length} horário${doDia.length > 1 ? 's' : ''} hoje`, corpo: 'O primeiro é às ' + doDia[0].hora + '.' }, label)).forEach(t => extras.add(t));
+      const quem = a => { const c = cliDe(a); return a.hora + ' ' + (c ? String(c.nome || '').trim().split(/\s+/)[0] : (a.titulo || 'Horário')); };
+      const lista = doDia.slice(0, 5).map(quem).join(' · ') + (doDia.length > 5 ? ' e mais ' + (doDia.length - 5) : '');
+      (await sendPush(tokens, { titulo: `Agenda de hoje: ${doDia.length} horário${doDia.length > 1 ? 's' : ''}`, corpo: lista }, label)).forEach(t => extras.add(t));
     }
   }
   if(extras.size) await removeInvalidTokens(uid, extras);
@@ -311,8 +316,59 @@ async function criarLicencas(){
   console.log(`${novos.length} licença(s) de teste criada(s), plano ${LICENCA_PLANO}. Os códigos estão na conta ${dono.id.slice(0, 6)}, em Mais, Ajustes, no app.`);
 }
 
+
+// ── Lembrete antes de cada horário da agenda ───────────────────────────────
+// Roda a cada 15 minutos (.github/workflows/aulas.yml). Olha só as casas com
+// modo profissional ligado e avisa dos horários que começam nos próximos
+// minutos. O GitHub atrasa agendamentos, então o aviso chega entre 5 e 50
+// minutos antes, com a hora escrita no texto.
+const AULAS = process.env.AULAS === 'true';
+const TERMOS = { aula: 'Aula', treino: 'Treino', sessao: 'Sessão', consulta: 'Consulta', atendimento: 'Atendimento' };
+async function avisarAulas(){
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+  const v = k => f.find(x => x.type === k).value;
+  const iso = `${v('year')}-${v('month')}-${v('day')}`, agora = (Number(v('hour')) % 24) * 60 + Number(v('minute'));
+  const ds = new Date(Number(v('year')), Number(v('month')) - 1, Number(v('day'))).getDay();
+  const diaSem = d => { const [y, m, dd] = String(d).split('-').map(Number); return new Date(y, m - 1, dd).getDay(); };
+  const casas = await db.collection('casas').where('modoPro', '==', true).get();
+  console.log(`${casas.size} casa(s) com modo profissional · ${iso} ${v('hour')}:${v('minute')}`);
+  for(const doc of casas.docs){
+    const d = doc.data() || {}, label = doc.id.slice(0, 6);
+    try{
+      if(!Array.isArray(d.agenda) || !d.agenda.length) continue;
+      const avisados = (d.aulaAvisada && d.aulaAvisada.dia === iso) ? (d.aulaAvisada.ids || []) : [];
+      const cliDe = a => a.clienteId && (d.clientes || []).find(c => c && c.id === a.clienteId);
+      const proximos = d.agenda.filter(a => {
+        if(!a || (a.excecoes || []).includes(iso) || (a.feitos || {})[iso] || avisados.includes(a.id)) return false;
+        const doDia = a.semanal ? (iso >= a.data && diaSem(a.data) === ds && (!a.ate || iso <= a.ate)) : a.data === iso;
+        if(!doDia) return false;
+        const c = cliDe(a); if(c && (c.lembrar === false || c.ativo === false)) return false;
+        const [h, m] = String(a.hora || '').split(':').map(Number); if(isNaN(h)) return false;
+        const falta = h * 60 + (m || 0) - agora;
+        return falta >= 5 && falta <= 50;
+      });
+      if(!proximos.length) continue;
+      const membros = await db.collection('users').where('casaId', '==', doc.id).get();
+      const novos = [];
+      for(const a of proximos){
+        const c = cliDe(a), nome = c ? String(c.nome || '').trim().split(/\s+/)[0] : (a.titulo || 'Horário');
+        const titulo = (c ? (TERMOS[d.termoPro] || 'Aula') + ' com ' + nome : nome) + ' às ' + a.hora;
+        for(const u of membros.docs){
+          const tokens = Array.isArray((u.data() || {}).fcmTokens) ? u.data().fcmTokens : [];
+          if(!tokens.length) continue;
+          const inval = await sendPush(tokens, { titulo, corpo: 'Está chegando a hora.' }, label);
+          await removeInvalidTokens(u.id, inval);
+        }
+        novos.push(a.id);
+      }
+      await doc.ref.set({ aulaAvisada: { dia: iso, ids: [...avisados, ...novos] } }, { merge: true });
+    }catch(err){ console.error(`  [${label}] erro:`, err && err.message || err); }
+  }
+}
+
 async function main(){
   if(CRIAR_LICENCAS > 0){ await criarLicencas(); return; }
+  if(AULAS){ await avisarAulas(); return; }
   try{
     await migrarTokensAntigos();
   }catch(err){

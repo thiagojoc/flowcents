@@ -3917,7 +3917,7 @@ function textoCobranca(c, mes){
   if(st === 'hoje') return `Oi, ${nome}, tudo bem?\n\nSó lembrando que a mensalidade de ${v} vence hoje.\n\nQualquer coisa me chama. Obrigado!`;
   return `Oi, ${nome}, tudo bem?\n\nPassando para lembrar que a mensalidade de ${v} vence dia ${dia}.\n\nObrigado!`;
 }
-function textoAniversario(c){ return `Oi, ${primeiroNome(c.nome)}! Hoje é o seu dia.\n\nFeliz aniversário! Muita saúde e um ano cheio de conquistas.\n\nConte comigo.`; }
+function textoAniversario(c){ return `Oi, ${primeiroNome(c.nome)}! Hoje é o seu dia.\n\nFeliz aniversário! Muita saúde, muita paz e que todas as suas metas sejam alcançadas neste novo ano.`; }
 function abrirWhats(id, tipo){
   const c = clientes().find(x => x.id === id); if(!c) return;
   let fone = String(c.celular || '').replace(/\D/g,'');
@@ -3943,6 +3943,80 @@ function aniversariantes(dias){
 }
 
 // ── Cadastro ────────────────────────────────────────
+// Profissão e nome do atendimento. Cada profissão chama o encontro com o
+// cliente de um jeito; o termo escolhido aparece no cadastro, na agenda e
+// nos lembretes.
+const TERMOS_PRO = { aula:['aula','aulas'], treino:['treino','treinos'], sessao:['sessão','sessões'], consulta:['consulta','consultas'], atendimento:['atendimento','atendimentos'] };
+function termoPro(plural){ const t = TERMOS_PRO[state.settings.termoPro] || TERMOS_PRO.aula; return t[plural ? 1 : 0]; }
+function artigoPro(){ return state.settings.termoPro === 'treino' || state.settings.termoPro === 'atendimento' ? 'o' : 'a'; }
+let _profEdit = false;
+function editarProfissao(){ _profEdit = true; _proAba = 'cobrancas'; _cliForm = null; state.view = 'clients'; render(); }
+function salvarProfissao(){
+  const prof = (document.getElementById('profNome')?.value || '').trim();
+  if(!prof){ alert('Escreva a sua profissão.'); return; }
+  state.settings.profissao = prof.slice(0, 40);
+  state.settings.termoPro = document.getElementById('profTermo')?.value || 'aula';
+  _profEdit = false; saveSettings(); saveFixedToFirestore(); mostrarAviso('Profissão salva', '#00e09e'); render();
+}
+function cartaoProfissao(){
+  const s = state.settings;
+  if(s.profissao && !_profEdit) return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#8892a4;margin:-6px 0 12px;">
+    <span>${escCli(s.profissao)} · ${termoPro(true)}</span>
+    <button onclick="editarProfissao()" style="background:none;border:0;color:#2BC598;font:600 12px Sora,sans-serif;cursor:pointer;">Alterar</button></div>`;
+  const sugestoes = ['Personal trainer','Professor(a) particular','Professor(a) de música','Psicólogo(a)','Nutricionista','Fisioterapeuta','Manicure','Cabeleireiro(a)','Diarista','Consultor(a)'];
+  return `<div class="card" style="border-color:rgba(43,197,152,.35);">
+    <div class="section-title">SUA PROFISSÃO</div>
+    <p class="muted small" style="margin-bottom:12px;line-height:1.5;">Assim o app fala a sua língua: no cadastro, na agenda e nos lembretes.</p>
+    <div class="input-group"><div class="input-label">O QUE VOCÊ FAZ</div>
+      <input id="profNome" class="input" maxlength="40" list="profLista" placeholder="Ex: Personal trainer" value="${escCli(s.profissao)}">
+      <datalist id="profLista">${sugestoes.map(x => `<option value="${x}">`).join('')}</datalist></div>
+    <div class="input-group"><div class="input-label">COMO VOCÊ CHAMA O ENCONTRO COM O CLIENTE</div>
+      <select id="profTermo" class="input">${Object.keys(TERMOS_PRO).map(k => `<option value="${k}" ${(s.termoPro || 'aula') === k ? 'selected' : ''}>${TERMOS_PRO[k][0].charAt(0).toUpperCase() + TERMOS_PRO[k][0].slice(1)}</option>`).join('')}</select></div>
+    <div style="display:flex;gap:8px;"><button class="btn btn-primary" style="flex:1;" onclick="salvarProfissao()">Salvar</button>${s.profissao ? '<button class="btn btn-secondary" style="flex:1;" onclick="_profEdit=false;render()">Cancelar</button>' : ''}</div>
+  </div>`;
+}
+
+// Dias e horário fixos do cliente. O que é marcado no cadastro vira horário
+// semanal na agenda. Esses horários levam auto:true para o app saber que
+// nasceram do cadastro e poder refazê-los.
+const DIAS_SEMANA = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+function proximoDiaDaSemana(ds){ const d = new Date(); d.setHours(0,0,0,0); while(d.getDay() !== ds) d.setDate(d.getDate() + 1); return isoDia(d); }
+function encerrarAulasAuto(clienteId){
+  const d = new Date(); d.setDate(d.getDate() - 1); const ontem = isoDia(d);
+  state.settings.agenda = agenda().filter(a => {
+    if(!(a.auto && a.clienteId === clienteId) || (a.ate && a.ate <= ontem)) return true;
+    if(a.data > ontem) return false;
+    a.ate = ontem; return true;
+  });
+}
+function criarAulasAuto(c){
+  if(c.ativo === false || !c.aulaHora) return;
+  (c.aulaDias || []).forEach((ds, i) => agenda().push({ id: 'ag_' + Date.now() + '_' + i, clienteId: c.id, titulo: '', data: proximoDiaDaSemana(ds), hora: c.aulaHora, dur: Number(c.aulaDur) || 60, semanal: true, auto: true, obs: '' }));
+}
+function alternarDiaAula(el){ const on = el.dataset.on === '1'; el.dataset.on = on ? '0' : '1'; el.style.background = on ? 'transparent' : 'rgba(0,224,158,.16)'; el.style.borderColor = on ? 'rgba(255,255,255,.12)' : '#00e09e'; el.style.color = on ? '#8892a4' : '#00e09e'; }
+function resumoAula(c){
+  if(!c.aulaHora || !(c.aulaDias || []).length) return '';
+  return c.aulaDias.map(d => DIAS_SEMANA[d]).join(', ') + ' às ' + c.aulaHora;
+}
+function clienteLembra(c){ return !c || c.lembrar !== false; }
+
+// Planilha do profissional: clientes, situação do mês aberto e horários fixos.
+function exportarClientesCSV(){
+  const mes = state.month, rot = { pago:'Pago', atrasado:'Atrasado', hoje:'Vence hoje', aberto:'Em aberto' };
+  const limpo = v => String(v == null ? '' : v).replace(/[;\n\r]/g, ' ');
+  const rows = [['Nome','Celular','E-mail','Nascimento','Valor mensal','Vence dia','Dias de ' + termoPro(),'Horário','Situação em ' + mes.split('-').reverse().join('/'),'Pago em','Valor pago','Ativo','Lembretes','Observação']];
+  clientes().forEach(c => {
+    const p = pagoCliente(c, mes), noMes = clienteNoMes(c, mes);
+    rows.push([c.nome, c.celular, c.email, c.nascimento ? c.nascimento.split('-').reverse().join('/') : '', (Number(c.valor) || 0).toFixed(2).replace('.', ','), c.dia,
+      (c.aulaDias || []).map(d => DIAS_SEMANA[d]).join(' '), c.aulaHora || '', noMes ? rot[statusCliente(c, mes)] : '', p && p.em ? p.em.split('-').reverse().join('/') : '',
+      p ? (Number(p.valor) || 0).toFixed(2).replace('.', ',') : '', c.ativo === false ? 'Não' : 'Sim', clienteLembra(c) ? 'Ligados' : 'Desligados', c.obs].map(limpo));
+  });
+  const blob = new Blob(['﻿' + rows.map(r => r.join(';')).join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = 'flowcents-clientes-' + mes + '.csv'; a.click(); URL.revokeObjectURL(url);
+  mostrarAviso('Planilha de clientes baixada', '#00e09e');
+}
+
 let _cliForm = null, _cliFiltro = 'todos';
 function maskCPF(el){ const d = el.value.replace(/\D/g,'').slice(0,11); el.value = d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'); }
 function maskFone(el){ const d = el.value.replace(/\D/g,'').slice(0,11); el.value = d.length > 10 ? d.replace(/(\d{2})(\d{5})(\d{0,4})/,'($1) $2-$3') : d.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3'); }
@@ -3962,21 +4036,33 @@ function salvarCliente(){
   if(!(dia >= 1 && dia <= 31)){ alert('Informe o dia de vencimento, de 1 a 31.'); return; }
   if(cpf && !cpfValido(cpf)){ alert('Esse CPF não é válido. Confira os números ou deixe em branco.'); return; }
   if(email && !/^\S+@\S+\.\S+$/.test(email)){ alert('Esse e-mail não parece certo.'); return; }
-  const dados = { nome, celular: g('cliFone'), email, cpf, nascimento: g('cliNasc'), valor, dia, obs: g('cliObs') };
-  if(_cliForm === 'novo') clientes().push({ id: 'cli_' + Date.now(), ativo: true, criadoEm: todayStr(), ...dados });
-  else Object.assign(clientes().find(c => c.id === _cliForm) || {}, dados);
+  const aulaDias = [...document.querySelectorAll('#cliDias [data-on="1"]')].map(b => Number(b.dataset.dia)).sort((a, b) => a - b);
+  const aulaHora = g('cliHora'), aulaDur = parseInt(g('cliDur')) || 60;
+  if(aulaDias.length && !aulaHora){ alert('Informe o horário d' + artigoPro() + ' ' + termoPro() + '.'); return; }
+  if(aulaHora && !aulaDias.length){ alert('Marque pelo menos um dia da semana para ' + artigoPro() + ' ' + termoPro() + ', ou apague o horário.'); return; }
+  const lembrar = document.getElementById('cliLembrar') ? !!document.getElementById('cliLembrar').checked : true;
+  const dados = { nome, celular: g('cliFone'), email, cpf, nascimento: g('cliNasc'), valor, dia, obs: g('cliObs'), aulaDias, aulaHora, aulaDur, lembrar };
+  let cli;
+  if(_cliForm === 'novo'){ cli = { id: 'cli_' + Date.now(), ativo: true, criadoEm: todayStr(), ...dados }; clientes().push(cli); criarAulasAuto(cli); }
+  else {
+    cli = clientes().find(c => c.id === _cliForm) || {};
+    const mudou = JSON.stringify([cli.aulaDias || [], cli.aulaHora || '', Number(cli.aulaDur) || 60]) !== JSON.stringify([aulaDias, aulaHora, aulaDur]);
+    Object.assign(cli, dados);
+    if(mudou && cli.id){ encerrarAulasAuto(cli.id); criarAulasAuto(cli); }
+  }
   _cliForm = null; salvarClientes(); mostrarAviso(nome + ' salvo', '#00e09e'); render();
 }
 function alternarAtivo(id){
   const c = clientes().find(x => x.id === id); if(!c) return;
-  if(c.ativo === false){ c.ativo = true; delete c.inativoEm; }
-  else { if(!confirm('Marcar ' + c.nome + ' como inativo? Ele sai das cobranças, mas o histórico fica.')) return; c.ativo = false; c.inativoEm = todayStr(); }
+  if(c.ativo === false){ c.ativo = true; delete c.inativoEm; criarAulasAuto(c); }
+  else { if(!confirm('Marcar ' + c.nome + ' como inativo? Ele sai do financeiro e da agenda, mas o histórico fica.')) return; c.ativo = false; c.inativoEm = todayStr(); encerrarAulasAuto(c.id); }
   salvarClientes(); render();
 }
 function excluirCliente(id){
   const c = clientes().find(x => x.id === id); if(!c) return;
   if(!confirm('Excluir ' + c.nome + ' de vez? As receitas já lançadas continuam no histórico. Para só parar de cobrar, use "Inativar".')) return;
   state.settings.clientes = clientes().filter(x => x.id !== id);
+  state.settings.agenda = agenda().filter(a => !(a.auto && a.clienteId === id));
   _cliForm = null; salvarClientes(); render();
 }
 
@@ -4001,6 +4087,17 @@ function formCliente(){
       <div><div class="input-label">CPF · opcional</div><input id="cliCpf" class="input" inputmode="numeric" placeholder="000.000.000-00" value="${escCli(c.cpf)}" oninput="maskCPF(this)"></div>
       <div><div class="input-label">E-MAIL · opcional</div><input id="cliEmail" class="input" type="email" value="${escCli(c.email)}"></div>
     </div>
+    <div class="input-group"><div class="input-label">DIAS DE ${termoPro().toUpperCase()}</div>
+      <div id="cliDias" style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;">${DIAS_SEMANA.map((d, i) => { const on = (c.aulaDias || []).includes(i); return `<button type="button" data-dia="${i}" data-on="${on ? 1 : 0}" onclick="alternarDiaAula(this)" style="padding:10px 0;border-radius:10px;border:1px solid ${on ? '#00e09e' : 'rgba(255,255,255,.12)'};background:${on ? 'rgba(0,224,158,.16)' : 'transparent'};color:${on ? '#00e09e' : '#8892a4'};font:700 12px Sora,sans-serif;cursor:pointer;">${d}</button>`; }).join('')}</div></div>
+    <div class="grid2" style="margin-bottom:14px;">
+      <div><div class="input-label">HORÁRIO</div><input id="cliHora" class="input" type="time" value="${escCli(c.aulaHora)}"></div>
+      <div><div class="input-label">DURAÇÃO</div><select id="cliDur" class="input">${[30,45,50,60,90,120].map(d => `<option value="${d}" ${(Number(c.aulaDur) || 60) === d ? 'selected' : ''}>${d} minutos</option>`).join('')}</select></div>
+    </div>
+    <p class="muted small" style="margin:-6px 0 14px;line-height:1.5;">Os dias marcados entram sozinhos na agenda, toda semana.</p>
+    <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#c5cfdd;margin-bottom:14px;cursor:pointer;line-height:1.45;">
+      <input type="checkbox" id="cliLembrar" ${clienteLembra(c) ? 'checked' : ''} style="width:18px;height:18px;accent-color:#2BC598;flex-shrink:0;margin-top:1px;">
+      <span>Me lembrar deste cliente<br><span style="font-size:11px;color:#6b7a92;">${termoPro().charAt(0).toUpperCase() + termoPro().slice(1)}, vencimento e aniversário. Desmarque para silenciar só este cliente.</span></span>
+    </label>
     <div class="input-group"><div class="input-label">OBSERVAÇÃO · opcional</div><input id="cliObs" class="input" maxlength="120" placeholder="Ex: plano 3x por semana" value="${escCli(c.obs)}"></div>
     <button class="btn btn-primary" onclick="salvarCliente()">Salvar</button>
     ${_cliForm !== 'novo' ? `<div class="grid2" style="margin-top:8px;">
@@ -4047,12 +4144,13 @@ function renderClientes(){
       <h2 style="font-size:18px;font-weight:700;">Clientes</h2>
       <button class="btn btn-primary btn-sm" style="width:auto;padding:8px 14px;" onclick="abrirCliente()">+ Novo</button>
     </div>
+    ${cartaoProfissao()}
     <div class="month-nav" style="margin-bottom:12px;"><button onclick="navMonth(-1)">‹</button><h2>${MONTHS[m-1]} ${y}</h2><button onclick="navMonth(1)">›</button></div>`;
   if(!clientes().length){
     return html + `<div class="card" style="text-align:center;padding:34px 20px;">
       <div style="font-size:44px;margin-bottom:10px;">👥</div>
       <div style="font-weight:700;margin-bottom:6px;">Cadastre seu primeiro cliente</div>
-      <p class="muted small" style="line-height:1.5;margin-bottom:16px;">Informe o valor e o dia de vencimento. O app avisa quem vence, quem atrasou e quem faz aniversário, e já deixa a mensagem pronta.</p>
+      <p class="muted small" style="line-height:1.5;margin-bottom:16px;">Informe o valor, o vencimento e os dias de ${termoPro()}. O app avisa d${artigoPro()} ${termoPro()}, de quem vence, de quem atrasou e de quem faz aniversário, e já deixa a mensagem pronta.</p>
       <button class="btn btn-primary" onclick="abrirCliente()">+ Cadastrar cliente</button>
     </div>`;
   }
@@ -4090,6 +4188,7 @@ function renderClientes(){
       <div style="flex:1;min-width:0;cursor:pointer;" onclick="abrirCliente('${c.id}')">
         <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(c.nome)}</div>
         <div style="font-size:11px;margin-top:2px;color:${cor[st] || '#6b7a92'};font-weight:600;">${st === 'inativo' ? 'Inativo' + (c.inativoEm ? ' desde ' + c.inativoEm.split('-').reverse().join('/') : '') : rot[st] + ' · dia ' + diaVencimento(c, state.month)}</div>
+        ${resumoAula(c) || !clienteLembra(c) ? `<div style="font-size:11px;margin-top:2px;color:#6b7a92;">${escCli(resumoAula(c))}${resumoAula(c) && !clienteLembra(c) ? ' · ' : ''}${clienteLembra(c) ? '' : 'lembretes desligados'}</div>` : ''}
       </div>
       <div style="font-size:15px;font-weight:800;flex-shrink:0;">${BRL(c.valor)}</div>
     </div>
@@ -4098,6 +4197,7 @@ function renderClientes(){
       ${st === 'pago' ? '' : `<button class="btn btn-secondary btn-sm" style="flex:1;" onclick="abrirWhats('${c.id}','cobrar')">${st === 'aberto' ? 'Lembrar' : 'Cobrar'} no WhatsApp</button>`}
     </div>`}
   </div>`).join('');
+  html += `<button class="btn btn-secondary" style="margin-bottom:14px;" onclick="exportarClientesCSV()">Baixar planilha de clientes</button>`;
   html += `<div class="card"><div class="section-title">📈 EVOLUÇÃO</div><p class="muted small" style="margin-bottom:6px;">Recebido de clientes nos últimos 6 meses e o resumo por ano.</p>${evolucaoClientes()}</div>`;
   return html;
 }
@@ -4126,11 +4226,12 @@ function lembrarClientesHoje(){
     if(!modoPro() || !clientes().length) return;
     if(localStorage.getItem('ff_cli_aviso') === todayStr()) return;
     const mes = mesAtualReal(), r = resumoClientes(mes);
-    const hoje = r.doMes.filter(c => statusCliente(c, mes) === 'hoje').map(c => primeiroNome(c.nome));
-    const niver = aniversariantes(0).map(x => primeiroNome(x.c.nome));
+    const hoje = r.doMes.filter(c => clienteLembra(c) && statusCliente(c, mes) === 'hoje').map(c => primeiroNome(c.nome));
+    const niver = aniversariantes(0).filter(x => clienteLembra(x.c)).map(x => primeiroNome(x.c.nome));
+    const nAtras = r.doMes.filter(c => clienteLembra(c) && statusCliente(c, mes) === 'atrasado').length;
     const partes = [];
     if(hoje.length) partes.push('Vence hoje: ' + hoje.join(', '));
-    if(r.nAtrasados) partes.push(r.nAtrasados + ' em atraso');
+    if(nAtras) partes.push(nAtras + ' em atraso');
     if(niver.length) partes.push('Aniversário: ' + niver.join(', '));
     if(!partes.length) return;
     localStorage.setItem('ff_cli_aviso', todayStr());
@@ -4141,6 +4242,31 @@ function lembrarClientesHoje(){
 
 // ═══════════════════════════════════════════════════
 // MODO PROFISSIONAL: AGENDA DE HORÁRIOS
+// Com o app aberto, avisa 15 minutos antes de cada horário do dia. Com o app
+// fechado quem avisa é o servidor, pelo lembrete que chega no celular.
+function avisarAulasProximas(){
+  try{
+    if(!modoPro() || MODO_DEMO) return;
+    const agora = new Date(), iso = isoDia(agora), min = agora.getHours() * 60 + agora.getMinutes();
+    horariosDoDia(iso).forEach(a => {
+      const c = a.clienteId && clientes().find(x => x.id === a.clienteId);
+      if(c && !clienteLembra(c)) return;
+      if((a.feitos || {})[iso]) return;
+      const [h, m] = String(a.hora || '').split(':').map(Number); if(isNaN(h)) return;
+      const falta = h * 60 + (m || 0) - min;
+      if(falta < 0 || falta > 15) return;
+      const chave = 'ff_aula_av_' + a.id + '_' + iso;
+      if(localStorage.getItem(chave)) return;
+      localStorage.setItem(chave, '1');
+      const nome = c ? primeiroNome(c.nome) : (a.titulo || 'Horário');
+      const titulo = (c ? termoPro().charAt(0).toUpperCase() + termoPro().slice(1) + ' com ' + nome : nome) + ' às ' + a.hora, corpo = falta <= 1 ? 'É agora.' : 'Começa em ' + falta + ' minutos.';
+      if('Notification' in window && Notification.permission === 'granted'){ try{ new Notification(titulo, { body: corpo, icon: 'icon-192.png', tag: chave }); }catch(e){ mostrarAviso(titulo + ' · ' + corpo, '#4f9eff', 8000); } }
+      else mostrarAviso(titulo + ' · ' + corpo, '#4f9eff', 8000);
+    });
+  }catch(e){}
+}
+setInterval(avisarAulasProximas, 60000); setTimeout(avisarAulasProximas, 8000);
+
 // ═══════════════════════════════════════════════════
 // Horário avulso ou que se repete toda semana (o aluno das terças às 7h).
 let _proAba = 'cobrancas', _agDia = null, _agForm = null;
@@ -4270,7 +4396,7 @@ function mudarSemana(n){ const d = diaDe(_agDia || isoDia(new Date())); d.setDat
 
 function abasPro(){
   const b = (id, t) => `<button onclick="_proAba='${id}';_cliForm=null;_agForm=null;render()" style="flex:1;padding:10px 0;border-radius:12px;border:0;background:${_proAba === id ? 'rgba(0,224,158,.16)' : 'transparent'};color:${_proAba === id ? '#00e09e' : '#8892a4'};font:700 13px Sora,sans-serif;cursor:pointer;">${t}</button>`;
-  return `<div style="display:flex;gap:6px;background:rgba(255,255,255,.04);border-radius:14px;padding:4px;margin-bottom:14px;">${b('cobrancas','💰 Cobranças')}${b('agenda','🗓 Agenda')}</div>`;
+  return `<div style="display:flex;gap:6px;background:rgba(255,255,255,.04);border-radius:14px;padding:4px;margin-bottom:14px;">${b('cobrancas','Financeiro')}${b('agenda','Agenda')}</div>`;
 }
 function renderPro(){ return abasPro() + (_proAba === 'agenda' ? renderAgenda() : renderClientes()); }
 
@@ -5354,9 +5480,14 @@ function abrirTecladoPin(modo){
   _pinDigitado = ''; _pinNovo = ''; _pinModo = modo;
   const t = document.createElement('div');
   t.id = 'pinTela';
-  t.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#070b12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;font-family:Sora,sans-serif;color:#fff;';
-  const tecla = n => `<button onclick="teclaPin('${n}')" style="width:72px;height:72px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#fff;font:600 24px Sora,sans-serif;">${n}</button>`;
-  t.innerHTML = `<div id="pinTitulo" style="font-size:15px;color:#8892a4;text-align:center;padding:0 24px;"></div>
+  t.style.cssText = 'position:fixed;inset:0;z-index:100000;background:radial-gradient(120% 70% at 50% 0%,rgba(43,197,152,.22),rgba(79,158,255,.07) 45%,rgba(7,11,18,0) 70%),#070b12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font-family:Sora,sans-serif;color:#fff;';
+  const tecla = n => `<button onclick="teclaPin('${n}')" class="pin-tecla">${n}</button>`;
+  if(!document.getElementById('pinCss')){ const st = document.createElement('style'); st.id = 'pinCss'; st.textContent = '.pin-tecla{width:72px;height:72px;border-radius:50%;border:1px solid rgba(43,197,152,.28);background:rgba(43,197,152,.06);color:#fff;font:600 24px Sora,sans-serif;cursor:pointer;transition:background .12s,transform .12s;-webkit-tap-highlight-color:transparent;}.pin-tecla:active{background:rgba(43,197,152,.32);transform:scale(.94);}'; document.head.appendChild(st); }
+  t.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:4px;">
+      <img src="icon-192.png" alt="" style="width:64px;height:64px;border-radius:18px;box-shadow:0 10px 30px rgba(43,197,152,.25);">
+      <div style="font-size:22px;font-weight:800;letter-spacing:-.3px;">Flow<span style="color:#2ee6ad;">Cents</span></div>
+    </div>
+    <div id="pinTitulo" style="font-size:15px;color:#8892a4;text-align:center;padding:0 24px;"></div>
     <div id="pinBolas" style="display:flex;gap:14px;"></div>
     <div style="display:grid;grid-template-columns:repeat(3,72px);gap:16px;">${[1,2,3,4,5,6,7,8,9].map(tecla).join('')}<span></span>${tecla(0)}<button onclick="teclaPin('x')" aria-label="Apagar" style="width:72px;height:72px;border:0;background:none;color:#8892a4;font-size:22px;">⌫</button></div>
     ${modo === 'abrir'
@@ -5416,6 +5547,7 @@ function renderSettings(){
     <div class="section-title">💼 MODO PROFISSIONAL</div>
     <p class="muted small" style="margin-bottom:14px;">${modoPro() ? 'Ativado. A aba Clientes aparece no menu.' : 'Para quem atende clientes e cobra por mês. Cadastre clientes, controle quem pagou, receba lembrete de vencimento e aniversário e mande a cobrança pronta pelo WhatsApp.'}</p>
     <button class="btn ${modoPro() ? 'btn-secondary' : 'btn-primary'} btn-sm" style="width:100%;" onclick="alternarModoPro()">${modoPro() ? 'Desativar' : 'Ativar modo profissional'}</button>
+    ${modoPro() ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="editarProfissao()">${s.profissao ? 'Profissão: ' + escCli(s.profissao) + ' · alterar' : 'Informar minha profissão'}</button>` : ''}
   </div>
 
   <div class="card">
@@ -6903,7 +7035,7 @@ async function saveFixedToFirestore(){
     if(!ref) return;
     // A casa é a única fonte de verdade. O script de lembrete varre as casas
     // e avisa todos os membros, não um login por vez.
-    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, paidEm: state.settings.paidEm || {}, compras: state.settings.compras || [], faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {}, modoPro: !!state.settings.modoPro, clientes: state.settings.clientes || [], clientesPagos: state.settings.clientesPagos || {}, agenda: state.settings.agenda || [] }, { merge: true });
+    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, paidEm: state.settings.paidEm || {}, compras: state.settings.compras || [], faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {}, modoPro: !!state.settings.modoPro, clientes: state.settings.clientes || [], clientesPagos: state.settings.clientesPagos || {}, agenda: state.settings.agenda || [], profissao: state.settings.profissao || '', termoPro: state.settings.termoPro || 'aula' }, { merge: true });
     salvouOk();
   }catch(e){
     falhaAoSalvar(e, 'contas e ajustes');
@@ -7390,6 +7522,8 @@ async function loadFixedFromFirestore(){
       if(typeof d.modoPro === 'boolean'){ state.settings.modoPro = d.modoPro; }
       if(Array.isArray(d.clientes)){ state.settings.clientes = d.clientes; }
       if(Array.isArray(d.agenda)){ state.settings.agenda = d.agenda; }
+      if(typeof d.profissao === 'string' && d.profissao){ state.settings.profissao = d.profissao; }
+      if(typeof d.termoPro === 'string' && d.termoPro){ state.settings.termoPro = d.termoPro; }
       if(d.clientesPagos && typeof d.clientesPagos === 'object'){ state.settings.clientesPagos = d.clientesPagos; }
       setTimeout(lembrarClientesHoje, 1500);
       if(d.metas && typeof d.metas === 'object'){ state.settings.metas = d.metas; }

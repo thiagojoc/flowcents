@@ -1,0 +1,32 @@
+name: Lembretes da agenda profissional
+
+# A cada 15 minutos, das 5h às 22h de Brasília, avisa dos horários da agenda
+# que estão para começar. Só olha as casas com modo profissional ligado.
+on:
+  schedule:
+    - cron: '3,18,33,48 8-23 * * *'
+    - cron: '3,18,33,48 0-1 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: aulas
+  cancel-in-progress: false
+
+jobs:
+  aulas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Instala dependências
+        working-directory: scripts
+        run: npm install --no-audit --no-fund
+      - name: Avisa dos horários próximos
+        working-directory: scripts
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          AULAS: 'true'
+        run: node check-and-notify.mjs
