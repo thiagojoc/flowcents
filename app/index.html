@@ -1373,6 +1373,7 @@ function handleSetup(){
   if(!_selectedPerson) return;
   state.settings.person=_selectedPerson;
   saveSettings();
+  guardarPessoaNaNuvem();
   state.view='dashboard';
   render();
   initSheetStructure().then(()=>
@@ -5621,7 +5622,7 @@ function renderSettings(){
   <div class="card" style="${ehSolo()?'display:none;':''}">
     <div class="section-title">👤 IDENTIFICAÇÃO</div>
     <p class="muted small" style="margin-bottom:14px;">Você está como: <strong style="color:#fff;">${s.person==='patrão'?'👑 Patrão':'👸 Patroa'}</strong></p>
-    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="handleLogout()">Trocar identificação</button>
+    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="trocarIdentificacao()">Trocar identificação</button>
   </div>`;
 }
 
@@ -6672,6 +6673,7 @@ async function resolverCasa(){
     const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid));
     const cid = snap.exists() ? snap.data().casaId : null;
     sincronizarFoto(snap.exists() ? snap.data() : null);
+    try{ const pes = snap.exists() ? snap.data().pessoa : ''; if(!state.settings.person && (pes === 'patrão' || pes === 'patroa')){ state.settings.person = pes; saveSettings(); if(state.view === 'setup') state.view = 'dashboard'; } }catch(e){}
     if(!cid){ _casaEstado = 'sem'; _casaId = null; return null; }
     _casaId = cid;
     try{ localStorage.setItem('ff_casa_' + uid, cid); }catch(e){}
@@ -7649,6 +7651,7 @@ async function initAuth(){
     const loginEl = document.getElementById('login-screen');
     const appEl   = document.getElementById('app');
     if(user){
+      if(!MODO_DEMO && conferirDonoDoAparelho(user.uid)) return;
       loginEl.classList.add('hidden');
       appEl.style.display = '';
       // Popula perfil com dados do usuário
@@ -7882,10 +7885,41 @@ async function doLogout(){
     const auth = await _getAuth();
     const { signOut } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
     await signOut(auth);
+    limparDadosDaConta();
     closeProfile();
+    location.reload();
   } catch(e){ alert('Erro ao sair.'); }
 }
 
+// Troca só quem é a pessoa (patrão ou patroa), sem sair da conta.
+async function guardarPessoaNaNuvem(){
+  try{ const uid = _currentUser?.uid; if(!uid || !state.settings.person) return; const fb = await _fbInit(); await fb.setDoc(fb.doc(fb.db, 'users', uid), { pessoa: state.settings.person }, { merge: true }); }catch(e){ registrarErro('guardar identificação', e); }
+}
+function trocarIdentificacao(){
+  if(!confirm('Trocar entre patrão e patroa? Você continua na mesma conta.')) return;
+  state.settings.person = ''; saveSettings(); _selectedPerson = ''; state.view = 'setup'; render();
+}
+// Os dados guardados no aparelho pertencem a uma conta. Ao sair, ou quando
+// outra conta entra no mesmo aparelho, eles são apagados daqui (continuam na
+// nuvem da conta dona), para uma pessoa nunca ver nem herdar os dados da outra.
+const CHAVES_DO_APARELHO = ['ff_som', 'ff_instalar_depois', 'ff_instalado', 'ff_dono'];
+function limparDadosDaConta(){
+  try{
+    const apagar = [];
+    for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i) || ''; if(k.indexOf('ff_') === 0 && !CHAVES_DO_APARELHO.includes(k)) apagar.push(k); }
+    apagar.forEach(k => localStorage.removeItem(k));
+    localStorage.removeItem('ff_dono');
+  }catch(e){}
+}
+// Devolve true quando o aparelho tinha dados de outra conta e precisou recarregar.
+function conferirDonoDoAparelho(uid){
+  try{
+    const dono = localStorage.getItem('ff_dono');
+    if(dono && dono !== uid){ limparDadosDaConta(); localStorage.setItem('ff_dono', uid); location.reload(); return true; }
+    if(!dono) localStorage.setItem('ff_dono', uid);
+  }catch(e){}
+  return false;
+}
 // handleLogout já existe? Sobrescreve para usar Firebase
 function handleLogout(){
   if(_currentUser){
