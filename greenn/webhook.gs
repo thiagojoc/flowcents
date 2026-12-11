@@ -16,7 +16,7 @@
  *   <URL do app da web>?chave=SUA_CHAVE&plano=casal
  */
 
-var APP_URL = 'https://thiagojoc.github.io/flowcents/';
+var APP_URL = 'https://flowcents.com.br/app/';
 var SUPORTE = 'suporteflowcents@gmail.com';
 var INSTAGRAM = '@flowcents.io';
 var ABA = 'Vendas';
