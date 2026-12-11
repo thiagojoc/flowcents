@@ -766,7 +766,7 @@ function callAI(text){
     const parcelMatch=t.match(/(\d+)\s*(?:x|vezes|parcelas)/);
     if(parcelMatch) installments=Math.min(24,parseInt(parcelMatch[1]));
     const catRules=[
-      {cat:"alimentacao",words:["mercado","supermercado","feira","padaria","acougue","restaurante","lanche","pizza","hamburguer","comida","alimento","pacoca","sorvete","cafe","ifood","rappi","delivery","hortifruti","bolo","salgado","fruta","carne","frango","peixe","acai"]},
+      {cat:"alimentacao",words:["mercado","supermercado","conveniencia","feira","padaria","acougue","restaurante","lanche","pizza","hamburguer","comida","alimento","pacoca","sorvete","cafe","ifood","rappi","delivery","hortifruti","bolo","salgado","fruta","carne","frango","peixe","acai"]},
       {cat:"transporte",words:["gasolina","combustivel","uber","99","taxi","onibus","metro","estacionamento","pedagio","posto","mototaxi","oleo","pneu","carro"]},
       {cat:"saude",words:["farmacia","remedio","medico","consulta","exame","hospital","clinica","dentista","plano","unimed","academia","gym","suplemento","vitamina"]},
       {cat:"lazer",words:["cinema","teatro","show","netflix","spotify","streaming","viagem","hotel","passeio","praia","parque","jogo","game","bar","balada","festa","churrasco","piscina","serie"]},
@@ -3511,6 +3511,7 @@ const Q_PLACES = [
   {id:'lanchonete', label:'Lanchonete',  icon:'🍔'},
   {id:'transporte', label:'Transporte',  icon:'🚗'},
   {id:'restaurante',label:'Restaurante', icon:'🍽️'},
+  {id:'conveniencia',label:'Conveniência',icon:'🏪'},
   {id:'supermercado',label:'Supermercado',icon:'🛒'},
 ];
 const Q_PAYS = [
@@ -3710,7 +3711,7 @@ async function handleQuickSubmit(){
   // Detecta categoria pelo local
   const catMap = {
     padaria:'alimentacao', feira:'alimentacao', acougue:'alimentacao',
-    supermercado:'alimentacao', lanchonete:'alimentacao', restaurante:'alimentacao',
+    supermercado:'alimentacao', lanchonete:'alimentacao', restaurante:'alimentacao', conveniencia:'alimentacao',
     oficina:'transporte', transporte:'transporte', farmacia:'saude',
     lazer:'lazer', vestuario:'vestuario', moradia:'moradia',
     educacao:'educacao', servicos:'servicos', outros:'outros',
