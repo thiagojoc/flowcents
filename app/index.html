@@ -367,6 +367,7 @@
     <button class="login-forgot" id="loginForgotBtn" onclick="doForgotPassword()">Esqueci minha senha</button>
     <button class="login-forgot" id="loginModoBtn" onclick="alternarModoLogin()" style="color:#2BC598;margin-top:6px;">Criar conta</button>
   </div>
+  <button id="btnInstalarLogin" onclick="instalarApp()" style="display:none;width:100%;max-width:380px;margin:16px auto 0;background:rgba(43,197,152,.12);border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:13px;color:#2BC598;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;">📲 Instalar o app</button>
 
   <div class="login-card" id="ativarCard" style="display:none;">
     <div class="login-title">Ative seu acesso</div>
@@ -3315,6 +3316,7 @@ function renderDashboard(){
     }
   }
 
+  html += conviteInstalar();
   html += renderPrimeirosPassos();
   // o cartão de Entrou e Saiu saiu do topo: os mesmos números estão em "Saldo do mês"
   html += cartaoAprender();
@@ -5851,6 +5853,75 @@ function renderFixedList(){
 // O botão Mais abre um painel com os blocos. Cada bloco leva a uma tela.
 const VISTAS_DO_MAIS = ['settings', 'charts', 'aprender', 'compras'];
 function navAtivo(id){ return id === 'mais' ? VISTAS_DO_MAIS.includes(state.view) : state.view === id; }
+// ── INSTALAR O APP ───────────────────────────────────────────────────────
+// Chrome, Edge e Android oferecem a instalação por um evento do navegador;
+// no iPhone não existe botão, então o app mostra o caminho passo a passo.
+let _instalarEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _instalarEvt = e; atualizarConviteInstalar(); });
+window.addEventListener('appinstalled', () => { _instalarEvt = null; try{ localStorage.setItem('ff_instalado', '1'); }catch(e){} atualizarConviteInstalar(); try{ render(); }catch(e){} });
+document.addEventListener('DOMContentLoaded', atualizarConviteInstalar); setTimeout(atualizarConviteInstalar, 1500);
+function estaInstalado(){
+  try{ if(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) return true; }catch(e){}
+  return false;
+}
+function podeConvidarInstalar(){
+  if(MODO_DEMO || estaInstalado()) return false;
+  try{ if(window.self !== window.top) return false; }catch(e){ return false; }
+  return true;
+}
+function atualizarConviteInstalar(){
+  const b = document.getElementById('btnInstalarLogin');
+  if(b) b.style.display = podeConvidarInstalar() ? '' : 'none';
+}
+function passosDeInstalacao(){
+  const ua = navigator.userAgent || '';
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
+  if(ios){
+    const safari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+    return { onde: 'iPhone', passos: safari
+      ? ['Toque no botão <b>Compartilhar</b>, o quadrado com a seta para cima, na barra do Safari.', 'Role a lista e toque em <b>Adicionar à Tela de Início</b>.', 'Toque em <b>Adicionar</b>. O FlowCents aparece junto dos seus outros apps.']
+      : ['No iPhone a instalação só funciona pelo <b>Safari</b>. Abra <b>flowcents.com.br/app</b> no Safari.', 'Toque no botão <b>Compartilhar</b>, o quadrado com a seta para cima.', 'Toque em <b>Adicionar à Tela de Início</b> e depois em <b>Adicionar</b>.'] };
+  }
+  if(/Android/.test(ua)) return { onde: 'Android', passos: ['Toque nos <b>três pontinhos</b> no canto de cima do navegador.', 'Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.', 'Confirme em <b>Instalar</b>. O FlowCents aparece junto dos seus outros apps.'] };
+  return { onde: 'computador', passos: ['No Chrome ou no Edge, olhe o fim da barra de endereço: aparece um ícone de <b>tela com uma seta</b>.', 'Clique nele e depois em <b>Instalar</b>.', 'Se o ícone não aparecer, abra o menu dos três pontinhos e escolha <b>Transmitir, salvar e compartilhar</b>, depois <b>Instalar página como app</b>.'] };
+}
+async function instalarApp(){
+  if(_instalarEvt){
+    try{
+      _instalarEvt.prompt();
+      const r = await _instalarEvt.userChoice;
+      _instalarEvt = null;
+      if(r && r.outcome === 'accepted') return;
+    }catch(e){ registrarErro('instalar app', e); }
+  }
+  document.getElementById('painelInstalar')?.remove();
+  const g = passosDeInstalacao();
+  const p = document.createElement('div'); p.id = 'painelInstalar';
+  p.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;';
+  p.addEventListener('click', e => { if(e.target === p) p.remove(); });
+  p.innerHTML = `<div style="width:100%;max-width:520px;background:#0d1525;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));color:#e8edf5;font-family:inherit;">
+    <div style="font-size:18px;font-weight:800;margin-bottom:4px;">Instalar o FlowCents</div>
+    <div style="font-size:13px;color:#8892a4;margin-bottom:16px;">No ${g.onde}, são três passos:</div>
+    ${g.passos.map((t, i) => `<div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px;">
+      <div style="flex-shrink:0;width:26px;height:26px;border-radius:50%;background:#2BC598;color:#070b12;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;">${i + 1}</div>
+      <div style="font-size:14px;line-height:1.5;padding-top:2px;">${t}</div></div>`).join('')}
+    <button class="btn btn-primary" style="width:100%;margin-top:8px;" onclick="document.getElementById('painelInstalar').remove()">Entendi</button>
+  </div>`;
+  document.body.appendChild(p);
+}
+function dispensarConviteInstalar(){ try{ localStorage.setItem('ff_instalar_depois', String(Date.now())); }catch(e){} render(); }
+// Faixa na tela inicial para quem ainda usa pelo navegador. Volta a aparecer sete dias depois de dispensada.
+function conviteInstalar(){
+  if(!podeConvidarInstalar()) return '';
+  try{ const d = Number(localStorage.getItem('ff_instalar_depois') || 0); if(d && Date.now() - d < 7 * 86400000) return ''; }catch(e){}
+  return `<div style="display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,rgba(43,197,152,.14),rgba(79,158,255,.10));border:1px solid rgba(43,197,152,.3);border-radius:14px;padding:12px 14px;margin-bottom:14px;">
+    <div style="font-size:26px;line-height:1;">📲</div>
+    <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;">Instale o app</div><div style="font-size:12px;color:#8892a4;line-height:1.4;">Fica na tela do celular e avisa antes de cada conta vencer.</div></div>
+    <button onclick="instalarApp()" style="flex-shrink:0;background:#2BC598;color:#070b12;border:none;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:800;font-family:inherit;cursor:pointer;">Instalar</button>
+    <button onclick="dispensarConviteInstalar()" aria-label="Agora não" style="flex-shrink:0;background:none;border:none;color:#8892a4;font-size:18px;cursor:pointer;padding:4px;">✕</button>
+  </div>`;
+}
+
 function fecharMais(){ const p = document.getElementById('painelMais'); if(p) p.remove(); }
 function irDoMais(v){ fecharMais(); if(v === 'aprender') _aulaAberta = null; navigate(v); try{ document.getElementById('content').scrollTop = 0; window.scrollTo(0, 0); }catch(e){} }
 function abrirMais(){
@@ -5874,6 +5945,7 @@ function abrirMais(){
         <div style="font-size:11px;color:#8892a4;margin-top:3px;">${b.s}</div>
       </button>`).join('')}
     </div>
+    ${podeConvidarInstalar() ? `<button onclick="fecharMais();instalarApp()" style="width:100%;margin-top:10px;background:rgba(43,197,152,.12);border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:12px;color:#2BC598;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;">📲 Instalar o app</button>` : ''}
     <button onclick="fecharMais();contarProblema()" style="width:100%;margin-top:10px;background:none;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px;color:#c8d4e8;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;">💬 Contar um problema ou ideia</button>
   </div>`;
   document.body.appendChild(p);
