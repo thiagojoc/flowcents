@@ -200,6 +200,31 @@ function testar() {
   Logger.log(r.getContent());
 }
 
+// ── Instalação ───────────────────────────────────────────────────────────
+// Rode instalar() uma vez pelo editor, depois de colar a chave do Firebase em
+// SERVICE_ACCOUNT e de publicar como app da web. Ela cria a palavra secreta,
+// testa o Firebase, prepara a aba Vendas e escreve na aba "Instalação" os dois
+// endereços para colar na Greenn.
+function instalar() {
+  var prop = PropertiesService.getScriptProperties();
+  if (!prop.getProperty('CHAVE')) prop.setProperty('CHAVE', Utilities.getUuid().replace(/-/g, ''));
+  var firebase = 'ok';
+  try { CacheService.getScriptCache().remove('tok'); tokenFirebase(); } catch (err) { firebase = 'FALHOU: ' + err; }
+  abaVendas();
+  var url = ScriptApp.getService().getUrl() || 'AINDA NÃO PUBLICADO';
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var aba = ss.getSheetByName('Instalação') || ss.insertSheet('Instalação');
+  aba.clear();
+  aba.getRange(1, 1, 5, 2).setValues([
+    ['Conta que envia os e-mails', Session.getEffectiveUser().getEmail()],
+    ['Firebase', firebase],
+    ['Endereço para o produto Individual', url + '?chave=' + prop.getProperty('CHAVE') + '&plano=individual'],
+    ['Endereço para o produto Casal', url + '?chave=' + prop.getProperty('CHAVE') + '&plano=casal'],
+    ['Conferido em', new Date()]
+  ]);
+  aba.autoResizeColumn(1);
+}
+
 // ── Cadência de boas-vindas ──────────────────────────────────────────────
 // Rode instalarCadencia() uma vez pelo editor. Depois disso, todo dia de
 // manhã o script olha a aba Vendas e manda o próximo e-mail de quem comprou.
