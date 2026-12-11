@@ -3220,11 +3220,7 @@ function cartaoHoje(sobra, catTotals, income){
   if(state.month !== mesAtualReal()) return '';
   const hoje = new Date(), ultimo = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
   const restam = ultimo - hoje.getDate() + 1;
-  const sq = sequenciaDias();
-  const chama = sq.n > 0 ? `<div style="display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);font-size:12.5px;">
-      <span style="font-size:18px;">🔥</span>
-      <span><b>${sq.n} dia${sq.n > 1 ? 's' : ''} seguido${sq.n > 1 ? 's' : ''}</b> anotando.${sq.hojeFeito ? '' : ' <span style="color:#f59e0b;">Lance algo hoje para não perder.</span>'}</span>
-    </div>` : '';
+  const chama = '';   // a linha de dias seguidos saiu da tela inicial
   const topo = (pose, titulo, numero, cor, texto) => `<div style="display:flex;gap:12px;align-items:center;">
       <div style="flex-shrink:0;border-radius:22%;overflow:hidden;" onclick="abrirMascote()">${mascote(pose, 64, false)}</div>
       <div style="flex:1;min-width:0;">
