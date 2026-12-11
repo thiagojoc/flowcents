@@ -6452,6 +6452,7 @@ async function resolverCasa(){
     fb = await _fbInit();
     const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid));
     const cid = snap.exists() ? snap.data().casaId : null;
+    sincronizarFoto(snap.exists() ? snap.data() : null);
     if(!cid){ _casaEstado = 'sem'; _casaId = null; return null; }
     _casaId = cid;
     try{ localStorage.setItem('ff_casa_' + uid, cid); }catch(e){}
@@ -7722,6 +7723,56 @@ async function confirmarEnquadramento(){
   fecharEnquadramento();
   await salvarAvatar(blob, data);
 }
+// A foto de perfil viaja entre aparelhos numa versão pequena (160 px), guardada
+// junto do cadastro da pessoa. Não depende do Storage, que pode não estar ligado.
+function miniaturaDaFoto(src){
+  return new Promise(resolve => {
+    try{
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => {
+        try{
+          const T = 160, cv = document.createElement('canvas'); cv.width = T; cv.height = T;
+          const l = Math.min(im.naturalWidth, im.naturalHeight);
+          cv.getContext('2d').drawImage(im, (im.naturalWidth - l) / 2, (im.naturalHeight - l) / 2, l, l, 0, 0, T, T);
+          resolve(cv.toDataURL('image/jpeg', 0.82));
+        }catch(e){ resolve(null); }
+      };
+      im.onerror = () => resolve(null);
+      im.src = src;
+    }catch(e){ resolve(null); }
+  });
+}
+async function guardarFotoNaNuvem(src){
+  const uid = _currentUser?.uid; if(!uid || !src) return false;
+  const mini = await miniaturaDaFoto(src);
+  if(!mini || mini.length > 60000) return false;
+  try{
+    const fb = await _fbInit();
+    await fb.setDoc(fb.doc(fb.db, 'users', uid), { foto: mini, fotoEm: new Date().toISOString() }, { merge: true });
+    try{ localStorage.setItem('ff_avatar_nuvem', '1'); }catch(e){}
+    return true;
+  }catch(e){ registrarErro('guardar foto na nuvem', e); return false; }
+}
+// Chamada ao entrar, com o cadastro já lido: traz a foto que veio de outro
+// aparelho, ou manda para a nuvem a foto que só existia neste.
+function sincronizarFoto(dados){
+  try{
+    const daNuvem = dados && dados.foto;
+    const local = localStorage.getItem('ff_avatar');
+    if(daNuvem){
+      if(local !== daNuvem && localStorage.getItem('ff_avatar_em') !== (dados.fotoEm || '')){
+        localStorage.setItem('ff_avatar', daNuvem);
+        localStorage.setItem('ff_avatar_em', dados.fotoEm || '');
+        localStorage.setItem('ff_avatar_nuvem', '1');
+        setTimeout(() => { try{ render(); }catch(e){} }, 0);
+      }
+    } else {
+      const origem = local || (_currentUser && _currentUser.photoURL);
+      if(origem) guardarFotoNaNuvem(origem);
+    }
+  }catch(e){}
+}
 async function salvarAvatar(file, data){
   const img = document.getElementById('prfAvatarImg');
   const def = document.getElementById('prfAvatarDefault');
@@ -7730,6 +7781,7 @@ async function salvarAvatar(file, data){
   // Guarda no aparelho na hora; a nuvem vem em seguida.
   try{ localStorage.setItem('ff_avatar', data); }catch(err){}
   render();
+  guardarFotoNaNuvem(data).then(ok => { if(ok){ try{ localStorage.setItem('ff_avatar_em', ''); }catch(e){} } });
 
   // Faz upload para o Firebase Storage
   try{
@@ -7751,7 +7803,6 @@ async function salvarAvatar(file, data){
     // Atualiza o header sem precisar recarregar
     render();
   }catch(err){
-    registrarErro('salvar foto', err);
     console.warn('[FlowCents] Erro ao salvar avatar:', err);
   }
 }
