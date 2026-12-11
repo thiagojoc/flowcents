@@ -17,7 +17,7 @@
  */
 
 var APP_URL = 'https://thiagojoc.github.io/flowcents/';
-var SUPORTE = 'suporteflowfinance@gmail.com';
+var SUPORTE = 'suporteflowcents@gmail.com';
 var INSTAGRAM = '@flowcents.io';
 var ABA = 'Vendas';
 var COLUNAS = ['Quando', 'Venda', 'Status', 'Plano', 'Nome', 'E-mail', 'Telefone', 'Código', 'E-mail enviado', 'Dados brutos'];
