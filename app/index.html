@@ -379,7 +379,7 @@
     <button class="login-forgot" onclick="doLogout()">Sair desta conta</button>
     <div style="font-size:11px;color:#6b7a92;text-align:center;margin-top:14px;">Não recebeu o código? Escreva para suporteflowcents@gmail.com</div>
   </div>
-  <div class="login-footer"><a href="../" style="color:#2BC598;font-weight:600;text-decoration:none;">Ainda não tem o FlowCents? Conheça</a><br><br>Ao criar sua conta você concorda com os <a href="../termos.html" target="_blank" style="color:#6b7a92;">termos de uso</a> e a <a href="../privacidade.html" target="_blank" style="color:#6b7a92;">política de privacidade</a>.<div style="margin-top:44px;opacity:.65;">Criado por Thiago Caetano</div></div>
+  <div class="login-footer"><a href="../" style="color:#2BC598;font-weight:600;text-decoration:none;">Ainda não tem o FlowCents? Conheça</a><br><br>Ao criar sua conta você concorda com os <a href="../termos.html" target="_blank" style="color:#6b7a92;">termos de uso</a> e a <a href="../privacidade.html" target="_blank" style="color:#6b7a92;">política de privacidade</a>.</div>
 </div>
 
 <!-- Botão voltar do perfil — fora do #profile-screen para evitar overflow trap -->
@@ -1348,7 +1348,7 @@ function renderSetup(){
         </button>
       </div>
       <button class="btn btn-primary" id="setupBtn" onclick="handleSetup()" disabled style="opacity:.4;cursor:default;">Entrar →</button>
-      <p style="color:#3a4a5e;font-size:12px;text-align:center;margin-top:48px;line-height:1.6;">Criado por Thiago Caetano</p>
+      
     </div>
   </div>`;
 }
@@ -1906,7 +1906,7 @@ function _ruido(start, dur, vol, tipo, f0, f1, q){
 // mas gravação soa como a coisa; síntese soa como imitação da coisa.
 // Decodificamos no mesmo AudioContext da síntese para reaproveitar o
 // destravamento do iOS.
-// Os quatro sons do app, escolhidos a dedo pelo Thiago (Mixkit, licença
+// Os quatro sons do app, escolhidos a dedo (Mixkit, licença
 // livre para uso comercial). Fixos de propósito: sem escolha guardada no
 // aparelho, nenhum aparelho fica preso num som antigo.
 const SONS = {
@@ -3234,7 +3234,7 @@ function cartaoHoje(sobra, catTotals, income){
   }
   {
     // Sempre o retrato do mês, mesmo quando as contas passam do que entrou.
-    // O bloco "Para fechar o mês", com sugestão de corte, saiu a pedido do Thiago.
+    // O bloco "Para fechar o mês", com sugestão de corte, saiu.
     const iso = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
     const doDia = (state.transactions || []).filter(t => String(t.date || '').slice(0, 10) === iso);
     const entrou = doDia.filter(t => t.type === 'income').reduce((x, t) => x + (Number(t.value) || 0), 0);

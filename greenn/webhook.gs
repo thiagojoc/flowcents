@@ -166,27 +166,78 @@ function gravarLicenca(codigo, campos, atualizar) {
   });
 }
 
+// ── Visual dos e-mails ───────────────────────────────────────────────────
+// Um molde só para todos: faixa escura com a marca, título grande, corpo em
+// cartão branco, botão verde e rodapé. Tudo em tabela e estilo na própria
+// etiqueta, que é o que Gmail, Outlook e celular entendem.
+var SITE = 'https://flowcents.com.br';
+var COR = { noite: '#070b12', tinta: '#0b1220', verde: '#2BC598', menta: '#2ee6ad', azul: '#4f9eff', fundo: '#eef1ee', apoio: '#5f6b76', linha: '#e1e6e3', peca: '#f3f6f4' };
+function moldura(o) {
+  var botao = o.botao ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 6px"><tr><td bgcolor="' + COR.verde + '" style="border-radius:999px;background:linear-gradient(135deg,' + COR.verde + ',' + COR.azul + ')">' +
+    '<a href="' + (o.link || APP_URL) + '" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:' + COR.noite + ';text-decoration:none">' + o.botao + '</a></td></tr></table>' : '';
+  return '<div style="margin:0;padding:0;background:' + COR.fundo + '">' +
+    '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:' + COR.fundo + '">' + (o.previa || '') + '</div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="' + COR.fundo + '" style="background:' + COR.fundo + '"><tr><td align="center" style="padding:24px 12px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;border-radius:22px;overflow:hidden;background:#ffffff">' +
+    // faixa da marca
+    '<tr><td bgcolor="' + COR.noite + '" style="background:' + COR.noite + ';padding:26px 30px 0">' +
+      '<table role="presentation" cellpadding="0" cellspacing="0"><tr>' +
+      '<td style="padding-right:10px"><img src="' + SITE + '/icon-192.png" width="34" height="34" alt="" style="display:block;border-radius:9px"></td>' +
+      '<td style="font-family:Arial,Helvetica,sans-serif;font-size:19px;font-weight:bold;color:#ffffff">Flow<span style="color:' + COR.menta + '">Cents</span></td>' +
+      '</tr></table></td></tr>' +
+    '<tr><td bgcolor="' + COR.noite + '" style="background:' + COR.noite + ';padding:26px 30px 30px">' +
+      (o.selo ? '<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;letter-spacing:1.5px;color:' + COR.menta + ';text-transform:uppercase;margin-bottom:10px">' + o.selo + '</div>' : '') +
+      '<div style="font-family:Arial,Helvetica,sans-serif;font-size:27px;line-height:1.2;font-weight:bold;color:#ffffff">' + o.titulo + '</div>' +
+    '</td></tr>' +
+    '<tr><td height="5" style="height:5px;line-height:5px;font-size:0;background:' + COR.verde + ';background:linear-gradient(90deg,' + COR.verde + ',' + COR.azul + ')">&nbsp;</td></tr>' +
+    // corpo
+    '<tr><td style="padding:30px 30px 8px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.65;color:' + COR.tinta + '">' + o.corpo + botao + '</td></tr>' +
+    '<tr><td style="padding:18px 30px 30px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:' + COR.tinta + '">Um abraço,<br><b>Suporte FlowCents</b></td></tr>' +
+    // rodapé
+    '<tr><td bgcolor="' + COR.peca + '" style="background:' + COR.peca + ';border-top:1px solid ' + COR.linha + ';padding:20px 30px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:' + COR.apoio + '">' +
+      'Dúvida? É só responder este e-mail. A gente lê tudo.<br>' +
+      '<a href="' + SITE + '" style="color:' + COR.apoio + '">flowcents.com.br</a> &nbsp;·&nbsp; <a href="https://www.instagram.com/flowcents.io/" style="color:' + COR.apoio + '">' + INSTAGRAM + '</a>' +
+      (o.rodape ? '<br><br>' + o.rodape : '') +
+    '</td></tr>' +
+    '</table></td></tr></table></div>';
+}
+function paragrafos(lista) {
+  return lista.map(function (t) { return /^<(ol|ul|table|div)/.test(t) ? t : '<p style="margin:0 0 16px">' + t + '</p>'; }).join('');
+}
+function listaNumerada(itens) {
+  return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 18px">' + itens.map(function (t, i) {
+    return '<tr><td valign="top" style="padding:0 12px 12px 0"><div style="width:26px;height:26px;line-height:26px;border-radius:13px;background:' + COR.verde + ';color:' + COR.noite + ';font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;text-align:center">' + (i + 1) + '</div></td>' +
+      '<td valign="top" style="padding:2px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:' + COR.tinta + '">' + t + '</td></tr>';
+  }).join('') + '</table>';
+}
+function destaque(t) {
+  return '<div style="margin:4px 0 18px;padding:16px 18px;border-radius:14px;background:' + COR.noite + ';font-family:Arial,Helvetica,sans-serif;font-size:17px;font-weight:bold;color:#ffffff">' + t + '</div>';
+}
+
 // ── E-mail ───────────────────────────────────────────────────────────────
 function enviarEmail(email, nome, codigo, plano) {
   var primeiro = (nome || '').split(' ')[0];
-  var oi = primeiro ? 'Oi, ' + primeiro + '!' : 'Oi!';
+  var oi = primeiro ? 'Oi, ' + primeiro + ', tudo bem?' : 'Oi, tudo bem?';
   var casal = plano === 'casal';
   var passos = [
-    'Abra <a href="' + APP_URL + '">' + APP_URL + '</a> no celular.',
+    'Abra <a href="' + APP_URL + '" style="color:#0f9f77;font-weight:bold">flowcents.com.br/app</a> no celular.',
     'Toque em criar conta e cadastre seu e-mail e uma senha.',
-    'Quando pedir o código, digite: <b>' + codigo + '</b>',
+    'Quando pedir o código, digite o que está aqui em cima.',
     'Para deixar na tela do celular: no iPhone, toque em Compartilhar e depois em "Adicionar à Tela de Início". No Android, toque nos três pontinhos e em "Instalar app".'
   ];
   if (casal) passos.push('Para a outra pessoa entrar: dentro do app, em Mais, copie o código de convite da casa e envie para ela.');
-  var html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0b1220;line-height:1.55">' +
-    '<h2 style="margin:0 0 12px">Seu FlowCents está liberado</h2>' +
-    '<p>' + oi + ' Aqui é o Thiago, do FlowCents. Obrigado por confiar na gente. Este é o seu código de acesso' + (casal ? ' (plano casal)' : '') + ', pode guardar com carinho:</p>' +
-    '<p style="font-size:26px;font-weight:bold;letter-spacing:3px;background:#f1f1ec;padding:14px;border-radius:10px;text-align:center">' + codigo + '</p>' +
-    '<ol style="padding-left:20px">' + passos.map(function (p) { return '<li style="margin-bottom:8px">' + p + '</li>'; }).join('') + '</ol>' +
-    '<p>O acesso é seu para sempre, sem mensalidade. Guarde este e-mail.</p>' +
-    '<p>Travou em algum passo? Responda este e-mail, sou eu que leio. Ou chame no Instagram ' + INSTAGRAM + '.</p>' +
-    '<p>Um abraço,<br>Thiago</p></div>';
-  MailApp.sendEmail({ to: email, subject: 'Seu acesso ao FlowCents chegou', htmlBody: html, name: 'FlowCents', replyTo: SUPORTE });
+  var corpo = paragrafos([
+    oi,
+    'Obrigado por confiar na gente. A partir de hoje, boleto esquecido deixa de ser problema seu e passa a ser nosso.',
+    'Este é o seu código de acesso' + (casal ? ' do plano casal' : '') + '. Pode guardar com carinho:'
+  ]) +
+    '<div style="margin:4px 0 22px;padding:20px 12px;border-radius:16px;background:' + COR.noite + ';text-align:center">' +
+      '<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;letter-spacing:1.5px;color:' + COR.menta + ';margin-bottom:8px">SEU CÓDIGO</div>' +
+      '<div style="font-family:\'Courier New\',Courier,monospace;font-size:28px;font-weight:bold;letter-spacing:4px;color:#ffffff">' + codigo + '</div></div>' +
+    listaNumerada(passos) +
+    paragrafos(['O acesso é seu para sempre, sem mensalidade. Guarde este e-mail.']);
+  var html = moldura({ selo: 'Acesso liberado', titulo: 'Seu FlowCents chegou.', previa: 'Seu código de acesso e o passo a passo para instalar.', corpo: corpo, botao: 'Abrir o FlowCents' });
+  MailApp.sendEmail({ to: email, subject: 'Seu acesso ao FlowCents chegou', htmlBody: html, name: 'Suporte FlowCents', replyTo: SUPORTE });
 }
 
 // Rode esta função uma vez pelo editor para testar tudo sem a Greenn.
@@ -230,33 +281,33 @@ function instalar() {
 // manhã o script olha a aba Vendas e manda o próximo e-mail de quem comprou.
 // A coluna "Cadência" guarda o número do último e-mail enviado para a pessoa.
 var CADENCIA = [
-  { dia: 1, assunto: 'O boleto não avisa. A gente avisa.', corpo: function (c) { return [
+  { dia: 1, assunto: 'O boleto não avisa. A gente avisa.', selo: 'Primeiro passo', titulo: 'O boleto não avisa.<br>A gente avisa.', botao: 'Cadastrar minhas contas', corpo: function () { return paragrafos([
     'Boleto tem um talento: vencer bem no dia em que a gente esquece dele.',
     'Então o primeiro passo é tirar isso da sua cabeça e deixar com o app. Leva dois minutos:',
-    '<ol style="padding-left:20px"><li style="margin-bottom:6px">Abra o FlowCents e toque em <b>Contas</b>.</li><li style="margin-bottom:6px">Cadastre o que se repete todo mês: aluguel, luz, internet, cartão.</li><li style="margin-bottom:6px">Toque em <b>Mais</b>, depois em <b>Ajustes</b>, e ligue os lembretes.</li></ol>',
+    listaNumerada(['Abra o FlowCents e toque em <b>Contas</b>.', 'Cadastre o que se repete todo mês: aluguel, luz, internet, cartão.', 'Toque em <b>Mais</b>, depois em <b>Ajustes</b>, e ligue os lembretes.']),
     'Pronto. A partir daí o celular te cutuca antes do vencimento, e juros vira problema dos outros.',
-    'Se travar em qualquer parte, responda este e-mail. Sou eu que leio.'
-  ]; } },
-  { dia: 3, assunto: 'Pode falar com o app. Ele entende.', corpo: function (c) { return [
+    'Se travar em qualquer parte, responda este e-mail que a gente te ajuda.'
+  ]); } },
+  { dia: 3, assunto: 'Pode falar com o app. Ele entende.', selo: 'Truque do dia', titulo: 'Pode falar com o app.<br>Ele entende.', botao: 'Lançar um gasto agora', corpo: function () { return paragrafos([
     'Ninguém desiste de anotar gasto por preguiça. Desiste porque dá trabalho.',
     'Por isso o FlowCents aceita do jeito que você fala. Em <b>Lançar</b>, toque em <b>Texto livre</b> e escreva, ou dite pelo microfone do teclado:',
-    '<p style="background:#f1f1ec;padding:12px 14px;border-radius:10px;font-weight:bold">gastei 32 na padaria no pix</p>',
+    destaque('gastei 32 na padaria no pix'),
     'Ele entende o valor, onde foi e como você pagou. Dá para fazer na fila, antes de guardar o celular.',
-    'Faça o teste com o próximo gasto de hoje. Se ele entender errado, me conte o que você escreveu que eu corrijo.'
-  ]; } },
-  { dia: 6, assunto: 'E aí, o mês está se comportando?', corpo: function (c) { return [
+    'Faça o teste com o próximo gasto de hoje. Se ele entender errado, conte para a gente o que você escreveu, que a gente corrige.'
+  ]); } },
+  { dia: 6, assunto: 'E aí, o mês está se comportando?', selo: 'Quase uma semana', titulo: 'E aí, o mês está<br>se comportando?', botao: 'Ver o meu mês', corpo: function () { return paragrafos([
     'Quase uma semana de FlowCents. Já dá para o app te contar umas verdades.',
     'Na tela inicial, o <b>Saldo do mês</b> mostra o que entrou, o que saiu e o que ainda falta pagar. Em <b>Mais</b>, depois <b>Gráficos</b>, a auditoria diz em português claro o que subiu e o que caiu.',
-    'Tem gente que leva um susto na primeira vez. Faz parte, é melhor o susto agora do que no fim do mês.',
-    'E me diga uma coisa: tem algo no app que você não entendeu ou que te irritou? Responda este e-mail com uma linha. É assim que ele melhora.'
-  ]; } },
-  { dia: 14, assunto: 'Posso te pedir 30 segundos?', corpo: function (c) { return [
+    'Tem gente que leva um susto na primeira vez. Faz parte. Melhor o susto agora do que no fim do mês.',
+    'E conte uma coisa para a gente: tem algo no app que você não entendeu ou que te irritou? Responda este e-mail com uma linha. É assim que ele melhora.'
+  ]); } },
+  { dia: 14, assunto: 'Podemos te pedir 30 segundos?', selo: 'Duas semanas juntos', titulo: 'Podemos te pedir<br>30 segundos?', botao: null, corpo: function () { return paragrafos([
     'Duas semanas juntos. Já somos quase íntimos.',
-    'Queria te pedir duas coisas, e as duas cabem em 30 segundos:',
-    '<ol style="padding-left:20px"><li style="margin-bottom:6px">Responda este e-mail contando o que mudou nas suas contas desde que começou. Uma frase já ajuda. Se eu puder mostrar para outras pessoas, me avise na resposta.</li><li style="margin-bottom:6px">Se conhece alguém que vive esquecendo boleto, mande para essa pessoa: <a href="https://flowcents.com.br">flowcents.com.br</a></li></ol>',
+    'Queremos te pedir duas coisas, e as duas cabem em 30 segundos:',
+    listaNumerada(['Responda este e-mail contando o que mudou nas suas contas desde que começou. Uma frase já ajuda. Se a gente puder mostrar para outras pessoas, avise na resposta.', 'Conhece alguém que vive esquecendo boleto? Mande para essa pessoa: <a href="' + SITE + '" style="color:#0f9f77;font-weight:bold">flowcents.com.br</a>']),
     'O FlowCents é feito por pouca gente e cresce no boca a boca. A sua indicação pesa de verdade.',
     'Obrigado por estar aqui desde o começo.'
-  ]; } }
+  ]); } }
 ];
 function instalarCadencia() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cadencia') ScriptApp.deleteTrigger(t); });
@@ -290,17 +341,18 @@ function cadencia() {
 }
 function enviarCadencia(email, nome, passo) {
   var primeiro = (nome || '').split(' ')[0];
-  var oi = primeiro ? 'Oi, ' + primeiro + ', tudo bem?' : 'Oi, tudo bem?';
-  var partes = passo.corpo().map(function (t) { return /^<(ol|p)/.test(t) ? t : '<p>' + t + '</p>'; }).join('');
-  var html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0b1220;line-height:1.6">' +
-    '<p>' + oi + '</p>' + partes + '<p>Um abraço,<br>Thiago, do FlowCents</p>' +
-    '<p style="font-size:12px;color:#6b7a92;margin-top:24px">Você recebe este e-mail porque comprou o FlowCents. Se não quiser mais receber, é só responder com a palavra sair.</p></div>';
-  MailApp.sendEmail({ to: email, subject: passo.assunto, htmlBody: html, name: 'Thiago, do FlowCents', replyTo: SUPORTE });
+  var oi = '<p style="margin:0 0 16px">' + (primeiro ? 'Oi, ' + primeiro + ', tudo bem?' : 'Oi, tudo bem?') + '</p>';
+  var html = moldura({
+    selo: passo.selo, titulo: passo.titulo, previa: passo.assunto, corpo: oi + passo.corpo(), botao: passo.botao,
+    rodape: 'Você recebe este e-mail porque comprou o FlowCents. Se não quiser mais receber, é só responder com a palavra sair.'
+  });
+  MailApp.sendEmail({ to: email, subject: passo.assunto, htmlBody: html, name: 'Suporte FlowCents', replyTo: SUPORTE });
 }
-// Manda os quatro e-mails da cadência para o seu próprio e-mail, para você ler antes de ligar.
+// Manda o e-mail de entrega e os quatro da cadência para o seu próprio e-mail, para ler antes de ligar.
 function testarCadencia() {
   var para = Session.getEffectiveUser().getEmail();
-  CADENCIA.forEach(function (p) { enviarCadencia(para, 'Thiago', p); });
+  enviarEmail(para, 'Maria', 'FCTESTE12345', 'casal');
+  CADENCIA.forEach(function (p) { enviarCadencia(para, 'Maria', p); });
 }
 
 // ── Parabéns por e-mail ──────────────────────────────────────────────────
@@ -324,12 +376,12 @@ function aniversarios() {
       if (!nasc || !email || nasc.slice(5) !== hoje) return;
       var nome = ((f.nome && f.nome.stringValue) || '').split(' ')[0];
       MailApp.sendEmail({
-        to: email, name: 'FlowCents', replyTo: SUPORTE,
+        to: email, name: 'Suporte FlowCents', replyTo: SUPORTE,
         subject: 'Feliz aniversário' + (nome ? ', ' + nome : '') + '!',
-        htmlBody: '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0b1220;line-height:1.6">' +
-          '<h2 style="margin:0 0 12px">Feliz aniversário' + (nome ? ', ' + nome : '') + '! 🎂</h2>' +
-          '<p>Hoje o dia é seu. Que o novo ano venha com saúde, tranquilidade e as contas sempre em dia.</p>' +
-          '<p>Obrigado por organizar a sua vida financeira com a gente.</p><p>Um abraço,<br>Equipe FlowCents</p></div>'
+        htmlBody: moldura({
+          selo: 'Hoje o dia é seu', titulo: 'Feliz aniversário' + (nome ? ',<br>' + nome : '') + '! 🎂', previa: 'Hoje o dia é seu.',
+          corpo: paragrafos(['Que o novo ano venha com saúde, tranquilidade e as contas sempre em dia.', 'Hoje não tem lembrete de boleto por aqui. Só parabéns mesmo.', 'Obrigado por organizar a sua vida financeira com a gente.'])
+        })
       });
       enviados++;
     });
