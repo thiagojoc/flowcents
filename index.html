@@ -3242,8 +3242,16 @@ function cartaoHoje(sobra, catTotals, income){
       .map(([id]) => (state.settings.fixedExpenses || []).find(f => f.id === id)).filter(Boolean);
     const saiu = doDia.filter(t => t.type === 'expense').reduce((x, t) => x + (Number(t.value) || 0), 0)
       + pagasHoje.reduce((x, f) => x + valorConta(f), 0);
-    const linhas = `<span style="font-size:20px;"><span style="color:#00e09e;">Entrou ${BRL(entrou)}</span><br><span style="color:#ff4d6d;">Saiu ${BRL(saiu)}</span></span>`;
-    return `<div class="card">${topo(saiu > entrou ? 'pensando' : 'parado', 'HOJE', linhas, '#fff', (doDia.length || pagasHoje.length) ? [doDia.length ? `${doDia.length} lançamento${doDia.length > 1 ? 's' : ''}` : '', pagasHoje.length ? `${pagasHoje.length} conta${pagasHoje.length > 1 ? 's' : ''} paga${pagasHoje.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' e ') + ' hoje.' : 'Nada anotado hoje ainda.')}${chama}</div>`;
+    // O retrato é do mês: entrada costuma cair em um ou dois dias, então o
+    // número do dia ficava quase sempre zerado. O dia vai na linha de baixo.
+    const mtMes = getMonthTx(), entrouMes = calcIncome(mtMes), saiuMes = saidaDoMes(mtMes, state.month);
+    const nDia = doDia.length + pagasHoje.length;
+    const rodape = nDia ? `Hoje: ${entrou > 0 ? 'entrou ' + BRL(entrou) + ' e ' : ''}saiu ${BRL(saiu)}.` : 'Nada anotado hoje ainda.';
+    return `<div class="card">
+      <div style="font-size:11px;color:#8892a4;font-weight:700;letter-spacing:.4px;">${MONTHS[hoje.getMonth()].toUpperCase()}</div>
+      <div style="font-size:22px;font-weight:800;line-height:1.3;margin-top:4px;"><span style="color:#00e09e;">Entrou ${BRL(entrouMes)}</span><br><span style="color:#ff4d6d;">Saiu ${BRL(saiuMes)}</span></div>
+      <div style="font-size:12px;color:#8892a4;margin-top:6px;line-height:1.4;">${rodape}</div>
+    </div>`;
   }
   // Mês que não fecha: sem bronca, com caminho. Sugere cortar um pouco
   // onde mais pesa, sem contar moradia, que não se corta de um dia para o outro.
@@ -5898,6 +5906,15 @@ const TRILHAS = [
     { id:'3FM5ODkjOBY', t:'Orçamento pessoal simples, passo a passo', canal:'Cíntia Marques',
       resumo:['Orçamento é um plano para o dinheiro que ainda vai entrar, não um relatório do que já foi.','Comece pela renda líquida, a que cai de fato na conta.','Coloque no orçamento também o que não é mensal: IPVA, material escolar, presente. Divida por doze.','Se o plano não fecha, o ajuste é em gasto variável primeiro. Gasto fixo demora mais para mudar.'],
       pratica:{ txt:'Cadastre suas contas fixas com o dia de vencimento.', v:'planning', btn:'Ir para Contas' } },
+    { id:'RwRJrFN918s', t:'Métodos para dividir o salário', canal:'Primo Pobre', min:8,
+      resumo:['Dividir o salário em partes fixas tira a decisão do calor do momento.','Uma divisão conhecida separa o essencial, o que é desejo e o que vai para o futuro. As proporções mudam conforme a renda.','Quem ganha pouco costuma gastar mais com o essencial. O método se adapta, o que não pode é não ter método.','A parte do futuro sai primeiro, no dia em que o dinheiro entra.'],
+      pratica:{ txt:'Dê um limite para cada categoria, seguindo a divisão que escolher.', v:'planning', btn:'Ir para Contas' } },
+    { id:'in0XbfQEm2A', t:'Organizar as finanças e guardar dinheiro', canal:'O Primo Rico', min:17,
+      resumo:['Planejamento financeiro começa por um retrato honesto: quanto entra, quanto sai e quanto se deve.','Gasto pequeno e repetido pesa mais do que parece. Só o registro mostra.','Guardar dinheiro é consequência de gastar menos do que ganha, de forma constante.','Um plano simples seguido por um ano vale mais do que um plano perfeito abandonado em um mês.'],
+      pratica:{ txt:'Abra o histórico e veja para onde foi o dinheiro deste mês.', v:'history', btn:'Ir para o Histórico' } },
+    { id:'UxKLoTbskyM', t:'Como construir um orçamento inteligente', canal:'Gustavo Cerbasi', min:5,
+      resumo:['Orçamento serve para fazer escolhas, não só para cortar.','Um bom orçamento reserva espaço para o que dá prazer. Orçamento que só proíbe não dura.','Rever o padrão de vida de tempos em tempos evita que os gastos fixos engulam a renda.','O objetivo é equilíbrio: pagar as contas, aproveitar o presente e cuidar do futuro.'],
+      pratica:{ txt:'Confira na tela inicial quanto cada categoria já consumiu do limite.', v:'dashboard', btn:'Ir para o Início' } },
   ]},
   { id:'dividas', icone:'🧯', nome:'Sair das dívidas', sub:'Colocar ordem, negociar e não voltar', aulas:[
     { id:'KeexbiCCw8Y', t:'10 dicas para sair das dívidas', canal:'Serasa Ensina',
@@ -5906,6 +5923,15 @@ const TRILHAS = [
     { id:'WL4yc_mGKLg', t:'Dívida de cartão e contas atrasadas: por onde começar', canal:'Me Poupe!',
       resumo:['Quando o salário some no dia em que cai, o problema é o tamanho das parcelas, não a falta de esforço.','Separe conta essencial (moradia, luz, água, comida) de dívida financeira. O essencial vem primeiro.','Trocar uma dívida cara por uma mais barata pode ajudar, desde que a antiga seja de fato quitada.','Negociação boa é a que você consegue cumprir até o fim.'],
       pratica:{ txt:'Veja na tela inicial quanto ainda falta pagar este mês.', v:'dashboard', btn:'Ir para o Início' } },
+    { id:'X93INvTJ6VU', t:'Qual dívida quitar primeiro', canal:'Primo Pobre', min:8,
+      resumo:['Nem toda dívida tem a mesma urgência. A ordem em que você paga muda o custo total.','O critério mais comum é o juro: a dívida mais cara cresce mais rápido e deve sair primeiro.','Dívida que ameaça o essencial, como moradia, luz e água, tem prioridade própria.','Enquanto ataca uma, mantenha o mínimo combinado nas outras para não abrir um problema novo.'],
+      pratica:{ txt:'Cadastre suas dívidas como contas a pagar e acompanhe pela ordem de vencimento.', v:'planning', btn:'Ir para Contas' } },
+    { id:'HZ28FveK_tI', t:'5 dicas para sair das dívidas', canal:'O Primo Rico', min:14,
+      resumo:['Sair das dívidas exige saber o tamanho exato do problema, por pior que seja olhar para ele.','Cortar gasto por um período é parte da saída. É temporário e tem data para acabar.','Renda extra, mesmo pequena, encurta o prazo quando vai inteira para a dívida.','Negociar à vista ou em menos parcelas costuma reduzir bastante o valor final.'],
+      pratica:{ txt:'Lance toda renda extra assim que entrar, para ver o efeito no mês.', v:'launch', btn:'Ir para Lançar' } },
+    { id:'zBO0yZ9x0mY', t:'Sair das dívidas quando parece não ter saída', canal:'Gustavo Cerbasi', min:5,
+      resumo:['Quando a dívida passa do que a renda comporta, o primeiro passo é parar de piorar: nada de crédito novo para pagar o antigo sem plano.','Preserve o que mantém a família funcionando e renegocie o resto.','Credor prefere receber menos a não receber. Proposta realista tem mais chance do que promessa alta.','Pedir ajuda, de um familiar ou de um serviço de orientação, não é fracasso. É parte da solução.'],
+      pratica:{ txt:'Veja quanto sobra depois das contas essenciais para saber o que dá para propor.', v:'dashboard', btn:'Ir para o Início' } },
   ]},
   { id:'cartao', icone:'💳', nome:'Cartão de crédito', sub:'Usar a favor, sem cair no rotativo', aulas:[
     { id:'BSWx42IelI8', t:'Como funciona o crédito rotativo', canal:'Banco do Brasil',
@@ -5914,6 +5940,9 @@ const TRILHAS = [
     { id:'sx8fz8dyPEk', t:'Juros rotativos: o que são e como fugir', canal:'Acordo Certo',
       resumo:['O caminho para fora do rotativo é pagar a fatura inteira. Se não der, parcelar costuma custar menos do que rolar.','Antes de parcelar a fatura, compare o custo total, não só o valor da parcela.','Limite alto não é renda. Um bom teto é a fatura caber no que sobra depois das contas fixas.','Parcela pequena engana: some todas as parcelas já assumidas antes de comprar de novo.'],
       pratica:{ txt:'Confira as parcelas já assumidas para os próximos meses.', v:'planning', btn:'Ir para Contas' } },
+    { id:'jRRsiTIp7oM', t:'Como funcionam os juros rotativos', canal:'Primo Pobre', min:14,
+      resumo:['O rotativo entra quando a fatura é paga em parte. O que ficou de fora passa a render juros contra você.','É um dos créditos mais caros que existem. Pouco tempo nele já pesa.','Pagar o mínimo dá sensação de alívio e adia o problema com custo alto.','A proteção é simples de dizer e difícil de fazer: só passar no cartão o que cabe pagar inteiro.'],
+      pratica:{ txt:'Marque a fatura como paga pelo valor que veio, e veja o saldo real do mês.', v:'planning', btn:'Ir para Contas' } },
   ]},
   { id:'reserva', icone:'🛟', nome:'Reserva de emergência', sub:'O colchão que evita a próxima dívida', aulas:[
     { id:'fn6pyUNE0Lg', t:'Reserva de emergência com pouco dinheiro', canal:'Nath Finanças',
@@ -5925,6 +5954,15 @@ const TRILHAS = [
     { id:'6JfNfnSyH8E', t:'Onde deixar a reserva de emergência', canal:'Me Poupe!',
       resumo:['Reserva pede três coisas: segurança, resgate rápido e rendimento que ao menos acompanhe os juros básicos.','Dinheiro parado na conta corrente perde valor para a inflação.','Evite para a reserva tudo o que oscila ou que trava o resgate por prazo longo.','Rentabilidade vem por último aqui. A reserva existe para estar disponível.'],
       pratica:{ txt:'Anote o que você já tem guardado em Investimentos.', v:'planning', btn:'Ir para Contas' } },
+    { id:'-VpOHKWZfhQ', t:'Reserva de emergência, aula completa', canal:'Primo Pobre', min:12,
+      resumo:['A reserva separa um aperto de uma crise. Sem ela, todo imprevisto vira dívida.','O tamanho se mede em meses do seu custo de vida, não em um valor mágico.','Ela precisa estar em um lugar seguro e de saque rápido.','Montar a reserva vem antes de investir pensando em rendimento.'],
+      pratica:{ txt:'Crie a meta mensal e acompanhe quanto já guardou no ano.', v:'planning', btn:'Ir para Contas' } },
+    { id:'PehekTcU6kw', t:'Um plano para construir a reserva', canal:'O Primo Rico', min:14,
+      resumo:['Reserva se constrói em etapas: uma primeira meta pequena, depois um mês de custos, depois o valor cheio.','Automatizar o aporte, logo depois de receber, tira a dependência da força de vontade.','Dinheiro inesperado, como décimo terceiro ou restituição, acelera muito a montagem.','Com a reserva pronta, o valor que ia para ela passa a ir para outros objetivos.'],
+      pratica:{ txt:'Registre cada aporte: ele sai do saldo e soma no total guardado.', v:'launch', btn:'Ir para Lançar' } },
+    { id:'Xqn6ar1EWVs', t:'O problema de não ter reserva', canal:'Gustavo Cerbasi', min:9,
+      resumo:['Sem reserva, qualquer imprevisto obriga a recorrer ao crédito mais caro, na pior hora.','A falta de reserva também tira liberdade: fica mais difícil recusar um trabalho ruim ou esperar uma oportunidade melhor.','Reserva é o que permite manter os planos de longo prazo quando algo dá errado.','Ela não precisa render muito. Precisa existir e estar à mão.'],
+      pratica:{ txt:'Anote em Investimentos o que você já tem separado para emergências.', v:'planning', btn:'Ir para Contas' } },
   ]},
   { id:'casal', icone:'💑', nome:'Dinheiro a dois', sub:'Combinar regras antes de virar briga', aulas:[
     { id:'LAK-fHXgDmA', t:'Como organizar as finanças do casal', canal:'Saldo Extra',
@@ -5935,6 +5973,12 @@ const TRILHAS = [
       pratica:{ txt:'Na tela inicial, compare quanto cada um gastou no mês.', v:'dashboard', btn:'Ir para o Início' } },
     { id:'fQGC7Xi1qxo', t:'Construir o futuro financeiro juntos', canal:'Finanças Dominadas',
       resumo:['Objetivo comum dá sentido ao aperto do mês: casa, viagem, filhos, tranquilidade.','Transformem o sonho em valor e prazo. Sem número, o objetivo não entra no orçamento.','Dívida de um afeta os dois. Tratar como problema do casal acelera a saída.','Revejam as metas quando a vida mudar: emprego novo, filho, mudança de cidade.'],
+      pratica:{ txt:'Definam juntos a meta de quanto deve sobrar por mês.', v:'planning', btn:'Ir para Contas' } },
+    { id:'LeOHH71pDmc', t:'O maior erro financeiro dos casais', canal:'Gustavo Cerbasi', min:5,
+      resumo:['Tratar o dinheiro como assunto de um só é a origem de muita briga.','Esconder gasto ou dívida corrói a confiança mais do que o valor em si.','Planos comuns precisam ser conversados e escritos, não presumidos.','Cada um ter espaço para escolhas próprias faz parte de um acordo saudável.'],
+      pratica:{ txt:'Usem a mesma casa no app para os dois enxergarem os mesmos números.', v:'settings', btn:'Ir para Ajustes' } },
+    { id:'3iNCrKGcfTA', t:'Como planejar as finanças em casal', canal:'Gustavo Cerbasi', min:5,
+      resumo:['Planejar a dois começa por alinhar o que cada um quer da vida, antes de falar em valores.','Depois vêm as regras: como dividir as contas e quanto vai para os objetivos comuns.','Um encontro mensal curto para olhar os números mantém o plano vivo.','O plano muda com a vida. Rever não é desistir.'],
       pratica:{ txt:'Definam juntos a meta de quanto deve sobrar por mês.', v:'planning', btn:'Ir para Contas' } },
   ]},
   { id:'autonomo', icone:'🧰', nome:'Autônomo e MEI', sub:'Separar o dinheiro do trabalho do dinheiro da casa', aulas:[
@@ -5955,6 +5999,9 @@ const TRILHAS = [
     { id:'wYoLD_7h_hk', t:'Como rende o Tesouro Selic', canal:'Tesouro Direto',
       resumo:['O Tesouro Selic acompanha a taxa básica de juros da economia.','Por oscilar pouco, é um título muito citado para reserva de emergência e objetivos de curto prazo.','O rendimento tem desconto de imposto de renda, menor quanto mais tempo o dinheiro fica aplicado.','Entender como rende não é recomendação de compra. A decisão depende do seu objetivo e do seu prazo.'],
       pratica:{ txt:'Atualize o valor dos seus investimentos para acompanhar a evolução.', v:'planning', btn:'Ir para Contas' } },
+    { id:'NMTmXh4855c', t:'O que saber antes de começar a investir', canal:'O Primo Rico', min:8,
+      resumo:['Antes de investir vêm dívida cara quitada e reserva de emergência montada.','Todo investimento se avalia por três coisas: segurança, facilidade de resgate e rendimento. Nenhum é o melhor nas três.','Objetivo e prazo vêm antes do produto. O mesmo investimento pode servir a um plano e atrapalhar outro.','Promessa de ganho alto e rápido é sinal de risco alto, ou de golpe.'],
+      pratica:{ txt:'Veja quanto sobra por mês antes de decidir quanto pode investir.', v:'dashboard', btn:'Ir para o Início' } },
   ]},
   { id:'filhos', icone:'🧒', nome:'Filhos e dinheiro', sub:'Ensinar em casa, no dia a dia', aulas:[
     { id:'KvXhMSkbNis', t:'Como ensinar criança a lidar com dinheiro', canal:'Banco Central do Brasil',
@@ -6021,7 +6068,7 @@ function renderAula(a){
   </div>
   <div style="font-size:11px;color:#00e09e;font-weight:700;letter-spacing:.4px;margin-bottom:4px;">${escCli(a.trilhaNome).toUpperCase()} · AULA ${i + 1} DE ${TODAS_AULAS.length}</div>
   <h2 style="font-size:18px;font-weight:700;line-height:1.3;margin-bottom:4px;">${escCli(a.t)}</h2>
-  <p class="muted small" style="margin-bottom:14px;">Vídeo do canal ${escCli(a.canal)}, no YouTube. <a href="https://www.youtube.com/watch?v=${a.id}" target="_blank" rel="noopener" style="color:#8892a4;">Abrir no YouTube</a></p>
+  <p class="muted small" style="margin-bottom:14px;">Vídeo do canal ${escCli(a.canal)}, no YouTube${a.min ? ', com cerca de ' + a.min + ' minutos' : ''}. <a href="https://www.youtube.com/watch?v=${a.id}" target="_blank" rel="noopener" style="color:#8892a4;">Abrir no YouTube</a></p>
   <button id="btnAulaFeita" class="btn ${feita ? 'btn-secondary' : 'btn-primary'}" style="${feita ? 'border-color:#00e09e;color:#00e09e;' : ''}margin-bottom:14px;" onclick="alternarAulaFeita('${a.id}')">${feita ? '✓ Aula concluída' : 'Marcar como concluída'}</button>
 
   <div class="card">
@@ -6056,7 +6103,7 @@ function renderAprender(){
       </div>
       <div style="flex:1;min-width:0;">
         <div style="font-size:13.5px;font-weight:600;line-height:1.35;color:${d.feitas[a.id] ? '#8892a4' : '#fff'};">${escCli(a.t)}</div>
-        <div style="font-size:11px;color:#6b7a92;margin-top:3px;">${escCli(a.canal)}${d.notas[a.id] ? ' · 📝 com anotação' : ''}</div>
+        <div style="font-size:11px;color:#6b7a92;margin-top:3px;">${escCli(a.canal)}${a.min ? ' · ' + a.min + ' min' : ''}${d.notas[a.id] ? ' · 📝 com anotação' : ''}</div>
       </div>
       <span style="color:#6b7a92;font-size:18px;flex-shrink:0;">›</span>
     </div>`;
