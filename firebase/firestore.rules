@@ -1,0 +1,88 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // FlowCents. Copia destas regras fica no repositorio, em firebase/firestore.rules.
+
+    // O login. Guarda o que e do aparelho e da pessoa: token de
+    // notificacao, a qual casa pertence, foto.
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /users/{uid}/{documento=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // A casa. Dado de familia nao pertence a um login, e sim a casa:
+    // lancamentos, contas a pagar, cartoes, marcas de pago, comprovantes.
+    // Quem manda em "e membro?" e a existencia de
+    // casas/{casaId}/membros/{uid}.
+    function ehMembro(casaId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/casas/$(casaId)/membros/$(request.auth.uid));
+    }
+
+    // Licencas: uma por compra. O codigo e o proprio id do documento, entao
+    // so quem tem o codigo consegue ler (get); listar e proibido. Reivindicar
+    // e gravar o proprio uid numa licenca que ainda nao tem dono, e nada mais.
+    match /licencas/{codigo} {
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow update: if request.auth != null
+        && (!('usadaPor' in resource.data) || resource.data.usadaPor == null)
+        && request.resource.data.usadaPor == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usadaPor', 'usadaEm']);
+      allow create, delete: if false;
+    }
+
+    // Casa nova so nasce apontando para uma licenca que e de quem a cria e
+    // que nao foi reembolsada.
+    match /casas/{casaId} {
+      allow create: if request.auth != null
+        && request.resource.data.licenca is string
+        && get(/databases/$(database)/documents/licencas/$(request.resource.data.licenca)).data.usadaPor == request.auth.uid
+        && get(/databases/$(database)/documents/licencas/$(request.resource.data.licenca)).data.get('reembolsada', false) != true
+        // O plano da casa e o plano que a licenca comprou. Licenca antiga, sem
+        // o campo, vale como casal.
+        && request.resource.data.plano == get(/databases/$(database)/documents/licencas/$(request.resource.data.licenca)).data.get('plano', 'casal');
+      allow read: if ehMembro(casaId);
+      allow update: if ehMembro(casaId)
+        && request.resource.data.licenca == resource.data.licenca
+        && request.resource.data.get('plano', 'casal') == resource.data.get('plano', 'casal');
+      allow delete: if false;
+    }
+
+    // A carteirinha de membro. Cada pessoa so cria e so apaga a propria.
+    // No plano individual so entra quem criou a casa. No casal, quem tem o
+    // codigo de convite tambem entra, ate o limite de duas pessoas.
+    match /casas/{casaId}/membros/{uid} {
+      allow create: if request.auth != null && request.auth.uid == uid
+        && (request.auth.uid in get(/databases/$(database)/documents/casas/$(casaId)).data.membros
+            || (get(/databases/$(database)/documents/casas/$(casaId)).data.get('plano', 'casal') == 'casal'
+                && get(/databases/$(database)/documents/casas/$(casaId)).data.membros.size() < 2));
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow read: if ehMembro(casaId);
+      allow update: if false;
+    }
+
+    // Os dados da casa (meses de lancamentos, comprovantes): so membro.
+    match /casas/{casaId}/{documento=**} {
+      allow read, write: if ehMembro(casaId);
+    }
+
+    // Convites: so o par codigo -> casaId. Quem tem o codigo le (get), para
+    // achar a casa antes de ser membro. Listar todos e proibido. So membro da
+    // casa apontada grava.
+    match /convites/{codigo} {
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow create, update: if ehMembro(request.resource.data.casaId);
+      allow delete: if false;
+    }
+
+    // Qualquer outra coisa: negado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
