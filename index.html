@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script>
+  // Quem instalou o app no endereço antigo abre por aqui: vai direto para o app.
+  try{ if(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) location.replace('app/'); }catch(e){}
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FlowCents · As contas da casa, organizadas em um só lugar</title>
