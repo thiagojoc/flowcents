@@ -3232,8 +3232,9 @@ function cartaoHoje(sobra, catTotals, income){
   if(!(income > 0) && !(catTotals || []).length){
     return `<div class="card">${topo('acenando', 'COMECE POR AQUI', 'Lance a primeira', '#fff', 'Anote o que entrou ou o primeiro gasto. Leva dez segundos.')}${chama}</div>`;
   }
-  if(sobra >= 0){
-    // Só o retrato do dia: o que entrou e o que saiu. Sem sugerir gasto.
+  {
+    // Sempre o retrato do mês, mesmo quando as contas passam do que entrou.
+    // O bloco "Para fechar o mês", com sugestão de corte, saiu a pedido do Thiago.
     const iso = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
     const doDia = (state.transactions || []).filter(t => String(t.date || '').slice(0, 10) === iso);
     const entrou = doDia.filter(t => t.type === 'income').reduce((x, t) => x + (Number(t.value) || 0), 0);
@@ -3253,18 +3254,6 @@ function cartaoHoje(sobra, catTotals, income){
       <div style="font-size:12px;color:#8892a4;margin-top:6px;line-height:1.4;">${rodape}</div>
     </div>`;
   }
-  // Mês que não fecha: sem bronca, com caminho. Sugere cortar um pouco
-  // onde mais pesa, sem contar moradia, que não se corta de um dia para o outro.
-  const falta = -sobra;
-  const cortes = (catTotals || []).filter(c => !['moradia'].includes(normCat(c.name)) && c.value > 0).slice(0, 3)
-    .map(c => ({ nome: nomeCat(c.name), v: Math.min(c.value * 0.2, falta) })).filter(c => c.v >= 1);
-  const soma = cortes.reduce((s, c) => s + c.v, 0);
-  return `<div class="card">${topo('pensando', 'PARA FECHAR O MÊS', 'Faltam ' + BRL(falta), '#f59e0b', 'Dá para virar. Não precisa resolver tudo hoje, só o próximo passo.')}
-    ${cortes.length ? `<div style="margin-top:12px;font-size:12.5px;line-height:1.7;">
-      <div style="color:#8892a4;margin-bottom:2px;">Por onde começar, cortando só um quinto:</div>
-      ${cortes.map(c => `<div style="display:flex;justify-content:space-between;"><span>${c.nome}</span><b style="color:#00e09e;">+ ${BRL(c.v)}</b></div>`).join('')}
-      <div style="color:#8892a4;margin-top:4px;">${soma >= falta ? 'Isso já cobre o que falta.' : 'Isso cobre ' + BRL(soma) + ' do que falta.'}</div>
-    </div>` : ''}${chama}</div>`;
 }
 
 function renderDashboard(){
