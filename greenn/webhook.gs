@@ -240,13 +240,28 @@ function enviarEmail(email, nome, codigo, plano) {
   MailApp.sendEmail({ to: email, subject: 'Seu acesso ao FlowCents chegou', htmlBody: html, name: 'Suporte FlowCents', replyTo: SUPORTE });
 }
 
-// Rode esta função uma vez pelo editor para testar tudo sem a Greenn.
-// Troque o e-mail abaixo pelo seu antes de rodar.
+// Teste de ponta a ponta sem gastar nada: simula o aviso de uma venda paga do
+// plano casal, do jeito que a Greenn manda. Cria um código de verdade, anota
+// na aba Vendas e envia o e-mail para a própria conta do suporte.
 function testar() {
   var prop = PropertiesService.getScriptProperties();
+  var venda = 'TESTE-' + Date.now();
+  prop.setProperty('ULTIMO_TESTE', venda);
   var r = doPost({
     parameter: { chave: prop.getProperty('CHAVE'), plano: 'casal' },
-    postData: { contents: JSON.stringify({ currentStatus: 'paid', sale: { id: 'TESTE-' + Date.now() }, client: { name: 'Teste da Silva', email: 'COLOQUE-SEU-EMAIL@gmail.com' } }) }
+    postData: { contents: JSON.stringify({ currentStatus: 'paid', sale: { id: venda }, client: { name: 'Maria Teste', email: Session.getEffectiveUser().getEmail(), cellphone: '82999990000' } }) }
+  });
+  Logger.log(r.getContent());
+}
+// Simula o reembolso da venda criada por testar(): a licença fica marcada como
+// reembolsada e o código para de funcionar.
+function testarReembolso() {
+  var prop = PropertiesService.getScriptProperties();
+  var venda = prop.getProperty('ULTIMO_TESTE');
+  if (!venda) { Logger.log('Rode testar() primeiro.'); return; }
+  var r = doPost({
+    parameter: { chave: prop.getProperty('CHAVE'), plano: 'casal' },
+    postData: { contents: JSON.stringify({ currentStatus: 'refunded', sale: { id: venda }, client: { email: Session.getEffectiveUser().getEmail() } }) }
   });
   Logger.log(r.getContent());
 }
