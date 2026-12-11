@@ -231,6 +231,9 @@
     .login-input-wrap{position:relative;margin-bottom:14px;}
     .login-input{width:100%;background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px 16px;color:#fff;font-size:16px;transition:border-color .2s;font-family:'Sora',sans-serif;}
     .login-input:focus{outline:none;border-color:#2BC598;}
+    /* Campos de data e hora: no fundo escuro o ícone do navegador vinha preto e sumia. */
+    input[type=date],input[type=time]{color-scheme:dark;}
+    input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-calendar-picker-indicator{opacity:1;cursor:pointer;filter:brightness(0) saturate(100%) invert(68%) sepia(61%) saturate(476%) hue-rotate(112deg) brightness(93%) contrast(89%);}
     .login-eye{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:18px;color:#6b7a92;padding:0;display:flex;align-items:center;line-height:0;}
     .login-btn{width:100%;padding:16px;border:none;border-radius:12px;background:linear-gradient(135deg,#2BC598,#4f9eff);color:#070b12;font-size:16px;font-weight:700;cursor:pointer;transition:opacity .2s;font-family:'Sora',sans-serif;margin-top:4px;}
     .login-btn:active{opacity:.85;}
