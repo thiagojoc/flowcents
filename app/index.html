@@ -335,7 +335,7 @@
   </div>
 
   <div class="login-card" id="loginCard" style="display:none;">
-    <div class="login-title">Bem-vindo de volta</div>
+    <div class="login-title">Entrar no FlowCents</div>
     <div class="login-sub">Entre com seu e-mail e senha</div>
 
     <div id="loginError" class="login-error"></div>
@@ -7564,11 +7564,19 @@ async function doLogin(){
 let _modoLogin = 'entrar';
 let _credencialParaMigrar = null;
 
+// "Bem-vindo de volta" só para quem já entrou neste aparelho alguma vez.
+function tituloDeEntrada(){
+  try{
+    for(let i = 0; i < localStorage.length; i++){ if((localStorage.key(i) || '').indexOf('ff_casa_') === 0) return 'Bem-vindo de volta'; }
+  }catch(e){}
+  return 'Entrar no FlowCents';
+}
+try{ const t = document.querySelector('#loginCard .login-title'); if(t) t.textContent = tituloDeEntrada(); }catch(e){}
 function alternarModoLogin(){
   _modoLogin = _modoLogin === 'entrar' ? 'criar' : 'entrar';
   const criar = _modoLogin === 'criar';
   const card = document.getElementById('loginCard');
-  card.querySelector('.login-title').textContent = criar ? 'Criar sua conta' : 'Bem-vindo de volta';
+  card.querySelector('.login-title').textContent = criar ? 'Criar sua conta' : tituloDeEntrada();
   card.querySelector('.login-sub').textContent   = criar ? 'Use o código que você recebeu na compra' : 'Entre com seu e-mail e senha';
   document.getElementById('loginCodigoWrap').style.display = criar ? '' : 'none';
   document.getElementById('loginCadastroWrap').style.display = criar ? '' : 'none';
