@@ -1573,11 +1573,7 @@ async function savePaidFixedToFirestore(){
   try{
     const uid = _currentUser?.uid;
     if(!uid || !_paidFixedCloud) return;
-    const fb = await _fbInit();
-    const ref = refCompartilhado(fb);
-    if(!ref) return;
-    await fb.setDoc(ref, { paidFixed: _paidFixedCloud }, { merge: true });
-    salvouOk();
+    await salvarCasa('contas pagas');
   }catch(e){
     falhaAoSalvar(e, 'contas pagas');
     console.warn('[FlowCents] Não salvou os pagos no Firestore:', e);
@@ -1594,7 +1590,15 @@ async function loadPaidFixedFromFirestore(){
     const ref = refCompartilhado(fb);
     if(!ref) return;
     const snap = await fb.getDoc(ref);
-    const cloud = (snap.exists() && snap.data().paidFixed) || {};
+    const cruPagos = (snap.exists() && snap.data().paidFixed) || {};
+    const basePg = baseCasa();
+    let cloud = cruPagos;
+    let pendentePg = false;
+    if(basePg && _paidFixedCloud){
+      cloud = mesclar3(basePg.paidFixed, _paidFixedCloud, cruPagos);
+      pendentePg = _J(cloud) !== _J(cruPagos);
+    }
+    atualizarBaseCasa({ paidFixed: cruPagos });
 
     let migrou = false;
     try{
@@ -1609,7 +1613,7 @@ async function loadPaidFixedFromFirestore(){
     }catch(e){}
 
     _paidFixedCloud = cloud;
-    if(migrou) await savePaidFixedToFirestore();
+    if(migrou || pendentePg) await savePaidFixedToFirestore();
   }catch(e){
     console.warn('[FlowCents] Não carregou os pagos do Firestore:', e);
   }
@@ -2153,7 +2157,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261211234357';
+const VERSAO_APP = '20261212000944';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5211,10 +5215,7 @@ function removerCartao(i){
 async function salvarCartoesNaNuvem(){
   try{
     const uid = _currentUser?.uid; if(!uid) return;
-    const fb = await _fbInit();
-    const ref = refCompartilhado(fb);
-    if(!ref) return;
-    await fb.setDoc(ref, { cards: state.settings.cards||[] }, { merge:true });
+    await salvarCasa('cartões');
   }catch(e){ registrarErro('cartões', e); console.warn('[FlowCents] cartões:', e); }
 }
 
@@ -5975,10 +5976,16 @@ async function sincronizarLancamentos(forcar){
   }
 }
 
-// Voltou para o app depois de um tempo: busca o que a outra pessoa lançou.
+// Voltou para o app depois de um tempo: busca o que a outra pessoa lançou
+// e também o que ela mudou nas contas, pagos, clientes, agenda e metas.
+let _ultimaLeituraCasa = 0;
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState !== 'visible' || !_casaId) return;
   sincronizarLancamentos(false).then(mudou => { if(mudou) render(); }).catch(()=>{});
+  if(Date.now() - _ultimaLeituraCasa > 30000){
+    _ultimaLeituraCasa = Date.now();
+    Promise.all([loadFixedFromFirestore().catch(()=>{}), loadPaidFixedFromFirestore().catch(()=>{})]).then(() => render()).catch(()=>{});
+  }
 });
 
 // ═══════════════════════════════════════════════════
@@ -6775,12 +6782,12 @@ async function _fbInit(){
   if(MODO_DEMO) throw new Error('demonstração: sem banco de dados');
   if(_fbDb) return _fbDb;
   const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
-  const { getFirestore, doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, collection, getDocs, deleteField } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+  const { getFirestore, doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, collection, getDocs, deleteField, runTransaction } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
   if(!_fbApp){
     const existing = getApps().find(a => a.options.projectId === FB_CONFIG.projectId);
     _fbApp = existing || initializeApp(FB_CONFIG, 'flowfinance');
   }
-  _fbDb = { db: getFirestore(_fbApp), doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, collection, getDocs, deleteField };
+  _fbDb = { db: getFirestore(_fbApp), doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, collection, getDocs, deleteField, runTransaction };
   return _fbDb;
 }
 
@@ -7228,22 +7235,134 @@ async function setupPushNotifications(){
 
 // Salva os gastos fixos no Firestore para o GitHub Actions acessar.
 // Chamado ao ativar notificações e ao salvar qualquer alteração nos fixos.
-async function saveFixedToFirestore(){
+// ── Mesclagem entre aparelhos ──────────────────────────────────────
+// Os dados da casa (contas fixas, pagos, clientes, agenda, metas, compras,
+// cartões) eram gravados como uma lista inteira: um aparelho com a lista
+// velha apagava o que o outro tinha acabado de fazer. Agora cada gravação
+// compara três versões: a última que este aparelho viu na nuvem (base), a
+// deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
+// é levado; o que o parceiro mudou lá é mantido.
+const CAMPOS_CASA = ['fixedExpenses','paidValores','paidEm','compras','faturaAjuste','investimentos','metas','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed'];
+function _J(v){ return JSON.stringify(v === undefined ? null : v); }
+function _ehObj(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
+function _chaveItem(x){ if(!_ehObj(x)) return undefined; const k = x.id != null ? x.id : (x.nome != null ? x.nome : x.name); return k == null ? undefined : String(k); }
+function mesclar3(base, local, nuvem){
+  if(_J(local) === _J(base)) return nuvem === undefined ? local : nuvem;   // nada mudou aqui
+  if(nuvem === undefined || _J(nuvem) === _J(base)) return local;         // nada mudou lá
+  if(Array.isArray(local) && Array.isArray(nuvem)){
+    const b = Array.isArray(base) ? base : [];
+    const todos = local.concat(nuvem, b);
+    if(todos.every(x => _chaveItem(x) !== undefined)){
+      const mapa = a => { const m = new Map(); a.forEach(x => m.set(_chaveItem(x), x)); return m; };
+      const mb = mapa(b), ml = mapa(local), mn = mapa(nuvem), out = [];
+      mn.forEach((vn, k) => {
+        const vb = mb.get(k), vl = ml.get(k);
+        if(vl === undefined){
+          // Apagado aqui. Se o parceiro mexeu nele depois, fica a versão dele.
+          if(vb !== undefined && _J(vn) === _J(vb)) return;
+          out.push(vn); return;
+        }
+        out.push(mesclar3(vb, vl, vn));
+      });
+      ml.forEach((vl, k) => {
+        if(mn.has(k)) return;
+        if(mb.has(k) && _J(vl) === _J(mb.get(k))) return;   // o parceiro apagou e aqui ninguém mexeu
+        out.push(vl);
+      });
+      return out;
+    }
+    if(todos.every(x => x === null || typeof x !== 'object')){
+      // Lista simples (ids de contas pagas): soma o que entrou aqui, tira o que saiu aqui.
+      const sb = new Set(b.map(_J)), sl = new Set(local.map(_J));
+      const out = nuvem.filter(x => !(sb.has(_J(x)) && !sl.has(_J(x))));
+      const so = new Set(out.map(_J));
+      local.forEach(x => { if(!sb.has(_J(x)) && !so.has(_J(x))){ out.push(x); so.add(_J(x)); } });
+      return out;
+    }
+    return local;
+  }
+  if(_ehObj(local) && _ehObj(nuvem)){
+    const b = _ehObj(base) ? base : {}, out = {};
+    new Set(Object.keys(local).concat(Object.keys(nuvem), Object.keys(b))).forEach(k => {
+      const temL = k in local, temN = k in nuvem, temB = k in b;
+      if(!temL){
+        if(!temN) return;
+        if(temB && _J(nuvem[k]) === _J(b[k])) return;      // apagado aqui
+        out[k] = nuvem[k]; return;
+      }
+      if(!temN){
+        if(temB && _J(local[k]) === _J(b[k])) return;      // apagado lá
+        out[k] = local[k]; return;
+      }
+      out[k] = mesclar3(b[k], local[k], nuvem[k]);
+    });
+    return out;
+  }
+  return local;   // valor simples mudou dos dois lados: vale o deste aparelho
+}
+
+const PADRAO_CASA = { fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], faturaAjuste:{}, investimentos:[], metas:{}, modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{} };
+function valorLocalCasa(f){
+  const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
+  return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
+}
+function aplicarCampoCasa(f, v){ if(f === 'paidFixed') _paidFixedCloud = v; else state.settings[f] = v; }
+// A base é a última versão da nuvem que este aparelho viu, por casa.
+function baseCasa(){
   try{
-    const uid = _currentUser?.uid;
-    if(!uid) return;
+    if(localStorage.getItem('ff_base_casa_id') !== String(_casaId || ('u_' + (_currentUser?.uid || '')))) return null;
+    return JSON.parse(localStorage.getItem('ff_base_casa') || 'null');
+  }catch(e){ return null; }
+}
+function atualizarBaseCasa(campos){
+  try{
+    const b = baseCasa() || {};
+    Object.keys(campos).forEach(f => { if(CAMPOS_CASA.includes(f) && campos[f] !== undefined) b[f] = campos[f]; });
+    localStorage.setItem('ff_base_casa', JSON.stringify(b));
+    localStorage.setItem('ff_base_casa_id', String(_casaId || ('u_' + (_currentUser?.uid || ''))));
+  }catch(e){}
+}
+// Uma gravação por vez, cada uma lendo a nuvem na hora, numa transação.
+let _filaCasa = Promise.resolve();
+function salvarCasa(rotulo){
+  const p = _filaCasa.then(() => _salvarCasaAgora(rotulo));
+  _filaCasa = p.catch(() => {});
+  return p;
+}
+async function _salvarCasaAgora(rotulo){
+  const uid = _currentUser?.uid;
+  if(!uid) return;
+  try{
     const fb = await _fbInit();
     const ref = refCompartilhado(fb);
     if(!ref) return;
-    // A casa é a única fonte de verdade. O script de lembrete varre as casas
-    // e avisa todos os membros, não um login por vez.
-    await fb.setDoc(ref, { fixedExpenses: state.settings.fixedExpenses || [], paidValores: state.settings.paidValores || {}, paidEm: state.settings.paidEm || {}, compras: state.settings.compras || [], faturaAjuste: state.settings.faturaAjuste || {}, investimentos: state.settings.investimentos || [], metas: state.settings.metas || {}, modoPro: !!state.settings.modoPro, clientes: state.settings.clientes || [], clientesPagos: state.settings.clientesPagos || {}, agenda: state.settings.agenda || [], profissao: state.settings.profissao || '', termoPro: state.settings.termoPro || 'aula' }, { merge: true });
+    const local = {};
+    CAMPOS_CASA.forEach(f => { local[f] = JSON.parse(JSON.stringify(valorLocalCasa(f))); });
+    const base = baseCasa();
+    const final = await fb.runTransaction(fb.db, async tr => {
+      const snap = await tr.get(ref);
+      const nuvem = snap.exists() ? snap.data() : {};
+      const out = {};
+      CAMPOS_CASA.forEach(f => { out[f] = mesclar3(base ? base[f] : undefined, local[f], nuvem[f]); });
+      tr.set(ref, out, { merge: true });
+      return out;
+    });
+    // Só troca na tela o que ninguém mexeu aqui enquanto a nuvem respondia.
+    let veioDeLa = false;
+    CAMPOS_CASA.forEach(f => {
+      if(_J(valorLocalCasa(f)) !== _J(local[f])) return;
+      if(_J(final[f]) !== _J(local[f])){ veioDeLa = true; aplicarCampoCasa(f, final[f]); }
+    });
+    atualizarBaseCasa(final);
+    saveSettings();
     salvouOk();
+    if(veioDeLa){ try{ render(); }catch(e){} }
   }catch(e){
-    falhaAoSalvar(e, 'contas e ajustes');
-    console.warn('[FlowCents] Não salvou gastos no Firestore:', e);
+    falhaAoSalvar(e, rotulo || 'contas e ajustes');
+    console.warn('[FlowCents] Não salvou os dados da casa:', e);
   }
 }
+async function saveFixedToFirestore(){ return salvarCasa('contas e ajustes'); }
 
 // Inicializa notificações ao carregar o app: se já tinha permissão,
 // renova o token FCM sem pedir permissão de novo.
@@ -7702,8 +7821,22 @@ async function loadFixedFromFirestore(){
     if(!ref) return;
     // Lê da casa: os dois logins do casal veem a mesma lista.
     const snap = await fb.getDoc(ref);
+    _ultimaLeituraCasa = Date.now();
     if(snap.exists()){
-      const d = snap.data();
+      const cru = snap.data();
+      const d = Object.assign({}, cru);
+      const baseL = baseCasa();
+      let pendenteL = false;
+      if(baseL){
+        CAMPOS_CASA.forEach(f => {
+          if(f === 'paidFixed' || cru[f] === undefined) return;
+          const m = mesclar3(baseL[f], valorLocalCasa(f), cru[f]);
+          if(_J(m) !== _J(cru[f])) pendenteL = true;
+          d[f] = m;
+        });
+      }
+      { const sem = Object.assign({}, cru); delete sem.paidFixed; atualizarBaseCasa(sem); }
+      if(pendenteL) setTimeout(() => saveFixedToFirestore(), 400);
       if(d.fixedExpenses && Array.isArray(d.fixedExpenses)){
         state.settings.fixedExpenses = d.fixedExpenses;
         saveSettings();
