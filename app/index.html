@@ -85,11 +85,16 @@
     .btn-secondary{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);color:#8892a4;}
     .btn-sm{padding:8px 16px;font-size:13px;width:auto;border-radius:8px;}
 
+    .rs-wrap{position:relative;display:block;min-width:0;}
+    .rs-wrap > .rs-pre{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#8892a6;font-weight:600;font-size:15px;pointer-events:none;z-index:2;}
+    .rs-wrap > input{padding-left:42px!important;position:relative;z-index:1;}
     .input{width:100%;background:rgba(255,255,255,0.045);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.09);border-radius:14px;padding:14px 16px;color:#fff;font-size:16px;transition:border-color .2s;}
     .input:focus{border-color:#00e09e;}
     .textarea{width:100%;background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px 16px;color:#fff;font-size:15px;resize:none;transition:border-color .2s;min-height:90px;line-height:1.5;}
     .textarea:focus{border-color:#00e09e;}
     select.input option{background:#141f30;color:#fff;}
+    select.input{padding-left:14px;padding-right:8px;text-overflow:ellipsis;}
+    div[style*="justify-content:space-between"] > .fixed-modal-title,div[style*="justify-content:space-between"] > .edit-modal-title{margin-bottom:0;}
     .input-group{margin-bottom:14px;}
     .input-label{font-size:11px;color:#6b7a92;margin-bottom:6px;font-weight:700;letter-spacing:.6px;}
 
@@ -232,13 +237,13 @@
     .login-input{width:100%;background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px 16px;color:#fff;font-size:16px;transition:border-color .2s;font-family:'Sora',sans-serif;}
     .login-input:focus{outline:none;border-color:#2BC598;}
     /* Campos de data e hora: no fundo escuro o ícone do navegador vinha preto e sumia. */
-    input[type=date],input[type=time]{color-scheme:dark;}
+    input[type=date],input[type=time],input[type=month]{color-scheme:dark;}
     /* iPhone: campo de data e hora vem com largura própria e passa da caixa. */
-    input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;}
-    input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0;}
+    input[type=date],input[type=time],input[type=month]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;}
+    input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value,input[type=month]::-webkit-date-and-time-value{text-align:left;margin:0;}
     /* Código: o que a pessoa digita sai em maiúsculas e espaçado; o texto de exemplo, não. */
     #loginCodigo::placeholder,#ativarCodigo::placeholder{text-transform:none;letter-spacing:normal;}
-    input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-calendar-picker-indicator{opacity:1;cursor:pointer;filter:brightness(0) saturate(100%) invert(68%) sepia(61%) saturate(476%) hue-rotate(112deg) brightness(93%) contrast(89%);}
+    input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-calendar-picker-indicator,input[type=month]::-webkit-calendar-picker-indicator{opacity:1;cursor:pointer;filter:brightness(0) saturate(100%) invert(68%) sepia(61%) saturate(476%) hue-rotate(112deg) brightness(93%) contrast(89%);}
     .login-eye{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:18px;color:#6b7a92;padding:0;display:flex;align-items:center;line-height:0;}
     .login-btn{width:100%;padding:16px;border:none;border-radius:12px;background:linear-gradient(135deg,#2BC598,#4f9eff);color:#070b12;font-size:16px;font-weight:700;cursor:pointer;transition:opacity .2s;font-family:'Sora',sans-serif;margin-top:4px;}
     .login-btn:active{opacity:.85;}
@@ -286,8 +291,8 @@
     .edit-modal-bg.hidden{display:none!important;pointer-events:none;}
     .edit-modal{background:#0d1525;border-radius:24px 24px 0 0;padding:28px 24px calc(28px + env(safe-area-inset-bottom,0px));width:100%;max-width:480px;}
     .edit-modal-title{font-size:17px;font-weight:700;margin-bottom:20px;}
-    .edit-modal input{width:100%;background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px 16px;color:#fff;font-size:16px;font-family:'Sora',sans-serif;margin-bottom:12px;}
-    .edit-modal input:focus{outline:none;border-color:#2BC598;}
+    .edit-modal input:not([type=checkbox]):not([type=radio]):not([type=hidden]){width:100%;background:#141f30;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px 16px;color:#fff;font-size:16px;font-family:'Sora',sans-serif;margin-bottom:12px;}
+    .edit-modal input:not([type=checkbox]):focus{outline:none;border-color:#2BC598;}
     .edit-modal-actions{display:flex;gap:10px;margin-top:4px;}
     .edit-modal-actions button{flex:1;padding:14px;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:'Sora',sans-serif;}
     .edit-modal-cancel{background:rgba(255,255,255,0.07);color:#fff;}
@@ -323,7 +328,7 @@
 #content > div[style*="gradient"]:not(.btn):not(.progress-fill){background:#0e1420!important;border-color:rgba(255,255,255,.06)!important}
 .section-title{color:#8892a4!important}
 #content .section-title + p.muted.small,#content h2 + p.muted.small{display:none}
-.nav-btn span:first-child{opacity:1!important;color:#8892a4;display:flex;justify-content:center;filter:none!important}
+.nav-btn span:first-child{opacity:1!important;color:#8892a4;display:flex;justify-content:center;align-items:center;height:22px;filter:none!important}
 .nav-btn.active span:first-child{color:#2ee6ad}
 .ic-traco{display:inline-flex;align-items:center;justify-content:center}
 .tx-icon{color:#aab6c8}
@@ -672,6 +677,13 @@ function nowTimeStr(){
 function valoresOcultos(){ try{ return localStorage.getItem('ff_ocultar') === '1'; }catch(e){ return false; } }
 function alternarOcultar(){ try{ localStorage.setItem('ff_ocultar', valoresOcultos() ? '0' : '1'); }catch(e){} render(); }
 function BRLo(n){ return valoresOcultos() ? 'R$ ••••' : BRL(n); }
+// As metas têm o próprio olhinho, separado do saldo do início.
+function metasOcultas(){ try{ return localStorage.getItem('ff_ocultar_metas') === '1'; }catch(e){ return false; } }
+function alternarOcultarMetas(){ try{ localStorage.setItem('ff_ocultar_metas', metasOcultas() ? '0' : '1'); }catch(e){} render(); }
+function BRLm(n){ return metasOcultas() ? 'R$ ••••' : BRL(n); }
+const SVG_OLHO_ABERTO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12C3.5 9.2 7 5 12 5s8.5 4.2 9.5 7c-1 2.8-4.5 7-9.5 7s-8.5-4.2-9.5-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+const SVG_OLHO_FECHADO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A9.5 9.5 0 0112 5c5 0 8.5 4.2 9.5 7-.4 1.1-1.2 2.5-2.4 3.8M6.2 6.6C4.4 7.9 3.1 9.8 2.5 12c1 2.8 4.5 7 9.5 7 1.6 0 3-.4 4.3-1"/></svg>';
+function botaoOlhoMetas(){ const o = metasOcultas(); return `<button onclick="event.stopPropagation();alternarOcultarMetas()" aria-label="${o ? 'Mostrar valores' : 'Ocultar valores'}" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:12px;width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#8892a4;">${o ? SVG_OLHO_FECHADO : SVG_OLHO_ABERTO}</button>`; }
 function BRL(n){
   const v = parseFloat(n)||0;
   const parts = v.toFixed(2).split('.');
@@ -1451,7 +1463,7 @@ function render(){
     <div class="content" id="content">${renderView()}</div>
     <nav class="nav"><div class="nav-ind" id="navInd"></div>${navItens().map(n=>`
       <button class="nav-btn ${navAtivo(n.id)?'active':''}" data-nav="${n.id}" onclick="${n.id==='mais'?'abrirMais()':`navigate('${n.id}')`}">
-        <span>${n.icon==='☰'?svgIcone('menu',22):n.icon}</span><span>${n.label}</span>
+        <span>${n.icon==='☰'?svgIcone('menu',19):n.icon}</span><span>${n.label}</span>
       </button>`).join('')}</nav>`;
   posicionarIndicador();
   try{ botaoMascote(); }catch(e){}
@@ -2227,7 +2239,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261212195923';
+const VERSAO_APP = '20261212201736';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4092,7 +4104,7 @@ function renderLaunch(){
 
       <div class="input-group">
         <div class="input-label">OBSERVAÇÃO · opcional</div>
-        <input id="qObs" class="input" placeholder="Ex: almoço com cliente, presente da Ana" maxlength="120" autocomplete="off">
+        <input id="qObs" class="input" placeholder="Ex: presente da Ana" maxlength="120" autocomplete="off">
       </div>
 
       <div id="qCreditFields" style="display:${(!ehReceita && _qPay==='crédito')?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-bottom:4px;border:1px solid rgba(79,158,255,0.2);">
@@ -5290,7 +5302,7 @@ function renderHistory(){
   const lista = _histTipo ? mt.filter(t => t.type === _histTipo) : mt;
   if(_histTipo) html+=`<div style="display:flex;justify-content:space-between;align-items:center;margin:-6px 0 12px;font-size:12px;color:#8892a4;"><span>Mostrando só ${_histTipo==='income'?'receitas':'despesas'} · ${lista.length}</span><button onclick="setHistTipo('')" style="background:none;border:0;color:#4f9eff;font:600 12px Sora,sans-serif;cursor:pointer;">Ver tudo</button></div>`;
   if(lista.length===0){html+=`<div style="text-align:center;padding:52px 0;color:#6b7a92;"><div style="font-size:52px;margin-bottom:14px;">📋</div><p>${_histTipo?(_histTipo==='income'?'Nenhuma receita neste período':'Nenhuma despesa neste período'):'Sem transações neste período'}</p></div>`;}
-  html+=lista.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${escCli(t.description)}</div><div class="tx-meta">${t.date}${t.time?' · '+t.time:''} ${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${escCli(t.obs)}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;">${t._conta?'<span style="font-size:10px;color:#6b7a92;">conta paga</span>':`<button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button>`}</div></div></div></div>`).join('');
+  html+=lista.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${escCli(t.description)}</div><div class="tx-meta">${String(t.date||'').split('-').reverse().slice(0,2).join('/')}${t.time?' · '+t.time:''} ${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${escCli(t.obs)}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;">${t._conta?'<span style="font-size:10px;color:#6b7a92;">conta paga</span>':`<button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button>`}</div></div></div></div>`).join('');
   // Edit modal
   html+=`<div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:999;align-items:center;justify-content:center;padding:20px;">
     <div style="background:#0d1525;border-radius:20px;padding:24px;width:100%;max-width:400px;border:1px solid rgba(255,255,255,0.1);">
@@ -5367,7 +5379,7 @@ function renderCharts(){
   const savRate=income>0?Math.round((income-expense)/income*100):0;
   let html=`<div class="month-nav"><button onclick="navMonth(-1)">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:11px;color:#6b7a92;">▾</span></h2><button onclick="navMonth(1)">›</button></div>`;
   if(income>0||expense>0){
-    html+=`<div class="card"><div class="section-title">RESUMO DO MÊS</div><div class="grid3">${[{l:'Receitas',v:BRL(income),c:'#00e09e'},{l:'Despesas',v:BRL(expense),c:'#ff4d6d'},{l:'Poupança',v:savRate+'%',c:savRate>=20?'#00e09e':'#ff4d6d'}].map(i=>`<div class="stat-box" style="text-align:center;"><div style="font-size:10px;color:#6b7a92;margin-bottom:4px;">${i.l}</div><div style="font-size:14px;font-weight:700;color:${i.c};">${i.v}</div></div>`).join('')}</div></div>`;
+    html+=`<div class="card"><div class="section-title">RESUMO DO MÊS</div><div class="grid3">${[{l:'Receitas',v:BRL(income),c:'#00e09e'},{l:'Despesas',v:BRL(expense),c:'#ff4d6d'},{l:'Poupança',v:savRate+'%',c:savRate>=20?'#00e09e':'#ff4d6d'}].map(i=>`<div class="stat-box" style="text-align:center;"><div style="font-size:10px;color:#6b7a92;margin-bottom:4px;">${i.l}</div><div style="font-size:13px;font-weight:700;color:${i.c};white-space:nowrap;">${i.v}</div></div>`).join('')}</div></div>`;
   }
   html+=renderAuditoria();
   html+=`<div class="card"><div class="section-title">DESPESAS POR CATEGORIA</div><canvas id="catChart" height="220"></canvas></div>
@@ -5442,9 +5454,7 @@ function renderAuditoria(){
         const cor = c.delta > 0 ? '#ff4d6d' : c.delta < 0 ? '#00e09e' : '#8892a4';
         return `<div style="display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
           <span style="flex-shrink:0;">${c.icone}</span>
-          <span style="flex:1;min-width:0;font-size:12px;color:#c8d4e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(c.nome)}</span>
-          <span style="font-size:11px;color:#6b7a92;flex-shrink:0;">${BRL(c.anterior)}</span>
-          <span style="font-size:10px;color:#4a5a6e;flex-shrink:0;">→</span>
+          <span style="flex:1;min-width:0;"><span style="display:block;font-size:13px;color:#c8d4e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(c.nome)}</span><span style="display:block;font-size:11px;color:#6b7a92;margin-top:2px;">antes ${BRL(c.anterior)}</span></span>
           <span style="font-size:12px;font-weight:700;flex-shrink:0;min-width:72px;text-align:right;">${BRL(c.atual)}</span>
           <span style="font-size:11px;font-weight:700;color:${cor};flex-shrink:0;min-width:46px;text-align:right;">${c.anterior>0?_pct(c.pct):'novo'}</span>
         </div>`;
@@ -5709,8 +5719,8 @@ function renderInvestimentos(){
     </div>`;
   out += `<div style="height:1px;background:rgba(255,255,255,0.06);margin:14px 0;"></div>
     <div style="display:flex;flex-direction:column;gap:10px;">
-      <input id="invNome" class="input" placeholder="Onde está (ex: Poupança, CDB Inter, Tesouro Selic)" maxlength="40">
-      <input id="invValor" class="input" type="text" inputmode="numeric" placeholder="Quanto tem hoje (R$)" oninput="maskMoney(this)">
+      <input id="invNome" class="input" placeholder="Onde está (ex: CDB Inter)" maxlength="40">
+      <input id="invValor" class="input" type="text" inputmode="numeric" placeholder="Quanto tem hoje" oninput="maskMoney(this)">
       <label style="display:flex;align-items:flex-start;gap:10px;font-size:12px;color:#aab6cc;line-height:1.4;cursor:pointer;">
         <input type="checkbox" id="invSai" checked style="margin-top:2px;width:18px;height:18px;accent-color:#2BC598;flex-shrink:0;">
         <span>Esse dinheiro está saindo do meu saldo agora. Desmarque se for algo que você já tinha guardado antes de usar o app.</span>
@@ -5765,7 +5775,7 @@ function renderSimulador(){
       <div style="flex:1;"><div class="muted small" style="margin-bottom:4px;">Tenho hoje</div><div style="position:relative;"><span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#8892a4;font-weight:600;pointer-events:none;z-index:3;">R$</span><input class="input" inputmode="numeric" style="padding-left:44px;text-align:left;position:relative;z-index:1;" value="${fmtSim(ini)}" oninput="maskMoney(this)" onchange="state.sim.ini=String(parseMaskedMoney(this.value)||0);render()"></div></div>
       <div style="flex:1;"><div class="muted small" style="margin-bottom:4px;">Guardo por mês</div><div style="position:relative;"><span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#8892a4;font-weight:600;pointer-events:none;z-index:3;">R$</span><input class="input" inputmode="numeric" style="padding-left:44px;text-align:left;position:relative;z-index:1;" value="${fmtSim(ap)}" oninput="maskMoney(this)" onchange="state.sim.ap=String(parseMaskedMoney(this.value)||0);render()"></div></div>
     </div>
-    <div style="display:flex;gap:6px;margin-bottom:14px;">${[6, 12, 24, 36, 60].map(m => `<button onclick="state.sim.meses=${m};render()" style="flex:1;padding:8px 0;border-radius:10px;border:1px solid ${m === meses ? '#00e09e' : 'rgba(255,255,255,.1)'};background:${m === meses ? 'rgba(0,224,158,.12)' : 'transparent'};color:${m === meses ? '#00e09e' : '#aab6cc'};font:600 11px inherit;font-family:inherit;cursor:pointer;">${m < 12 ? m + ' meses' : (m / 12) + (m === 12 ? ' ano' : ' anos')}</button>`).join('')}</div>
+    <div style="display:flex;gap:6px;margin-bottom:14px;">${[6, 12, 24, 36, 60].map(m => `<button onclick="state.sim.meses=${m};render()" style="flex:1;padding:8px 0;border-radius:10px;border:1px solid ${m === meses ? '#00e09e' : 'rgba(255,255,255,.1)'};background:${m === meses ? 'rgba(0,224,158,.12)' : 'transparent'};color:${m === meses ? '#00e09e' : '#aab6cc'};font-size:12px;font-weight:600;font-family:inherit;white-space:nowrap;cursor:pointer;">${m < 12 ? m + ' meses' : (m / 12) + (m === 12 ? ' ano' : ' anos')}</button>`).join('')}</div>
     <div class="muted small" style="margin-bottom:10px;">Você coloca ${BRL(ini + ap * meses)} no total. Em ${meses} meses fica assim:</div>
     ${opcoes.sort((a, b) => b.r.final - a.r.final).map(o => `
       <div style="margin-bottom:12px;">
@@ -5948,13 +5958,31 @@ function limparEmojis(raiz){
   });
 }
 let _limpando = false;
+const SEL_DINHEIRO = 'input[oninput*="maskMoney"],input[data-dinheiro],#mValue,#editValue,#efAmount';
+function prefixarReais(raiz){
+  if(!raiz || raiz.nodeType !== 1) return;
+  const lista = raiz.matches && raiz.matches(SEL_DINHEIRO) ? [raiz] : [...raiz.querySelectorAll(SEL_DINHEIRO)];
+  lista.forEach(inp => {
+    if(inp.dataset.rs) return; inp.dataset.rs = '1';
+    const ant = inp.previousElementSibling;
+    if(ant && ant.textContent.trim() === 'R$') return; // já tem o R$ ao lado
+    const cs = getComputedStyle(inp);
+    const w = document.createElement('span'); w.className = 'rs-wrap';
+    w.style.marginBottom = cs.marginBottom; inp.style.marginBottom = '0';
+    if(inp.style.flex) { w.style.flex = inp.style.flex; inp.style.flex = ''; }
+    if(inp.style.width) { w.style.width = inp.style.width; inp.style.width = '100%'; }
+    inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+    const pre = document.createElement('span'); pre.className = 'rs-pre'; pre.textContent = 'R$';
+    w.insertBefore(pre, inp);
+  });
+}
 function ligarLimpeza(){
   if(window._obsLimpo) return;
-  limparEmojis(document.body);
+  limparEmojis(document.body); prefixarReais(document.body);
   window._obsLimpo = new MutationObserver(ms => {
     if(_limpando) return;
     _limpando = true;
-    try{ ms.forEach(m => { if(m.type === 'characterData') limparEmojis(m.target); else m.addedNodes.forEach(n => limparEmojis(n)); }); }
+    try{ ms.forEach(m => { if(m.type === 'characterData') limparEmojis(m.target); else m.addedNodes.forEach(n => { limparEmojis(n); prefixarReais(n); }); }); }
     finally{ _limpando = false; }
   });
   window._obsLimpo.observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -6097,7 +6125,7 @@ function renderMetas(){
   const soma = ativas.reduce((s, g) => { const a = analisarMeta(g); return s + (a.precisa || 0); }, 0);
   let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
     <div><div style="font-size:22px;font-weight:800;">Metas</div><div class="muted small">O que você quer conquistar com o seu dinheiro</div></div>
-    <button class="btn btn-primary btn-sm" style="flex:none;" onclick="abrirFormMeta()">+ Nova meta</button></div>`;
+    <div style="display:flex;gap:8px;align-items:center;flex:none;">${botaoOlhoMetas()}<button class="btn btn-primary btn-sm" style="flex:none;" onclick="abrirFormMeta()">+ Nova meta</button></div></div>`;
   if(!lista.length){
     html += `<div class="card" style="text-align:center;padding:26px 18px;">
       <div data-emoji style="font-size:44px;">🎯</div>
@@ -6111,10 +6139,10 @@ function renderMetas(){
     const pct = totA > 0 ? Math.min(100, Math.round(totT / totA * 100)) : 0;
     html += `<div class="card" style="background:linear-gradient(135deg,rgba(46,230,173,.10),rgba(79,158,255,.07));">
       <div style="font-size:11px;color:#8892a4;font-weight:700;letter-spacing:.5px;">GUARDADO NAS METAS</div>
-      <div style="font-size:26px;font-weight:800;color:#2ee6ad;margin-top:2px;">${BRLo(totT)}</div>
-      <div class="muted small">de ${BRLo(totA)} · ${pct}% do caminho</div>
+      <div style="font-size:26px;font-weight:800;color:#2ee6ad;margin-top:2px;">${BRLm(totT)}</div>
+      <div class="muted small">de ${BRLm(totA)} · ${pct}% do caminho</div>
       <div class="progress-track" style="margin-top:10px;"><div class="progress-fill" style="width:${pct}%;background:#2ee6ad;"></div></div>
-      ${soma > 0 ? `<div style="font-size:12px;color:#c8d4e8;margin-top:12px;line-height:1.5;">Para cumprir todos os prazos: <b>${BRLo(soma)} por mês</b>.${sm != null ? (sm >= soma ? ` Hoje sobra em média ${BRLo(sm)} por mês, então cabe.` : ` Hoje sobra em média ${BRLo(Math.max(0, sm))} por mês. Vale esticar algum prazo ou apertar um gasto.`) : ''}</div>` : ''}
+      ${soma > 0 ? `<div style="font-size:12px;color:#c8d4e8;margin-top:12px;line-height:1.5;">Para cumprir todos os prazos: <b>${BRLm(soma)} por mês</b>.${sm != null ? (sm >= soma ? ` Hoje sobra em média ${BRLm(sm)} por mês, então cabe.` : ` Hoje sobra em média ${BRLm(Math.max(0, sm))} por mês. Vale esticar algum prazo ou apertar um gasto.`) : ''}</div>` : ''}
     </div>`;
   }
   html += ativas.map(cartaoMeta).join('');
@@ -6126,7 +6154,7 @@ function cartaoMeta(g){
   let linha = '';
   if(g.concluido) linha = 'Conquistada em ' + nomeMesAno(g.concluido.slice(0, 7));
   else if(a.status === 'feita') linha = 'Valor atingido. Marque como conquistada';
-  else if(a.precisa != null) linha = 'Guarde ' + BRLo(a.precisa) + ' por mês até ' + nomeMesAno(g.prazo);
+  else if(a.precisa != null) linha = 'Guarde ' + BRLm(a.precisa) + ' por mês até ' + nomeMesAno(g.prazo);
   else if(a.eta != null) linha = 'Nesse ritmo, chega em ' + nomeMesAno(somarMes(mesAtualReal(), a.eta));
   else linha = 'Sem prazo. Guarde quando puder';
   return `<div class="card" onclick="state.metaAberta='${g.id}';render();window.scrollTo(0,0)" style="cursor:pointer;">
@@ -6134,7 +6162,7 @@ function cartaoMeta(g){
       <div data-emoji style="font-size:30px;line-height:1;">${g.icone || TIPOS_META[g.tipo]?.i || '🎯'}</div>
       <div style="flex:1;min-width:0;">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><div style="font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escCli(g.nome)}</div><span style="font-size:10px;font-weight:700;color:${cor};background:${cor}1f;border-radius:999px;padding:3px 8px;white-space:nowrap;">${st}</span></div>
-        <div style="font-size:13px;margin-top:3px;"><b>${BRLo(a.tem)}</b> <span class="muted">de ${BRLo(a.alvo)}</span></div>
+        <div style="font-size:13px;margin-top:3px;"><b>${BRLm(a.tem)}</b> <span class="muted">de ${BRLm(a.alvo)}</span></div>
       </div>
     </div>
     <div class="progress-track" style="margin-top:10px;"><div class="progress-fill" style="width:${a.pct}%;background:${cor};"></div></div>
@@ -6156,7 +6184,7 @@ function graficoMeta(g, a){
   const fimX = px(total), fimY = py(a.alvo);
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin-top:6px;">
     <line x1="8" y1="${py(a.alvo)}" x2="${W - 8}" y2="${py(a.alvo)}" stroke="rgba(255,255,255,.12)" stroke-dasharray="3 4"/>
-    <text x="${W - 8}" y="${py(a.alvo) - 5}" fill="#6b7a92" font-size="10" text-anchor="end">meta ${BRLo(a.alvo)}</text>
+    <text x="${W - 8}" y="${py(a.alvo) - 5}" fill="#6b7a92" font-size="10" text-anchor="end">meta ${BRLm(a.alvo)}</text>
     ${a.tem < a.alvo ? `<line x1="${ult[0]}" y1="${ult[1]}" x2="${fimX}" y2="${fimY}" stroke="#4f9eff" stroke-width="2" stroke-dasharray="5 5"/>` : ''}
     <polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#2ee6ad" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${ult[0]}" cy="${ult[1]}" r="4.5" fill="#2ee6ad"/>
@@ -6171,23 +6199,23 @@ function dicasMeta(g, a){
   if(a.precisa != null && sm != null && a.precisa > Math.max(0, sm)){
     // Prazo que cabe na sobra média atual.
     const n = sm > 0 ? mesesAte(a.tem, a.alvo, sm * 0.8, a.r) : null;
-    d.push(`Hoje sobra em média ${BRLo(Math.max(0, sm))} por mês, menos que os ${BRLo(a.precisa)} que a meta pede.` + (n ? ` Guardando 80% da sobra, ela chega em ${nomeMesAno(somarMes(mesAtualReal(), n))}.` : ''));
+    d.push(`Hoje sobra em média ${BRLm(Math.max(0, sm))} por mês, menos que os ${BRLm(a.precisa)} que a meta pede.` + (n ? ` Guardando 80% da sobra, ela chega em ${nomeMesAno(somarMes(mesAtualReal(), n))}.` : ''));
   }
   const gv = gastoVariavelMedio()[0];
   if(gv && gv.v >= 50){
     const corte = Math.round(gv.v * 0.15), cat = (CATS[gv.c] || {}).label || gv.c;
     const base = Math.max(a.ritmo, a.precisa || 0) || a.ritmo;
     const n1 = mesesAte(a.tem, a.alvo, base, a.r), n2 = mesesAte(a.tem, a.alvo, base + corte, a.r);
-    if(n1 && n2 && n1 > n2) d.push(`Em ${cat} vai em média ${BRLo(gv.v)} por mês. Cortando 15% (${BRLo(corte)}) e mandando para cá, a meta chega ${n1 - n2} ${n1 - n2 > 1 ? 'meses' : 'mês'} antes.`);
-    else if(corte > 0) d.push(`Em ${cat} vai em média ${BRLo(gv.v)} por mês. Cortar 15% já são ${BRLo(corte)} a mais por mês para esta meta.`);
+    if(n1 && n2 && n1 > n2) d.push(`Em ${cat} vai em média ${BRLm(gv.v)} por mês. Cortando 15% (${BRLm(corte)}) e mandando para cá, a meta chega ${n1 - n2} ${n1 - n2 > 1 ? 'meses' : 'mês'} antes.`);
+    else if(corte > 0) d.push(`Em ${cat} vai em média ${BRLm(gv.v)} por mês. Cortar 15% já são ${BRLm(corte)} a mais por mês para esta meta.`);
   }
   if(!g.rende && a.nPrazo && a.nPrazo >= 3 && _taxas && _taxas.ok){
     const r = taxaMensalMeta(a.nPrazo), p2 = aporteNecessario(a.tem, a.alvo, a.nPrazo, r);
-    if(a.precisa - p2 >= 5) d.push(`Deixando o dinheiro rendendo a 100% do CDI, o mês pediria ${BRLo(p2)} em vez de ${BRLo(a.precisa)}. São ${BRLo((a.precisa - p2) * a.nPrazo)} que o rendimento paga por você.`);
+    if(a.precisa - p2 >= 5) d.push(`Deixando o dinheiro rendendo a 100% do CDI, o mês pediria ${BRLm(p2)} em vez de ${BRLm(a.precisa)}. São ${BRLm((a.precisa - p2) * a.nPrazo)} que o rendimento paga por você.`);
   }
   if(g.tipo === 'bem' && a.nPrazo && a.nPrazo >= 6 && _taxas && _taxas.ok){
     const futuro = a.alvo * Math.pow(1 + _taxas.ipca12 / 100, a.nPrazo / 12);
-    if(futuro - a.alvo >= 50) d.push(`Com a inflação de ${_taxas.ipca12.toFixed(1).replace('.', ',')}% ao ano, o que custa ${BRLo(a.alvo)} hoje deve custar uns ${BRLo(futuro)} em ${nomeMesAno(g.prazo)}. Vale pesquisar o preço de novo perto da data.`);
+    if(futuro - a.alvo >= 50) d.push(`Com a inflação de ${_taxas.ipca12.toFixed(1).replace('.', ',')}% ao ano, o que custa ${BRLm(a.alvo)} hoje deve custar uns ${BRLm(futuro)} em ${nomeMesAno(g.prazo)}. Vale pesquisar o preço de novo perto da data.`);
   }
   if(a.status === 'comece') d.push('O primeiro depósito é o mais importante. Mesmo pouco, ele tira a meta do papel.');
   if(a.pct >= 50 && a.pct < 100) d.push('Já passou da metade. Daqui para frente, cada depósito pesa mais na barra.');
@@ -6197,14 +6225,14 @@ function renderMetaDetalhe(g){
   const a = analisarMeta(g), [st, cor] = STATUS_META[g.concluido ? 'feita' : a.status];
   const ap = (g.aportes || []).slice().sort((x, y) => y.data.localeCompare(x.data));
   const linhas = [];
-  linhas.push(['Guardado', BRLo(a.tem)]);
-  linhas.push(['Falta', BRLo(a.falta)]);
+  linhas.push(['Guardado', BRLm(a.tem)]);
+  linhas.push(['Falta', BRLm(a.falta)]);
   if(g.prazo) linhas.push(['Prazo', nomeMesAno(g.prazo) + (a.nPrazo ? ' · ' + a.nPrazo + (a.nPrazo > 1 ? ' meses' : ' mês') : '')]);
-  if(a.precisa != null && a.falta > 0) linhas.push(['Guardar por mês', BRLo(a.precisa) + (g.rende && a.r > 0 ? ' (já com rendimento)' : '')]);
-  linhas.push(['Seu ritmo', a.ritmo > 0 ? BRLo(a.ritmo) + ' por mês' : 'ainda sem depósitos']);
+  if(a.precisa != null && a.falta > 0) linhas.push(['Guardar por mês', BRLm(a.precisa) + (g.rende && a.r > 0 ? ' (já com rendimento)' : '')]);
+  linhas.push(['Seu ritmo', a.ritmo > 0 ? BRLm(a.ritmo) + ' por mês' : 'ainda sem depósitos']);
   if(a.falta > 0) linhas.push(['Previsão', a.eta != null ? nomeMesAno(somarMes(mesAtualReal(), a.eta)) : 'sem previsão ainda']);
   const dicas = dicasMeta(g, a);
-  return `<button onclick="state.metaAberta=null;render()" style="background:none;border:0;color:#8892a4;font-family:inherit;font-size:14px;padding:0 0 12px;cursor:pointer;">‹ Metas</button>
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;"><button class="fin-voltar" onclick="state.metaAberta=null;render();window.scrollTo(0,0)"><span>‹</span> Metas</button>${botaoOlhoMetas()}</div>
   <div class="card">
     <div style="display:flex;gap:12px;align-items:center;">
       <div data-emoji style="font-size:40px;line-height:1;">${g.icone || '🎯'}</div>
@@ -6222,8 +6250,8 @@ function renderMetaDetalhe(g){
   </div>
   ${dicas.length ? `<div class="card"><div class="section-title">💡 PARA CHEGAR MAIS RÁPIDO</div>${dicas.map(t => `<div style="font-size:13px;line-height:1.5;color:#c8d4e8;padding:8px 0;border-top:1px solid rgba(255,255,255,.05);">${t}</div>`).join('')}</div>` : ''}
   <div class="card"><div class="section-title">HISTÓRICO</div>
-    ${ap.length ? ap.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.05);font-size:13px;"><span class="muted">${x.data.split('-').reverse().join('/')}</span><span style="display:flex;gap:10px;align-items:center;"><b style="color:${x.valor < 0 ? '#ff4d6d' : '#2ee6ad'};">${x.valor < 0 ? '− ' : '+ '}${BRLo(Math.abs(x.valor))}</b><button onclick="apagarAporteMeta('${g.id}','${x.id}')" style="background:none;border:0;color:#6b7a92;font-size:15px;cursor:pointer;" aria-label="Apagar">✕</button></span></div>`).join('') : '<div class="muted small">Nenhum depósito ainda.</div>'}
-    ${g.inicial > 0 ? `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(255,255,255,.05);font-size:13px;"><span class="muted">Já tinha ao criar</span><b>${BRLo(g.inicial)}</b></div>` : ''}
+    ${ap.length ? ap.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.05);font-size:13px;"><span class="muted">${x.data.split('-').reverse().join('/')}</span><span style="display:flex;gap:10px;align-items:center;"><b style="color:${x.valor < 0 ? '#ff4d6d' : '#2ee6ad'};">${x.valor < 0 ? '− ' : '+ '}${BRLm(Math.abs(x.valor))}</b><button onclick="apagarAporteMeta('${g.id}','${x.id}')" style="background:none;border:0;color:#6b7a92;font-size:15px;cursor:pointer;" aria-label="Apagar">✕</button></span></div>`).join('') : '<div class="muted small">Nenhum depósito ainda.</div>'}
+    ${g.inicial > 0 ? `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(255,255,255,.05);font-size:13px;"><span class="muted">Já tinha ao criar</span><b>${BRLm(g.inicial)}</b></div>` : ''}
   </div>
   <div style="display:flex;gap:8px;margin-bottom:90px;">
     <button class="btn btn-secondary" style="flex:1;color:#c8d4e8;" onclick="abrirFormMeta('${g.id}')">Editar</button>
@@ -6248,9 +6276,9 @@ function abrirFormMeta(id, modelo){
   d.innerHTML = `<div class="edit-modal" style="width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#0d1525;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));">
     <div style="font-size:18px;font-weight:800;margin-bottom:12px;">${g ? 'Editar meta' : 'Nova meta'}</div>
     <div class="input-label">TIPO</div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;">${Object.entries(TIPOS_META).map(([k, t]) => `<button data-tipo="${k}" onclick="escolherTipoMeta('${k}')" style="padding:10px 4px;border-radius:12px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;border:1px solid ${v.tipo === k ? '#2ee6ad' : 'rgba(255,255,255,.1)'};background:${v.tipo === k ? 'rgba(46,230,173,.12)' : 'rgba(255,255,255,.03)'};color:${v.tipo === k ? '#2ee6ad' : '#c5cfdd'};"><div style="font-size:20px;">${t.i}</div>${t.t}</button>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;">${Object.entries(TIPOS_META).map(([k, t]) => `<button data-tipo="${k}" onclick="escolherTipoMeta('${k}')" style="min-height:52px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;padding:8px 6px;border-radius:12px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${v.tipo === k ? '#2ee6ad' : 'rgba(255,255,255,.1)'};background:${v.tipo === k ? 'rgba(46,230,173,.12)' : 'rgba(255,255,255,.03)'};color:${v.tipo === k ? '#2ee6ad' : '#c5cfdd'};">${t.t}</button>`).join('')}</div>
     <div class="input-label">NOME DA META</div>
-    <div style="display:flex;gap:8px;margin-bottom:10px;"><input id="mIcone" class="input" style="width:56px;text-align:center;font-size:20px;" maxlength="4" value="${escCli(v.icone || '')}" placeholder="🎯"><input id="mNome" class="input" style="flex:1;" maxlength="40" value="${escCli(v.nome)}" placeholder="Ex: Viagem para Maragogi"></div>
+    <input id="mIcone" type="hidden" value="${escCli(v.icone || '')}"><input id="mNome" class="input" style="margin-bottom:10px;" maxlength="40" value="${escCli(v.nome)}" placeholder="Ex: Viagem para Maragogi">
     <div class="grid2">
       <div><div class="input-label">VALOR DA META</div><input id="mAlvo" class="input" inputmode="numeric" placeholder="0,00" value="${fmt(v.alvo)}" oninput="maskMoney(this)"></div>
       <div><div class="input-label">JÁ TENHO</div><input id="mInicial" class="input" inputmode="numeric" placeholder="0,00" value="${fmt(v.inicial)}" oninput="maskMoney(this)"></div>
@@ -6270,7 +6298,6 @@ function escolherTipoMeta(k){
   const d = document.getElementById('formMeta'); if(!d) return;
   d.dataset.tipo = k;
   d.querySelectorAll('[data-tipo]').forEach(b => { const on = b.dataset.tipo === k; b.style.borderColor = on ? '#2ee6ad' : 'rgba(255,255,255,.1)'; b.style.background = on ? 'rgba(46,230,173,.12)' : 'rgba(255,255,255,.03)'; b.style.color = on ? '#2ee6ad' : '#c5cfdd'; });
-  const ic = document.getElementById('mIcone'); if(ic && !ic.value) ic.placeholder = TIPOS_META[k].i;
 }
 function fecharFormMeta(){ document.getElementById('formMeta')?.remove(); }
 function gastoMensalMedio(){
@@ -6586,7 +6613,7 @@ function renderPlanning(){
     <div style="height:1px;background:rgba(255,255,255,0.06);margin:16px 0;"></div>
     <div class="section-title" style="margin-bottom:12px;">+ NOVA CONTA A PAGAR</div>
     <div style="display:flex;flex-direction:column;gap:10px;">
-      <input id="fName" class="input" placeholder="Nome (ex: Escola Nicolas, Netflix, Aluguel)">
+      <input id="fName" class="input" placeholder="Nome (ex: Netflix)">
       <div class="grid2">
         <select id="fCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${v.label||k}</option>`).join('')}</select>
         <input id="fAmount" type="text" inputmode="numeric" class="input" placeholder="0,00" oninput="maskMoney(this)">
@@ -6609,7 +6636,7 @@ function renderPlanning(){
     <div id="listaCartoes">${renderListaCartoes()}</div>
     <div style="height:1px;background:rgba(255,255,255,0.06);margin:14px 0;"></div>
     <div style="display:flex;flex-direction:column;gap:10px;">
-      <input id="cdNome" class="input" placeholder="Nome do cartão (ex: Ourocard, Nubank)">
+      <input id="cdNome" class="input" placeholder="Nome do cartão (ex: Nubank)">
       <div class="grid2">
         <div><div class="input-label">FECHA DIA</div>${seletorDia('cdFecha', '', 'Escolha')}</div>
         <div><div class="input-label">VENCE DIA</div>${seletorDia('cdVence', '', 'Escolha')}</div>
@@ -6666,8 +6693,8 @@ ${SEC[aberta]().replace('<div class="card">', '<div class="card fin-sec">')}
   <p class="muted small" style="margin-bottom:16px;">Contas, cartões, orçamento e investimentos</p>
   ${cartaoVenceHoje()}
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:90px;">
-    ${SECOES_FIN.map(x => { let sub = ''; try{ sub = x.s(); }catch(e){} return `<button onclick="abrirFinancas('${x.k}')" style="text-align:left;background:linear-gradient(155deg,rgba(255,255,255,0.045),rgba(255,255,255,0.012));border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:16px 14px;color:#fff;font-family:inherit;cursor:pointer;min-height:112px;display:flex;flex-direction:column;justify-content:space-between;">
-      <span style="font-size:28px;line-height:1;">${x.i}</span>
+    ${SECOES_FIN.map(x => { let sub = ''; try{ sub = x.s(); }catch(e){} return `<button onclick="abrirFinancas('${x.k}')" style="text-align:left;background:linear-gradient(155deg,rgba(255,255,255,0.045),rgba(255,255,255,0.012));border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:16px 14px;color:#fff;font-family:inherit;cursor:pointer;min-height:112px;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:12px;">
+      <span style="font-size:28px;line-height:1;align-self:flex-start;">${x.i}</span>
       <span><span style="display:block;font-size:15px;font-weight:700;">${x.t}</span><span style="display:block;font-size:11px;color:#8892a4;margin-top:3px;line-height:1.35;">${sub}</span></span>
     </button>`; }).join('')}
   </div>`;
@@ -7657,7 +7684,7 @@ function renderAula(a){
   const d = lerAprender(), feita = !!d.feitas[a.id];
   const i = TODAS_AULAS.findIndex(x => x.id === a.id), prox = TODAS_AULAS[i + 1];
   return `
-  <button onclick="fecharAula()" style="background:none;border:none;color:#8892a4;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;padding:0 0 12px;">‹ Todas as aulas</button>
+  <button class="fin-voltar" onclick="fecharAula()"><span>‹</span> Todas as aulas</button>
   <div id="aulaPlayer" onclick="tocarAula('${a.id}')" style="position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000 url('${miniatura(a.id)}') center/cover;cursor:pointer;margin-bottom:14px;">
     <div style="position:absolute;inset:0;background:rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;">
       <div style="width:64px;height:64px;border-radius:50%;background:#00e09e;display:flex;align-items:center;justify-content:center;font-size:26px;color:#04130e;padding-left:5px;box-shadow:0 8px 30px rgba(0,224,158,.45);">▶</div>
@@ -10244,7 +10271,7 @@ if(MODO_DEMO){
       <input id="efName" class="input" placeholder="Nome">
       <div class="grid2">
         <select id="efCat" class="input"></select>
-        <input id="efAmount" type="text" inputmode="decimal" class="input" placeholder="Valor R$">
+        <input id="efAmount" type="text" inputmode="decimal" class="input" placeholder="0,00">
       </div>
       <div class="grid2">
         <select id="efDay" class="input"><option value="">Vence dia...</option><option value="1">Dia 1</option><option value="2">Dia 2</option><option value="3">Dia 3</option><option value="4">Dia 4</option><option value="5">Dia 5</option><option value="6">Dia 6</option><option value="7">Dia 7</option><option value="8">Dia 8</option><option value="9">Dia 9</option><option value="10">Dia 10</option><option value="11">Dia 11</option><option value="12">Dia 12</option><option value="13">Dia 13</option><option value="14">Dia 14</option><option value="15">Dia 15</option><option value="16">Dia 16</option><option value="17">Dia 17</option><option value="18">Dia 18</option><option value="19">Dia 19</option><option value="20">Dia 20</option><option value="21">Dia 21</option><option value="22">Dia 22</option><option value="23">Dia 23</option><option value="24">Dia 24</option><option value="25">Dia 25</option><option value="26">Dia 26</option><option value="27">Dia 27</option><option value="28">Dia 28</option><option value="29">Dia 29</option><option value="30">Dia 30</option><option value="31">Dia 31</option></select>
