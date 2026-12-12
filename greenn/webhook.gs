@@ -368,7 +368,7 @@ var CADENCIA = [
     'E conte uma coisa para a gente: tem algo no app que você não entendeu ou que te irritou? Responda este e-mail com uma linha. É assim que ele melhora.'
   ]); } },
   { dia: 14, assunto: 'Podemos te pedir 30 segundos?', selo: 'Duas semanas juntos', titulo: 'Podemos te pedir<br>30 segundos?', botao: null, corpo: function () { return paragrafos([
-    'Duas semanas juntos. Já somos quase íntimos.',
+    'Duas semanas de FlowCents. Esperamos que o mês já esteja mais leve.',
     'Queremos te pedir duas coisas, e as duas cabem em 30 segundos:',
     listaNumerada(['Responda este e-mail contando o que mudou nas suas contas desde que começou. Uma frase já ajuda. Se a gente puder mostrar para outras pessoas, avise na resposta.', 'Conhece alguém que vive esquecendo boleto? Mande para essa pessoa: <a href="' + SITE + '" style="color:#0f9f77;font-weight:bold">flowcents.com.br</a>']),
     'O FlowCents é feito por pouca gente e cresce no boca a boca. A sua indicação pesa de verdade.',
