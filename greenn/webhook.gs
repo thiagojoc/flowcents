@@ -17,7 +17,53 @@
  */
 
 var APP_URL = 'https://flowcents.com.br/app/';
-var SUPORTE = 'suporteflowcents@gmail.com';
+var SUPORTE = 'suporteflowcents@gmail.com';      // caixa interna (avisos para nós)
+var REMETENTE = 'suporte@flowcents.com.br';       // o que o cliente vê e para onde responde
+var LIMITE_RESEND_DIA = 95;                       // grátis: 100 por dia; sobra margem
+
+/**
+ * Manda e-mail para cliente. Tenta o Resend (sai de suporte@flowcents.com.br,
+ * sem selo); se não houver chave, o limite do dia acabar ou der erro, manda
+ * pelo Gmail do suporte com resposta para suporte@flowcents.com.br.
+ * opc: { to, subject, htmlBody, body? }
+ * Devolve 'resend' ou 'gmail'.
+ */
+function enviarParaCliente(opc) {
+  var prop = PropertiesService.getScriptProperties();
+  var chave = prop.getProperty('RESEND_KEY');
+  var hoje = Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd');
+  var cont = prop.getProperty('RESEND_CONT') || '';
+  var usados = cont.indexOf(hoje + ':') === 0 ? Number(cont.split(':')[1]) || 0 : 0;
+  if (chave && usados < LIMITE_RESEND_DIA) {
+    try {
+      var corpo = { from: 'Suporte FlowCents <' + REMETENTE + '>', to: [opc.to], subject: opc.subject, reply_to: REMETENTE };
+      if (opc.htmlBody) corpo.html = opc.htmlBody;
+      if (opc.body) corpo.text = opc.body;
+      var r = UrlFetchApp.fetch('https://api.resend.com/emails', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { Authorization: 'Bearer ' + chave }, payload: JSON.stringify(corpo)
+      });
+      var cod = r.getResponseCode();
+      if (cod >= 200 && cod < 300) {
+        prop.setProperty('RESEND_CONT', hoje + ':' + (usados + 1));
+        return 'resend';
+      }
+      if (cod === 429) prop.setProperty('RESEND_CONT', hoje + ':' + LIMITE_RESEND_DIA);
+      console.log('Resend recusou (' + cod + '): ' + r.getContentText().slice(0, 300));
+    } catch (err) { console.log('Resend falhou: ' + err); }
+  }
+  var g = { to: opc.to, subject: opc.subject, name: 'Suporte FlowCents', replyTo: REMETENTE };
+  if (opc.htmlBody) g.htmlBody = opc.htmlBody;
+  g.body = opc.body || '';
+  MailApp.sendEmail(g);
+  return 'gmail';
+}
+
+/** Teste: manda um e-mail pelo caminho novo para a caixa do suporte. */
+function testarEnvio() {
+  var via = enviarParaCliente({ to: SUPORTE, subject: 'Teste de envio FlowCents', htmlBody: moldura({ titulo: 'Teste de envio', corpo: '<p>Se este e-mail chegou, o envio pelo suporte@flowcents.com.br está funcionando.</p>' }) });
+  console.log('Enviado via: ' + via);
+}
 var INSTAGRAM = '@flowcents.io';
 var ABA = 'Vendas';
 var COLUNAS = ['Quando', 'Venda', 'Status', 'Plano', 'Nome', 'E-mail', 'Telefone', 'Código', 'E-mail enviado', 'Dados brutos', 'Cadência'];
@@ -285,7 +331,7 @@ function enviarEmail(email, nome, codigo, plano) {
     listaNumerada(passos) +
     paragrafos(['O acesso é seu para sempre, sem mensalidade. Guarde este e-mail.']);
   var html = moldura({ selo: 'Acesso liberado', titulo: 'Seu FlowCents chegou.', previa: 'Seu código de acesso e o passo a passo para instalar.', corpo: corpo, botao: 'Abrir o FlowCents' });
-  MailApp.sendEmail({ to: email, subject: 'Seu acesso ao FlowCents chegou', htmlBody: html, name: 'Suporte FlowCents', replyTo: SUPORTE });
+  enviarParaCliente({ to: email, subject: 'Seu acesso ao FlowCents chegou', htmlBody: html });
 }
 
 // Teste de ponta a ponta sem gastar nada: simula o aviso de uma venda paga do
@@ -415,7 +461,7 @@ function enviarCadencia(email, nome, passo) {
     selo: passo.selo, titulo: passo.titulo, previa: passo.assunto, corpo: oi + passo.corpo(), botao: passo.botao,
     rodape: 'Você recebe este e-mail porque comprou o FlowCents. Se não quiser mais receber, é só responder com a palavra sair.'
   });
-  MailApp.sendEmail({ to: email, subject: passo.assunto, htmlBody: html, name: 'Suporte FlowCents', replyTo: SUPORTE });
+  enviarParaCliente({ to: email, subject: passo.assunto, htmlBody: html });
 }
 // Manda o e-mail de entrega e os quatro da cadência para o seu próprio e-mail, para ler antes de ligar.
 function testarCadencia() {
@@ -444,8 +490,8 @@ function aniversarios() {
       var nasc = f.nascimento && f.nascimento.stringValue, email = f.email && f.email.stringValue;
       if (!nasc || !email || nasc.slice(5) !== hoje) return;
       var nome = ((f.nome && f.nome.stringValue) || '').split(' ')[0];
-      MailApp.sendEmail({
-        to: email, name: 'Suporte FlowCents', replyTo: SUPORTE,
+      enviarParaCliente({
+        to: email,
         subject: 'Feliz aniversário' + (nome ? ', ' + nome : '') + '!',
         htmlBody: moldura({
           selo: 'Hoje o dia é seu', titulo: 'Feliz aniversário' + (nome ? ',<br>' + nome : '') + '! 🎂', previa: 'Hoje o dia é seu.',
@@ -549,7 +595,7 @@ function pedirNovaSenha(e) {
       ]),
       botao: 'Criar nova senha', link: link
     });
-    MailApp.sendEmail({ to: email, subject: 'Sua nova senha do FlowCents', htmlBody: html, name: 'Suporte FlowCents', replyTo: SUPORTE });
+    enviarParaCliente({ to: email, subject: 'Sua nova senha do FlowCents', htmlBody: html });
     return resposta('ok');
   } catch (err) {
     console.warn('nova senha: ' + (err && err.stack || err));
