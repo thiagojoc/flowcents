@@ -610,6 +610,10 @@ function getDailyQuote(){
 // Projeto Firebase só do FlowCents. Antes ele dividia um projeto com
 // outros cinco apps: a mesma cota gratuita, o mesmo arquivo de regras e a
 // mesma lista de logins. Para vender, isso não serve.
+// Só o próprio site pode mostrar o app dentro de um quadro (a demonstração da
+// página de vendas). Outro site tentando embutir o app para enganar cliques
+// faz a página sair do quadro.
+try{ if(window.top !== window.self){ let mesmo = false; try{ mesmo = window.top.location.origin === location.origin; }catch(e){} if(!mesmo) window.top.location = location.href; } }catch(e){}
 const FB_CONFIG = {
   apiKey: "AIzaSyBEUjQj74kdNkspZp46WxmtDwLZAjAjrw0",
   authDomain: "flowfinance-e25d8.firebaseapp.com",
@@ -2212,7 +2216,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261212184541';
+const VERSAO_APP = '20261212192437';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7867,7 +7871,9 @@ function carregarJsQR(){
   if(_jsqr) return _jsqr;
   _jsqr = new Promise((ok, falha) => {
     const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+    s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+    // Trava o arquivo: se o CDN servir outra coisa, o navegador recusa.
+    s.integrity = 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx'; s.crossOrigin = 'anonymous';
     s.onload = () => ok(window.jsQR); s.onerror = () => { _jsqr = null; falha(new Error('jsqr')); };
     document.head.appendChild(s);
   });
