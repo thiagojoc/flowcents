@@ -3,7 +3,9 @@
 <head>
 <script>
   // Quem instalou o app no endereço antigo abre por aqui: vai direto para o app.
-  try{ if(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) location.replace('app/'); }catch(e){}
+  // Só desvia quem abriu o ícone instalado no endereço antigo. Link vindo de
+  // dentro do app (com ?site ou #planos) quer ver a página de vendas mesmo.
+  try{ if((window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) && !/[?&]site\b/.test(location.search) && !location.hash) location.replace('app/'); }catch(e){}
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
