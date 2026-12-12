@@ -2212,7 +2212,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261212183140';
+const VERSAO_APP = '20261212184541';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3219,10 +3219,10 @@ function abrirNotificacoes(){
           <span style="font-size:15px;flex-shrink:0;line-height:1.3;">${n.icone}</span>
           <div style="flex:1;min-width:0;">
             <div style="font-size:13px;font-weight:600;color:${n.cor};display:flex;align-items:center;gap:6px;">
-              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${n.titulo}</span>
+              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escCli(n.titulo)}</span>
               ${novo?'<span class="notif-novo" style="width:6px;height:6px;border-radius:50%;background:#4f9eff;flex-shrink:0;"></span>':''}
             </div>
-            <div style="font-size:11px;color:#8892a4;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${n.texto}</div>
+            <div style="font-size:11px;color:#8892a4;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escCli(n.texto)}</div>
           </div>
           ${n.fid?`<button ${clicavel} style="flex-shrink:0;background:none;border:none;color:#00e09e;font-size:11px;font-weight:700;cursor:pointer;padding:2px 0;">Paguei</button>`:''}
         </div>`;
@@ -3306,7 +3306,7 @@ function perguntarComprovante(f, fixedId){
   el.id = 'convConvite';
   el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9998;background:rgba(13,21,37,0.98);border:1px solid rgba(0,224,158,0.28);border-radius:14px;padding:13px 15px;box-shadow:0 12px 36px rgba(0,0,0,0.55);transform:translateY(140%);transition:transform .38s cubic-bezier(.2,.9,.3,1.15);';
   el.innerHTML = `
-    <div style="font-size:13px;font-weight:700;color:#e8eef9;margin-bottom:2px;">${f.name} pago ✅</div>
+    <div style="font-size:13px;font-weight:700;color:#e8eef9;margin-bottom:2px;">${escCli(f.name)} pago ✅</div>
     <div style="font-size:11px;color:#8892a4;margin-bottom:11px;">Quer anexar o comprovante agora?</div>
     <div style="display:flex;gap:8px;">
       <button onclick="fecharConvite();anexarComprovante('${fixedId}','${state.month}')" style="flex:1;background:rgba(0,224,158,0.16);color:#00e09e;border:1px solid rgba(0,224,158,0.35);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">📎 Anexar</button>
@@ -3791,7 +3791,7 @@ function renderDashboard(){
             const quando = f.faltam === 0 ? 'Vence hoje' : 'Vence amanhã';
             return `<div style="display:flex;align-items:center;gap:9px;padding:9px 12px;margin-bottom:6px;background:rgba(255,255,255,0.025);border-left:2px solid ${cor};border-radius:8px;">
               <span style="font-size:11px;color:${cor};font-weight:600;flex-shrink:0;">${quando}</span>
-              <span style="font-size:13px;color:#c8d4e8;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.name}</span>
+              <span style="font-size:13px;color:#c8d4e8;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(f.name)}</span>
               <span style="font-size:13px;font-weight:700;flex-shrink:0;">${BRL(valorConta(f))}</span>
               <button onclick="toggleFixedPaid('${f.id}')" style="flex-shrink:0;background:none;color:#00e09e;border:none;padding:2px 0 2px 4px;font-size:12px;font-weight:600;cursor:pointer;">Paguei</button>
             </div>`;
@@ -3874,7 +3874,7 @@ function renderDashboard(){
   }
 
   if(recent.length>0){
-    html+=`<div class="card"><div class="section-title">ÚLTIMAS TRANSAÇÕES</div>${recent.map(t=>`<div class="tx-item"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${t.description}</div><div class="tx-meta">${CATS[t.category]?.label||t.category}${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}</div></div><span class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</span></div>`).join('')}</div>`;
+    html+=`<div class="card"><div class="section-title">ÚLTIMAS TRANSAÇÕES</div>${recent.map(t=>`<div class="tx-item"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${escCli(t.description)}</div><div class="tx-meta">${CATS[t.category]?.label||t.category}${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}</div></div><span class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</span></div>`).join('')}</div>`;
   }
 
   // ── VISÃO PREDITIVA ─────────────────────────────
@@ -3892,11 +3892,11 @@ function renderDashboard(){
         <div class="section-title" style="color:#4f9eff;">AINDA VAI SAIR ESTE MÊS</div>
         ${overdueFixed.length>0?`<div style="background:rgba(255,77,109,0.08);border-radius:10px;padding:10px 12px;margin-bottom:10px;border:1px solid rgba(255,77,109,0.15);">
           <div style="font-size:11px;color:#ff4d6d;font-weight:700;margin-bottom:6px;">⚠️ EM ATRASO (${overdueFixed.length})</div>
-          ${overdueFixed.map(f=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;"><span style="color:#8892a4;">${CATS[normCat(f.category)]?.icon||'💸'} ${f.name}</span><span style="font-weight:600;color:#ff4d6d;">${BRL(valorConta(f))}</span></div>`).join('')}
+          ${overdueFixed.map(f=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;"><span style="color:#8892a4;">${CATS[normCat(f.category)]?.icon||'💸'} ${escCli(f.name)}</span><span style="font-weight:600;color:#ff4d6d;">${BRL(valorConta(f))}</span></div>`).join('')}
           <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.05);display:flex;justify-content:space-between;font-size:13px;"><span style="color:#6b7a92;">Total em atraso</span><span style="font-weight:700;color:#ff4d6d;">${BRL(overdueTotal)}</span></div>
         </div>`:''}
         ${stillComingFixed.length>0?`<div style="margin-bottom:10px;">
-          ${stillComingFixed.map(f=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.04);"><span style="font-size:13px;color:#8892a4;">${CATS[normCat(f.category)]?.icon||'💸'} ${f.name}</span><div style="text-align:right;"><div style="font-size:13px;font-weight:600;">${BRL(valorConta(f))}</div><div style="font-size:10px;color:#6b7a92;">Vence dia ${f.dueDay||1}</div></div></div>`).join('')}
+          ${stillComingFixed.map(f=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.04);"><span style="font-size:13px;color:#8892a4;">${CATS[normCat(f.category)]?.icon||'💸'} ${escCli(f.name)}</span><div style="text-align:right;"><div style="font-size:13px;font-weight:600;">${BRL(valorConta(f))}</div><div style="font-size:10px;color:#6b7a92;">Vence dia ${f.dueDay||1}</div></div></div>`).join('')}
         </div>`:''}
         <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);">
           <span style="font-size:13px;color:#6b7a92;">Total a pagar</span>
@@ -4082,7 +4082,7 @@ function renderLaunch(){
 
       <div id="qCreditFields" style="display:${(!ehReceita && _qPay==='crédito')?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-bottom:4px;border:1px solid rgba(79,158,255,0.2);">
         <div class="grid2">
-          <div><div class="input-label">CARTÃO</div><select id="qCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${c.nome}">${c.nome}</option>`).join('') : '<option value="">Cadastre em Contas</option>'}</select></div>
+          <div><div class="input-label">CARTÃO</div><select id="qCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Contas</option>'}</select></div>
           <div><div class="input-label">PARCELAS</div><select id="qInst" class="input"><option value="1">À vista</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
         </div>
       </div>
@@ -4099,7 +4099,7 @@ function renderLaunch(){
         <div id="quickCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
           <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO · confirme:</div>
           <div class="grid2">
-            <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${c.nome}">${c.nome}</option>`).join('') : '<option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option>'}</select></div>
+            <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option>'}</select></div>
             <div><div class="input-label">PARCELAS</div><select id="quickInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
           </div>
         </div>
@@ -4123,7 +4123,7 @@ function renderLaunch(){
         <div><div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:3px;">${tx.type==='income'?'Receita':'Despesa'} registrada</div><div style="font-size:26px;font-weight:800;">${BRL(tx.value)}</div></div>
       </div>
       <div class="grid2">${[['Descrição',tx.description],['Categoria',CATS[tx.category]?.label||tx.category],['Quem',ehSolo()?'Você':(tx.person==='eu'?'👑 Patrão':'👸 Patroa')],...(tx.type==='income'?[]:[['Pagamento',tx.paymentMethod||'Não informado']]),...(tx.paymentMethod==='crédito'?[['Cartão',tx.cardName||'Não informado'],['Parcelas',tx.installments>1?tx.installments+'x':'À vista']]:[]),['Data',String(tx.date||'').split('-').reverse().join('/')+(tx.time?' · '+tx.time:'')],...(state.settings.scriptUrl&&!state.settings.scriptUrl.includes('SEU_SCRIPT')?[['Planilha','✓ Enviado']]:[])].map(([l,v])=>`<div class="stat-box"><div style="font-size:10px;color:#6b7a92;margin-bottom:2px;">${l}</div><div style="font-size:13px;font-weight:600;text-transform:capitalize;">${v}</div></div>`).join('')}</div>
-      ${tx.obs?`<div style="margin-top:12px;font-size:12px;color:#8892a4;font-style:italic;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${tx.obs}</div>`:''}
+      ${tx.obs?`<div style="margin-top:12px;font-size:12px;color:#8892a4;font-style:italic;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${escCli(tx.obs)}</div>`:''}
       <div style="display:flex;gap:10px;margin-top:16px;">
         <button class="btn btn-secondary" style="flex:1;" onclick="openEditFromResult()">✏️ Editar</button>
         <button class="btn btn-secondary" style="flex:1;" onclick="resetLaunch()">Novo lançamento</button>
@@ -5275,7 +5275,7 @@ function renderHistory(){
   const lista = _histTipo ? mt.filter(t => t.type === _histTipo) : mt;
   if(_histTipo) html+=`<div style="display:flex;justify-content:space-between;align-items:center;margin:-6px 0 12px;font-size:12px;color:#8892a4;"><span>Mostrando só ${_histTipo==='income'?'receitas':'despesas'} · ${lista.length}</span><button onclick="setHistTipo('')" style="background:none;border:0;color:#4f9eff;font:600 12px Sora,sans-serif;cursor:pointer;">Ver tudo</button></div>`;
   if(lista.length===0){html+=`<div style="text-align:center;padding:52px 0;color:#6b7a92;"><div style="font-size:52px;margin-bottom:14px;">📋</div><p>${_histTipo?(_histTipo==='income'?'Nenhuma receita neste período':'Nenhuma despesa neste período'):'Sem transações neste período'}</p></div>`;}
-  html+=lista.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${t.description}</div><div class="tx-meta">${t.date}${t.time?' · '+t.time:''} ${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${t.obs}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;">${t._conta?'<span style="font-size:10px;color:#6b7a92;">conta paga</span>':`<button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button>`}</div></div></div></div>`).join('');
+  html+=lista.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${escCli(t.description)}</div><div class="tx-meta">${t.date}${t.time?' · '+t.time:''} ${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${escCli(t.obs)}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;">${t._conta?'<span style="font-size:10px;color:#6b7a92;">conta paga</span>':`<button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button>`}</div></div></div></div>`).join('');
   // Edit modal
   html+=`<div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:999;align-items:center;justify-content:center;padding:20px;">
     <div style="background:#0d1525;border-radius:20px;padding:24px;width:100%;max-width:400px;border:1px solid rgba(255,255,255,0.1);">
@@ -5427,7 +5427,7 @@ function renderAuditoria(){
         const cor = c.delta > 0 ? '#ff4d6d' : c.delta < 0 ? '#00e09e' : '#8892a4';
         return `<div style="display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
           <span style="flex-shrink:0;">${c.icone}</span>
-          <span style="flex:1;min-width:0;font-size:12px;color:#c8d4e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.nome}</span>
+          <span style="flex:1;min-width:0;font-size:12px;color:#c8d4e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(c.nome)}</span>
           <span style="font-size:11px;color:#6b7a92;flex-shrink:0;">${BRL(c.anterior)}</span>
           <span style="font-size:10px;color:#4a5a6e;flex-shrink:0;">→</span>
           <span style="font-size:12px;font-weight:700;flex-shrink:0;min-width:72px;text-align:right;">${BRL(c.atual)}</span>
@@ -5594,7 +5594,7 @@ function renderListaCartoes(){
     const f = faturaDoCartao(c.nome, state.month);
     return `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
       <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;font-weight:600;">${c.nome}</div>
+        <div style="font-size:13px;font-weight:600;">${escCli(c.nome)}</div>
         <div style="font-size:10px;color:#6b7a92;margin-top:2px;">fecha dia ${c.fechamento} · vence dia ${c.vencimento}${c.estimado?' · <span style="color:#f59e0b;cursor:pointer;" onclick="corrigirFechamento('+i+')">confira o fechamento</span>':''}</div>
       </div>
       <div style="text-align:right;flex-shrink:0;">
@@ -5681,7 +5681,7 @@ function renderInvestimentos(){
   let out = lista.length ? '' : '<div style="padding:4px 0 12px;color:#6b7a92;font-size:12px;">Nada cadastrado ainda. Anote aqui o que você tem guardado: poupança, CDB, Tesouro, ações, previdência.</div>';
   out += lista.map(i => `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
       <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${i.nome}</div>
+        <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(i.nome)}</div>
         <div style="font-size:10px;color:#6b7a92;margin-top:2px;">atualizado em ${i.em || '-'}</div>
       </div>
       <div style="font-size:14px;font-weight:700;flex-shrink:0;">${BRL(i.valor)}</div>
@@ -6485,7 +6485,7 @@ function renderImportar(){
         <div class="input-label">O ARQUIVO É DE</div>
         <select id="impCartao" class="input">
           <option value="">Conta corrente ou poupança</option>
-          ${cs.map(c => `<option value="${c.nome}">Fatura do cartão ${c.nome}</option>`).join('')}
+          ${cs.map(c => `<option value="${escCli(c.nome)}">Fatura do cartão ${escCli(c.nome)}</option>`).join('')}
         </select>
       </div>
       <label class="btn btn-primary" style="display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:6px;">
@@ -6724,8 +6724,20 @@ async function teclaPin(n){
     localStorage.removeItem('ff_pin');
     fecharTecladoPin(); mostrarAviso('Senha desativada', '#f59e0b'); render();
   } else {
-    if(await hashPin(digitado) === localStorage.getItem('ff_pin')) fecharTecladoPin();
-    else pinErrado();
+    if(await hashPin(digitado) === localStorage.getItem('ff_pin')){ localStorage.removeItem('ff_pin_erros'); fecharTecladoPin(); }
+    else {
+      const erros = (parseInt(localStorage.getItem('ff_pin_erros')) || 0) + 1;
+      localStorage.setItem('ff_pin_erros', String(erros));
+      if(erros >= 5){
+        // Muitas tentativas: só o dono da conta, com e-mail e senha, destrava.
+        localStorage.removeItem('ff_pin'); localStorage.removeItem('ff_pin_erros');
+        alert('Muitas tentativas erradas. Por segurança, entre de novo com seu e-mail e a senha da conta.');
+        document.getElementById('pinTela')?.remove();
+        try{ (window.doLogout || doLogout)(); }catch(e){ location.reload(); }
+        return;
+      }
+      pinErrado(erros >= 3 ? 'Senha incorreta. Restam ' + (5 - erros) + ' tentativas.' : undefined);
+    }
   }
 }
 // Quem esquece a senha prova que é o dono entrando de novo na conta.
@@ -7065,8 +7077,8 @@ function _campoEntrarCasa(){
   return `
   <div class="input-group">
     <div class="input-label">CÓDIGO DA CASA</div>
-    <input id="inCodigoCasa" class="input" maxlength="6" autocapitalize="characters" autocomplete="off"
-           style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:600;" placeholder="ABC123">
+    <input id="inCodigoCasa" class="input" maxlength="9" autocapitalize="characters" autocomplete="off"
+           style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:600;" placeholder="ABC123XYZ">
   </div>
   <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="confirmarEntrarCasa()">Entrar nesta casa</button>`;
 }
@@ -7079,13 +7091,19 @@ function mostrarEntrarCasa(){
 }
 
 async function compartilharCasa(){
-  const codigo = _casaDoc?.codigo;
+  let codigo = _casaDoc?.codigo;
   if(!codigo){ mostrarAviso('Sem código para enviar ainda.', '#f59e0b'); return; }
   // O convite é o que deixa o outro login achar a casa sem ser membro dela.
-  // Reescrever aqui é de graça e cobre o caso de ele ter falhado no começo.
+  // Cada envio renova a validade (7 dias). Código antigo, de 6, vira um de 9.
   try{
     const fb = await _fbInit();
-    await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: _casaId });
+    if(codigo.length < 9){
+      const velho = codigo; codigo = novoCodigoCasa();
+      await fb.updateDoc(fb.doc(fb.db, 'casas', _casaId), { codigo });
+      _casaDoc.codigo = codigo;
+      try{ const { deleteDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'); await deleteDoc(fb.doc(fb.db, 'convites', velho)); }catch(e){}
+    }
+    await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: _casaId, expira: new Date(Date.now() + 7 * 864e5) });
   }catch(e){
     mostrarAviso('O convite não subiu. Tente de novo em instantes.', '#ff4d6d', 6000);
     return;
@@ -7094,7 +7112,7 @@ async function compartilharCasa(){
     + `1. Abra ${location.origin + location.pathname}\n`
     + `2. Crie sua conta ou entre na sua\n`
     + `3. Mais > A casa > Entrar em outra casa\n`
-    + `4. Digite o código: ${codigo}`;
+    + `4. Digite o código: ${codigo}\n\nO código vale por 7 dias.`;
   try{
     if(navigator.share){ await navigator.share({ title:'FlowCents', text:texto }); return; }
     await navigator.clipboard.writeText(texto);
@@ -7108,7 +7126,7 @@ async function compartilharCasa(){
 async function confirmarEntrarCasa(){
   const el = document.getElementById('inCodigoCasa');
   const codigo = (el?.value || '').trim().toUpperCase();
-  if(codigo.length !== 6){ mostrarAviso('O código tem 6 caracteres.', '#f59e0b'); return; }
+  if(codigo.length !== 6 && codigo.length !== 9){ mostrarAviso('O código tem 9 caracteres.', '#f59e0b'); return; }
   mostrarAviso('Entrando na casa...', '#4f9eff');
   try{
     await entrarNaCasa(codigo);
@@ -7184,7 +7202,7 @@ function renderFixedList(){
         style="width:20px;height:20px;accent-color:#00e09e;cursor:pointer;flex-shrink:0;">
       <div class="fixed-card-icon">${icon}</div>
       <div class="fixed-card-body">
-        <div class="fixed-card-name${isPaid?' striked':''}">${f.name}</div>
+        <div class="fixed-card-name${isPaid?' striked':''}">${escCli(f.name)}</div>
         <div class="fixed-card-meta">Dia ${dueDay||'-'} · ${f.fatura?(f.cartao?'soma das compras no '+f.cartao:'fatura de cartão'):(f.paymentMethod||'-')}</div>
         ${badge?`<div style="margin-top:5px;">${badge}</div>`:''}
         ${temComprovante(f.id)
@@ -8278,7 +8296,8 @@ const CASA_ALFABETO = 'ABCDEFGHJKLMNPQRTUVWXYZ2346789';
 
 function novoCodigoCasa(){
   let out = '';
-  for(let i = 0; i < 6; i++) out += CASA_ALFABETO[Math.floor(Math.random() * CASA_ALFABETO.length)];
+  const rnd = new Uint32Array(9); try{ crypto.getRandomValues(rnd); }catch(e){ for(let i = 0; i < 9; i++) rnd[i] = Math.floor(Math.random() * 4294967295); }
+  for(let i = 0; i < 9; i++) out += CASA_ALFABETO[rnd[i] % CASA_ALFABETO.length];
   return out;
 }
 
@@ -8361,13 +8380,23 @@ async function criarCasa(licenca, plano){
     paidFixed: {}, comprovantesIndex: {}
   };
   if(st.scriptUrl && !st.scriptUrl.includes('SEU_SCRIPT')) herdado.scriptUrl = st.scriptUrl;
-  await fb.setDoc(fb.doc(fb.db, 'casas', cid), {
-    licenca, plano, membros: [uid], codigo, criadaEm: new Date().toISOString(), ...herdado
-  });
+  const dadosCasa = { licenca, plano, membros: [uid], codigo, criadaEm: new Date().toISOString(), ...herdado };
+  // Casa e licença na mesma gravação: a licença fica amarrada a esta casa.
+  try{
+    const { writeBatch } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+    const lote = writeBatch(fb.db);
+    lote.set(fb.doc(fb.db, 'casas', cid), dadosCasa);
+    lote.update(fb.doc(fb.db, 'licencas', licenca), { casaId: cid });
+    await lote.commit();
+  }catch(e){
+    if(!String(e && (e.code || e.message)).includes('permission')) throw e;
+    // Regras antigas ainda publicadas: grava só a casa.
+    await fb.setDoc(fb.doc(fb.db, 'casas', cid), dadosCasa);
+  }
   // A carteirinha de membro é o que as regras consultam.
   await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() });
   // Convite só existe no plano casal: no individual ninguém mais entra.
-  if(plano === 'casal') await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: cid });
+  if(plano === 'casal') await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: cid, expira: new Date(Date.now() + 7 * 864e5) });
   await fb.setDoc(fb.doc(fb.db, 'users', uid), { casaId: cid }, { merge: true });
   _casaId = cid; _casaEstado = 'ok';
   _casaDoc = { licenca, plano, membros: [uid], codigo, ...herdado };
@@ -8382,7 +8411,7 @@ async function ativarComCodigo(codigoBruto){
   if(!uid) throw new Error('Entre na sua conta primeiro.');
   const codigo = normalizarCodigo(codigoBruto);
   if(codigo.length < 6) throw new Error('Código incompleto.');
-  if(codigo.length === 6) return entrarNaCasa(codigo);
+  if(codigo.length === 6 || codigo.length === 9) return entrarNaCasa(codigo);
 
   const fb = await _fbInit();
   const ref = fb.doc(fb.db, 'licencas', codigo);
@@ -8604,7 +8633,7 @@ async function entrarNaCasa(codigoBruto){
   const uid = _currentUser?.uid;
   if(!uid) throw new Error('Entre na sua conta primeiro.');
   const codigo = String(codigoBruto || '').trim().toUpperCase();
-  if(codigo.length !== 6) throw new Error('O código do convite tem 6 caracteres.');
+  if(codigo.length !== 6 && codigo.length !== 9) throw new Error('O código do convite tem 9 caracteres.');
 
   const fb = await _fbInit();
   const conv = await fb.getDoc(fb.doc(fb.db, 'convites', codigo));
@@ -8616,7 +8645,7 @@ async function entrarNaCasa(codigoBruto){
   // Primeiro a carteirinha: é ela que torna esta pessoa membro aos olhos das
   // regras. Só depois dá para encostar no documento da casa.
   try{
-    await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() });
+    await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString(), codigo });
   }catch(e){
     // As regras barram quando a casa já tem duas pessoas.
     if(String(e && (e.code || e.message)).includes('permission')) throw new Error('Essa casa já tem duas pessoas. O plano casal é para duas contas.');
@@ -8625,6 +8654,8 @@ async function entrarNaCasa(codigoBruto){
   // A lista dentro da casa é só para mostrar quantos são na tela. Se falhar,
   // não impede ninguém de nada.
   try{ await fb.updateDoc(fb.doc(fb.db, 'casas', cid), { membros: fb.arrayUnion(uid) }); }catch(e){ registrarErro('casa: entrar', e); }
+  // Convite usado não serve mais para ninguém.
+  try{ const { deleteDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'); await deleteDoc(fb.doc(fb.db, 'convites', codigo)); }catch(e){}
   await fb.setDoc(fb.doc(fb.db, 'users', uid), { casaId: cid }, { merge: true });
   _casaId = cid;
   await carregarCasa();

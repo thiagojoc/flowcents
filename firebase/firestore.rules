@@ -5,7 +5,8 @@ service cloud.firestore {
     // FlowCents. Copia destas regras fica no repositorio, em firebase/firestore.rules.
 
     // O login. Guarda o que e do aparelho e da pessoa: token de
-    // notificacao, a qual casa pertence, foto.
+    // notificacao, a qual casa pertence, foto. O casaId gravado aqui NAO
+    // prova nada: quem manda em "e membro?" e casas/{casaId}/membros/{uid}.
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
@@ -13,71 +14,104 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
-    // A casa. Dado de familia nao pertence a um login, e sim a casa:
-    // lancamentos, contas a pagar, cartoes, marcas de pago, comprovantes.
-    // Quem manda em "e membro?" e a existencia de
-    // casas/{casaId}/membros/{uid}.
+    function casa(casaId) {
+      return get(/databases/$(database)/documents/casas/$(casaId)).data;
+    }
     function ehMembro(casaId) {
       return request.auth != null
         && exists(/databases/$(database)/documents/casas/$(casaId)/membros/$(request.auth.uid));
     }
+    // Membro de uma casa que nao foi bloqueada por reembolso.
+    function ehMembroAtivo(casaId) {
+      return ehMembro(casaId) && casa(casaId).get('bloqueada', false) != true;
+    }
 
     // Licencas: uma por compra. O codigo e o proprio id do documento, entao
-    // so quem tem o codigo consegue ler (get); listar e proibido. Reivindicar
-    // e gravar o proprio uid numa licenca que ainda nao tem dono, e nada mais.
+    // so quem tem o codigo consegue ler (get); listar e proibido.
     match /licencas/{codigo} {
       allow get: if request.auth != null;
       allow list: if false;
-      allow update: if request.auth != null
-        && (!('usadaPor' in resource.data) || resource.data.usadaPor == null)
-        && request.resource.data.usadaPor == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usadaPor', 'usadaEm']);
+      allow update: if request.auth != null && (
+        // Reivindicar: gravar o proprio uid numa licenca sem dono.
+        ((!('usadaPor' in resource.data) || resource.data.usadaPor == null)
+          && request.resource.data.usadaPor == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usadaPor', 'usadaEm']))
+        ||
+        // Amarrar a licenca a UMA casa, uma vez so, junto com a criacao dela.
+        (resource.data.usadaPor == request.auth.uid
+          && resource.data.get('casaId', null) == null
+          && request.resource.data.casaId is string
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['casaId'])
+          && getAfter(/databases/$(database)/documents/casas/$(request.resource.data.casaId)).data.licenca == codigo)
+      );
       allow create, delete: if false;
     }
 
-    // Casa nova so nasce apontando para uma licenca que e de quem a cria e
-    // que nao foi reembolsada.
+    // Casa nova so nasce apontando para uma licenca que e de quem a cria,
+    // que nao foi reembolsada e que ainda nao tem casa. A licenca e amarrada
+    // a esta casa na mesma gravacao (lote).
     match /casas/{casaId} {
       allow create: if request.auth != null
         && request.resource.data.licenca is string
         && get(/databases/$(database)/documents/licencas/$(request.resource.data.licenca)).data.usadaPor == request.auth.uid
         && get(/databases/$(database)/documents/licencas/$(request.resource.data.licenca)).data.get('reembolsada', false) != true
+        && get(/databases/$(database)/documents/licencas/$(request.resource.data.licenca)).data.get('casaId', null) == null
+        && getAfter(/databases/$(database)/documents/licencas/$(request.resource.data.licenca)).data.get('casaId', null) == casaId
         // O plano da casa e o plano que a licenca comprou. Licenca antiga, sem
         // o campo, vale como casal.
-        && request.resource.data.plano == get(/databases/$(database)/documents/licencas/$(request.resource.data.licenca)).data.get('plano', 'casal');
-      allow read: if ehMembro(casaId);
-      allow update: if ehMembro(casaId)
+        && request.resource.data.plano == get(/databases/$(database)/documents/licencas/$(request.resource.data.licenca)).data.get('plano', 'casal')
+        && request.resource.data.membros == [request.auth.uid]
+        && request.resource.data.get('bloqueada', false) == false;
+      allow read: if ehMembroAtivo(casaId);
+      allow update: if ehMembroAtivo(casaId)
         && request.resource.data.licenca == resource.data.licenca
-        && request.resource.data.get('plano', 'casal') == resource.data.get('plano', 'casal');
+        && request.resource.data.get('plano', 'casal') == resource.data.get('plano', 'casal')
+        && request.resource.data.get('bloqueada', false) == resource.data.get('bloqueada', false)
+        && (
+          // A lista de membros so muda para a propria pessoa entrar ou sair.
+          request.resource.data.membros == resource.data.membros
+          || (!(request.auth.uid in resource.data.membros)
+              && request.resource.data.membros.hasAll(resource.data.membros)
+              && request.auth.uid in request.resource.data.membros
+              && request.resource.data.membros.size() == resource.data.membros.size() + 1)
+          || (request.auth.uid in resource.data.membros
+              && request.resource.data.membros == resource.data.membros.removeAll([request.auth.uid]))
+        );
       allow delete: if false;
     }
 
     // A carteirinha de membro. Cada pessoa so cria e so apaga a propria.
-    // No plano individual so entra quem criou a casa. No casal, quem tem o
-    // codigo de convite tambem entra, ate o limite de duas pessoas.
+    // Quem criou a casa ja esta na lista. Os outros so entram no plano casal,
+    // com o codigo do convite certo e enquanto a casa tem uma pessoa so.
     match /casas/{casaId}/membros/{uid} {
       allow create: if request.auth != null && request.auth.uid == uid
-        && (request.auth.uid in get(/databases/$(database)/documents/casas/$(casaId)).data.membros
-            || (get(/databases/$(database)/documents/casas/$(casaId)).data.get('plano', 'casal') == 'casal'
-                && get(/databases/$(database)/documents/casas/$(casaId)).data.membros.size() < 2));
+        && casa(casaId).get('bloqueada', false) != true
+        && (request.auth.uid in casa(casaId).membros
+            || (casa(casaId).get('plano', 'casal') == 'casal'
+                && casa(casaId).membros.size() < 2
+                && request.resource.data.codigo == casa(casaId).codigo));
       allow delete: if request.auth != null && request.auth.uid == uid;
       allow read: if ehMembro(casaId);
       allow update: if false;
     }
 
-    // Os dados da casa (meses de lancamentos, comprovantes): so membro.
-    match /casas/{casaId}/{documento=**} {
-      allow read, write: if ehMembro(casaId);
+    // Os outros dados da casa (meses de lancamentos, comprovantes): so membro
+    // de casa ativa. A pasta membros fica de fora, ela tem regra propria acima.
+    match /casas/{casaId}/{pasta}/{documento=**} {
+      allow read, write: if pasta != 'membros' && ehMembroAtivo(casaId);
     }
 
-    // Convites: so o par codigo -> casaId. Quem tem o codigo le (get), para
-    // achar a casa antes de ser membro. Listar todos e proibido. So membro da
-    // casa apontada grava.
+    // Convites: so o par codigo -> casaId. Quem tem o codigo le (get) enquanto
+    // ele vale. Listar e proibido. So membro da casa cria; ninguem sobrescreve
+    // o convite de outra casa; membro apaga o convite da propria casa.
     match /convites/{codigo} {
-      allow get: if request.auth != null;
+      allow get: if request.auth != null
+        && (!('expira' in resource.data) || request.time < resource.data.expira);
       allow list: if false;
-      allow create, update: if ehMembro(request.resource.data.casaId);
-      allow delete: if false;
+      allow create: if ehMembroAtivo(request.resource.data.casaId);
+      allow update: if request.resource.data.casaId == resource.data.casaId
+        && ehMembroAtivo(resource.data.casaId);
+      allow delete: if ehMembro(resource.data.casaId);
     }
 
     // Qualquer outra coisa: negado.

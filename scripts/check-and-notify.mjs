@@ -117,6 +117,15 @@ function situacaoDaConta(dueDay, now){
 // Uma leitura por casa, nao uma por membro: num casal, os dois logins
 // apontam para o mesmo documento.
 const _cacheCasa = new Map();
+const _cacheMembro = new Map();
+async function ehMembro(casaId, uid){
+  const k = casaId + '/' + uid;
+  if(!_cacheMembro.has(k)){
+    try{ _cacheMembro.set(k, (await db.doc(`casas/${casaId}/membros/${uid}`).get()).exists); }
+    catch(err){ _cacheMembro.set(k, false); }
+  }
+  return _cacheMembro.get(k);
+}
 async function lerCasa(casaId){
   if(_cacheCasa.has(casaId)) return _cacheCasa.get(casaId);
   let d = null;
@@ -154,7 +163,9 @@ async function processUser(uid, data, now){
   // Contas a pagar são da casa, não do login. Sem casa (conta que ainda não
   // abriu o app depois da mudança), cai no documento do próprio login.
   let fonte = data, de = 'login';
-  if(data.casaId){
+  // O casaId do perfil é gravado pela própria pessoa: só vale se ela for
+  // mesmo membro da casa (casas/{casaId}/membros/{uid}).
+  if(data.casaId && await ehMembro(data.casaId, uid)){
     const casa = await lerCasa(data.casaId);
     if(casa){ fonte = casa; de = 'casa ' + String(data.casaId).slice(0, 8); }
   }
@@ -408,6 +419,7 @@ async function avisarAulas(){
         const c = cliDe(a), nome = c ? String(c.nome || '').trim().split(/\s+/)[0] : (a.titulo || 'Horário');
         const titulo = (c ? (TERMOS[d.termoPro] || 'Aula') + ' com ' + nome : nome) + ' às ' + a.hora;
         for(const u of membros.docs){
+          if(!(await ehMembro(doc.id, u.id))) continue;
           const tokens = Array.isArray((u.data() || {}).fcmTokens) ? u.data().fcmTokens : [];
           if(!tokens.length || ((u.data() || {}).avisosOff || []).includes('aulas')) continue;
           const inval = await sendPush(tokens, { titulo, corpo: 'Começa em ' + a._falta + ' minutos.', tag: 'aula_' + a.id + '_' + iso }, label);

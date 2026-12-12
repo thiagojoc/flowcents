@@ -68,6 +68,18 @@ var INSTAGRAM = '@flowcents.io';
 var ABA = 'Vendas';
 var COLUNAS = ['Quando', 'Venda', 'Status', 'Plano', 'Nome', 'E-mail', 'Telefone', 'Código', 'E-mail enviado', 'Dados brutos', 'Cadência'];
 
+// Texto que veio de gente (nome, nome de cliente) entra no e-mail sem virar HTML.
+function _esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+// Confere no banco que a pessoa é mesmo membro da casa. O casaId gravado no
+// perfil é escrito pela própria pessoa e não prova nada.
+function _ehMembro(casaId, uid) {
+  if (!casaId || !uid) return false;
+  return !!_docFirestore('casas/' + casaId + '/membros/' + uid);
+}
+// Status exatos da Greenn. Nada de "contém": "unpaid" não é pago.
+var STATUS_PAGO = ['paid', 'approved', 'completed', 'aprovado', 'aprovada', 'pago', 'paga'];
+var STATUS_DEVOLVIDO = ['refunded', 'chargedback', 'chargeback', 'reembolsado', 'reembolsada', 'estornado', 'estornada'];
+
 function doPost(e) {
   // Relato vindo do app ("Contar um problema"): não usa a chave das vendas e
   // só sabe mandar e-mail para o próprio suporte.
@@ -103,15 +115,26 @@ function doPost(e) {
     var plano = q.plano === 'casal' ? 'casal' : 'individual';
 
     var aba = abaVendas();
-    var pago = /paid|approved|aprovad|pago|complete/.test(status);
-    var devolvido = /refund|reembols|chargeback|chargedback|estorn/.test(status);
+    var pago = STATUS_PAGO.indexOf(status) >= 0;
+    var devolvido = STATUS_DEVOLVIDO.indexOf(status) >= 0;
+    // Produto: se a propriedade PRODUTOS existir (IDs da Greenn separados por
+    // vírgula), só vale venda desses produtos.
+    var produtos = String(prop.getProperty('PRODUTOS') || '').split(',').map(function (x) { return x.trim(); }).filter(String);
+    var produto = String((dados.product && (dados.product.id || dados.product.product_id)) || (sal.product && sal.product.id) || achar(dados, ['product_id', 'productId']) || '');
+    if (produtos.length && produtos.indexOf(produto) < 0) {
+      aba.appendRow([new Date(), venda, 'outro produto: ' + produto, plano, nome, email, fone, '', '', bruto.slice(0, 4000)]);
+      return resposta('ignorado: produto');
+    }
 
     if (devolvido) {
       var linhaAntiga = linhaDaVenda(aba, venda, email);
       if (linhaAntiga) {
         var codigoAntigo = aba.getRange(linhaAntiga, 8).getValue();
         aba.getRange(linhaAntiga, 3).setValue('reembolsada');
-        if (codigoAntigo) gravarLicenca(codigoAntigo, { reembolsada: true, reembolsadaEm: new Date().toISOString() }, true);
+        if (codigoAntigo) {
+          gravarLicenca(codigoAntigo, { reembolsada: true, reembolsadaEm: new Date().toISOString() }, true);
+          try { bloquearCasasDaLicenca(codigoAntigo); } catch (err) { console.warn('bloquear casa: ' + err); }
+        }
       } else {
         aba.appendRow([new Date(), venda, 'reembolso sem venda', plano, nome, email, fone, '', '', bruto.slice(0, 4000)]);
       }
@@ -500,6 +523,7 @@ function _marcarUsuario(uid, campo, valor) {
 }
 function _dias(iso, hoje) { return Math.floor((Date.parse(hoje) - Date.parse(String(iso).slice(0, 10))) / 86400000); }
 function emailSumido(email, nome, dias) {
+  nome = _esc(nome);
   var oi = '<p style="margin:0 0 16px">' + (nome ? 'Oi, ' + nome + ', tudo bem?' : 'Oi, tudo bem?') + '</p>';
   return enviarParaCliente({ to: email, subject: 'As contas continuaram chegando. Você sumiu 😅', htmlBody: moldura({
     selo: 'Saudade', titulo: 'As contas continuaram<br>chegando. Você sumiu.', previa: 'Dois minutos e o mês volta a fazer sentido.', botao: 'Voltar para o FlowCents',
@@ -513,6 +537,7 @@ function emailSumido(email, nome, dias) {
   }) });
 }
 function emailAniversarioCadastro(email, nome, anos) {
+  nome = _esc(nome);
   var oi = '<p style="margin:0 0 16px">' + (nome ? 'Oi, ' + nome + ', tudo bem?' : 'Oi, tudo bem?') + '</p>';
   return enviarParaCliente({ to: email, subject: (anos > 1 ? anos + ' anos' : '1 ano') + ' de FlowCents 🎉', htmlBody: moldura({
     selo: 'Aniversário de casa', titulo: (anos > 1 ? anos + ' anos' : '1 ano') + ' de contas<br>no lugar.', previa: 'Hoje faz ' + (anos > 1 ? anos + ' anos' : '1 ano') + ' que você chegou.', botao: 'Abrir o FlowCents',
@@ -550,6 +575,40 @@ function _fsValor(v) {
 function _brlEmail(v) { return 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 function _guardadoMeta(g) { return (Number(g.inicial) || 0) + (g.aportes || []).reduce(function (s, a) { return s + (Number(a.valor) || 0); }, 0); }
 function _mesesAte(de, ate) { var a = de.split('-').map(Number), b = ate.split('-').map(Number); return (b[0] - a[0]) * 12 + (b[1] - a[1]); }
+// Reembolso: as casas criadas com essa licença ficam bloqueadas. As regras do
+// banco negam leitura e escrita de casa bloqueada.
+function bloquearCasasDaLicenca(codigo) {
+  var projeto = PropertiesService.getScriptProperties().getProperty('PROJETO');
+  _consulta('casas', 'licenca', codigo).forEach(function (c) {
+    UrlFetchApp.fetch('https://firestore.googleapis.com/v1/' + c.name + '?updateMask.fieldPaths=bloqueada&updateMask.fieldPaths=bloqueadaEm', {
+      method: 'patch', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + tokenFirebase() },
+      payload: JSON.stringify({ fields: { bloqueada: { booleanValue: true }, bloqueadaEm: { stringValue: new Date().toISOString() } } })
+    });
+  });
+}
+// Rodar uma vez: amarra cada licença antiga à casa que já foi criada com
+// ela, para a mesma licença não abrir outra casa.
+function amarrarLicencasAntigas() {
+  var projeto = PropertiesService.getScriptProperties().getProperty('PROJETO');
+  var base = 'https://firestore.googleapis.com/v1/projects/' + projeto + '/databases/(default)/documents/';
+  var pagina = '', feitas = 0;
+  do {
+    var r = JSON.parse(UrlFetchApp.fetch(base + 'casas?pageSize=300&mask.fieldPaths=licenca' + (pagina ? '&pageToken=' + pagina : ''), { headers: { Authorization: 'Bearer ' + tokenFirebase() } }).getContentText());
+    (r.documents || []).forEach(function (d) {
+      var lic = d.fields && d.fields.licenca && d.fields.licenca.stringValue;
+      if (!lic) return;
+      var l = _docFirestore('licencas/' + lic);
+      if (!l || (l.fields && l.fields.casaId)) return;
+      UrlFetchApp.fetch(base + 'licencas/' + lic + '?updateMask.fieldPaths=casaId', {
+        method: 'patch', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + tokenFirebase() },
+        payload: JSON.stringify({ fields: { casaId: { stringValue: d.name.split('/').pop() } } })
+      });
+      feitas++;
+    });
+    pagina = r.nextPageToken || '';
+  } while (pagina);
+  Logger.log('Licenças amarradas: ' + feitas);
+}
 function rotinaMetas(users, hoje) {
   var anoNovo = hoje.slice(5) === '12-31', virada = hoje.slice(8) === '01';
   if (!anoNovo && !virada) return 0;
@@ -559,12 +618,13 @@ function rotinaMetas(users, hoje) {
   users.forEach(function (u) {
     if (!u.email || u.sairEmails || u.casaId === '' || u.metasEmail === chave || enviados >= 80) return;
     try {
+      if (!_ehMembro(u.casaId, u.uid)) return;
       var doc = _docFirestore('users/' + u.uid), off = (_fsValor(doc && doc.fields && doc.fields.avisosOff) || []);
       if (off.indexOf('metas') >= 0) return;
       if (!(u.casaId in casas)) { var c = _docFirestore('casas/' + u.casaId); casas[u.casaId] = (_fsValor(c && c.fields && c.fields.objetivos) || []).filter(function (g) { return g && !g.concluido && g.alvo > 0; }); }
       var metas = casas[u.casaId];
       if (!metas.length) return;
-      var nome = (u.nome || '').split(' ')[0];
+      var nome = _esc((u.nome || '').split(' ')[0]);
       var linhas = metas.map(function (g) {
         var tem = _guardadoMeta(g), pct = Math.min(100, Math.floor(tem / g.alvo * 100));
         var noMes = (g.aportes || []).filter(function (a) { return String(a.data).slice(0, 7) === mesPassado; }).reduce(function (s, a) { return s + (Number(a.valor) || 0); }, 0);
@@ -625,7 +685,7 @@ function rotinaRelacionamento() {
       try {
         enviarParaCliente({ to: u.email, subject: String(v[i][1]), htmlBody: moldura({
           selo: 'FlowCents News', titulo: String(v[i][2] || v[i][1]), previa: String(v[i][3]).split('\n')[0].slice(0, 90),
-          corpo: '<p style="margin:0 0 16px">' + ((u.nome || '').split(' ')[0] ? 'Oi, ' + (u.nome || '').split(' ')[0] + ', tudo bem?' : 'Oi, tudo bem?') + '</p>' + paragrafos(String(v[i][3]).split('\n').filter(String)),
+          corpo: '<p style="margin:0 0 16px">' + ((u.nome || '').split(' ')[0] ? 'Oi, ' + _esc((u.nome || '').split(' ')[0]) + ', tudo bem?' : 'Oi, tudo bem?') + '</p>' + paragrafos(String(v[i][3]).split('\n').filter(String)),
           botao: 'Abrir o FlowCents', rodape: 'Você recebe esta newsletter porque tem conta no FlowCents. Se não quiser mais receber, é só responder com a palavra sair.'
         }) });
         ja.push(u.uid); enviados++;
@@ -689,6 +749,7 @@ function boasVindasCasa(e) {
   }
 }
 function emailBoasVindasCasa(email, nome, quem) {
+  nome = _esc(nome); quem = _esc(quem);
   var oi = '<p style="margin:0 0 16px">' + (nome ? 'Oi, ' + nome + ', tudo bem?' : 'Oi, tudo bem?') + '</p>';
   var corpo = oi + paragrafos([
     (quem ? '<b>' + quem + '</b> te chamou' : 'Você foi chamado') + ' para a casa no FlowCents. A partir de hoje vocês dois enxergam a mesma vida financeira, cada um no seu celular.',
@@ -710,7 +771,7 @@ function emailBoasVindasCasa(email, nome, quem) {
 
 // ── E-mail ───────────────────────────────────────────────────────────────
 function enviarEmail(email, nome, codigo, plano) {
-  var primeiro = (nome || '').split(' ')[0];
+  var primeiro = _esc((nome || '').split(' ')[0]);
   var oi = primeiro ? 'Oi, ' + primeiro + ', tudo bem?' : 'Oi, tudo bem?';
   var casal = plano === 'casal';
   var passos = [
@@ -855,7 +916,7 @@ function cadencia() {
   Logger.log('Cadência: ' + enviados + ' e-mails');
 }
 function enviarCadencia(email, nome, passo) {
-  var primeiro = (nome || '').split(' ')[0];
+  var primeiro = _esc((nome || '').split(' ')[0]);
   var oi = '<p style="margin:0 0 16px">' + (primeiro ? 'Oi, ' + primeiro + ', tudo bem?' : 'Oi, tudo bem?') + '</p>';
   var html = moldura({
     selo: passo.selo, titulo: passo.titulo, previa: passo.assunto, corpo: oi + passo.corpo(), botao: passo.botao,
@@ -889,7 +950,7 @@ function aniversarios() {
       var f = d.fields || {};
       var nasc = f.nascimento && f.nascimento.stringValue, email = f.email && f.email.stringValue;
       if (!nasc || !email || nasc.slice(5) !== hoje) return;
-      var nome = ((f.nome && f.nome.stringValue) || '').split(' ')[0];
+      var nome = _esc(((f.nome && f.nome.stringValue) || '').split(' ')[0]);
       enviarParaCliente({
         to: email,
         subject: 'Feliz aniversário' + (nome ? ', ' + nome : '') + '!',
@@ -932,16 +993,17 @@ function aniversariosClientes() {
     var casaId = casa.name.split('/').pop();
     _consulta('users', 'casaId', casaId).forEach(function (u) {
       var uf = u.fields || {}, email = uf.email && uf.email.stringValue;
+      if (!_ehMembro(casaId, u.name.split('/').pop())) return;
       var off = ((uf.avisosOff && uf.avisosOff.arrayValue && uf.avisosOff.arrayValue.values) || []).map(function (x) { return x.stringValue; });
       if (!email || off.indexOf('clientes') >= 0) return;
-      var nome = ((uf.nome && uf.nome.stringValue) || '').split(' ')[0];
+      var nome = _esc(((uf.nome && uf.nome.stringValue) || '').split(' ')[0]);
       var blocos = niver.map(function (c) {
         var primeiro = String(c.nome || '').split(' ')[0];
         var tel = String(c.celular || '').replace(/\D/g, '');
         var msg = 'Oi, ' + primeiro + ', feliz aniversário! Que o novo ano venha com muita saúde, paz e metas alcançadas. Um abraço!';
         var link = tel.length >= 10 ? 'https://wa.me/55' + tel + '?text=' + encodeURIComponent(msg) : '';
         return '<div style="margin:0 0 14px;padding:16px 18px;border-radius:14px;background:' + COR.peca + ';border:1px solid ' + COR.linha + '">' +
-          '<div style="font-size:17px;font-weight:bold;color:' + COR.tinta + '">🎂 ' + String(c.nome || '') + '</div>' +
+          '<div style="font-size:17px;font-weight:bold;color:' + COR.tinta + '">🎂 ' + _esc(c.nome) + '</div>' +
           (link ? '<a href="' + link + '" style="display:inline-block;margin-top:10px;padding:10px 18px;border-radius:999px;background:' + COR.verde + ';color:' + COR.noite + ';font-weight:bold;text-decoration:none;font-size:14px">Dar parabéns no WhatsApp</a>' : '<div style="margin-top:6px;font-size:13px;color:' + COR.apoio + '">Sem celular no cadastro. Dá para dar parabéns pelo app.</div>') +
           '</div>';
       }).join('');
