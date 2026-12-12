@@ -23,6 +23,9 @@ var ABA = 'Vendas';
 var COLUNAS = ['Quando', 'Venda', 'Status', 'Plano', 'Nome', 'E-mail', 'Telefone', 'Código', 'E-mail enviado', 'Dados brutos', 'Cadência'];
 
 function doPost(e) {
+  // Relato vindo do app ("Contar um problema"): não usa a chave das vendas e
+  // só sabe mandar e-mail para o próprio suporte.
+  if (e && e.parameter && e.parameter.acao === 'relato') return receberRelato(e);
   var trava = LockService.getScriptLock();
   trava.waitLock(25000);
   try {
@@ -95,6 +98,39 @@ function doPost(e) {
 function doGet() { return resposta('FlowCents no ar'); }
 
 function resposta(t) { return ContentService.createTextOutput(t); }
+
+// Relatos do app. Vão para o e-mail do suporte (com "responder" apontando para
+// quem escreveu) e ficam guardados na aba Relatos. Limite contra abuso: 5 por
+// e-mail por hora e 60 no total por hora.
+function receberRelato(e) {
+  try {
+    var d = {};
+    try { d = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) { return resposta('formato invalido'); }
+    var texto = String(d.texto || '').slice(0, 8000).trim();
+    if (texto.length < 3) return resposta('vazio');
+    var email = String(d.email || '').trim().toLowerCase().slice(0, 120);
+    if (email && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) email = '';
+    var nome = String(d.nome || '').replace(/[<>\r\n]/g, ' ').slice(0, 80).trim();
+    var cache = CacheService.getScriptCache();
+    var chaveTotal = 'relatos_total', chaveQuem = 'relatos_' + (email || 'anonimo');
+    var total = Number(cache.get(chaveTotal) || 0), quem = Number(cache.get(chaveQuem) || 0);
+    if (total >= 60 || quem >= 5) return resposta('limite');
+    cache.put(chaveTotal, String(total + 1), 3600);
+    cache.put(chaveQuem, String(quem + 1), 3600);
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var aba = ss.getSheetByName('Relatos') || ss.insertSheet('Relatos');
+    if (aba.getLastRow() === 0) { aba.appendRow(['Quando', 'Nome', 'E-mail', 'Relato']); aba.setFrozenRows(1); }
+    aba.appendRow([new Date(), nome, email, texto]);
+
+    var opc = { to: SUPORTE, subject: 'FlowCents: relato' + (nome ? ' de ' + nome : ''), body: (nome ? 'De: ' + nome + (email ? ' <' + email + '>' : '') + '\n\n' : '') + texto, name: 'Relatos FlowCents' };
+    if (email) opc.replyTo = email;
+    MailApp.sendEmail(opc);
+    return resposta('ok');
+  } catch (err) {
+    return resposta('erro');
+  }
+}
 
 // Procura a primeira chave com um desses nomes, em qualquer nível do JSON.
 function achar(obj, nomes) {

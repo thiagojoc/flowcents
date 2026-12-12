@@ -179,15 +179,28 @@ async function processUser(uid, data, now){
     const ativos = fonte.clientes.filter(c => c && c.ativo !== false && c.lembrar !== false && String(c.criadoEm || '').slice(0, 7) <= mk);
     const p1 = c => String(c.nome || '').trim().split(/\s+/)[0];
     const vence = [], atras = [];
+    const hojeD = new Date(Number(anoBR), Number(mesBR) - 1, hoje);
     ativos.forEach(c => {
-      if(pagos[c.id]) return;
-      const dia = Math.min(parseInt(c.dia) || 1, ultimo);
-      if(dia === hoje) vence.push(p1(c)); else if(dia < hoje) atras.push(p1(c));
+      const diaMes = Math.min(parseInt(c.dia) || 1, ultimo);
+      if(!pagos[c.id] && diaMes === hoje) vence.push(p1(c));
+      // Atraso: mês atual e os dois anteriores, com os dias desde a mais antiga.
+      let primeiro = null, n = 0;
+      for(let k = 2; k >= 0; k--){
+        const d = new Date(Number(anoBR), Number(mesBR) - 1 - k, 1);
+        const mes = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+        if(String(c.criadoEm || '').slice(0, 7) > mes) continue;
+        if(((fonte.clientesPagos || {})[mes] || {})[c.id]) continue;
+        const ult = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        const venc = new Date(d.getFullYear(), d.getMonth(), Math.min(parseInt(c.dia) || 1, ult));
+        if(venc >= hojeD) continue;
+        n++; if(!primeiro) primeiro = venc;
+      }
+      if(n){ const dias = Math.round((hojeD - primeiro) / 86400000); atras.push(`${p1(c)} (${dias} ${dias === 1 ? 'dia' : 'dias'}${n > 1 ? ', ' + n + ' mensalidades' : ''})`); }
     });
     const niver = ativos.filter(c => String(c.nascimento || '').slice(5) === `${mesBR}-${diaBR}`).map(p1);
     const partes = [];
     if(vence.length) partes.push('Vence hoje: ' + vence.join(', '));
-    if(atras.length) partes.push(atras.length + ' em atraso');
+    if(atras.length) partes.push('Em atraso: ' + atras.join(', '));
     if(niver.length) partes.push('Aniversário: ' + niver.join(', '));
     if(partes.length){
       (await sendPush(tokens, { titulo: '👥 Seus clientes hoje', corpo: partes.join(' · ') }, label)).forEach(t => extras.add(t));

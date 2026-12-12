@@ -233,6 +233,11 @@
     .login-input:focus{outline:none;border-color:#2BC598;}
     /* Campos de data e hora: no fundo escuro o ícone do navegador vinha preto e sumia. */
     input[type=date],input[type=time]{color-scheme:dark;}
+    /* iPhone: campo de data e hora vem com largura própria e passa da caixa. */
+    input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;}
+    input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0;}
+    /* Código: o que a pessoa digita sai em maiúsculas e espaçado; o texto de exemplo, não. */
+    #loginCodigo::placeholder,#ativarCodigo::placeholder{text-transform:none;letter-spacing:normal;}
     input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-calendar-picker-indicator{opacity:1;cursor:pointer;filter:brightness(0) saturate(100%) invert(68%) sepia(61%) saturate(476%) hue-rotate(112deg) brightness(93%) contrast(89%);}
     .login-eye{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:18px;color:#6b7a92;padding:0;display:flex;align-items:center;line-height:0;}
     .login-btn{width:100%;padding:16px;border:none;border-radius:12px;background:linear-gradient(135deg,#2BC598,#4f9eff);color:#070b12;font-size:16px;font-weight:700;cursor:pointer;transition:opacity .2s;font-family:'Sora',sans-serif;margin-top:4px;}
@@ -363,7 +368,7 @@
     </div>
 
     <div class="login-input-wrap" id="loginCodigoWrap" style="display:none;">
-      <input id="loginCodigo" class="login-input" type="text" placeholder="Código de acesso ou convite" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:2px;">
+      <input id="loginCodigo" class="login-input" type="text" placeholder="Código de acesso" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:2px;">
     </div>
 
     <button class="login-btn" id="loginBtn" onclick="doLogin()">Entrar</button>
@@ -634,6 +639,8 @@ const FB_CONFIG_ANTIGO = {
   projectId: "flowbody-30162"
 };
 const EMAIL_SUPORTE = "suporteflowcents@gmail.com";
+// Endereço público do script de entrega. Ele só aceita relato sem a chave das vendas.
+const URL_RELATO = 'https://script.google.com/macros/s/AKfycbzQCPQNXc1YBpPBIJXjyJO_p2OCCw1K2aRLEOjFG2SxLt6Lak_7owKbaYo26f8bLK8_/exec';
 // Chave pública VAPID do projeto Firebase (a mesma do produtividade).
 const VAPID_KEY = "BK5SBndDM0cqbdG341K1OdQZRyGkqtOa6YrEfAGQ0J9QfCJWAEhBVemFxBWoqm1vpKaCjhYNqiGgBGzpk9Uva7M";
 
@@ -2238,11 +2245,11 @@ function contarProblema(){
   t.style.cssText = 'position:fixed;inset:0;z-index:10002;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:18px;';
   t.innerHTML = `<div style="width:100%;max-width:440px;background:#0d1525;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:20px;">
     <div style="font-size:16px;font-weight:700;margin-bottom:4px;">Contar um problema ou ideia</div>
-    <div style="font-size:12px;color:#8892a4;margin-bottom:12px;line-height:1.45;">Escreva do seu jeito o que aconteceu, o que esperava ou o que gostou. Vai junto a versão do app e a tela em que você estava.</div>
+    <div style="font-size:12px;color:#8892a4;margin-bottom:12px;line-height:1.45;">Escreva do seu jeito o que aconteceu, o que esperava ou o que gostou. Chega direto para a equipe, com a versão do app e a tela em que você estava. A resposta vem no seu e-mail.</div>
     <textarea id="relatoTxt" rows="5" placeholder="Ex.: marquei a conta como paga e o saldo não mudou" style="width:100%;background:#141f30;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px;color:#fff;font-size:15px;font-family:inherit;resize:vertical;"></textarea>
     <div id="relatoErro" style="font-size:12px;color:#f59e0b;min-height:16px;margin:6px 0;"></div>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      <button class="btn btn-primary" onclick="enviarRelato('email')">Enviar por e-mail</button>
+      <button class="btn btn-primary" onclick="enviarRelato('enviar')">Enviar</button>
       <button class="btn btn-secondary" onclick="enviarRelato('copiar')">Copiar o texto</button>
       <button class="btn btn-secondary" onclick="document.getElementById('telaRelato').remove()">Cancelar</button>
     </div></div>`;
@@ -2262,8 +2269,26 @@ async function enviarRelato(como){
     catch(e){ er.textContent = 'Não consegui copiar. Selecione o texto e copie à mão.'; }
     return;
   }
-  location.href = 'mailto:' + EMAIL_SUPORTE + '?subject=' + encodeURIComponent('FlowCents: relato') + '&body=' + encodeURIComponent(corpo);
-  setTimeout(() => { const t = document.getElementById('telaRelato'); if(t) t.remove(); }, 800);
+  // Envia direto para o suporte, sem abrir o e-mail da pessoa.
+  const bt = document.querySelector('#telaRelato .btn-primary');
+  if(bt){ bt.disabled = true; bt.textContent = 'Enviando...'; }
+  er.textContent = '';
+  let resultado = '';
+  try{
+    const nome = [state.settings.nome, state.settings.sobrenome].filter(Boolean).join(' ') || (_currentUser && _currentUser.displayName) || '';
+    const r = await fetch(URL_RELATO + '?acao=relato', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ texto: corpo, email: (_currentUser && _currentUser.email) || '', nome }) });
+    resultado = (await r.text()).trim();
+  }catch(e){ resultado = 'rede'; registrarErro('relato', e); }
+  if(resultado === 'ok'){
+    const t = document.getElementById('telaRelato'); if(t) t.remove();
+    mostrarAviso('Recebemos! Obrigado por contar. A gente responde no seu e-mail.', '#00e09e', 4500);
+    return;
+  }
+  if(bt){ bt.disabled = false; bt.textContent = 'Enviar'; }
+  er.textContent = resultado === 'limite' ? 'Muitos envios em pouco tempo. Tente de novo daqui a uma hora, ou copie o texto.'
+    : resultado === 'rede' ? 'Sem conexão agora. Tente de novo quando a internet voltar, ou copie o texto.'
+    : 'Não consegui enviar. Tente de novo, ou copie o texto e mande para ' + EMAIL_SUPORTE + '.';
 }
 
 // Códigos de teste: aparecem só para quem tem códigos gerados na própria conta.
@@ -4162,14 +4187,55 @@ function encerrarAulasAuto(clienteId){
     a.ate = ontem; return true;
   });
 }
-function criarAulasAuto(c){
-  if(c.ativo === false || !c.aulaHora) return;
-  (c.aulaDias || []).forEach((ds, i) => agenda().push({ id: 'ag_' + Date.now() + '_' + i, clienteId: c.id, titulo: '', data: proximoDiaDaSemana(ds), hora: c.aulaHora, dur: Number(c.aulaDur) || 60, semanal: true, auto: true, obs: '' }));
+// Horários de cada dia. Cliente antigo tem um horário só para todos os dias.
+function horasDoCliente(c){
+  const out = {};
+  (c.aulaDias || []).forEach(d => {
+    const h = c.aulaHoras && Array.isArray(c.aulaHoras[d]) ? c.aulaHoras[d].filter(Boolean) : [];
+    out[d] = h.length ? h : (c.aulaHora ? [c.aulaHora] : []);
+  });
+  return out;
 }
-function alternarDiaAula(el){ const on = el.dataset.on === '1'; el.dataset.on = on ? '0' : '1'; el.style.background = on ? 'transparent' : 'rgba(0,224,158,.16)'; el.style.borderColor = on ? 'rgba(255,255,255,.12)' : '#00e09e'; el.style.color = on ? '#8892a4' : '#00e09e'; }
+function criarAulasAuto(c){
+  if(c.ativo === false) return;
+  const horas = horasDoCliente(c); let n = 0;
+  Object.keys(horas).forEach(ds => horas[ds].forEach(h => agenda().push({ id: 'ag_' + Date.now() + '_' + (n++), clienteId: c.id, titulo: '', data: proximoDiaDaSemana(Number(ds)), hora: h, dur: Number(c.aulaDur) || 60, semanal: true, auto: true, obs: '' })));
+}
+function alternarDiaAula(el){ const on = el.dataset.on === '1'; el.dataset.on = on ? '0' : '1'; el.style.background = on ? 'transparent' : 'rgba(0,224,158,.16)'; el.style.borderColor = on ? 'rgba(255,255,255,.12)' : '#00e09e'; el.style.color = on ? '#8892a4' : '#00e09e'; desenharHorasDia(); }
+// Uma linha por dia marcado, com quantos horários a pessoa quiser naquele dia.
+function _horasNaTela(){
+  const m = {};
+  document.querySelectorAll('#cliHorasDia input[data-dia]').forEach(i => { (m[i.dataset.dia] = m[i.dataset.dia] || []).push(i.value); });
+  return m;
+}
+function horasDiaHTML(dias, mapa, padrao){
+  if(!dias.length) return '';
+  const campo = (d, v, k) => `<div style="display:flex;gap:6px;align-items:center;"><input type="time" class="input" data-dia="${d}" value="${escCli(v)}" style="flex:1;">${k > 0 ? `<button type="button" onclick="this.parentElement.remove()" aria-label="Tirar horário" style="background:none;border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#ff4d6d;width:40px;height:40px;font-size:18px;cursor:pointer;">×</button>` : ''}</div>`;
+  return `<div class="input-label" style="margin-top:4px;">HORÁRIO DE CADA DIA</div>` + dias.map(d => {
+    const hs = (mapa[d] && mapa[d].length) ? mapa[d] : [padrao || ''];
+    return `<div style="display:grid;grid-template-columns:46px 1fr;gap:8px;align-items:start;margin-bottom:8px;"><div style="padding-top:12px;font:700 13px Sora,sans-serif;color:#00e09e;">${DIAS_SEMANA[d]}</div>
+      <div id="cliHorasDia_${d}" style="display:flex;flex-direction:column;gap:6px;">${hs.map((h, k) => campo(d, h, k)).join('')}
+        <button type="button" onclick="maisHorarioNoDia(${d})" style="align-self:flex-start;background:none;border:none;color:#4f9eff;font:600 12px Sora,sans-serif;cursor:pointer;padding:2px 0;">+ outro horário neste dia</button></div></div>`;
+  }).join('');
+}
+function maisHorarioNoDia(d){
+  const box = document.getElementById('cliHorasDia_' + d); if(!box) return;
+  const div = document.createElement('div'); div.style.cssText = 'display:flex;gap:6px;align-items:center;';
+  div.innerHTML = `<input type="time" class="input" data-dia="${d}" style="flex:1;"><button type="button" onclick="this.parentElement.remove()" aria-label="Tirar horário" style="background:none;border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#ff4d6d;width:40px;height:40px;font-size:18px;cursor:pointer;">×</button>`;
+  box.insertBefore(div, box.lastElementChild);
+  div.querySelector('input').focus();
+}
+function desenharHorasDia(){
+  const alvo = document.getElementById('cliHorasDia'); if(!alvo) return;
+  const dias = [...document.querySelectorAll('#cliDias [data-on="1"]')].map(b => Number(b.dataset.dia)).sort((a, b) => a - b);
+  alvo.innerHTML = horasDiaHTML(dias, _horasNaTela(), (document.getElementById('cliHora') || {}).value || '');
+}
 function resumoAula(c){
-  if(!c.aulaHora || !(c.aulaDias || []).length) return '';
-  return c.aulaDias.map(d => DIAS_SEMANA[d]).join(', ') + ' às ' + c.aulaHora;
+  const horas = horasDoCliente(c), dias = Object.keys(horas).filter(d => horas[d].length);
+  if(!dias.length) return '';
+  const todos = dias.map(d => horas[d].join(' e '));
+  if(todos.every(t => t === todos[0])) return dias.map(d => DIAS_SEMANA[d]).join(', ') + ' às ' + todos[0];
+  return dias.map(d => DIAS_SEMANA[d] + ' ' + horas[d].join(' e ')).join(' · ');
 }
 function clienteLembra(c){ return !c || c.lembrar !== false; }
 
@@ -4181,7 +4247,7 @@ function exportarClientesCSV(){
   clientes().forEach(c => {
     const p = pagoCliente(c, mes), noMes = clienteNoMes(c, mes);
     rows.push([c.nome, c.celular, c.email, c.nascimento ? c.nascimento.split('-').reverse().join('/') : '', (Number(c.valor) || 0).toFixed(2).replace('.', ','), c.dia,
-      (c.aulaDias || []).map(d => DIAS_SEMANA[d]).join(' '), c.aulaHora || '', noMes ? rot[statusCliente(c, mes)] : '', p && p.em ? p.em.split('-').reverse().join('/') : '',
+      (c.aulaDias || []).map(d => DIAS_SEMANA[d]).join(' '), resumoAula(c), noMes ? rot[statusCliente(c, mes)] : '', p && p.em ? p.em.split('-').reverse().join('/') : '',
       p ? (Number(p.valor) || 0).toFixed(2).replace('.', ',') : '', c.ativo === false ? 'Não' : 'Sim', clienteLembra(c) ? 'Ligados' : 'Desligados', c.obs].map(limpo));
   });
   const blob = new Blob(['﻿' + rows.map(r => r.join(';')).join('\n')], { type: 'text/csv;charset=utf-8' });
@@ -4210,16 +4276,24 @@ function salvarCliente(){
   if(cpf && !cpfValido(cpf)){ alert('Esse CPF não é válido. Confira os números ou deixe em branco.'); return; }
   if(email && !/^\S+@\S+\.\S+$/.test(email)){ alert('Esse e-mail não parece certo.'); return; }
   const aulaDias = [...document.querySelectorAll('#cliDias [data-on="1"]')].map(b => Number(b.dataset.dia)).sort((a, b) => a - b);
-  const aulaHora = g('cliHora'), aulaDur = parseInt(g('cliDur')) || 60;
-  if(aulaDias.length && !aulaHora){ alert('Informe o horário d' + artigoPro() + ' ' + termoPro() + '.'); return; }
+  const aulaDur = parseInt(g('cliDur')) || 60;
+  const naTela = _horasNaTela(), aulaHoras = {};
+  aulaDias.forEach(d => {
+    const hs = [...new Set((naTela[d] || []).map(h => String(h || '').trim()).filter(Boolean))].sort();
+    if(!hs.length && g('cliHora')) hs.push(g('cliHora'));
+    aulaHoras[d] = hs;
+  });
+  const semHora = aulaDias.filter(d => !aulaHoras[d].length);
+  if(semHora.length){ alert('Informe o horário de ' + semHora.map(d => DIAS_SEMANA[d]).join(', ') + '.'); return; }
+  const aulaHora = aulaDias.length ? aulaHoras[aulaDias[0]][0] : g('cliHora');
   if(aulaHora && !aulaDias.length){ alert('Marque pelo menos um dia da semana para ' + artigoPro() + ' ' + termoPro() + ', ou apague o horário.'); return; }
   const lembrar = document.getElementById('cliLembrar') ? !!document.getElementById('cliLembrar').checked : true;
-  const dados = { nome, celular: g('cliFone'), email, cpf, nascimento: g('cliNasc'), valor, dia, obs: g('cliObs'), aulaDias, aulaHora, aulaDur, lembrar };
+  const dados = { nome, celular: g('cliFone'), email, cpf, nascimento: g('cliNasc'), valor, dia, obs: g('cliObs'), aulaDias, aulaHora, aulaHoras, aulaDur, lembrar };
   let cli;
   if(_cliForm === 'novo'){ cli = { id: 'cli_' + Date.now(), ativo: true, criadoEm: todayStr(), ...dados }; clientes().push(cli); criarAulasAuto(cli); }
   else {
     cli = clientes().find(c => c.id === _cliForm) || {};
-    const mudou = JSON.stringify([cli.aulaDias || [], cli.aulaHora || '', Number(cli.aulaDur) || 60]) !== JSON.stringify([aulaDias, aulaHora, aulaDur]);
+    const mudou = JSON.stringify([horasDoCliente(cli), Number(cli.aulaDur) || 60]) !== JSON.stringify([horasDoCliente({ aulaDias, aulaHora, aulaHoras }), aulaDur]);
     Object.assign(cli, dados);
     if(mudou && cli.id){ encerrarAulasAuto(cli.id); criarAulasAuto(cli); }
   }
@@ -4263,10 +4337,11 @@ function formCliente(){
     <div class="input-group"><div class="input-label">DIAS DE ${termoPro().toUpperCase()}</div>
       <div id="cliDias" style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;">${DIAS_SEMANA.map((d, i) => { const on = (c.aulaDias || []).includes(i); return `<button type="button" data-dia="${i}" data-on="${on ? 1 : 0}" onclick="alternarDiaAula(this)" style="padding:10px 0;border-radius:10px;border:1px solid ${on ? '#00e09e' : 'rgba(255,255,255,.12)'};background:${on ? 'rgba(0,224,158,.16)' : 'transparent'};color:${on ? '#00e09e' : '#8892a4'};font:700 12px Sora,sans-serif;cursor:pointer;">${d}</button>`; }).join('')}</div></div>
     <div class="grid2" style="margin-bottom:14px;">
-      <div><div class="input-label">HORÁRIO</div><input id="cliHora" class="input" type="time" value="${escCli(c.aulaHora)}"></div>
+      <div><div class="input-label">HORÁRIO PADRÃO</div><input id="cliHora" class="input" type="time" value="${escCli(c.aulaHora)}" onchange="document.querySelectorAll('#cliHorasDia input[data-dia]').forEach(i => { if(!i.value) i.value = this.value; })"></div>
       <div><div class="input-label">DURAÇÃO</div><select id="cliDur" class="input">${[30,45,50,60,90,120].map(d => `<option value="${d}" ${(Number(c.aulaDur) || 60) === d ? 'selected' : ''}>${d} minutos</option>`).join('')}</select></div>
     </div>
-    <p class="muted small" style="margin:-6px 0 14px;line-height:1.5;">Os dias marcados entram sozinhos na agenda, toda semana.</p>
+    <div id="cliHorasDia" style="margin-bottom:6px;">${horasDiaHTML((c.aulaDias || []).slice().sort((a, b) => a - b), horasDoCliente(c), c.aulaHora)}</div>
+    <p class="muted small" style="margin:0 0 14px;line-height:1.5;">Marque quantos dias quiser. Cada dia pode ter seu horário, e o mesmo dia pode ter mais de um. Tudo entra sozinho na agenda, toda semana.</p>
     <label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#c5cfdd;margin-bottom:14px;cursor:pointer;line-height:1.45;">
       <input type="checkbox" id="cliLembrar" ${clienteLembra(c) ? 'checked' : ''} style="width:18px;height:18px;accent-color:#2BC598;flex-shrink:0;margin-top:1px;">
       <span>Me lembrar deste cliente<br><span style="font-size:11px;color:#6b7a92;">${termoPro().charAt(0).toUpperCase() + termoPro().slice(1)}, vencimento e aniversário. Desmarque para silenciar só este cliente.</span></span>
@@ -4381,7 +4456,8 @@ function cartaoClientesInicio(){
   const agHoje = horariosDoDia(isoDia(new Date())).filter(a => !(a.feitos || {})[isoDia(new Date())]);
   const hoje = r.doMes.filter(c => statusCliente(c, mesAtualReal()) === 'hoje').length;
   const niver = aniversariantes(0).length;
-  const avisos = [r.nAtrasados ? `<span style="color:#ff4d6d;">${r.nAtrasados} atrasado${r.nAtrasados > 1 ? 's' : ''}</span>` : '', hoje ? `<span style="color:#f59e0b;">${hoje} vence${hoje > 1 ? 'm' : ''} hoje</span>` : '', niver ? `<span style="color:#f59e0b;">🎂 ${niver} aniversário${niver > 1 ? 's' : ''} hoje</span>` : ''].filter(Boolean).join(' · ');
+  const _atr = atrasosClientes();
+  const avisos = [_atr.length ? `<span style="color:#ff4d6d;">Em atraso: ${escCli(textoAtrasos(_atr))}</span>` : '', hoje ? `<span style="color:#f59e0b;">${hoje} vence${hoje > 1 ? 'm' : ''} hoje</span>` : '', niver ? `<span style="color:#f59e0b;">🎂 ${niver} aniversário${niver > 1 ? 's' : ''} hoje</span>` : ''].filter(Boolean).join(' · ');
   return `<div class="card" onclick="navigate('clients')" style="cursor:pointer;">
     <div class="section-title" style="margin-bottom:8px;">👥 CLIENTES · ${MONTHS[new Date().getMonth()].toUpperCase()}</div>
     <div class="grid2">
@@ -4393,6 +4469,29 @@ function cartaoClientesInicio(){
   </div>`;
 }
 
+// Quem está devendo, com quantos dias. Olha o mês atual e os dois anteriores:
+// mensalidade de mês passado esquecida também é atraso.
+function atrasosClientes(){
+  const hoje = new Date(); hoje.setHours(0,0,0,0);
+  const out = [];
+  clientes().filter(c => c.ativo !== false).forEach(c => {
+    let primeiro = null, n = 0;
+    for(let k = 2; k >= 0; k--){
+      const d = new Date(hoje.getFullYear(), hoje.getMonth() - k, 1);
+      const mes = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+      if(!clienteNoMes(c, mes) || pagoCliente(c, mes)) continue;
+      const venc = new Date(d.getFullYear(), d.getMonth(), diaVencimento(c, mes));
+      if(venc >= hoje) continue;
+      n++; if(!primeiro) primeiro = venc;
+    }
+    if(n) out.push({ c, meses: n, dias: Math.round((hoje - primeiro) / 86400000) });
+  });
+  return out.sort((a, b) => b.dias - a.dias);
+}
+function textoAtrasos(lista){
+  return lista.map(x => primeiroNome(x.c.nome) + ' (' + x.dias + (x.dias === 1 ? ' dia' : ' dias') + (x.meses > 1 ? ', ' + x.meses + ' mensalidades' : '') + ')').join(', ');
+}
+
 // Aviso do dia, uma vez: quem vence hoje, quem atrasou e quem faz anos.
 function lembrarClientesHoje(){
   try{
@@ -4401,10 +4500,10 @@ function lembrarClientesHoje(){
     const mes = mesAtualReal(), r = resumoClientes(mes);
     const hoje = r.doMes.filter(c => clienteLembra(c) && statusCliente(c, mes) === 'hoje').map(c => primeiroNome(c.nome));
     const niver = aniversariantes(0).filter(x => clienteLembra(x.c)).map(x => primeiroNome(x.c.nome));
-    const nAtras = r.doMes.filter(c => clienteLembra(c) && statusCliente(c, mes) === 'atrasado').length;
+    const atras = atrasosClientes().filter(x => clienteLembra(x.c));
     const partes = [];
     if(hoje.length) partes.push('Vence hoje: ' + hoje.join(', '));
-    if(nAtras) partes.push(nAtras + ' em atraso');
+    if(atras.length) partes.push('Em atraso: ' + textoAtrasos(atras));
     if(niver.length) partes.push('Aniversário: ' + niver.join(', '));
     if(!partes.length) return;
     localStorage.setItem('ff_cli_aviso', todayStr());
