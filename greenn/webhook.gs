@@ -117,13 +117,20 @@ function doPost(e) {
     var aba = abaVendas();
     var pago = STATUS_PAGO.indexOf(status) >= 0;
     var devolvido = STATUS_DEVOLVIDO.indexOf(status) >= 0;
-    // Produto: se a propriedade PRODUTOS existir (IDs da Greenn separados por
-    // vírgula), só vale venda desses produtos.
-    var produtos = String(prop.getProperty('PRODUTOS') || '').split(',').map(function (x) { return x.trim(); }).filter(String);
-    var produto = String((dados.product && (dados.product.id || dados.product.product_id)) || (sal.product && sal.product.id) || achar(dados, ['product_id', 'productId']) || '');
-    if (produtos.length && produtos.indexOf(produto) < 0) {
-      aba.appendRow([new Date(), venda, 'outro produto: ' + produto, plano, nome, email, fone, '', '', bruto.slice(0, 4000)]);
-      return resposta('ignorado: produto');
+    // Produto: a propriedade PRODUTOS ("212547:individual,212548:casal") diz
+    // quais produtos da Greenn valem e qual plano cada um entrega. Venda de
+    // outro produto é ignorada. Se o aviso não trouxer o produto, vale o plano
+    // da URL, como antes.
+    var mapa = {};
+    String(prop.getProperty('PRODUTOS') || '').split(',').forEach(function (x) { var p = x.split(':'); if (p[0] && p[0].trim()) mapa[p[0].trim()] = (p[1] || '').trim(); });
+    var prodObj = (dados.product && typeof dados.product === 'object') ? dados.product : ((sal.product && typeof sal.product === 'object') ? sal.product : {});
+    var produto = String(prodObj.id || prodObj.product_id || achar(dados, ['product_id', 'productId']) || '');
+    if (produto && Object.keys(mapa).length) {
+      if (!(produto in mapa)) {
+        aba.appendRow([new Date(), venda, 'outro produto: ' + produto, plano, nome, email, fone, '', '', bruto.slice(0, 4000)]);
+        return resposta('ignorado: produto');
+      }
+      if (mapa[produto] === 'casal' || mapa[produto] === 'individual') plano = mapa[produto];
     }
 
     if (devolvido) {
