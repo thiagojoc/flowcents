@@ -2187,7 +2187,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261212011701';
+const VERSAO_APP = '20261212012105';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4156,6 +4156,11 @@ function alternarModoPro(){
   if(state.settings.modoPro) state.view = 'clients';
   render();
 }
+// Dia do mês (1 a 31) numa caixa de escolha, no lugar de digitar.
+function seletorDia(id, valor, vazio){
+  const v = parseInt(valor) || '';
+  return `<select id="${id}" class="input"><option value="">${vazio || 'Escolha o dia'}</option>${Array.from({length:31}, (_, i) => `<option value="${i+1}" ${v === i+1 ? 'selected' : ''}>Dia ${i+1}</option>`).join('')}</select>`;
+}
 const escCli = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function clientes(){ return state.settings.clientes || (state.settings.clientes = []); }
 function salvarClientes(){ saveSettings(); saveFixedToFirestore(); }
@@ -4448,7 +4453,7 @@ function formCliente(){
     <div class="input-group"><div class="input-label">NOME</div><input id="cliNome" class="input" maxlength="60" value="${escCli(c.nome)}"></div>
     <div class="grid2" style="margin-bottom:14px;">
       <div><div class="input-label">VALOR MENSAL (R$)</div><input id="cliValor" class="input" inputmode="numeric" placeholder="0,00" value="${dinheiro(c.valor)}" oninput="maskMoney(this)"></div>
-      <div><div class="input-label">VENCE TODO DIA</div><input id="cliDia" class="input" type="number" min="1" max="31" placeholder="10" value="${c.dia || ''}"></div>
+      <div><div class="input-label">VENCE TODO DIA</div>${seletorDia('cliDia', c.dia)}</div>
     </div>
     <div class="grid2" style="margin-bottom:14px;">
       <div><div class="input-label">CELULAR (WHATSAPP)</div><input id="cliFone" class="input" inputmode="tel" placeholder="(82) 99999-9999" value="${escCli(c.celular)}" oninput="maskFone(this)"></div>
@@ -5794,7 +5799,7 @@ function renderPlanning(){
         <input id="fAmount" type="text" inputmode="numeric" class="input" placeholder="0,00" oninput="maskMoney(this)">
       </div>
       <div class="grid2">
-        <input id="fDay" type="number" class="input" placeholder="Vence dia..." min="1" max="31">
+        ${seletorDia('fDay', '', 'Vence dia...')}
         <select id="fPayment" class="input"><option value="pix">Pix</option><option value="débito">Débito</option><option value="crédito">Crédito</option><option value="dinheiro">Dinheiro</option></select>
       </div>
       <label style="display:flex;gap:10px;align-items:flex-start;font-size:12px;color:#8892a4;line-height:1.45;cursor:pointer;">
@@ -5813,8 +5818,8 @@ function renderPlanning(){
     <div style="display:flex;flex-direction:column;gap:10px;">
       <input id="cdNome" class="input" placeholder="Nome do cartão (ex: Ourocard, Nubank)">
       <div class="grid2">
-        <div><div class="input-label">FECHA DIA</div><input id="cdFecha" type="number" class="input" min="1" max="31" placeholder="25"></div>
-        <div><div class="input-label">VENCE DIA</div><input id="cdVence" type="number" class="input" min="1" max="31" placeholder="5"></div>
+        <div><div class="input-label">FECHA DIA</div>${seletorDia('cdFecha', '', 'Escolha')}</div>
+        <div><div class="input-label">VENCE DIA</div>${seletorDia('cdVence', '', 'Escolha')}</div>
       </div>
       <button class="btn btn-primary" onclick="addCartao()">+ Adicionar cartão</button>
     </div>
@@ -8899,7 +8904,7 @@ if(MODO_DEMO){
         <input id="efAmount" type="text" inputmode="decimal" class="input" placeholder="Valor R$">
       </div>
       <div class="grid2">
-        <input id="efDay" type="number" class="input" placeholder="Vence dia..." min="1" max="31">
+        <select id="efDay" class="input"><option value="">Vence dia...</option><option value="1">Dia 1</option><option value="2">Dia 2</option><option value="3">Dia 3</option><option value="4">Dia 4</option><option value="5">Dia 5</option><option value="6">Dia 6</option><option value="7">Dia 7</option><option value="8">Dia 8</option><option value="9">Dia 9</option><option value="10">Dia 10</option><option value="11">Dia 11</option><option value="12">Dia 12</option><option value="13">Dia 13</option><option value="14">Dia 14</option><option value="15">Dia 15</option><option value="16">Dia 16</option><option value="17">Dia 17</option><option value="18">Dia 18</option><option value="19">Dia 19</option><option value="20">Dia 20</option><option value="21">Dia 21</option><option value="22">Dia 22</option><option value="23">Dia 23</option><option value="24">Dia 24</option><option value="25">Dia 25</option><option value="26">Dia 26</option><option value="27">Dia 27</option><option value="28">Dia 28</option><option value="29">Dia 29</option><option value="30">Dia 30</option><option value="31">Dia 31</option></select>
         <select id="efPayment" class="input">
           <option value="pix">Pix</option>
           <option value="débito">Débito</option>
