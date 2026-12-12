@@ -26,6 +26,7 @@ function doPost(e) {
   // Relato vindo do app ("Contar um problema"): não usa a chave das vendas e
   // só sabe mandar e-mail para o próprio suporte.
   if (e && e.parameter && e.parameter.acao === 'relato') return receberRelato(e);
+  if (e && e.parameter && e.parameter.acao === 'senha') return pedirNovaSenha(e);
   var trava = LockService.getScriptLock();
   trava.waitLock(25000);
   try {
@@ -174,15 +175,17 @@ function novoCodigo() {
 }
 
 // ── Firebase ─────────────────────────────────────────────────────────────
-function tokenFirebase() {
+function tokenFirebase(escopo) {
+  escopo = escopo || 'https://www.googleapis.com/auth/datastore';
+  var chaveCache = escopo.indexOf('datastore') >= 0 ? 'tok' : 'tok_' + escopo.split('/').pop();
   var cache = CacheService.getScriptCache();
-  var salvo = cache.get('tok');
+  var salvo = cache.get(chaveCache);
   if (salvo) return salvo;
   var sa = JSON.parse(PropertiesService.getScriptProperties().getProperty('SERVICE_ACCOUNT'));
   var agora = Math.floor(Date.now() / 1000);
   var b64 = function (o) { return Utilities.base64EncodeWebSafe(JSON.stringify(o)).replace(/=+$/, ''); };
   var base = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({
-    iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore',
+    iss: sa.client_email, scope: escopo,
     aud: 'https://oauth2.googleapis.com/token', iat: agora, exp: agora + 3600
   });
   var assinatura = Utilities.base64EncodeWebSafe(Utilities.computeRsaSha256Signature(base, sa.private_key)).replace(/=+$/, '');
@@ -191,7 +194,7 @@ function tokenFirebase() {
     payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: base + '.' + assinatura }
   });
   var tok = JSON.parse(r.getContentText()).access_token;
-  cache.put('tok', tok, 3000);
+  cache.put(chaveCache, tok, 3000);
   PropertiesService.getScriptProperties().setProperty('PROJETO', sa.project_id);
   return tok;
 }
@@ -500,4 +503,68 @@ function instalarAvisos() {
   ScriptApp.newTrigger('dispararAulas').timeBased().everyMinutes(15).create();
   ScriptApp.newTrigger('dispararDiario').timeBased().atHour(8).nearMinute(5).everyDays(1).inTimezone('America/Sao_Paulo').create();
   return 'Gatilhos criados. Teste agora: ' + _dispararWorkflow('aulas.yml', {});
+}
+
+
+// ── Nova senha pelo nosso e-mail ───────────────────────────────────
+// O e-mail padrão do Firebase sai de noreply@flowfinance-e25d8.firebaseapp.com,
+// com texto que não dá para editar e cara de spam. Aqui o script pede ao
+// Firebase só o código de troca e manda o e-mail do suporte, com o visual
+// da marca. O link abre a tela de nova senha dentro do flowcents.com.br.
+// Responde sempre "ok": quem pede não descobre se o e-mail tem conta.
+function pedirNovaSenha(e) {
+  try {
+    var d = {};
+    try { d = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) { return resposta('ok'); }
+    var email = String(d.email || '').trim().toLowerCase().slice(0, 120);
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) return resposta('ok');
+    var cache = CacheService.getScriptCache();
+    var total = Number(cache.get('senha_total') || 0), quem = Number(cache.get('senha_' + email) || 0);
+    if (total >= 100 || quem >= 3) return resposta('limite');
+    cache.put('senha_total', String(total + 1), 3600);
+    cache.put('senha_' + email, String(quem + 1), 3600);
+
+    var tok = tokenFirebase('https://www.googleapis.com/auth/cloud-platform');
+    var projeto = PropertiesService.getScriptProperties().getProperty('PROJETO');
+    var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + projeto + '/accounts:sendOobCode', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + tok },
+      payload: JSON.stringify({ requestType: 'PASSWORD_RESET', email: email, returnOobLink: true })
+    });
+    var j = {}; try { j = JSON.parse(r.getContentText()); } catch (err) {}
+    if (!j.oobLink) {
+      // E-mail sem conta (EMAIL_NOT_FOUND) não é erro para quem pediu.
+      if (!(j.error && /EMAIL_NOT_FOUND|USER_NOT_FOUND/.test(j.error.message || ''))) console.warn('nova senha: ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 200));
+      return resposta('ok');
+    }
+    var codigo = (j.oobLink.match(/[?&]oobCode=([^&]+)/) || [])[1];
+    if (!codigo) return resposta('ok');
+    var link = APP_URL + '?acao=senha&codigo=' + encodeURIComponent(decodeURIComponent(codigo));
+    var html = moldura({
+      selo: 'Nova senha', titulo: 'Vamos criar sua<br>nova senha.', previa: 'O link vale por 1 hora.',
+      corpo: paragrafos([
+        'Oi, tudo bem?',
+        'Recebemos um pedido para trocar a senha da sua conta no FlowCents. É só tocar no botão e escolher a nova.',
+        'O link vale por 1 hora. Se não foi você que pediu, pode ignorar este e-mail: sua senha continua a mesma.'
+      ]),
+      botao: 'Criar nova senha', link: link
+    });
+    MailApp.sendEmail({ to: email, subject: 'Sua nova senha do FlowCents', htmlBody: html, name: 'Suporte FlowCents', replyTo: SUPORTE });
+    return resposta('ok');
+  } catch (err) {
+    console.warn('nova senha: ' + (err && err.stack || err));
+    return resposta('erro');
+  }
+}
+
+// Teste sem enviar e-mail: confere se o Firebase gera o link para esta conta.
+function testarNovaSenha() {
+  var tok = tokenFirebase('https://www.googleapis.com/auth/cloud-platform');
+  var projeto = PropertiesService.getScriptProperties().getProperty('PROJETO');
+  var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + projeto + '/accounts:sendOobCode', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + tok },
+    payload: JSON.stringify({ requestType: 'PASSWORD_RESET', email: 'teste@teste.com', returnOobLink: true })
+  });
+  var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  Logger.log('Resposta ' + r.getResponseCode() + ' · link gerado: ' + (j.oobLink ? 'sim' : 'não ' + r.getContentText().slice(0, 300)));
 }

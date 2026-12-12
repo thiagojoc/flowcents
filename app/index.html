@@ -388,6 +388,17 @@
     <button class="login-forgot" onclick="doLogout()">Sair desta conta</button>
     <div style="font-size:11px;color:#6b7a92;text-align:center;margin-top:14px;">Não recebeu o código? Escreva para suporteflowcents@gmail.com</div>
   </div>
+  <div class="login-card" id="novaSenhaCard" style="display:none;">
+    <div class="login-title">Criar nova senha</div>
+    <div class="login-sub" id="novaSenhaSub">Conferindo o link...</div>
+    <div id="novaSenhaErro" class="login-error"></div>
+    <div id="novaSenhaCampos" style="display:none;">
+      <div class="login-input-wrap"><input id="novaSenha1" class="login-input" type="password" placeholder="Nova senha (mínimo 6)" autocomplete="new-password"></div>
+      <div class="login-input-wrap"><input id="novaSenha2" class="login-input" type="password" placeholder="Repita a nova senha" autocomplete="new-password"></div>
+      <button class="login-btn" id="novaSenhaBtn" onclick="confirmarNovaSenha()">Salvar e entrar</button>
+    </div>
+    <button class="login-forgot" onclick="location.replace(location.pathname)">Voltar para a entrada</button>
+  </div>
   <div class="login-footer"><a href="../" style="color:#2BC598;font-weight:600;text-decoration:none;">Ainda não tem o FlowCents? Conheça</a><br><br>Ao criar sua conta você concorda com os <a href="../termos.html" target="_blank" style="color:#6b7a92;">termos de uso</a> e a <a href="../privacidade.html" target="_blank" style="color:#6b7a92;">política de privacidade</a>.</div>
 </div>
 
@@ -2176,7 +2187,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261212005203';
+const VERSAO_APP = '20261212005427';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -8169,7 +8180,55 @@ async function _getAuth(){
 }
 
 // Inicializa auth — mostra login ou app conforme estado
+// Link de nova senha que o suporte mandou por e-mail: ?acao=senha&codigo=...
+let _novaSenha = { codigo: null, email: null };
+async function telaNovaSenha(codigo){
+  _novaSenha.codigo = codigo;
+  const tela = document.getElementById('login-screen');
+  tela.classList.remove('hidden');
+  document.getElementById('app').style.display = 'none';
+  ['loginCheck','loginCard','ativarCard'].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = 'none'; });
+  document.getElementById('novaSenhaCard').style.display = '';
+  try{ esconderSplash(); }catch(e){}
+  const sub = document.getElementById('novaSenhaSub'), err = document.getElementById('novaSenhaErro');
+  try{
+    const auth = await _getAuth();
+    const m = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+    _novaSenha.email = await m.verifyPasswordResetCode(auth, codigo);
+    sub.textContent = 'Conta: ' + _novaSenha.email;
+    document.getElementById('novaSenhaCampos').style.display = '';
+    setTimeout(() => document.getElementById('novaSenha1')?.focus(), 80);
+  }catch(e){
+    sub.textContent = '';
+    err.textContent = String(e && e.code || '').includes('network') ? 'Sem conexão. Verifique a internet e abra o link de novo.' : 'Este link expirou ou já foi usado. Volte para a entrada e toque em "Esqueci minha senha" para receber outro.';
+    err.classList.add('show');
+  }
+}
+async function confirmarNovaSenha(){
+  const a = document.getElementById('novaSenha1').value, b = document.getElementById('novaSenha2').value;
+  const err = document.getElementById('novaSenhaErro'), btn = document.getElementById('novaSenhaBtn');
+  err.classList.remove('show');
+  const erro = t => { err.textContent = t; err.classList.add('show'); };
+  if(a.length < 6) return erro('A senha precisa de pelo menos 6 caracteres.');
+  if(a !== b) return erro('As duas senhas não estão iguais.');
+  btn.disabled = true; btn.textContent = 'Salvando...';
+  try{
+    const auth = await _getAuth();
+    const m = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+    await m.confirmPasswordReset(auth, _novaSenha.codigo, a);
+    try{ await m.signInWithEmailAndPassword(auth, _novaSenha.email, a); }catch(e){}
+    mostrarAviso('Senha trocada. Bem-vindo de volta!', '#00e09e', 3500);
+    setTimeout(() => location.replace(location.pathname), 900);
+  }catch(e){
+    btn.disabled = false; btn.textContent = 'Salvar e entrar';
+    const c = String(e && e.code || '');
+    erro(c.includes('weak-password') ? 'Senha fraca. Use pelo menos 6 caracteres.' : c.includes('expired') || c.includes('invalid-action') ? 'Este link expirou. Peça outro em "Esqueci minha senha".' : 'Não consegui salvar. Verifique a internet e tente de novo.');
+  }
+}
+
 async function initAuth(){
+  { const q = new URLSearchParams(location.search);
+    if(q.get('acao') === 'senha' && q.get('codigo')){ telaNovaSenha(q.get('codigo')); return; } }
   const auth = await _getAuth();
   const { onAuthStateChanged } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
   onAuthStateChanged(auth, user => {
@@ -8392,6 +8451,18 @@ async function doForgotPassword(){
   errEl.classList.remove('show');
   sucEl.classList.remove('show');
   if(!email){ _showLoginErr('Digite seu e-mail primeiro.'); return; }
+  if(!/^\S+@\S+\.\S+$/.test(email)){ _showLoginErr('Esse e-mail não parece certo. Confira.'); return; }
+  // Primeiro pelo e-mail do suporte, com a nossa cara. Só se ele falhar,
+  // usa o envio padrão do Firebase.
+  try{
+    const r = await fetch(URL_RELATO + '?acao=senha', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ email }) });
+    const t = (await r.text()).trim();
+    if(t === 'ok'){
+      sucEl.textContent = 'Pronto! Se existe conta com ' + email + ', o link chega em instantes, enviado por ' + EMAIL_SUPORTE + '. Se não aparecer em 5 minutos, olhe o spam.';
+      sucEl.classList.add('show'); return;
+    }
+    if(t === 'limite'){ _showLoginErr('Já mandamos alguns links para esse e-mail. Confira a caixa de entrada e o spam, ou tente daqui a uma hora.'); return; }
+  }catch(e){ registrarErro('nova senha', e); }
   try{
     const auth = await _getAuth();
     const { sendPasswordResetEmail } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
