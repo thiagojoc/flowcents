@@ -455,3 +455,49 @@ function aniversarios() {
   } while (pagina);
   Logger.log('Parabéns enviados: ' + enviados);
 }
+
+
+// ── Disparo dos avisos no celular ──────────────────────────────────
+// O agendador do GitHub atrasa horas ou simplesmente não roda. O gatilho de
+// horário do Apps Script é pontual, então é ele quem manda o GitHub rodar
+// o servidor de avisos. O agendador do GitHub fica como reserva: o servidor
+// não repete aviso já enviado no dia.
+// Precisa da propriedade GITHUB_TOKEN (token do GitHub com permissão
+// Actions: leitura e escrita só no repositório flowcents).
+var REPO_AVISOS = 'thiagojoc/flowcents';
+
+function _dispararWorkflow(arquivo, entradas) {
+  var token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
+  if (!token) { console.warn('Falta a propriedade GITHUB_TOKEN.'); return 0; }
+  var r = UrlFetchApp.fetch('https://api.github.com/repos/' + REPO_AVISOS + '/actions/workflows/' + arquivo + '/dispatches', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    payload: JSON.stringify({ ref: 'main', inputs: entradas || {} })
+  });
+  var c = r.getResponseCode();
+  if (c !== 204) console.warn(arquivo + ': ' + c + ' ' + r.getContentText().slice(0, 200));
+  return c;
+}
+
+// A cada 15 minutos, das 5h às 22h: avisos de aula 15 minutos antes.
+function dispararAulas() {
+  var h = Number(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H'));
+  if (h < 5 || h > 22) return;
+  _dispararWorkflow('aulas.yml', {});
+}
+
+// Todo dia às 8h: contas que vencem, atrasos, clientes e agenda do dia.
+function dispararDiario() {
+  _dispararWorkflow('check-fixed.yml', { modo: 'normal' });
+}
+
+// Rode uma vez. Cria os dois gatilhos (apaga os antigos destes nomes antes).
+function instalarAvisos() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    var f = t.getHandlerFunction();
+    if (f === 'dispararAulas' || f === 'dispararDiario') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('dispararAulas').timeBased().everyMinutes(15).create();
+  ScriptApp.newTrigger('dispararDiario').timeBased().atHour(8).nearMinute(5).everyDays(1).inTimezone('America/Sao_Paulo').create();
+  return 'Gatilhos criados. Teste agora: ' + _dispararWorkflow('aulas.yml', {});
+}

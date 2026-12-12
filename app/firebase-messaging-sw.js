@@ -92,13 +92,14 @@ messaging.onBackgroundMessage((payload) => {
     icon: 'icon-192.png',
     badge: 'icon-192.png',
     // Mesma tag = o sistema substitui a anterior em vez de empilhar repetida
-    tag: d.fixedId ? ('fixo_' + d.fixedId + '_' + (d.month || '')) : 'flowfinance',
+    // Cada assunto tem a sua etiqueta: aviso de clientes não apaga o da agenda.
+    tag: d.fixedId ? ('fixo_' + d.fixedId + '_' + (d.month || '')) : ('ff_' + (d.tag || titulo)),
     renotify: true,
     data: d
   };
   if (d.fixedId) opcoes.actions = [{ action: 'paid', title: '\u2705 Paguei' }];
 
-  self.registration.showNotification(titulo, opcoes);
+  return self.registration.showNotification(titulo, opcoes);
 });
 
 // Clicar na notificação (ou na action "Paguei") abre o app.

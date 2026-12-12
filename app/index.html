@@ -2164,7 +2164,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261212000944';
+const VERSAO_APP = '20261212002104';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3005,6 +3005,7 @@ function gerarNotificacoes(){
   const hojeZero = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();
   const todayDay = hoje.getDate();
   const pagos = getPaidFixed();
+  const diaISO = isoDia(hoje), mesISO = diaISO.slice(0, 7);
 
   (state.settings.fixedExpenses||[]).forEach(f => {
     if(f.active === false || fixedPago(f, pagos)) return;
@@ -3014,17 +3015,17 @@ function gerarNotificacoes(){
     const atrasado = dia < todayDay;
 
     if(atrasado){
-      out.push({ id:'atraso_'+f.id, icone:'⚠️', cor:'#ff4d6d',
+      out.push({ id:'atraso_'+f.id+'_'+mesISO, icone:'⚠️', cor:'#ff4d6d',
         titulo:`${f.name} está em atraso`,
         texto:`${BRL(valorConta(f))} · venceu dia ${dia}`,
         quando: hojeZero, fid: f.id });
     } else if(falta === 0){
-      out.push({ id:'hoje_'+f.id, icone:'🔴', cor:'#ff4d6d',
+      out.push({ id:'hoje_'+f.id+'_'+diaISO, icone:'🔴', cor:'#ff4d6d',
         titulo:`${f.name} vence hoje`,
         texto:`${BRL(valorConta(f))}`,
         quando: hojeZero, fid: f.id });
     } else if(falta === 1){
-      out.push({ id:'amanha_'+f.id, icone:'🟡', cor:'#f59e0b',
+      out.push({ id:'amanha_'+f.id+'_'+diaISO, icone:'🟡', cor:'#f59e0b',
         titulo:`${f.name} vence amanhã`,
         texto:`${BRL(valorConta(f))} · dia ${dia}`,
         quando: hojeZero, fid: f.id });
@@ -3046,28 +3047,65 @@ function gerarNotificacoes(){
       cor: receita ? '#00e09e' : '#8892a4',
       titulo: `${t.person==='esposa'?'👸':'👑'} ${receita?'+':'-'}${BRL(t.value)}`,
       texto: `${t.description||'lançamento'} · ${CATS[normCat(t.category)]?.label||t.category||''}`,
-      quando: ts + (t.time ? 1 : 0)
+      quando: ts + (t.time ? 1 : 0),
+      criadoEm: Number(t.timestamp) || ts
     });
   });
 
   return out.sort((a,b) => b.quando - a.quando);
 }
 
+// Lidas: a lista do que a pessoa já viu, por aviso, e não um horário. Fica no
+// aparelho e na conta, para valer no app instalado, no navegador e no
+// computador. Conta em atraso lida fica lida no mês; vence hoje, no dia.
 function notifVistoEm(){
   try{ return parseInt(localStorage.getItem('ff_notif_visto')||'0') || 0; }catch(e){ return 0; }
 }
+function notifLidas(){
+  try{ return new Set(JSON.parse(localStorage.getItem('ff_notif_lidas') || '[]')); }catch(e){ return new Set(); }
+}
+function guardarNotifLidas(set, subir){
+  const lista = [...set].slice(-400);
+  try{ localStorage.setItem('ff_notif_lidas', JSON.stringify(lista)); }catch(e){}
+  if(subir === false) return;
+  const uid = _currentUser?.uid; if(!uid) return;
+  _fbInit().then(fb => fb.setDoc(fb.doc(fb.db, 'users', uid), { notifLidas: lista }, { merge: true })).catch(e => registrarErro('notificações lidas', e));
+}
+async function carregarNotifLidas(){
+  const uid = _currentUser?.uid; if(!uid) return;
+  try{
+    const fb = await _fbInit();
+    const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid));
+    const nuvem = (snap.exists() && Array.isArray(snap.data().notifLidas)) ? snap.data().notifLidas : [];
+    const local = notifLidas(), antes = local.size;
+    nuvem.forEach(id => local.add(id));
+    guardarNotifLidas(local, local.size !== nuvem.length);
+    if(local.size !== antes){ const b = document.getElementById('notifBadge'); if(b && !contarNaoLidas()) b.remove(); }
+  }catch(e){ registrarErro('notificações lidas', e); }
+}
+function notifLida(n, lidas, visto){
+  if(lidas.has(n.id)) return true;
+  // Marca antiga (horário): só vale para lançamento, que tem hora certa.
+  return !!(n.criadoEm && visto && n.criadoEm < visto);
+}
 function marcarNotifVistas(){
-  try{ localStorage.setItem('ff_notif_visto', String(Date.now())); }catch(e){}
+  const lidas = notifLidas();
+  gerarNotificacoes().forEach(n => lidas.add(n.id));
+  guardarNotifLidas(lidas);
+}
+function marcarUmaLida(id){
+  const lidas = notifLidas(); if(lidas.has(id)) return;
+  lidas.add(id); guardarNotifLidas(lidas);
 }
 function contarNaoLidas(){
-  const visto = notifVistoEm();
-  return gerarNotificacoes().filter(n => n.quando >= visto).length;
+  const lidas = notifLidas(), visto = notifVistoEm();
+  return gerarNotificacoes().filter(n => !notifLida(n, lidas, visto)).length;
 }
 
 function abrirNotificacoes(){
   const lista = gerarNotificacoes();
-  const visto = notifVistoEm();
-  const naoLidas = lista.filter(n => n.quando >= visto).length;
+  const visto = notifVistoEm(), lidas = notifLidas();
+  const naoLidas = lista.filter(n => !notifLida(n, lidas, visto)).length;
   const painel = document.createElement('div');
   painel.id = 'painelNotif';
   painel.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.5);display:flex;align-items:flex-start;justify-content:center;padding:62px 12px 12px;';
@@ -3075,14 +3113,14 @@ function abrirNotificacoes(){
 
   const corpo = lista.length
     ? lista.map(n => {
-        const novo = n.quando >= visto;
-        const clicavel = n.fid ? `onclick="toggleFixedPaid('${n.fid}');fecharNotificacoes();"` : '';
-        return `<div style="display:flex;gap:10px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid rgba(255,255,255,0.05);">
+        const novo = !notifLida(n, lidas, visto);
+        const clicavel = n.fid ? `onclick="event.stopPropagation();toggleFixedPaid('${n.fid}');fecharNotificacoes();"` : '';
+        return `<div onclick="marcarUmaLida('${String(n.id).replace(/[^\w.-]/g,'')}');const b=this.querySelector('.notif-novo');if(b)b.remove();" style="display:flex;gap:10px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;">
           <span style="font-size:15px;flex-shrink:0;line-height:1.3;">${n.icone}</span>
           <div style="flex:1;min-width:0;">
             <div style="font-size:13px;font-weight:600;color:${n.cor};display:flex;align-items:center;gap:6px;">
               <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${n.titulo}</span>
-              ${novo?'<span style="width:6px;height:6px;border-radius:50%;background:#4f9eff;flex-shrink:0;"></span>':''}
+              ${novo?'<span class="notif-novo" style="width:6px;height:6px;border-radius:50%;background:#4f9eff;flex-shrink:0;"></span>':''}
             </div>
             <div style="font-size:11px;color:#8892a4;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${n.texto}</div>
           </div>
@@ -3119,6 +3157,9 @@ function marcarTodasLidas(){
 function fecharNotificacoes(){
   const p = document.getElementById('painelNotif');
   if(p) p.remove();
+  // Atualiza o número do sino com o que foi lido no painel.
+  const b = document.getElementById('notifBadge');
+  if(b){ const n = contarNaoLidas(); if(!n) b.remove(); else b.textContent = n > 9 ? '9+' : n; }
 }
 
 // Teste de som com diagnóstico: mostra em que estado o áudio estava e, se o
@@ -7921,6 +7962,7 @@ async function loadFixedFromFirestore(){
     // Lê da casa: os dois logins do casal veem a mesma lista.
     const snap = await fb.getDoc(ref);
     _ultimaLeituraCasa = Date.now();
+    carregarNotifLidas();
     if(snap.exists()){
       const cru = snap.data();
       const d = Object.assign({}, cru);

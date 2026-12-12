@@ -73,7 +73,10 @@ async function sendPush(tokens, dados, label){
   const res = await admin.messaging().sendEachForMulticast({
     tokens,
     data: dados,
-    webpush: { fcmOptions: { link: 'https://flowcents.com.br/app/' } }
+    // Urgente: sem isso o Android segura o aviso até a pessoa mexer no celular.
+    // TTL de um dia: celular desligado recebe quando ligar, se ainda fizer sentido.
+    webpush: { headers: { Urgency: 'high', TTL: '86400' }, fcmOptions: { link: 'https://flowcents.com.br/app/' } },
+    android: { priority: 'high' }
   });
   const invalid = new Set();
   res.responses.forEach((r, i) => {
