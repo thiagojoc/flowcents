@@ -2216,7 +2216,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261212192437';
+const VERSAO_APP = '20261212195508';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5738,6 +5738,7 @@ function renderSimulador(){
   if(!t.ok) return '<p class="muted small" style="margin:0;">Não consegui buscar as taxas do Banco Central agora. Tente de novo mais tarde.</p>';
   const num = v => { const n = parseFloat(String(v || '').replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return n > 0 ? n : 0; };
   const ini = num(sim.ini), ap = num(sim.ap), meses = sim.meses;
+  const fmtSim = v => Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const mes = aa => Math.pow(1 + aa / 100, 1 / 12) - 1;
   const ir = irRegressivo(meses);
   const opcoes = [
@@ -5750,8 +5751,8 @@ function renderSimulador(){
   const inflacao = simularRendimento(ini, ap, meses, mes(t.ipca12), 0);
   return `
     <div style="display:flex;gap:8px;margin-bottom:8px;">
-      <div style="flex:1;"><div class="muted small" style="margin-bottom:4px;">Tenho hoje</div><input class="input" inputmode="decimal" value="${escCli(sim.ini)}" onchange="state.sim.ini=this.value;render()"></div>
-      <div style="flex:1;"><div class="muted small" style="margin-bottom:4px;">Guardo por mês</div><input class="input" inputmode="decimal" value="${escCli(sim.ap)}" onchange="state.sim.ap=this.value;render()"></div>
+      <div style="flex:1;"><div class="muted small" style="margin-bottom:4px;">Tenho hoje</div><div style="position:relative;"><span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#8892a4;font-weight:600;pointer-events:none;z-index:3;">R$</span><input class="input" inputmode="numeric" style="padding-left:44px;text-align:left;position:relative;z-index:1;" value="${fmtSim(ini)}" oninput="maskMoney(this)" onchange="state.sim.ini=String(parseMaskedMoney(this.value)||0);render()"></div></div>
+      <div style="flex:1;"><div class="muted small" style="margin-bottom:4px;">Guardo por mês</div><div style="position:relative;"><span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#8892a4;font-weight:600;pointer-events:none;z-index:3;">R$</span><input class="input" inputmode="numeric" style="padding-left:44px;text-align:left;position:relative;z-index:1;" value="${fmtSim(ap)}" oninput="maskMoney(this)" onchange="state.sim.ap=String(parseMaskedMoney(this.value)||0);render()"></div></div>
     </div>
     <div style="display:flex;gap:6px;margin-bottom:14px;">${[6, 12, 24, 36, 60].map(m => `<button onclick="state.sim.meses=${m};render()" style="flex:1;padding:8px 0;border-radius:10px;border:1px solid ${m === meses ? '#00e09e' : 'rgba(255,255,255,.1)'};background:${m === meses ? 'rgba(0,224,158,.12)' : 'transparent'};color:${m === meses ? '#00e09e' : '#aab6cc'};font:600 11px inherit;font-family:inherit;cursor:pointer;">${m < 12 ? m + ' meses' : (m / 12) + (m === 12 ? ' ano' : ' anos')}</button>`).join('')}</div>
     <div class="muted small" style="margin-bottom:10px;">Você coloca ${BRL(ini + ap * meses)} no total. Em ${meses} meses fica assim:</div>
@@ -7871,9 +7872,8 @@ function carregarJsQR(){
   if(_jsqr) return _jsqr;
   _jsqr = new Promise((ok, falha) => {
     const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
-    // Trava o arquivo: se o CDN servir outra coisa, o navegador recusa.
-    s.integrity = 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx'; s.crossOrigin = 'anonymous';
+    // Leitor de QR guardado no próprio site (jsQR 1.4.0): sem depender de CDN.
+    s.src = 'jsqr.js?v=1';
     s.onload = () => ok(window.jsQR); s.onerror = () => { _jsqr = null; falha(new Error('jsqr')); };
     document.head.appendChild(s);
   });
@@ -7936,8 +7936,13 @@ function abrirLeitorNota(){
         const passo = async () => {
           if(!vivo) return;
           if(video.videoWidth){
-            const k = Math.min(1, 900 / video.videoWidth);
-            try{ const r = await lerQRDeImagem(video, Math.round(video.videoWidth * k), Math.round(video.videoHeight * k)); if(r){ fim(r); return; } }catch(e){}
+            // Primeiro só o quadrado do meio (onde fica a moldura), maior e mais nítido; depois a imagem toda.
+            const vw = video.videoWidth, vh = video.videoHeight, lado = Math.round(Math.min(vw, vh) * 0.75);
+            const c = document.createElement('canvas'); c.width = c.height = Math.min(900, lado);
+            c.getContext('2d').drawImage(video, (vw - lado) / 2, (vh - lado) / 2, lado, lado, 0, 0, c.width, c.height);
+            try{ const r = await lerQRDeImagem(c, c.width, c.height); if(r){ fim(r); return; } }catch(e){}
+            const k = Math.min(1, 900 / vw);
+            try{ const r = await lerQRDeImagem(video, Math.round(vw * k), Math.round(vh * k)); if(r){ fim(r); return; } }catch(e){}
           }
           setTimeout(passo, 250);
         };
