@@ -7339,18 +7339,24 @@ async function entrarNaCasa(codigoBruto){
   const uid = _currentUser?.uid;
   if(!uid) throw new Error('Entre na sua conta primeiro.');
   const codigo = String(codigoBruto || '').trim().toUpperCase();
-  if(codigo.length !== 6) throw new Error('O codigo tem 6 caracteres.');
+  if(codigo.length !== 6) throw new Error('O código do convite tem 6 caracteres.');
 
   const fb = await _fbInit();
   const conv = await fb.getDoc(fb.doc(fb.db, 'convites', codigo));
-  if(!conv.exists()) throw new Error('Codigo nao encontrado. Confira com quem te passou.');
+  if(!conv.exists()) throw new Error('Código não encontrado. Confira com quem te passou.');
   const cid = conv.data().casaId;
-  if(!cid) throw new Error('Esse convite esta quebrado.');
-  if(cid === _casaId) throw new Error('Voce ja esta nessa casa.');
+  if(!cid) throw new Error('Esse convite está com problema. Peça um novo para quem te convidou.');
+  if(cid === _casaId) throw new Error('Você já está nessa casa.');
 
   // Primeiro a carteirinha: é ela que torna esta pessoa membro aos olhos das
   // regras. Só depois dá para encostar no documento da casa.
-  await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() });
+  try{
+    await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() });
+  }catch(e){
+    // As regras barram quando a casa já tem duas pessoas.
+    if(String(e && (e.code || e.message)).includes('permission')) throw new Error('Essa casa já tem duas pessoas. O plano casal é para duas contas.');
+    throw new Error('Não consegui entrar na casa. Verifique a internet e tente de novo.');
+  }
   // A lista dentro da casa é só para mostrar quantos são na tela. Se falhar,
   // não impede ninguém de nada.
   try{ await fb.updateDoc(fb.doc(fb.db, 'casas', cid), { membros: fb.arrayUnion(uid) }); }catch(e){ registrarErro('casa: entrar', e); }
@@ -8367,7 +8373,7 @@ function _showLoginErr(msg){
 }
 
 function _authErrMsg(code){
-  if(!code) return 'Erro desconhecido.';
+  if(!code) return 'Não deu certo. Confira a internet e tente de novo.';
   if(code.includes('user-not-found')||code.includes('invalid-credential')||code.includes('wrong-password'))
     return 'E-mail ou senha incorretos.';
   if(code.includes('invalid-email')) return 'E-mail inválido.';
@@ -8391,7 +8397,9 @@ async function doForgotPassword(){
     const { sendPasswordResetEmail } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
     try{ auth.languageCode = 'pt-BR'; }catch(e){}   // o e-mail padrão do Firebase vem em português
     await sendPasswordResetEmail(auth, email);
-    sucEl.textContent = 'E-mail enviado! Verifique sua caixa de entrada.';
+    // O e-mail sai de um endereço do Google (noreply@...firebaseapp.com) e
+    // às vezes cai no spam. Dizer onde procurar evita a pessoa desistir.
+    sucEl.textContent = 'Pronto! Mandamos um link para ' + email + '. Se não chegar em 5 minutos, olhe a pasta de spam ou lixo eletrônico. O remetente é noreply@flowfinance-e25d8.firebaseapp.com.';
     sucEl.classList.add('show');
   } catch(e){
     _showLoginErr(_authErrMsg(e.code));
