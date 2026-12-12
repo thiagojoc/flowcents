@@ -595,6 +595,11 @@ function bloquearCasasDaLicenca(codigo) {
 }
 // Rodar uma vez: amarra cada licença antiga à casa que já foi criada com
 // ela, para a mesma licença não abrir outra casa.
+// Rodar uma vez: diz quais produtos da Greenn valem e o plano de cada um.
+function configurarProdutos() {
+  PropertiesService.getScriptProperties().setProperty('PRODUTOS', '212547:individual,212548:casal');
+  Logger.log('PRODUTOS: ' + PropertiesService.getScriptProperties().getProperty('PRODUTOS'));
+}
 function amarrarLicencasAntigas() {
   var projeto = PropertiesService.getScriptProperties().getProperty('PROJETO');
   var base = 'https://firestore.googleapis.com/v1/projects/' + projeto + '/databases/(default)/documents/';
