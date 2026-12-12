@@ -361,7 +361,11 @@ async function avisarAulas(){
         const c = cliDe(a); if(c && (c.lembrar === false || c.ativo === false)) return false;
         const [h, m] = String(a.hora || '').split(':').map(Number); if(isNaN(h)) return false;
         const falta = h * 60 + (m || 0) - agora;
-        return falta >= 5 && falta <= 50;
+        // Roda a cada 15 minutos: a janela de 3 a 25 minutos pega cada
+        // horário uma vez (o controle de avisados evita repetir) e o aviso
+        // chega perto dos 15 minutos prometidos, não 50 antes.
+        a._falta = falta;
+        return falta >= 3 && falta <= 25;
       });
       if(!proximos.length) continue;
       const membros = await db.collection('users').where('casaId', '==', doc.id).get();
@@ -372,7 +376,7 @@ async function avisarAulas(){
         for(const u of membros.docs){
           const tokens = Array.isArray((u.data() || {}).fcmTokens) ? u.data().fcmTokens : [];
           if(!tokens.length) continue;
-          const inval = await sendPush(tokens, { titulo, corpo: 'Está chegando a hora.' }, label);
+          const inval = await sendPush(tokens, { titulo, corpo: 'Começa em ' + a._falta + ' minutos.', tag: 'aula_' + a.id + '_' + iso }, label);
           await removeInvalidTokens(u.id, inval);
         }
         novos.push(a.id);

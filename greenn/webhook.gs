@@ -482,7 +482,7 @@ function _dispararWorkflow(arquivo, entradas) {
 // A cada 15 minutos, das 5h às 22h: avisos de aula 15 minutos antes.
 function dispararAulas() {
   var h = Number(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H'));
-  if (h < 5 || h > 22) return;
+  if (h < 4 || h > 22) return;   // aula das 5h é avisada a partir das 4h40
   _dispararWorkflow('aulas.yml', {});
 }
 
