@@ -331,6 +331,17 @@
 .tx-icon.expense{background:rgba(255,255,255,.05)!important}
 .fin-topo{background:#0e1420!important;border-color:rgba(255,255,255,.06)!important}
 .fin-ic,.fin-ic .ic-traco{color:#2ee6ad}
+/* contas a pagar mais enxutas */
+.fixed-card{padding:10px 12px!important;gap:10px!important;margin-bottom:7px!important;border-radius:12px!important}
+.fixed-card-name{font-size:14px}
+.fixed-card-meta{font-size:11px;margin-top:2px}
+.fixed-card-right{gap:4px!important}
+.fixed-card-meta .fixed-badge{margin-right:4px;vertical-align:1px}
+.fixed-card-actions{gap:4px!important}
+.fixed-card-amount{font-size:14px!important}
+.fixed-btn{width:28px!important;height:28px!important;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center}
+.fixed-btn .ic-traco svg{width:15px;height:15px}
+.fixed-badge{padding:2px 7px!important;font-size:10px!important}
 </style>
 </head>
 <body>
@@ -2216,7 +2227,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261212195508';
+const VERSAO_APP = '20261212195923';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7205,11 +7216,9 @@ function renderFixedList(){
     return`<div class="fixed-card${isPaid?' paid':''}" data-fid="${f.id}">
       <input type="checkbox" ${isPaid?'checked':''} onchange="toggleFixedPaid('${f.id}')"
         style="width:20px;height:20px;accent-color:#00e09e;cursor:pointer;flex-shrink:0;">
-      <div class="fixed-card-icon">${icon}</div>
       <div class="fixed-card-body">
         <div class="fixed-card-name${isPaid?' striked':''}">${escCli(f.name)}</div>
-        <div class="fixed-card-meta">Dia ${dueDay||'-'} · ${f.fatura?(f.cartao?'soma das compras no '+f.cartao:'fatura de cartão'):(f.paymentMethod||'-')}</div>
-        ${badge?`<div style="margin-top:5px;">${badge}</div>`:''}
+        <div class="fixed-card-meta">${badge?badge+' ':''}Dia ${dueDay||'-'} · ${f.fatura?(f.cartao?'fatura do '+escCli(f.cartao):'fatura de cartão'):(f.paymentMethod||'-')}</div>
         ${temComprovante(f.id)
           ? `<button onclick="verComprovante('${f.id}','${state.month}')" style="display:block;margin-top:4px;background:none;color:#00e09e;border:none;padding:2px 0;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;text-align:left;">📎 Ver comprovante${listaComprovantes(f.id).length>1?' ('+listaComprovantes(f.id).length+')':''}</button>`
           : (isPaid ? `<button onclick="anexarComprovante('${f.id}','${state.month}')" style="display:block;margin-top:4px;background:none;color:#6b7a92;border:none;padding:2px 0;font-size:11px;font-weight:500;cursor:pointer;font-family:inherit;text-align:left;">📎 Anexar comprovante</button>` : '')}
