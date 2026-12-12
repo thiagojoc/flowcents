@@ -2187,7 +2187,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261212011042';
+const VERSAO_APP = '20261212011701';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3107,7 +3107,18 @@ function notifVistoEm(){
   try{ return parseInt(localStorage.getItem('ff_notif_visto')||'0') || 0; }catch(e){ return 0; }
 }
 function notifLidas(){
-  try{ return new Set(JSON.parse(localStorage.getItem('ff_notif_lidas') || '[]')); }catch(e){ return new Set(); }
+  try{
+    const bruto = localStorage.getItem('ff_notif_lidas');
+    if(bruto === null){
+      // Primeira vez no sistema novo: o que a marca antiga (horário) já dava
+      // como lido continua lido, para nada reaparecer na atualização.
+      const visto = notifVistoEm(), set = new Set();
+      if(visto) gerarNotificacoes().forEach(n => { if((n.criadoEm || n.quando) < visto) set.add(n.id); });
+      localStorage.setItem('ff_notif_lidas', JSON.stringify([...set]));
+      return set;
+    }
+    return new Set(JSON.parse(bruto));
+  }catch(e){ return new Set(); }
 }
 function guardarNotifLidas(set, subir){
   const lista = [...set].slice(-400);
@@ -4620,8 +4631,7 @@ function lembrarClientesHoje(){
     if(niver.length) partes.push('Aniversário: ' + niver.join(', '));
     if(!partes.length) return;
     localStorage.setItem('ff_cli_aviso', todayStr());
-    if('Notification' in window && Notification.permission === 'granted') new Notification('FlowCents · Clientes', { body: partes.join(' · '), icon: 'icon-192.png', tag: 'clientes_' + todayStr() });
-    else mostrarAviso(partes.join(' · '), '#f59e0b', 7000);
+    mostrarAviso(partes.join(' · '), '#f59e0b', 7000);
   }catch(e){}
 }
 
@@ -4645,8 +4655,7 @@ function avisarAulasProximas(){
       localStorage.setItem(chave, '1');
       const nome = c ? primeiroNome(c.nome) : (a.titulo || 'Horário');
       const titulo = (c ? termoPro().charAt(0).toUpperCase() + termoPro().slice(1) + ' com ' + nome : nome) + ' às ' + a.hora, corpo = falta <= 1 ? 'É agora.' : 'Começa em ' + falta + ' minutos.';
-      if('Notification' in window && Notification.permission === 'granted'){ try{ new Notification(titulo, { body: corpo, icon: 'icon-192.png', tag: chave }); }catch(e){ mostrarAviso(titulo + ' · ' + corpo, '#4f9eff', 8000); } }
-      else mostrarAviso(titulo + ' · ' + corpo, '#4f9eff', 8000);
+      mostrarAviso(titulo + ' · ' + corpo, '#4f9eff', 8000);
     });
   }catch(e){}
 }
@@ -7442,9 +7451,13 @@ async function setupPushNotifications(){
       await saveFixedToFirestore();
     }
     // Notificação chegando com o app aberto em primeiro plano
+    // Aviso do servidor com o app aberto: o servidor manda só dados (titulo,
+    // corpo), então aparece na faixa do app, não como notificação em branco.
     onMessage(messaging, (payload) => {
-      const n = payload.notification || {};
-      try{ new Notification(n.title || 'FlowCents', { body: n.body || '', icon: 'icon-192.png' }); }catch(e){}
+      const d = payload.data || {}, n = payload.notification || {};
+      const titulo = d.titulo || n.title || 'FlowCents', corpo = d.engracado === '1' ? '' : (d.corpo || n.body || '');
+      mostrarAviso(titulo + (corpo ? ' · ' + corpo : ''), '#4f9eff', 7000);
+      try{ render(); }catch(e){}
     });
     _pushSetupDone = true;
   }catch(err){
@@ -7649,7 +7662,7 @@ function getFunnyReminder(){
 function scheduleFixedReminders(){
   // Mantida por compatibilidade, agora o push vem do GitHub Actions.
   // Funciona como fallback quando o app está aberto.
-  if(Notification.permission !== 'granted') return;
+  // Aviso dentro do app: não depende da permissão de notificação.
   const fixed = state.settings?.fixedExpenses || [];
   if(!fixed.length) return;
   const today = new Date();
@@ -7676,14 +7689,15 @@ function scheduleFixedReminders(){
       if('actions' in Notification.prototype || (typeof ServiceWorkerRegistration !== 'undefined')){
         notifOpts.actions = [{action:'paid',title:'✅ Paguei'}];
       }
-      new Notification(`🔔 Vence ${when}: ${f.name} · ${valor}`, notifOpts);
+      // Com o app aberto o aviso fica no app; notificação no celular é do servidor.
+      void notifOpts; mostrarAviso(`Vence ${when.toLowerCase()}: ${f.name}${valor ? ' · ' + valor : ''}`, '#f59e0b', 6000);
     }catch(e){}
   });
 }
 
 // ── ALERTA DE ORÇAMENTO INTELIGENTE ───────────────────────────────
 function checkBudgetAlertsPush(){
-  if(Notification.permission !== 'granted') return;
+  // Aviso dentro do app: não depende da permissão de notificação.
   const s = state.settings;
   if(!s.budgets || Object.keys(s.budgets).length === 0) return;
   const y = parseInt(state.month.split('-')[0]);
@@ -7709,11 +7723,7 @@ function checkBudgetAlertsPush(){
         ? `${icon} ${nomeCat(c.name)} estourou o orçamento! ${BRL(c.value)} de ${BRL(b.budget)} (${b.pct}%)`
         : `${icon} ${nomeCat(c.name)} atingiu ${b.pct}% do orçamento (${BRL(c.value)} de ${BRL(b.budget)})`;
       try{
-        new Notification('💸 Alerta de Orçamento', {
-          body: msg,
-          icon: 'icon-192.png',
-          tag: storKey
-        });
+        mostrarAviso(msg, thr >= 100 ? '#ff4d6d' : '#f59e0b', 6500);
       }catch(e){}
     });
   });
