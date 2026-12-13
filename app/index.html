@@ -2246,7 +2246,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261213145413';
+const VERSAO_APP = '20261213151236';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5353,7 +5353,26 @@ function respostaMascote(pergunta){
     ns.push({ em: hoje, q: String(pergunta || '').slice(0, 160) });
     localStorage.setItem('ff_nick_naosei', JSON.stringify(ns.slice(-40)));
   }catch(e){}
-  return R('Essa eu ainda não sei responder. Posso dizer quanto sobra no mês, o que falta pagar, o que vence esta semana, como estão a fatura, as parcelas e as metas, fazer contas como "guardar 10000 em 12 meses" e mostrar onde fica cada coisa: "como cadastro um cartão?".', 'pensando');
+  const fim = R('Essa eu ainda não sei responder. Posso dizer quanto sobra no mês, o que falta pagar, o que vence esta semana, como estão a fatura, as parcelas e as metas, fazer contas como "guardar 10000 em 12 meses" e mostrar onde fica cada coisa: "como cadastro um cartão?".', 'pensando');
+  // Marca para o painel tentar a IA do servidor, levando só quatro números do mês.
+  fim.naoSei = true; fim.mes = { entrou, saiu, aPagar, sobra };
+  return fim;
+}
+// O que o Nick não sabe sozinho vai para o servidor, que pergunta ao Gemini.
+// Só com a pessoa logada e fora da demonstração. Vai a pergunta e quatro
+// números do mês; nome, e-mail e lançamentos ficam no aparelho.
+async function perguntarNickIA(q, mes){
+  if(MODO_DEMO || typeof _currentUser === 'undefined' || !_currentUser) return null;
+  try{
+    const tok = await _currentUser.getIdToken();
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 14000);
+    const r = await fetch(URL_RELATO + '?acao=nick', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ idToken: tok, q: String(q).slice(0, 300), mes }) });
+    clearTimeout(t);
+    const j = await r.json();
+    if(j && j.ok && j.texto) return { texto: String(j.texto) };
+    if(j && j.erro === 'limite') return { texto: 'Já respondi bastante coisa nesta hora e preciso de um descanso. Me pergunte de novo daqui a pouco, ou pergunte sobre o seu mês: essas eu respondo na hora.' };
+    return null;
+  }catch(e){ return null; }
 }
 
 // ── Painel ──────────────────────────────────────────
@@ -5404,8 +5423,13 @@ function perguntarMascote(texto){
   if(fig) fig.innerHTML = mascote('pensando', 104);
   if(fala) fala.textContent = '...';
   const irAntes = document.getElementById('nicoIr'); if(irAntes) irAntes.innerHTML = '';
-  setTimeout(() => {
-    const r = respostaMascote(q);
+  setTimeout(async () => {
+    let r = respostaMascote(q);
+    if(r.naoSei){
+      const ia = await perguntarNickIA(q, r.mes);
+      if(!document.getElementById('nicoPainel')) return;
+      if(ia) r = { texto: ia.texto, estado: 'explicando', ir: null };
+    }
     if(fig) fig.innerHTML = mascote(r.estado, 104);
     if(fala) fala.textContent = r.texto;
     const ir = document.getElementById('nicoIr');
