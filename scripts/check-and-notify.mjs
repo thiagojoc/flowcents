@@ -323,6 +323,7 @@ async function processUser(uid, data, now){
     const batch = await sendPush(tokens, {
       titulo,
       engracado: '1',
+      estado: s.estado,
       fixedId: f.id ? String(f.id) : '',
       month: monthKey(now)
     }, label);

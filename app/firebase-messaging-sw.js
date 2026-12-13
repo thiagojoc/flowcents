@@ -21,61 +21,42 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-// As mesmas frases do app, porque o lembrete engraçado precisa existir aqui:
-// com a aba fechada, quem monta e exibe a notificacao e o service worker.
-const FUNNY_REMINDERS = [
-"Ei, sua carteira ligou. Ela quer uma conversa séria 💸",
-  "Alerta vermelho! Conta chegou mais rápido que encomenda dos Correios 🚨",
-  "O boleto não falha. Diferente de dieta e academia 💪",
-  "Seu dinheiro tem compromisso marcado. Ele vai comparecer 📅",
-  "Lembra quando você disse 'mês que vem tá melhor'? O mês que vem chegou 🗓️",
-  "Essa conta tá aqui mais fiel que WhatsApp de segunda 🫡",
-  "Todo mês, sem falta, igual ressaca de segunda-feira 🥴",
-  "Sua conta não tem férias. Inveja, né? 🏖️",
-  "Boleto na área! Mais pontual que você nunca foi 🎯",
-  "Dinheiro vai embora, mas a conta fica. Amor verdadeiro ❤️",
-  "Aviso: seu saldo vai sentir um aperto carinhoso 🤗",
-  "O vencimento tá chegando mais rápido que segunda-feira 😱",
-  "Você lembrou de tudo hoje. Mas essa conta não te esquece 🧠",
-  "Essa conta é tipo ex: sempre aparece na hora errada 📲",
-  "Ei! Seu futuro eu agradece por você pagar isso em dia 🙏",
-  "Conta chegou. Finja surpresa 🎭",
-  "Mais um boleto no cinto, parceiro 🤠",
-  "O serviço não avisa quando vai cortar. Você avisa? 😅",
-  "Sua conta de luz não tem senso de humor. Mas você tem 💡",
-  "Pagar em dia é autocuidado financeiro. Ou algo assim 🧘",
-  "Essa fatura não se resolve com boa vontade. Infelizmente 😤",
-  "Vencimento bateu. Seu cartão está esperando na sala 👛",
-  "Mais um desafio do mês desbloqueado: sobreviver às contas 🎮",
-  "Lembrete amigável de que a vida adulta é ininterrupta 📢",
-  "Seu fintech te manda um beijo e um boleto 😘💸",
-  "Conta à vista: quem não paga, leva juros e vergonha 😬",
-  "Olha, pelo menos essa conta você sabe quanto vai chegar 🤷",
-  "Todo mês a mesma história. Pelo menos é previsível, né? 📖",
-  "Alerta financeiro ativado. Modo economia: obrigatório 🚦",
-  "Seu orçamento pediu socorro silenciosamente 🆘",
-  "Conta chegou mais rápido que a inflação. E já é dizer 📈",
-  "Hoje é dia de fazer o cofrinho chorar 🐷😢",
-  "Você batalhou o mês todo. Parabéns, o boleto chegou primeiro 🏆",
-  "Lembra do 13º? Ele passou voando por aqui uma vez 👋",
-  "A conta quer ser paga antes do happy hour 🍻",
-  "Alô, reserva de emergência? Pode deixar, não é com você ainda 😅",
-  "Essa conta existe desde antes da inflação subir. É veterana 🎖️",
-  "Pagou? Você oficialmente venceu o mês 🥳",
-  "Não deixa pra amanhã o que o juros pode cobrar hoje ⚡",
-  "O cartão tá aqui, calmo. Mas tá de olho em você 👀",
-  "Seja a mudança que você quer ver no seu saldo 🌱",
-  "Esta notificação foi paga com suor e horas trabalhadas. Aproveite 😂",
-  "Conta cheia de personalidade. E de valor também 💁",
-  "Mais um round nessa luta chamada vida financeira 🥊",
-  "Sua conta agradece a pontualidade. Ou vai agradecer 😇",
-  "Vence logo. Como toda coisa boa e toda coisa ruim também 🌀",
-  "Isso aqui não é aviso, é oportunidade de ser responsável 🤓",
-  "Pague logo que a terapia financeira custa mais caro 💆",
-  "Conta chegou. Respira. Paga. Repete 🔁",
-];
-function getFunnyReminder(){
-  return FUNNY_REMINDERS[Math.floor(Math.random() * FUNNY_REMINDERS.length)];
+// As mesmas frases do app: com a aba fechada, quem monta a notificação é o
+// service worker. O servidor manda a situação (amanha, hoje, atrasada).
+// Frases dos lembretes de conta, separadas pela situação. Cada uma serve para
+// qualquer conta (aluguel, empréstimo, internet...), por isso nenhuma cita um
+// tipo de conta. A primeira lista sorteava frase de luz até para empréstimo.
+const FRASES_CONTA = {
+  amanha: [
+    "Amanhã ela vence. Hoje dá pra resolver com calma ☕",
+    "Spoiler do episódio de amanhã: essa conta vence 🎬",
+    "Aviso de véspera, igual mãe na noite antes da prova 📚",
+    "Pagando hoje, amanhã você nem lembra que ela existia 😴",
+    "Ela chega amanhã. Quem paga hoje chega antes dela 🏃",
+    "Lembrete com um dia de folga. Aproveita a folga 😉",
+    "Seu eu de amanhã já está agradecendo 🙏"
+  ],
+  hoje: [
+    "Hoje é o dia. Paga e risca da lista ✅",
+    "Vence hoje. Amanhã ela volta acompanhada de juros 😬",
+    "Dia D dessa conta. Missão: pagar antes de dormir 🎯",
+    "Pagou? Marca no app e ela some até o mês que vem 😌",
+    "Hoje custa o valor da conta. Amanhã custa mais 💸",
+    "Vence hoje. Resolve agora e o resto do dia é seu 🌤️",
+    "Respira, paga, segue o baile 🕺"
+  ],
+  atrasada: [
+    "Já venceu. Quanto antes pagar, menos juros vêm junto 🐢",
+    "Atrasou, acontece. Só não deixa virar bola de neve ⛄",
+    "Passou do prazo. Hoje ela pesa menos do que amanhã 🏋️",
+    "Conta atrasada não some sozinha. A gente já torceu, não funciona 😅",
+    "Já pagou e esqueceu de marcar? Abre o app e marca como paga ✅",
+    "Cada dia de atraso soma juros. Pagar hoje para esse relógio ⏱️"
+  ]
+};
+function getFunnyReminder(estado){
+  const lista = FRASES_CONTA[estado] || FRASES_CONTA.hoje;
+  return lista[Math.floor(Math.random() * lista.length)];
 }
 
 // O servidor manda SOMENTE `data`, nunca `notification`. Com `notification`
@@ -85,7 +66,7 @@ function getFunnyReminder(){
 messaging.onBackgroundMessage((payload) => {
   const d = payload.data || {};
   const titulo = d.titulo || 'FlowCents';
-  const corpo = d.engracado === '1' ? getFunnyReminder() : (d.corpo || '');
+  const corpo = d.engracado === '1' ? getFunnyReminder(d.estado) : (d.corpo || '');
 
   const opcoes = {
     body: corpo,
