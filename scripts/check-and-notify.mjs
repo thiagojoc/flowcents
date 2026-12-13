@@ -284,6 +284,9 @@ async function processUser(uid, data, now){
 
   const toNotify = [];
   fixedExpenses.forEach((f, idx) => {
+    // Conta pausada no app não gera lembrete.
+    if(!f || f.active === false) return;
+    if(f.desde && f.desde > monthKey(now)) return;
     const pago = (f.id && paidThisMonth.includes(f.id)) || paidThisMonth.includes(idx);
     if(pago) return;
     const due = parseInt(f.dueDay);

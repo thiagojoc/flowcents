@@ -1163,9 +1163,10 @@ function contasComoDespesa(mes){
   if(!pagos.length) return [];
   const valores = (state.settings.paidValores || {})[mes] || {};
   return (state.settings.fixedExpenses || [])
-    .filter(f => f.active !== false && f.id && !f.fatura && pagos.includes(f.id))
+    .filter(f => contaNoMes(f, mes) && f.id && !f.fatura && pagos.includes(f.id))
     .map(f => {
-      const dia = String(Math.min(parseInt(f.dueDay) || 1, 28)).padStart(2, '0');
+      const [ay, am] = mes.split('-').map(Number);
+      const dia = String(Math.min(parseInt(f.dueDay) || 1, new Date(ay, am, 0).getDate())).padStart(2, '0');
       return { id: 'conta_' + f.id + '_' + mes, _conta: true, type: 'expense',
         value: valorConta(f, mes), category: normCat(f.category || 'outros'),
         description: f.name, person: null, paymentMethod: f.paymentMethod === 'crédito' ? 'pix' : (f.paymentMethod || 'pix'),
@@ -1233,6 +1234,11 @@ function faturaDoCartao(nomeCartao, mes){
 // Quanto uma conta vale num mês. Conta comum: o valor cadastrado, ou o que
 // foi pago de fato. Fatura: o valor pago, ou o ajuste digitado, ou a soma
 // das compras lançadas naquele cartão.
+// Conta cadastrada vale do mês em que entrou para frente. Sem isso, quem
+// voltava a um mês antigo via todas as contas de hoje como "falta pagar".
+// Contas antigas, sem a marca, continuam valendo em todos os meses.
+function contaNoMes(f, mes){ mes = mes || state.month; return f.active !== false && (!f.desde || mes >= f.desde); }
+function mesDeEntradaConta(){ const r = mesAtualReal(); return state.month && state.month < r ? state.month : r; }
 function valorConta(f, mes){
   mes = mes || state.month;
   const pago = ((state.settings.paidValores||{})[mes]||{})[f.id];
@@ -1252,7 +1258,7 @@ function faturasPagasTotal(mes){
   mes = mes || state.month;
   const pagos = pagosDoMes(mes);
   return (state.settings.fixedExpenses||[])
-    .filter(f => f.active !== false && f.fatura && f.id && pagos.includes(f.id))
+    .filter(f => contaNoMes(f, mes) && f.fatura && f.id && pagos.includes(f.id))
     .reduce((s,f) => s + valorConta(f, mes), 0);
 }
 
@@ -2239,7 +2245,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261212201736';
+const VERSAO_APP = '20261213095018';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -2575,8 +2581,16 @@ function projecaoDoMes(mes){
   // uma fatura de R$2.700 virava R$10 mil de "projeção". Só o gasto do dia
   // a dia (pix, débito, dinheiro) é esticado; o cartão entra uma vez.
   const noCartao = calcExpense(doMes.filter(t => t.paymentMethod === 'crédito'));
-  const diaADia = gasto - noCartao;
-  return { projetado: noCartao + (diaADia/diaAtual)*diasNoMes, gasto, diaAtual, diasNoMes };
+  // Conta fixa paga também entra uma vez só: o aluguel pago no dia 5 não
+  // pode ser esticado como se fosse gasto diário. As contas do mês que ainda
+  // não foram pagas entram no total, porque vão sair até o fim do mês.
+  const contasPagas = calcExpense(doMes.filter(t => t._conta));
+  const pagos = pagosDoMes(mes);
+  const contasAbertas = (state.settings.fixedExpenses || [])
+    .filter(f => contaNoMes(f, mes) && !f.fatura && !(f.id && pagos.includes(f.id)))
+    .reduce((s, f) => s + valorConta(f, mes), 0);
+  const diaADia = gasto - noCartao - contasPagas;
+  return { projetado: noCartao + contasPagas + contasAbertas + (diaADia/diaAtual)*diasNoMes, gasto, diaAtual, diasNoMes };
 }
 
 function _seta(pct){ return pct > 0 ? '↑' : pct < 0 ? '↓' : '→'; }
@@ -2591,7 +2605,7 @@ function auditar(mes){
   const S = compararSemanas();
   const cats = categoriasQueMudaram(mes);
   const proj = projecaoDoMes(mes);
-  const fixos = (state.settings.fixedExpenses||[]).filter(f=>f.active!==false);
+  const fixos = (state.settings.fixedExpenses||[]).filter(f=>contaNoMes(f, mes));
   const totalFixos = fixos.reduce((s,f)=>s+valorConta(f),0);
 
   // Saldo do mês
@@ -3359,7 +3373,7 @@ function fecharConvite(){
 // mês e é de fato uma conquista. Plateia a cada boleto cansava e
 // constrangia quem estava com o celular no volume alto.
 function todasAsContasPagas(){
-  const ativas = (state.settings.fixedExpenses||[]).filter(f => f.active !== false);
+  const ativas = (state.settings.fixedExpenses||[]).filter(f => contaNoMes(f));
   if(ativas.length < 2) return false;
   const pagos = getPaidFixed();
   return ativas.every(f => fixedPago(f, pagos));
@@ -3367,7 +3381,7 @@ function todasAsContasPagas(){
 
 function mostrarMesQuitado(){
   document.getElementById('mesQuitado')?.remove();
-  const ativas = (state.settings.fixedExpenses||[]).filter(f => f.active !== false);
+  const ativas = (state.settings.fixedExpenses||[]).filter(f => contaNoMes(f));
   const total = ativas.reduce((t, f) => t + valorConta(f), 0);
   const [, m] = state.month.split('-').map(Number);
   const el = document.createElement('div');
@@ -3671,7 +3685,7 @@ async function concluirConfig(){
   const s = state.settings; s.fixedExpenses = s.fixedExpenses || []; s.cards = s.cards || [];
   Object.entries(_cfg.contas).forEach(([n, c]) => {
     const base = CFG_CONTAS.find(x => x[0] === n);
-    s.fixedExpenses.push({ id: novoFixedId(), name: n, category: base ? base[1] : 'outros', amount: _cfgNum(c.valor), dueDay: _cfgDia(c.dia), paymentMethod: 'pix', active: true });
+    s.fixedExpenses.push({ id: novoFixedId(), name: n, category: base ? base[1] : 'outros', amount: _cfgNum(c.valor), dueDay: _cfgDia(c.dia), paymentMethod: 'pix', active: true, desde: mesDeEntradaConta() });
   });
   Object.entries(_cfg.cartoes).forEach(([n, c]) => { if(!s.cards.some(x => x.nome === n)) s.cards.push({ nome: n, fechamento: _cfgDia(c.fecha), vencimento: _cfgDia(c.vence) }); });
   prepararFaturas();
@@ -3775,10 +3789,10 @@ function renderDashboard(){
   const income=calcIncome(mt),expense=saidaDoMes(mt, state.month);
   const allFixed=state.settings.fixedExpenses||[];
   const paidIdx=getPaidFixed();
-  const paidFixedTotal=allFixed.reduce((s,f)=>(f.active!==false&&fixedPago(f,paidIdx))?s+valorConta(f):s,0);
+  const paidFixedTotal=allFixed.reduce((s,f)=>(contaNoMes(f)&&fixedPago(f,paidIdx))?s+valorConta(f):s,0);
   // As contas pagas já estão dentro de `expense`. O que ainda falta pagar
   // neste mês entra numa linha própria, com o que sobra depois de tudo.
-  const aPagar=allFixed.reduce((s,f)=>(f.active!==false&&!fixedPago(f,paidIdx))?s+valorConta(f):s,0);
+  const aPagar=allFixed.reduce((s,f)=>(contaNoMes(f)&&!fixedPago(f,paidIdx))?s+valorConta(f):s,0);
   const balance=income-expense;
   const savRate=income>0?Math.round((income-expense)/income*100):null;
   const catTotals=getCatTotals(mt);
@@ -3806,7 +3820,7 @@ function renderDashboard(){
     if(noMesCorrente){
       const urgentes = allFixed
         .map((f,i) => ({...f, i}))
-        .filter(f => f.active!==false && !fixedPago(f,paidIdx))
+        .filter(f => contaNoMes(f) && !fixedPago(f,paidIdx))
         .map(f => ({...f, faltam: daysUntilDue(parseInt(f.dueDay)||1, hoje)}))
         .filter(f => f.faltam === 0)
         .sort((a,b) => a.faltam - b.faltam);
@@ -3909,7 +3923,7 @@ function renderDashboard(){
   const isCurrMonth = (y === today.getFullYear() && m === today.getMonth()+1);
   if(isCurrMonth && allFixed.length > 0){
     const todayDay = today.getDate();
-    const unpaidFixed = allFixed.filter(f => f.active!==false && !fixedPago(f,paidIdx));
+    const unpaidFixed = allFixed.filter(f => contaNoMes(f) && !fixedPago(f,paidIdx));
     const stillComingFixed = unpaidFixed.filter(f => (f.dueDay||1) >= todayDay);
     const overdueFixed = unpaidFixed.filter(f => (f.dueDay||1) < todayDay);
     const stillComingTotal = stillComingFixed.reduce((s,f)=>s+valorConta(f),0);
@@ -5110,7 +5124,7 @@ function respostaMascote(pergunta){
   const p = normCat(pergunta || ''), mes = state.month, mt = getMonthTx(mes);
   const entrou = calcIncome(mt), saiu = saidaDoMes(mt, mes);
   const pagos = pagosDoMes(mes);
-  const aPagar = (state.settings.fixedExpenses || []).filter(f => f.active !== false && !(f.id && pagos.includes(f.id))).reduce((s, f) => s + valorConta(f, mes), 0);
+  const aPagar = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id))).reduce((s, f) => s + valorConta(f, mes), 0);
   const sobra = entrou - saiu - aPagar, nums = numerosDaPergunta(pergunta || '');
   const R = (texto, estado) => ({ texto, estado: estado || 'parado' });
 
@@ -5136,7 +5150,7 @@ function respostaMascote(pergunta){
   if(/(sobra|sobrou|saldo|quanto tenho|posso gastar)/.test(p))
     return R(`Neste mês entrou ${BRL(entrou)} e já saiu ${BRL(saiu)}. Ainda faltam ${BRL(aPagar)} em contas. Depois de tudo, ${sobra >= 0 ? 'sobram ' + BRL(sobra) : 'faltam ' + BRL(-sobra)}.`, sobra >= 0 ? 'feliz' : 'preocupado');
   if(/(falta pagar|a pagar|contas|vence|atrasad|boleto)/.test(p)){
-    const abertas = (state.settings.fixedExpenses || []).filter(f => f.active !== false && !(f.id && pagos.includes(f.id)));
+    const abertas = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id)));
     if(!abertas.length) return R('Todas as contas deste mês estão pagas. Mês quitado!', 'feliz');
     return R(`Faltam ${abertas.length} conta${abertas.length > 1 ? 's' : ''}, somando ${BRL(aPagar)}: ${abertas.slice(0, 5).map(f => f.name + ' (dia ' + (f.dueDay || '?') + ')').join(', ')}${abertas.length > 5 ? ' e outras' : ''}.`, 'pensando');
   }
@@ -5192,7 +5206,7 @@ function abrirMascote(){
     </div>
     <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;">${chips.map(c => `<button onclick="perguntarMascote('${c}')" style="flex-shrink:0;padding:8px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#c5cfdd;font:600 12px Sora,sans-serif;cursor:pointer;">${c}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;">
-      <input id="nicoPergunta" class="input" placeholder="Escreva sua pergunta" maxlength="160" style="flex:1;" onkeydown="if(event.key==='Enter')perguntarMascote()">
+      <input id="nicoPergunta" class="input" placeholder="Sua pergunta" maxlength="160" style="flex:1;" onkeydown="if(event.key==='Enter')perguntarMascote()">
       <button class="btn btn-primary" style="width:auto;padding:0 18px;" onclick="perguntarMascote()">Enviar</button>
     </div>
   </div>`;
@@ -6236,8 +6250,7 @@ function renderMetaDetalhe(g){
   <div class="card">
     <div style="display:flex;gap:12px;align-items:center;">
       <div data-emoji style="font-size:40px;line-height:1;">${g.icone || '🎯'}</div>
-      <div style="flex:1;min-width:0;"><div style="font-size:19px;font-weight:800;">${escCli(g.nome)}</div><div class="muted small">${TIPOS_META[g.tipo]?.t || ''}${g.rende ? ' · rendendo' : ''}</div></div>
-      <span style="font-size:11px;font-weight:700;color:${cor};background:${cor}1f;border-radius:999px;padding:4px 10px;">${st}</span>
+      <div style="flex:1;min-width:0;"><div style="font-size:19px;font-weight:800;line-height:1.2;overflow-wrap:anywhere;">${escCli(g.nome)}</div><div class="muted small">${TIPOS_META[g.tipo]?.t || ''}${g.rende ? ' · rendendo' : ''}</div><span style="display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:${cor};background:${cor}1f;border-radius:999px;padding:4px 10px;white-space:nowrap;">${st}</span></div>
     </div>
     <div style="font-size:30px;font-weight:800;color:${cor};margin-top:14px;">${Math.floor(a.pct)}%</div>
     <div class="progress-track"><div class="progress-fill" style="width:${a.pct}%;background:${cor};"></div></div>
@@ -6562,7 +6575,7 @@ function cartaoVenceHoje(){
   if(state.month !== mesAtualReal()) return '';
   const paid = getPaidFixed();
   const lista = (state.settings.fixedExpenses || [])
-    .filter(f => f.active !== false && daysUntilDue(parseInt(f.dueDay) || 1, hoje) === 0)
+    .filter(f => contaNoMes(f, mesAtualReal()) && daysUntilDue(parseInt(f.dueDay) || 1, hoje) === 0)
     .map(f => ({ f, pago: fixedPago(f, paid), v: valorConta(f) }))
     .sort((x, y) => (x.pago - y.pago) || (y.v - x.v));
   const aberto = lista.filter(x => !x.pago), total = aberto.reduce((t, x) => t + x.v, 0);
@@ -6593,7 +6606,7 @@ function irParaConta(id){
 
 // Finanças (antes Contas): primeiro os quadrados, depois a seção escolhida aberta.
 const SECOES_FIN = [
-  { k:'contas',        i:'🧾', t:'Contas a pagar', s:() => { const pi = getPaidFixed(), n = (state.settings.fixedExpenses||[]).filter(f => f.active!==false && !fixedPago(f, pi)).length; return n ? n + (n > 1 ? ' em aberto' : ' em aberto') : 'Tudo pago no mês'; } },
+  { k:'contas',        i:'🧾', t:'Contas a pagar', s:() => { const pi = getPaidFixed(), n = (state.settings.fixedExpenses||[]).filter(f => contaNoMes(f) && !fixedPago(f, pi)).length; return n ? n + (n > 1 ? ' em aberto' : ' em aberto') : 'Tudo pago no mês'; } },
   { k:'cartoes',       i:'💳', t:'Cartões',        s:() => { const n = (state.settings.cartoes||[]).length; return n ? n + (n > 1 ? ' cartões' : ' cartão') : 'Fatura e fechamento'; } },
   { k:'parcelas',      i:'📆', t:'Parcelas',       s:() => 'O que já está comprometido' },
   { k:'orcamento',     i:'📊', t:'Orçamento',      s:() => 'Limite por categoria' },
@@ -6636,7 +6649,7 @@ function renderPlanning(){
     <div id="listaCartoes">${renderListaCartoes()}</div>
     <div style="height:1px;background:rgba(255,255,255,0.06);margin:14px 0;"></div>
     <div style="display:flex;flex-direction:column;gap:10px;">
-      <input id="cdNome" class="input" placeholder="Nome do cartão (ex: Nubank)">
+      <input id="cdNome" class="input" placeholder="Nome do cartão">
       <div class="grid2">
         <div><div class="input-label">FECHA DIA</div>${seletorDia('cdFecha', '', 'Escolha')}</div>
         <div><div class="input-label">VENCE DIA</div>${seletorDia('cdVence', '', 'Escolha')}</div>
@@ -7197,7 +7210,7 @@ function renderFixedList(){
   const list=state.settings.fixedExpenses;
   if(list.length===0) return'<p class="muted small" style="padding:8px 0;">Nenhuma conta cadastrada.</p><button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="configurarCasa()">Montar minha casa em 2 minutos</button>';
   const paidIdx=getPaidFixed();
-  const ativos=list.filter(f=>f.active!==false);
+  const ativos=list.filter(f=>contaNoMes(f));
   const paidTotal=ativos.filter(f=>fixedPago(f,paidIdx)).reduce((s,f)=>s+valorConta(f),0);
   const pendingTotal=ativos.filter(f=>!fixedPago(f,paidIdx)).reduce((s,f)=>s+valorConta(f),0);
   const paidCount=ativos.filter(f=>fixedPago(f,paidIdx)).length;
@@ -7224,7 +7237,7 @@ function renderFixedList(){
 
   // Sempre em ordem de vencimento. A posição original (i) segue junto porque
   // editar e apagar usam ela.
-  const ordenada=list.map((f,i)=>({f,i})).sort((x,y)=>((parseInt(x.f.dueDay)||99)-(parseInt(y.f.dueDay)||99))||(x.i-y.i));
+  const ordenada=list.map((f,i)=>({f,i})).filter(x=>!x.f.desde||state.month>=x.f.desde).sort((x,y)=>((parseInt(x.f.dueDay)||99)-(parseInt(y.f.dueDay)||99))||(x.i-y.i));
   out+=ordenada.map(({f,i})=>{
     const isPaid=fixedPago(f,paidIdx);
     const icon=CATS[f.category]?.icon||'📦';
@@ -9114,7 +9127,7 @@ function addFixed(){
   const name=document.getElementById('fName')?.value?.trim(),cat=document.getElementById('fCat')?.value,amount=parseMaskedMoney(document.getElementById('fAmount')?.value)||0,dueDay=parseInt(document.getElementById('fDay')?.value)||null,payment=document.getElementById('fPayment')?.value;
   if(!name||!amount){alert('Preencha nome e valor.');return;}
   if(!(dueDay>=1&&dueDay<=31)){alert('Informe o dia do vencimento, de 1 a 31.');return;}
-  state.settings.fixedExpenses.push({id:novoFixedId(),name,category:cat,amount,dueDay,paymentMethod:payment,active:true,fatura:!!document.getElementById('fFatura')?.checked});
+  state.settings.fixedExpenses.push({id:novoFixedId(),name,category:cat,amount,dueDay,paymentMethod:payment,active:true,desde:mesDeEntradaConta(),fatura:!!document.getElementById('fFatura')?.checked});
   if(prepararFaturas()) salvarCartoesNaNuvem();
   { const cb=document.getElementById('fFatura'); if(cb) cb.checked=false; }
   saveSettings();{ const el = document.getElementById('fixedList'); if(el) el.innerHTML=renderFixedList(); }
