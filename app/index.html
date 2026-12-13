@@ -2245,7 +2245,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261213095708';
+const VERSAO_APP = '20261213101502';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -8999,12 +8999,17 @@ function scheduleFixedReminders(){
   // Mantida por compatibilidade, agora o push vem do GitHub Actions.
   // Funciona como fallback quando o app está aberto.
   // Aviso dentro do app: não depende da permissão de notificação.
+  // Só com alguém logado e o app na tela: antes, o aviso aparecia por cima
+  // da tela de login, mostrando conta e valor de quem usou o aparelho.
+  if(!MODO_DEMO && !_currentUser) return;
+  const telaLogin = document.getElementById('login-screen');
+  if(telaLogin && !telaLogin.classList.contains('hidden')) return;
   const fixed = state.settings?.fixedExpenses || [];
   if(!fixed.length) return;
   const today = new Date();
-  const todayDay = today.getDate();
+  const pagosHoje = getPaidFixed();
   fixed.forEach((f,fi) => {
-    if(!f.dueDay) return;
+    if(!f.dueDay || !contaNoMes(f, mesAtualReal()) || fixedPago(f, pagosHoje)) return;
     const dueDay = parseInt(f.dueDay);
     if(isNaN(dueDay)) return;
     const diff = daysUntilDue(dueDay, today);
@@ -9013,7 +9018,8 @@ function scheduleFixedReminders(){
     if(localStorage.getItem(storageKey)) return;
     localStorage.setItem(storageKey, '1');
     const when = diff === 0 ? 'HOJE' : 'AMANHÃ';
-    const valor = f.amount ? BRL(f.amount) : '';
+    const vc = valorConta(f, mesAtualReal());
+    const valor = vc ? BRL(vc) : '';
     try{
       const notifOpts = {
         body: `${getFunnyReminder()}`,
@@ -9585,6 +9591,7 @@ async function initAuth(){
       if(!MODO_DEMO && conferirDonoDoAparelho(user.uid)) return;
       loginEl.classList.add('hidden');
       appEl.style.display = '';
+      setTimeout(() => { try{ scheduleFixedReminders(); }catch(e){} }, 2500);
       // Popula perfil com dados do usuário
       _populateProfileUI(user);
       // A casa precisa estar resolvida antes de qualquer leitura, porque é
