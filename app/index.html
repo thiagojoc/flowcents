@@ -568,7 +568,7 @@ const CATS = {
 // Helper para normalizar categoria
 function normCat(c){ return String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); }
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'metas',icon:'🎯',label:'Metas'},{id:'planning',icon:'💼',label:'Finanças'},{id:'mais',icon:'☰',label:'Mais'}];
+const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'history',icon:'📋',label:'Histórico'},{id:'planning',icon:'💼',label:'Finanças'},{id:'mais',icon:'☰',label:'Mais'}];
 const DEFAULT_BUDGETS = {alimentacao:0,transporte:0,saude:0,lazer:0,moradia:0,educacao:0,vestuario:0,servicos:0,pets:0,outros:0};
 // Planilha do Google é OPCIONAL e individual: cada conta guarda a sua em
 // users/{uid}.scriptUrl. Conta nova nasce sem planilha e usa só o Firestore.
@@ -2246,7 +2246,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261213125533';
+const VERSAO_APP = '20261213130222';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5145,13 +5145,13 @@ const AJUDA_NICK = [
   { k:'extrato-importar', re:/(import|subir|carreg|envi).*(extrato|ofx|csv|arquivo)|extrato do banco|\bofx\b/,
     t:'Lançar > Extrato. Escolha se o arquivo é da conta ou da fatura de um cartão e toque em Escolher arquivo (.ofx ou .csv, baixado no app do banco). Você revisa a lista antes de importar.', ir:['Abrir Lançar', () => navigate('launch')] },
   { k:'lancamento-editar', re:/(edit|corrig|alter|apag|exclu|remov|delet).*(lancamento|gasto|despesa|compra|transacao|entrada|receita)|lancei errado|lancei (em )?dobro/,
-    t:'Mais > Histórico. Cada lançamento tem editar e excluir.', ir:['Abrir Histórico', () => irDoMais('history')] },
+    t:'Histórico, no menu de baixo. Cada lançamento tem editar e excluir.', ir:['Abrir Histórico', () => navigate('history')] },
   { k:'lancar-parcelado', re:/(lanc|anot|registr|coloc).*(parcel|credito|no cartao)|(parcel|credito).*(lanc|anot|registr)/,
     t:'Escreva ou fale com o cartão e as parcelas: "Comprei um tênis de 300 no Nubank em 3x". Ou, em Lançar > Manual, escolha Crédito, o cartão e as parcelas.', ir:['Abrir Lançar', () => navigate('launch')] },
   { k:'lancar', re:/^(?!.*\bmeta\b)(?:.*)(lanc|anot|registr|adicion|coloc).*(gasto|despesa|compra|entrada|receita|salario|dinheiro|pix)|como (eu )?(lanco|anoto|uso|comeco|registro)/,
     t:'Em Lançar, a aba Gastei é a mais rápida: valor, onde foi e como pagou. Na aba Lançar por voz você escreve ou fala, por exemplo "mercado 150 no pix". A aba Manual deixa escolher a data.', ir:['Abrir Lançar', () => navigate('launch')] },
   { k:'historico', re:/historico|ver tudo|todos os lancamentos|por periodo|filtr/,
-    t:'Mais > Histórico. Dá para filtrar por Este mês, Por mês, Período ou Todos, e tocar em RECEITAS ou DESPESAS para ver só um tipo.', ir:['Abrir Histórico', () => irDoMais('history')] },
+    t:'Histórico, no menu de baixo. Dá para filtrar por Este mês, Por mês, Período ou Todos, e tocar em RECEITAS ou DESPESAS para ver só um tipo.', ir:['Abrir Histórico', () => navigate('history')] },
   { k:'parcelas-ver', re:/(ver|onde|quais|cade).*parcelas|parcelas (futuras|assumidas|dos proximos)/,
     t:'Finanças > Parcelas mostra quanto já está comprometido em cada um dos próximos meses.', ir:['Abrir Parcelas', () => abrirFinancas('parcelas')] },
   { k:'orcamento', re:/limite|orcamento|teto de gasto/,
@@ -5163,9 +5163,9 @@ const AJUDA_NICK = [
   { k:'guardar', re:/guardar por mes|quanto guardar|meta de guardar|meta do mes|meta do ano/,
     t:'Finanças > Guardar. Defina quanto quer guardar por mês e no ano e toque em Salvar metas. O progresso aparece no Início.', ir:['Abrir Guardar', () => abrirFinancas('guardar')] },
   { k:'meta-guardar', re:/(guard|deposit|coloc|adicion|tir|retir).*(na meta|da meta|numa meta)/,
-    t:'Abra a meta na aba Metas e toque em + Guardar. O app pergunta o valor e se deve tirar do saldo do mês. O botão Tirar faz o caminho inverso.', ir:['Abrir Metas', () => navigate('metas')] },
+    t:'Abra a meta em Mais > Metas e toque em + Guardar. O app pergunta o valor e se deve tirar do saldo do mês. O botão Tirar faz o caminho inverso.', ir:['Abrir Metas', () => irDoMais('metas')] },
   { k:'meta-criar', re:/(cri(ar|o)|cadastr|nova|adicion|faz|fac).*(meta|objetivo|sonho)/,
-    t:'Aba Metas > + Nova meta. Escolha o tipo, dê um nome, o valor, quanto já tem e, se quiser, o mês em que quer chegar lá. Toque em Criar meta.', ir:['Abrir Metas', () => navigate('metas')] },
+    t:'Mais > Metas > + Nova meta. Escolha o tipo, dê um nome, o valor, quanto já tem e, se quiser, o mês em que quer chegar lá. Toque em Criar meta.', ir:['Abrir Metas', () => irDoMais('metas')] },
   { k:'nota-fiscal', re:/nota fiscal|nota do mercado|cupom|\bqr\b|qr ?code|ler a nota/,
     t:'Mais > Lista de compras > Ler a nota. Aponte a câmera para o QR no rodapé do cupom, use uma foto ou cole o link. O app traz mercado, itens e total e lança o gasto.', ir:['Abrir Lista de compras', () => irDoMais('compras')] },
   { k:'comparar-mercados', re:/compar.*mercado|mercado mais barato|qual mercado/,
@@ -5203,7 +5203,7 @@ const AJUDA_NICK = [
   { k:'frase', re:/frase do dia|postar|story|stories/,
     t:'No Início, o cartão FRASE DO DIA tem o botão Postar, que abre a imagem pronta para o Instagram.', ir:['Abrir Início', () => navigate('dashboard')] },
   { k:'olhinho', re:/escond|ocult|olhinho|olho/,
-    t:'O olhinho no cartão SALDO DO MÊS, no Início, esconde os valores. A aba Metas tem o seu próprio.' },
+    t:'O olhinho no cartão SALDO DO MÊS, no Início, esconde os valores. A tela de Metas tem o seu próprio.' },
   { k:'mes', re:/(troc|mud|outro|volt|ver).*\bmes\b|mes (passado|anterior|que vem).*(ver|abr)/,
     t:'Use as setas ao lado do nome do mês, no Início, no Histórico e nos Gráficos. Tocando no nome do mês você escolhe qualquer um.' },
   { k:'suporte', re:/suporte|problema|\berro\b|\bbug\b|reclam|falar com|sugest|ideia|nao funciona|travou/,
@@ -5300,9 +5300,9 @@ function respostaMascote(pergunta){
   }
   if(/(meta|metas|objetivo|sonho)/.test(p) && nums.length < 2 && !/(guardar por mes|do mes|do ano)/.test(p)){
     const ob = (state.settings.objetivos || []).filter(o => !o.concluido);
-    if(!ob.length) return R('Você ainda não tem meta em andamento. Crie uma na aba Metas, em + Nova meta.', 'pensando', ['Abrir Metas', () => navigate('metas')]);
+    if(!ob.length) return R('Você ainda não tem meta em andamento. Crie uma em Mais > Metas, em + Nova meta.', 'pensando', ['Abrir Metas', () => irDoMais('metas')]);
     const tem = o => (Number(o.inicial) || 0) + (o.aportes || []).reduce((a, x) => a + (Number(x.valor) || 0), 0);
-    return R(ob.slice(0, 4).map(o => `${o.nome}: ${BRL(tem(o))} de ${BRL(o.alvo)}${o.alvo > 0 ? ' (' + Math.min(100, Math.round(tem(o) / o.alvo * 100)) + '%)' : ''}`).join('. ') + (ob.length > 4 ? '. E outras.' : '.'), 'pensando', ['Abrir Metas', () => navigate('metas')]);
+    return R(ob.slice(0, 4).map(o => `${o.nome}: ${BRL(tem(o))} de ${BRL(o.alvo)}${o.alvo > 0 ? ' (' + Math.min(100, Math.round(tem(o) / o.alvo * 100)) + '%)' : ''}`).join('. ') + (ob.length > 4 ? '. E outras.' : '.'), 'pensando', ['Abrir Metas', () => irDoMais('metas')]);
   }
   if(state.settings.modoPro && /(quem (nao )?(me )?pagou|atrasad|inadimpl|devendo|me deve|a receber|quanto (vou|tenho a) receber)/.test(p) && typeof atrasosClientes === 'function'){
     const at = atrasosClientes(), rs = typeof resumoClientes === 'function' ? resumoClientes(mes) : null;
@@ -7482,7 +7482,7 @@ function renderFixedList(){
 // PAINEL DO MAIS
 // ═══════════════════════════════════════════════════
 // O botão Mais abre um painel com os blocos. Cada bloco leva a uma tela.
-const VISTAS_DO_MAIS = ['history', 'settings', 'charts', 'aprender', 'compras'];
+const VISTAS_DO_MAIS = ['metas', 'settings', 'charts', 'aprender', 'compras'];
 function navAtivo(id){ return id === 'mais' ? VISTAS_DO_MAIS.includes(state.view) : state.view === id; }
 // ── INSTALAR O APP ───────────────────────────────────────────────────────
 // Chrome, Edge e Android oferecem a instalação por um evento do navegador;
@@ -7560,7 +7560,7 @@ function abrirMais(){
   fecharMais();
   const ap = progressoAprender(), cp = (state.settings.compras || []).filter(i => !i.ok).length;
   const blocos = [
-    { v:'history',  i:'📋', t:'Histórico', s:'Tudo que entrou e saiu' },
+    { v:'metas',    i:'🎯', t:'Metas', s: (() => { const n = (state.settings.objetivos || []).filter(o => !o.concluido).length; return n ? n + ' em andamento' : 'Seus objetivos, com valor e data'; })() },
     { v:'aprender', i:'🎓', t:'Aprender', s: ap.feitas ? ap.feitas + ' de ' + ap.total + ' aulas' : ap.total + ' aulas em vídeo' },
     { v:'compras',  i:'🛒', t:'Lista de compras', s: cp ? cp + (cp > 1 ? ' itens' : ' item') + ' na lista' : 'Nada na lista' },
     { v:'charts',   i:'📊', t:'Gráficos', s:'Para onde o dinheiro foi' },

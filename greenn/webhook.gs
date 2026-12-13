@@ -661,7 +661,7 @@ function rotinaMetas(users, hoje) {
         corpo: oi + paragrafos(['Enquanto todo mundo promete que "ano que vem vai ser diferente", você já tem ' + _brlEmail(total) + ' guardados nas suas metas. Isso não é promessa, é prova.', 'Olha onde cada uma está:']) + linhas + paragrafos(['Uma dica para janeiro: guarde no dia que o dinheiro cai, não no fim do mês. O que sobra no fim do mês costuma ser zero. Feliz ' + (ano + 1) + '!'])
       } : {
         assunto: 'Como suas metas fecharam o mês 🎯', selo: 'Resumo das metas', titulo: 'Suas metas<br>no fim do mês.', previa: 'Somando tudo, ' + _brlEmail(total) + ' guardados.',
-        corpo: oi + paragrafos(['Mês novo, hora de conferir. Somando tudo, você tem ' + _brlEmail(total) + ' guardados nas metas.']) + linhas + paragrafos(['Abra a aba Metas para ver a previsão de cada uma e onde dá para apertar um pouco.'])
+        corpo: oi + paragrafos(['Mês novo, hora de conferir. Somando tudo, você tem ' + _brlEmail(total) + ' guardados nas metas.']) + linhas + paragrafos(['Abra Metas, dentro de Mais, para ver a previsão de cada uma e onde dá para apertar um pouco.'])
       };
       enviarParaCliente({ to: u.email, subject: o.assunto, htmlBody: moldura({ selo: o.selo, titulo: o.titulo, previa: o.previa, corpo: o.corpo, botao: 'Abrir minhas metas',
         rodape: 'Você recebe este e-mail porque tem metas no FlowCents. Para não receber mais, desligue em Ajustes > Lembretes ou responda com a palavra sair.' }) });

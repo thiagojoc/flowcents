@@ -19,12 +19,14 @@ app = (RAIZ / 'app/index.html').read_text(encoding='utf-8')
 nav = re.findall(r"label:'([^']+)'", re.search(r"const NAV = \[(.*?)\];", app, re.S).group(1))
 fin = re.findall(r"t:'([^']+)'", re.search(r"const SECOES_FIN = \[(.*?)\n\];", app, re.S).group(1))
 mais = re.findall(r"t:'([^']+)'", re.search(r"function abrirMais\(\)\{(.*?)\n\}", app, re.S).group(1))
-MAIS_EXTRAS = ['Ajustes', 'Instalar o app', 'Contar um problema ou ideia']
-RAIZES = set(nav) | {'Clientes', 'Ajustes', 'Perfil', 'Aba Metas', 'Configurações'}
+MAIS_EXTRAS = ['Instalar o app', 'Contar um problema ou ideia']
+RAIZES = set(nav) | {'Clientes', 'Ajustes', 'Perfil', 'Configurações'}
 FILHOS = {'Finanças': set(fin), 'Mais': set(mais) | set(MAIS_EXTRAS)}
 
 # Frases que já foram verdade e não são mais. Acrescente aqui a cada mudança.
 ANTIGOS = [
+    (r"\b[Aa]ba Metas\b|menu Metas", "Metas saiu do menu de baixo e foi para Mais > Metas (13/12/2026)"),
+    (r"Mais\s*(>|&gt;)\s*Histórico", "Histórico saiu de Mais e foi para o menu de baixo (13/12/2026)"),
     (r"Ir para Contas", "a aba Contas virou Finanças (12/12/2026)"),
     (r"Cadastre em Contas\b", "cartão se cadastra em Finanças > Cartões"),
     (r"(aba|tela|menu|em|na) Contas(?! a pagar)\b(?! que| do| da| de| fixas| pagas| em| e )", "a aba Contas virou Finanças"),
@@ -45,7 +47,7 @@ for nome in ARQUIVOS:
             m = re.search(rx, linha)
             if m: achados.append(f"{nome}:{i}: \"{m.group(0)}\" -> {motivo}")
         # caminhos "A > B" em texto (ignora código: exige letra maiúscula nos dois lados)
-        for m in re.finditer(r"\b(Início|Lançar|Metas|Finanças|Mais|Contas)\s*(?:>|&gt;)\s*([A-ZÁÉÍÓÚÂÊÔÃÕ][^<>&\"'`]{2,45})", linha):
+        for m in re.finditer(r"\b(Início|Lançar|Histórico|Metas|Finanças|Mais|Contas)\s*(?:>|&gt;)\s*([A-ZÁÉÍÓÚÂÊÔÃÕ][^<>&\"'`]{2,45})", linha):
             a, resto = m.group(1), norm(m.group(2))
             if a not in RAIZES:
                 achados.append(f"{nome}:{i}: \"{a} > {resto[:25]}\" -> \"{a}\" não é item do menu ({', '.join(nav)})")
