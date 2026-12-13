@@ -638,12 +638,6 @@ const FB_CONFIG = {
   messagingSenderId: "496509335725",
   appId: "1:496509335725:web:75b4ab5fbb3b74dadf2e24"
 };
-// O projeto antigo, só para buscar o que as primeiras contas deixaram lá.
-const FB_CONFIG_ANTIGO = {
-  apiKey: "AIzaSyBTqzj-9-AOI181sPCKvRsVGDujkWogIGI",
-  authDomain: "flowbody-30162.firebaseapp.com",
-  projectId: "flowbody-30162"
-};
 const EMAIL_SUPORTE = "suporte@flowcents.com.br";
 // Endereço público do script de entrega. Ele só aceita relato sem a chave das vendas.
 const URL_RELATO = 'https://script.google.com/macros/s/AKfycbzQCPQNXc1YBpPBIJXjyJO_p2OCCw1K2aRLEOjFG2SxLt6Lak_7owKbaYo26f8bLK8_/exec';
@@ -2245,7 +2239,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261213102343';
+const VERSAO_APP = '20261213103746';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -8535,123 +8529,6 @@ async function confirmarAtivacao(){
   }
 }
 
-// ═══════════════════════════════════════════════════
-// MUDANÇA DE PROJETO
-// ═══════════════════════════════════════════════════
-// As primeiras contas nasceram num projeto Firebase dividido com outros
-// apps. Se este e-mail e esta senha abrem uma conta lá, traz o que ela
-// tinha: contas a pagar, cartões, marcas de pago e comprovantes. Roda uma
-// vez por conta e só logo depois de a pessoa digitar a senha.
-// Devolve o que aconteceu, em vez de engolir: { entrou, comprovantes,
-// falharam, trouxe, erro }. A primeira versão marcava "já migrei" mesmo
-// quando a senha não abria a conta antiga, e a pessoa ficava sem os
-// comprovantes e sem saber por quê.
-async function migrarDoProjetoAntigo(credManual){
-  const cred = credManual || _credencialParaMigrar;
-  _credencialParaMigrar = null;
-  const uid = _currentUser?.uid;
-  const res = { entrou:false, comprovantes:0, falharam:0, trouxe:false, erro:null };
-  if(!cred || !uid || !_casaId){ res.erro = 'sem dados para tentar'; return res; }
-  const fb = await _fbInit();
-  if(!credManual){
-    try{
-      const eu = await fb.getDoc(fb.doc(fb.db, 'users', uid));
-      if(eu.exists() && eu.data().migrouAntigo) return res;
-    }catch(e){ res.erro = 'não li a conta'; return res; }
-  }
-
-  let appAntigo = null, trouxe = false;
-  try{
-    const { initializeApp, deleteApp } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
-    const A = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
-    const F = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
-    appAntigo = initializeApp(FB_CONFIG_ANTIGO, 'ff-antigo-' + Date.now());
-    const authA = A.initializeAuth(appAntigo, { persistence: A.inMemoryPersistence });
-    let velho;
-    try{ velho = (await A.signInWithEmailAndPassword(authA, cred.email, cred.pwd)).user; }
-    catch(e){ velho = null; res.erro = 'login antigo: ' + (e?.code || e?.message || 'falhou'); }
-    if(velho){
-      res.entrou = true;
-      const dbA = F.getFirestore(appAntigo);
-      const su = await F.getDoc(F.doc(dbA, 'users', velho.uid));
-      let d = su.exists() ? su.data() : {};
-      let caminhoComprovantes = ['users', velho.uid, 'comprovantes'];
-      if(d.casaId){
-        try{
-          const sc = await F.getDoc(F.doc(dbA, 'casas', d.casaId));
-          if(sc.exists()){ d = { ...d, ...sc.data() }; }
-        }catch(e){ registrarErro('casa: leitura', e); }
-      }
-      const casaRef = fb.doc(fb.db, 'casas', _casaId);
-      const atual = (await fb.getDoc(casaRef)).data() || {};
-      const novo = {};
-      if(!(atual.fixedExpenses||[]).length && (d.fixedExpenses||[]).length) novo.fixedExpenses = d.fixedExpenses;
-      if(!(atual.cards||[]).length && (d.cards||[]).length) novo.cards = d.cards;
-      if(!atual.scriptUrl && typeof d.scriptUrl === 'string' && d.scriptUrl) novo.scriptUrl = d.scriptUrl;
-      const pagos = { ...(d.paidFixed||{}), ...(atual.paidFixed||{}) };
-      if(Object.keys(pagos).length) novo.paidFixed = pagos;
-
-      // Comprovantes: copia imagem por imagem. O que falhar fica de fora do
-      // índice, para não sobrar comprovante que abre em branco.
-      const indice = { ...(atual.comprovantesIndex||{}) };
-      for(const [grupo, lista] of Object.entries(d.comprovantesIndex || {})){
-        const ok = [];
-        for(const item of (lista || [])){
-          const donoVelho = item.legadoDe || velho.uid;
-          try{
-            let img = await F.getDoc(F.doc(dbA, 'users', donoVelho, 'comprovantes', item.id));
-            if(!img.exists() && d.casaId) img = await F.getDoc(F.doc(dbA, 'casas', d.casaId, 'comprovantes', item.id));
-            if(!img.exists()){ res.falharam++; continue; }
-            await fb.setDoc(fb.doc(fb.db, 'casas', _casaId, 'comprovantes', item.id), img.data());
-            const limpo = { ...item }; delete limpo.legadoDe;
-            ok.push(limpo);
-            res.comprovantes++;
-          }catch(e){ res.falharam++; res.erro = 'comprovante: ' + (e?.code || e?.message || 'falhou'); }
-        }
-        if(ok.length){
-          const ja = new Set((indice[grupo]||[]).map(c => c.id));
-          indice[grupo] = [ ...(indice[grupo]||[]), ...ok.filter(c => !ja.has(c.id)) ];
-        }
-      }
-      if(Object.keys(indice).length) novo.comprovantesIndex = indice;
-      if(Object.keys(novo).length){ await fb.setDoc(casaRef, novo, { merge: true }); trouxe = true; }
-      // Só dá a mudança por feita quando a conta antiga de fato abriu.
-      await fb.setDoc(fb.doc(fb.db, 'users', uid), { migrouAntigo: true }, { merge: true });
-    }
-    try{ await deleteApp(appAntigo); }catch(e){}
-  }catch(e){
-    console.warn('[FlowCents] mudança de projeto:', e);
-    res.erro = 'geral: ' + (e?.code || e?.message || 'falhou');
-  }
-  res.trouxe = trouxe;
-  return res;
-}
-
-// Para as contas que vieram do projeto antigo: tenta de novo, com a senha
-// que a conta tinha lá, e conta na tela o que achou.
-async function recuperarDaContaAntiga(){
-  const el = document.getElementById('inSenhaAntiga');
-  const pwd = el?.value || '';
-  const email = _currentUser?.email;
-  if(!pwd || !email){ mostrarAviso('Digite a senha que você usava antes.', '#f59e0b'); return; }
-  mostrarAviso('Procurando na conta antiga...', '#4f9eff', 20000);
-  const r = await migrarDoProjetoAntigo({ email, pwd });
-  if(el) el.value = '';
-  if(!r.entrou){
-    mostrarAviso('Não consegui abrir a conta antiga com essa senha. (' + (r.erro || 'sem detalhe') + ')', '#ff4d6d', 9000);
-    return;
-  }
-  await Promise.all([
-    loadFixedFromFirestore().catch(()=>{}),
-    loadPaidFixedFromFirestore().catch(()=>{}),
-    carregarIndiceComprovantes().catch(()=>{})
-  ]);
-  render();
-  const partes = [r.comprovantes + ' comprovante(s) trazido(s)'];
-  if(r.falharam) partes.push(r.falharam + ' não vieram');
-  if(r.erro) partes.push(r.erro);
-  mostrarAviso(partes.join(' · '), r.falharam ? '#f59e0b' : '#00e09e', 10000);
-}
 
 // Comprovante gravado antes da casa continua em users/{uid}/comprovantes.
 // A marca diz onde achar cada um ate a copia terminar.
@@ -9603,7 +9480,6 @@ async function initAuth(){
       .then(() => {
         if(ehSolo() && !state.settings.person){ state.settings.person = 'patrão'; saveSettings(); state.view = 'dashboard'; }
       })
-      .then(() => migrarDoProjetoAntigo().catch(()=>false))
       .then(() => Promise.all([
         loadFixedFromFirestore().catch(()=>{}),
         loadPaidFixedFromFirestore().catch(()=>{}),
@@ -9731,9 +9607,6 @@ async function doLogin(){
   if(criando && (!cadUF || cadCidade.length < 2)){ _showLoginErr('Informe o estado e a cidade.'); return; }
   btn.disabled = true;
   btn.textContent = criando ? 'Criando...' : 'Entrando...';
-  // A senha fica só na memória, e só pelo tempo de buscar no projeto antigo
-  // o que esta mesma conta tinha lá. Nunca é gravada.
-  _credencialParaMigrar = { email, pwd };
   if(criando){ try{ sessionStorage.setItem('ff_codigo_pendente', codigo); }catch(e){} }
   try{
     const auth = await _getAuth();
@@ -9747,14 +9620,12 @@ async function doLogin(){
     else        await m.signInWithEmailAndPassword(auth, email, pwd);
     // onAuthStateChanged cuida do resto
   } catch(e){
-    _credencialParaMigrar = null;
     btn.disabled=false; btn.textContent = criando ? 'Criar conta' : 'Entrar';
     _showLoginErr(_authErrMsg(e.code));
   }
 }
 
 let _modoLogin = 'entrar';
-let _credencialParaMigrar = null;
 
 // "Bem-vindo de volta" só para quem já entrou neste aparelho alguma vez.
 function tituloDeEntrada(){
