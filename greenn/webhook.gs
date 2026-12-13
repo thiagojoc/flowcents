@@ -234,7 +234,7 @@ var NICK_SISTEMA = [
 function _modeloGemini(chave) {
   var prop = PropertiesService.getScriptProperties();
   if (prop.getProperty('GEMINI_MODEL')) return prop.getProperty('GEMINI_MODEL');
-  var cache = CacheService.getScriptCache(), m = cache.get('nick_modelo');
+  var cache = CacheService.getScriptCache(), m = cache.get('nick_modelo2');
   if (m) return m;
   // Pega o Flash mais novo que a chave enxerga, para não depender de um nome fixo.
   var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': chave }, muteHttpExceptions: true });
@@ -247,7 +247,7 @@ function _modeloGemini(chave) {
   // Entre os da versão mais nova, o "lite" vem primeiro: responde em segundos
   // e basta para respostas curtas.
   lista.sort(function (a, b) { return versao(b) - versao(a) || (/lite/.test(b) ? 1 : 0) - (/lite/.test(a) ? 1 : 0); });
-  cache.put('nick_modelo', lista[0], 21600);
+  cache.put('nick_modelo2', lista[0], 21600);
   return lista[0];
 }
 function responderNick(e) {
