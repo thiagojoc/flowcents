@@ -2245,7 +2245,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261213095018';
+const VERSAO_APP = '20261213095708';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -6875,7 +6875,7 @@ function renderSettings(){
       :`<div style="background:rgba(255,255,255,0.03);border-radius:10px;padding:12px 14px;font-size:13px;color:#8892a4;margin-bottom:12px;">Seus lançamentos já ficam salvos na sua casa. Se quiser uma cópia numa planilha sua, cole abaixo a URL do Apps Script.</div>`}
     <div class="input-group">
       <div class="input-label">URL DO APPS SCRIPT</div>
-      <input id="cfgScript" class="input" value="${s.scriptUrl.includes('SEU_SCRIPT')?'':s.scriptUrl}" placeholder="https://script.google.com/macros/s/...">
+      <input id="cfgScript" class="input" value="${s.scriptUrl.includes('SEU_SCRIPT')?'':s.scriptUrl}" placeholder="Link do script">
     </div>
     <button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="saveScript()">Salvar e conectar</button>
     ${s.scriptUrl===LEGACY_SCRIPT_URL?'<a href="https://docs.google.com/spreadsheets/d/1WPXiPy6FlFDhpdxWkxQH3vqwSIBPW09VtG60MPlzOFA/edit" target="_blank" style="display:block;text-align:center;color:#4f9eff;font-size:13px;padding:8px;">📊 Abrir planilha no Google Sheets</a>':''}
