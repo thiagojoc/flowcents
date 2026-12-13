@@ -439,7 +439,7 @@
 
   <div class="login-card" id="ativarCard" style="display:none;">
     <div class="login-title">Ative seu acesso</div>
-    <div class="login-sub">Digite o código que chegou no seu e-mail depois da compra. Se alguém da sua casa já usa o app, peça a essa pessoa o código de convite de 6 letras.</div>
+    <div class="login-sub">Digite o código que chegou no seu e-mail depois da compra. Se alguém da sua casa já usa o app, peça a essa pessoa o código de convite.</div>
     <div id="ativarError" class="login-error"></div>
     <div class="login-input-wrap">
       <input id="ativarCodigo" class="login-input" type="text" placeholder="Código" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:3px;text-align:center;">
@@ -829,10 +829,11 @@ function callAI(text){
     // Nome de banco só vira crédito fora de investimento: "investi no Inter"
     // é onde o dinheiro foi parar, não compra no cartão. E "inter" precisa
     // ser palavra inteira, senão "internet" virava cartão Inter.
-    else if(/credito|cartao/.test(t) || (!ehInvest && /\b(nubank|inter|bb)\b/.test(t))) paymentMethod="crédito";
+    else if(/credito|cartao/.test(t) || (!ehInvest && (/\b(nubank|inter|bb)\b/.test(t) || cartaoCitado(t)))) paymentMethod="crédito";
     else if(/debito/.test(t)) paymentMethod="débito";
     else if(/dinheiro|especie|cash/.test(t)) paymentMethod="dinheiro";
     if(paymentMethod!=="crédito"){ /* sem cartão */ }
+    else if(cartaoCitado(t)) cardName=cartaoCitado(t);
     else if(t.includes("nubank")) cardName="Nubank";
     else if(/\binter\b/.test(t)) cardName="Inter";
     else if(/\bbb\b|banco do brasil/.test(t)) cardName="BB";
@@ -1097,6 +1098,12 @@ function somarMes(mes, n){
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 }
 
+// Acha, num texto já sem acento e minúsculo, o cartão cadastrado que foi citado.
+function cartaoCitado(t){
+  const cs = (state.settings && state.settings.cards) || [];
+  const achou = cs.find(c => { const n = normCat(c.nome); return n.length >= 2 && new RegExp('(^|[^a-z0-9])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(t); });
+  return achou ? achou.nome : null;
+}
 function cartaoPorNome(nome){
   return (state.settings.cards||[]).find(c => c.nome === nome);
 }
@@ -1170,7 +1177,7 @@ function contasComoDespesa(mes){
 
 // Na primeira vez, adivinha quais contas são fatura de cartão pelo nome,
 // para o saldo de quem já usava o app não dobrar de um dia para o outro.
-// A pessoa confere e corrige em Contas.
+// A pessoa confere e corrige em Finanças > Cartões.
 const NOMES_DE_CARTAO = /\b(cart[aã]o|fatura|ourocard|nubank|inter|c6|itaucard|ita[uú]|bradesco|santander|credicard|mastercard)\b/i;
 function marcarFaturasProvaveis(){
   let mudou = false;
@@ -1188,7 +1195,7 @@ function marcarFaturasProvaveis(){
 // Compra no crédito não sai do bolso no dia: ela entra na fatura do cartão,
 // e o dinheiro só sai quando a fatura é paga. Por isso a compra aparece nos
 // gastos por categoria, mas NÃO no saldo. No saldo entra a fatura, quando
-// for marcada como paga em Contas. Antes disso ela aparece em "ainda a
+// for marcada como paga em Finanças. Antes disso ela aparece em "ainda a
 // pagar". Cada cartão tem uma conta "Fatura" criada automaticamente.
 function cartaoDaCompra(t){
   const cs = state.settings.cards || [];
@@ -1273,7 +1280,7 @@ function prepararFaturas(){
     let card = s.cards.find(c => normCat(f.name).includes(normCat(c.nome)) || normCat(c.nome) === normCat(nomeLimpo));
     if(!card){
       // Não sabemos o dia de fechamento: estimamos uma semana antes do
-      // vencimento e avisamos em Contas para a pessoa conferir.
+      // vencimento e avisamos em Finanças para a pessoa conferir.
       const vence = Math.min(31, Math.max(1, parseInt(f.dueDay) || 10));
       let fecha = vence - 7; if(fecha < 1) fecha += 30;
       card = { nome: nomeLimpo, fechamento: fecha, vencimento: vence, estimado: true };
@@ -2239,7 +2246,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261213110532';
+const VERSAO_APP = '20261213125533';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4117,7 +4124,7 @@ function renderLaunch(){
 
       <div id="qCreditFields" style="display:${(!ehReceita && _qPay==='crédito')?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-bottom:4px;border:1px solid rgba(79,158,255,0.2);">
         <div class="grid2">
-          <div><div class="input-label">CARTÃO</div><select id="qCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Contas</option>'}</select></div>
+          <div><div class="input-label">CARTÃO</div><select id="qCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
           <div><div class="input-label">PARCELAS</div><select id="qInst" class="input"><option value="1">À vista</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
         </div>
       </div>
@@ -4291,7 +4298,7 @@ function renderManualForm(){
     <div id="mCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin-bottom:10px;border:1px solid rgba(79,158,255,0.2);">
       <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO</div>
       <div class="grid2">
-        <div><div class="input-label">CARTÃO</div><select id="mCard" class="input"><option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option></select></div>
+        <div><div class="input-label">CARTÃO</div><select id="mCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option>'}</select></div>
         <div><div class="input-label">PARCELAS</div><select id="mInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
       </div>
     </div>
@@ -5110,6 +5117,102 @@ function tocarNicks(){
   requestAnimationFrame(passo);
 }
 
+
+// ── Onde fica cada coisa ────────────────────────────
+// MAPA DE CAMINHOS do app. É a fonte única de "como eu faço X": o Nick
+// responde daqui, e scripts/checar-caminhos.py confere se app, site e
+// e-mails não citam um caminho antigo. Mudou uma tela de lugar ou de nome?
+// Mude AQUI e rode o script: ele aponta todo texto que ficou para trás.
+// Cada item: k (nome), re (como reconhecer a pergunta, texto sem acento),
+// t (resposta), ir (botão opcional: rótulo e para onde leva).
+const AJUDA_NICK = [
+  { k:'cartao-compras-antigas', re:/(cartao|fatura|parcela).*(ja tenho|ja tinha|ja tem|antig|anterior|em andamento|ja exist|ja compr|ja fiz|de antes|antes de)|(ja tenho|ja tinha|antig|em andamento).*(cartao|fatura|parcela)/,
+    t:'Dá, de dois jeitos. Compra parcelada antiga: em Lançar > Manual, escolha Crédito, o cartão, o total de parcelas e, em DATA, o dia em que a compra foi feita. O app distribui as parcelas a partir dali. Mais rápido: em Finanças > Contas a pagar, toque no valor da fatura e digite o total que está no app do banco.', ir:['Abrir Lançar', () => navigate('launch')] },
+  { k:'cartao-cadastrar', re:/(cadastr|adicion|cri(ar|o)|novo|inclu|coloc).*cartao|cartao.*(cadastr|adicion|novo)/,
+    t:'Finanças > Cartões. Preencha o nome do cartão, FECHA DIA e VENCE DIA e toque em + Adicionar cartão. A fatura dele passa a aparecer sozinha em Contas a pagar.', ir:['Abrir Cartões', () => abrirFinancas('cartoes')] },
+  { k:'fatura-ajustar', re:/(ajust|corrig|mud|alter|acert).*fatura|fatura.*(errad|diferent|ajust|nao bate)/,
+    t:'Em Finanças > Contas a pagar, toque no valor sublinhado da fatura e digite o valor certo. Deixando em branco, ela volta a somar as compras lançadas.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'comprovante', re:/comprovante|recibo/,
+    t:'Marque a conta como paga em Finanças > Contas a pagar e toque em Anexar comprovante. Depois ele fica em Ver comprovante, na própria conta.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'conta-editar', re:/(edit|alter|mud|apag|exclu|remov|tir).*(conta|boleto)/,
+    t:'Em Finanças > Contas a pagar, o lápis edita a conta e a lixeira remove.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'conta-cadastrar', re:/(cadastr|adicion|cri(ar|o)|nova|inclu|coloc).*(conta|boleto|despesa fixa|gasto fixo|aluguel|assinatura|mensalidade da)/,
+    t:'Finanças > Contas a pagar. Em NOVA CONTA A PAGAR, preencha nome, categoria, valor e o dia do vencimento, e toque em + Adicionar conta.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'conta-pagar', re:/(marc|dar baixa|dou baixa|quit).*(conta|boleto|fatura|pag)|como (eu )?pago|(conta|boleto|fatura).*(como paga|ja pag)/,
+    t:'Em Finanças > Contas a pagar, marque a caixinha da conta: o valor sai do saldo na hora. Para desfazer, desmarque. O botão Paguei dos avisos de vencimento faz o mesmo.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'lancar-voz', re:/\b(voz|falar|falando|microfone|ditar|audio)\b/,
+    t:'Em Lançar > Lançar por voz, segure o botão Segure, fale e solte. Confira o texto e toque em Lançar. Exemplo: "Gastei 89 no mercado no pix".', ir:['Abrir Lançar', () => navigate('launch')] },
+  { k:'extrato-importar', re:/(import|subir|carreg|envi).*(extrato|ofx|csv|arquivo)|extrato do banco|\bofx\b/,
+    t:'Lançar > Extrato. Escolha se o arquivo é da conta ou da fatura de um cartão e toque em Escolher arquivo (.ofx ou .csv, baixado no app do banco). Você revisa a lista antes de importar.', ir:['Abrir Lançar', () => navigate('launch')] },
+  { k:'lancamento-editar', re:/(edit|corrig|alter|apag|exclu|remov|delet).*(lancamento|gasto|despesa|compra|transacao|entrada|receita)|lancei errado|lancei (em )?dobro/,
+    t:'Mais > Histórico. Cada lançamento tem editar e excluir.', ir:['Abrir Histórico', () => irDoMais('history')] },
+  { k:'lancar-parcelado', re:/(lanc|anot|registr|coloc).*(parcel|credito|no cartao)|(parcel|credito).*(lanc|anot|registr)/,
+    t:'Escreva ou fale com o cartão e as parcelas: "Comprei um tênis de 300 no Nubank em 3x". Ou, em Lançar > Manual, escolha Crédito, o cartão e as parcelas.', ir:['Abrir Lançar', () => navigate('launch')] },
+  { k:'lancar', re:/^(?!.*\bmeta\b)(?:.*)(lanc|anot|registr|adicion|coloc).*(gasto|despesa|compra|entrada|receita|salario|dinheiro|pix)|como (eu )?(lanco|anoto|uso|comeco|registro)/,
+    t:'Em Lançar, a aba Gastei é a mais rápida: valor, onde foi e como pagou. Na aba Lançar por voz você escreve ou fala, por exemplo "mercado 150 no pix". A aba Manual deixa escolher a data.', ir:['Abrir Lançar', () => navigate('launch')] },
+  { k:'historico', re:/historico|ver tudo|todos os lancamentos|por periodo|filtr/,
+    t:'Mais > Histórico. Dá para filtrar por Este mês, Por mês, Período ou Todos, e tocar em RECEITAS ou DESPESAS para ver só um tipo.', ir:['Abrir Histórico', () => irDoMais('history')] },
+  { k:'parcelas-ver', re:/(ver|onde|quais|cade).*parcelas|parcelas (futuras|assumidas|dos proximos)/,
+    t:'Finanças > Parcelas mostra quanto já está comprometido em cada um dos próximos meses.', ir:['Abrir Parcelas', () => abrirFinancas('parcelas')] },
+  { k:'orcamento', re:/limite|orcamento|teto de gasto/,
+    t:'Finanças > Orçamento. Toque no limite de uma categoria para definir ou mudar. A tela mostra o limite, o gasto e o saldo de cada categoria no mês.', ir:['Abrir Orçamento', () => abrirFinancas('orcamento')] },
+  { k:'investimentos', re:/(cadastr|adicion|anot|registr|atualiz|coloc).*(investimento|aplicacao|cdb|tesouro|poupanca|caixinha)|aporte/,
+    t:'Finanças > Investimentos. Preencha onde está e quanto tem hoje e toque em + Adicionar. Para um aporte ou para atualizar, toque no lápis e informe quanto tem hoje: o app pergunta se o dinheiro saiu do saldo ou se foi rendimento.', ir:['Abrir Investimentos', () => abrirFinancas('investimentos')] },
+  { k:'quanto-rende', re:/simul|quanto rende|compar.*(aplicac|investimento)/,
+    t:'Finanças > Quanto rende. Informe quanto tem hoje, quanto guarda por mês e o prazo. O app compara poupança, CDB, Tesouro Selic e LCI ou LCA. É simulação, não recomendação.', ir:['Abrir Quanto rende', () => abrirFinancas('rende')] },
+  { k:'guardar', re:/guardar por mes|quanto guardar|meta de guardar|meta do mes|meta do ano/,
+    t:'Finanças > Guardar. Defina quanto quer guardar por mês e no ano e toque em Salvar metas. O progresso aparece no Início.', ir:['Abrir Guardar', () => abrirFinancas('guardar')] },
+  { k:'meta-guardar', re:/(guard|deposit|coloc|adicion|tir|retir).*(na meta|da meta|numa meta)/,
+    t:'Abra a meta na aba Metas e toque em + Guardar. O app pergunta o valor e se deve tirar do saldo do mês. O botão Tirar faz o caminho inverso.', ir:['Abrir Metas', () => navigate('metas')] },
+  { k:'meta-criar', re:/(cri(ar|o)|cadastr|nova|adicion|faz|fac).*(meta|objetivo|sonho)/,
+    t:'Aba Metas > + Nova meta. Escolha o tipo, dê um nome, o valor, quanto já tem e, se quiser, o mês em que quer chegar lá. Toque em Criar meta.', ir:['Abrir Metas', () => navigate('metas')] },
+  { k:'nota-fiscal', re:/nota fiscal|nota do mercado|cupom|\bqr\b|qr ?code|ler a nota/,
+    t:'Mais > Lista de compras > Ler a nota. Aponte a câmera para o QR no rodapé do cupom, use uma foto ou cole o link. O app traz mercado, itens e total e lança o gasto.', ir:['Abrir Lista de compras', () => irDoMais('compras')] },
+  { k:'comparar-mercados', re:/compar.*mercado|mercado mais barato|qual mercado/,
+    t:'Depois de ler notas de dois mercados, a Lista de compras mostra COMPARAR MERCADOS e diz onde cada item saiu mais barato.', ir:['Abrir Lista de compras', () => irDoMais('compras')] },
+  { k:'lista-compras', re:/lista de compras|lista do mercado|lista de mercado/,
+    t:'Mais > Lista de compras. Digite os itens separados por vírgula e toque em +. No mercado, marque o que pegou. No fim, toque em Terminei: ler a nota da compra, ou em Sem nota: digitar o valor.', ir:['Abrir Lista de compras', () => irDoMais('compras')] },
+  { k:'aprender', re:/\b(aula|aulas|curso|cursos|aprender|certificado)\b/,
+    t:'Mais > Aprender. Toque em Começar, assista e marque como concluída. Concluindo todas as aulas, aparece Baixar meu certificado.', ir:['Abrir Aprender', () => irDoMais('aprender')] },
+  { k:'graficos', re:/grafico|auditoria|relatorio|projecao/,
+    t:'Mais > Gráficos. Lá ficam o resumo do mês, as comparações, a projeção de fechamento e a AUDITORIA, com o botão Compartilhar relatório.', ir:['Abrir Gráficos', () => irDoMais('charts')] },
+  { k:'pro-agenda', re:/agenda|horario|marcar (aula|consulta|sessao|atendimento)/,
+    t:'Com o modo profissional ligado: Clientes > Agenda > + Horário. Escolha cliente, dia e hora. Dá para repetir toda semana.' },
+  { k:'pro-cobrar', re:/cobr(ar|anca|o)\b|mensagem de cobranca/,
+    t:'Na aba Clientes, o botão Cobrar no WhatsApp abre a mensagem pronta para quem está em atraso.' },
+  { k:'pro-cliente', re:/(cadastr|adicion|novo|nova|inclu).*(cliente|aluno|paciente)|cliente.*(pagou|recebi)/,
+    t:'Na aba Clientes, toque em + Novo, preencha nome, valor mensal, dia do vencimento e celular, e salve. Quando receber, toque em Pagou: a receita é lançada sozinha.' },
+  { k:'pro-ativar', re:/modo profissional|sou (personal|professor|manicure|psicolog|autonom)|meus clientes|atendo clientes/,
+    t:'Mais > Ajustes > MODO PROFISSIONAL > Ativar modo profissional. A aba Clientes aparece no menu, com Financeiro e Agenda.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'casa', re:/convid|convite|casal|espos|marid|namorad|outra pessoa|dividir (as )?contas|compartilh|mesma casa/,
+    t:'Mais > Ajustes > A CASA. No plano casal aparecem o CÓDIGO DE CONVITE e o botão Enviar o convite. Quem recebeu entra pelo mesmo lugar, em Entrar em outra casa. No plano individual, o botão Quero o plano casal fala com o suporte.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'avisos', re:/notific|lembrete|aviso|avisar|\bpush\b|sininho/,
+    t:'Mais > Ajustes > LEMBRETES DE CONTAS > Ativar lembretes. Em O QUE O CELULAR AVISA dá para ligar e desligar cada tipo de aviso. O sininho, no alto, mostra o que está vencendo.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'som', re:/\b(som|sons|barulho|mudo|silenci\w*)\b/,
+    t:'Mais > Ajustes > SOM DO APP. Dá para desligar tudo ou cada som separado.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'senha', re:/senha|face id|trava|bloque/,
+    t:'A senha de 4 dígitos e o Face ID ficam em Mais > Ajustes. A senha da conta troca no Perfil: toque na sua foto, no alto, e em Alterar senha.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'perfil', re:/\bfoto\b|perfil|sair da conta|deslog|trocar (o |meu )?(nome|e-?mail)/,
+    t:'Toque na sua foto, no canto de cima. No Perfil ficam Alterar foto, Nome, E-mail, Alterar senha e Sair da conta.' },
+  { k:'instalar', re:/instal|tela inicial|tela de inicio|baixar o app|atalho/,
+    t:'Mais > Instalar o app mostra o passo a passo do seu aparelho. No iPhone, pelo Safari: Compartilhar > Adicionar à Tela de Início.' },
+  { k:'planilha', re:/planilha do google|google sheets|\bsheets\b|conectar (a )?planilha/,
+    t:'É opcional. Em Mais > Ajustes > PLANILHA DO GOOGLE, cole a URL do Apps Script e toque em Salvar e conectar.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'exportar', re:/export|baixar (os |meus )?(dados|lancamentos)|\bcsv\b/,
+    t:'Mais > Ajustes > DADOS > Exportar CSV baixa todos os lançamentos.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'frase', re:/frase do dia|postar|story|stories/,
+    t:'No Início, o cartão FRASE DO DIA tem o botão Postar, que abre a imagem pronta para o Instagram.', ir:['Abrir Início', () => navigate('dashboard')] },
+  { k:'olhinho', re:/escond|ocult|olhinho|olho/,
+    t:'O olhinho no cartão SALDO DO MÊS, no Início, esconde os valores. A aba Metas tem o seu próprio.' },
+  { k:'mes', re:/(troc|mud|outro|volt|ver).*\bmes\b|mes (passado|anterior|que vem).*(ver|abr)/,
+    t:'Use as setas ao lado do nome do mês, no Início, no Histórico e nos Gráficos. Tocando no nome do mês você escolhe qualquer um.' },
+  { k:'suporte', re:/suporte|problema|\berro\b|\bbug\b|reclam|falar com|sugest|ideia|nao funciona|travou/,
+    t:'Mais > Contar um problema ou ideia. Escreva e toque em Enviar: vai direto para o suporte.' }
+];
+function ajudaDoNick(p){ return AJUDA_NICK.find(a => a.re.test(p)) || null; }
+// Pergunta de "como faço": responde pelo mapa antes de olhar os números.
+const NICK_PEDE_CAMINHO = /^(como|onde|aonde|cade|da pra|da para|tem como|consigo|e possivel|quero|preciso|nao (sei|consigo|acho|achei)|qual o caminho|me ensina|ensina)\b|\bcomo (eu )?(faco|faz|cadastro|coloco|adiciono|mudo|troco|apago|uso)\b/;
+
 // ── O que ele sabe responder ────────────────────────
 function numerosDaPergunta(t){
   return (t.match(/\d[\d.]*(?:,\d+)?/g) || []).map(x => parseFloat(x.replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'))).filter(n => !isNaN(n));
@@ -5120,9 +5223,21 @@ function respostaMascote(pergunta){
   const pagos = pagosDoMes(mes);
   const aPagar = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id))).reduce((s, f) => s + valorConta(f, mes), 0);
   const sobra = entrou - saiu - aPagar, nums = numerosDaPergunta(pergunta || '');
-  const R = (texto, estado) => ({ texto, estado: estado || 'parado' });
+  const R = (texto, estado, ir) => ({ texto, estado: estado || 'parado', ir: ir || null });
+  const hoje = todayStr(), mesReal = mesAtualReal();
+  const abertasDoMes = () => (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id)));
 
-  if(/\b(acao|acoes|bolsa|bitcoin|cripto|fundo imobiliario|fii|qual investimento|onde investir|vale a pena investir|comprar)\b/.test(p))
+  if(/^(obrigad|valeu|brigad|show|top|legal|perfeito|otimo)/.test(p)) return R('Por nada! Quando quiser, é só perguntar.', 'feliz');
+  if(/^(quem e voce|o que voce (faz|sabe)|ajuda|me ajuda|o que posso perguntar)/.test(p))
+    return R(`Eu sou o ${NICO.nome}. Sei dizer quanto sobra no mês, o que falta pagar, o que vence, como está a fatura, as parcelas e as metas. Faço contas de guardar e de parcelas. E mostro onde fica cada coisa no app: pergunte "como cadastro um cartão?".`, 'acenando');
+
+  // "Como eu faço...": o mapa de caminhos responde primeiro.
+  if(NICK_PEDE_CAMINHO.test(p)){
+    const a = ajudaDoNick(p);
+    if(a) return R(a.t, 'explicando', a.ir);
+  }
+
+  if(/\b(acao|acoes|bolsa|bitcoin|cripto|fundo imobiliario|fii|qual investimento|onde investir|vale a pena investir|o que comprar|qual comprar)\b/.test(p))
     return R('Eu não digo o que comprar ou vender: isso é trabalho de um profissional certificado. O que eu posso fazer é explicar como cada tipo de investimento funciona e simular quanto um valor rende com o tempo. Tente: "200 por mês por 5 anos a 0,8%".', 'explicando');
   if(/(por mes|ao mes|mensal|mensais)/.test(p) && /(ano|meses)/.test(p) && nums.length >= 2){
     const aporte = nums[0], tempo = nums[1], meses = /ano/.test(p) ? tempo * 12 : tempo;
@@ -5141,6 +5256,66 @@ function respostaMascote(pergunta){
     const v = nums.find(x => x !== n) ?? nums[0];
     return R(`${n} parcelas de ${BRL(v)} somam ${BRL(v * n)}. É esse o total que vai sair do seu bolso, um pedaço a cada mês.`, 'explicando');
   }
+  // Compra de um valor: só os números, sem dizer se deve ou não.
+  if(/(comprar|compra de|cabe|da pra pagar|consigo pagar|posso pagar)/.test(p) && nums.length >= 1 && !/(parcela|vezes|\dx)/.test(p)){
+    const v = nums[0];
+    return R(`Depois de pagar tudo deste mês, ${sobra >= 0 ? 'sobram ' + BRL(sobra) : 'faltam ' + BRL(-sobra)}. Com ${BRL(v)} a menos, ${sobra - v >= 0 ? 'ficariam ' + BRL(sobra - v) : 'faltariam ' + BRL(v - sobra)}. A decisão é sua: eu só mostro a conta.`, sobra - v >= 0 ? 'explicando' : 'preocupado');
+  }
+  if(/(hoje|ontem|semana)/.test(p) && /(gast|saiu|despes|lancei|comprei)/.test(p)){
+    const d = new Date(hoje + 'T12:00:00');
+    const iso = x => { const y = new Date(d); y.setDate(y.getDate() - x); return y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0'); };
+    const quer = /ontem/.test(p) ? [iso(1)] : /semana/.test(p) ? [0,1,2,3,4,5,6].map(iso) : [hoje];
+    const ls = (state.transactions || []).filter(t => t.type === 'expense' && quer.includes(t.date));
+    const tot = ls.reduce((a, t) => a + (Number(t.value) || 0), 0);
+    const quando = /ontem/.test(p) ? 'Ontem' : /semana/.test(p) ? 'Nos últimos 7 dias' : 'Hoje';
+    if(!ls.length) return R(`${quando} não há nenhum gasto lançado.`, 'parado');
+    return R(`${quando} você lançou ${BRL(tot)} em ${ls.length} gasto${ls.length > 1 ? 's' : ''}. Compra no crédito conta aqui pelo valor cheio, no dia da compra.`, 'pensando');
+  }
+  if(/(mes passado|mes anterior|compar|em relacao)/.test(p) && !/mercado/.test(p)){
+    const ant = somarMes(mes, -1), saiuAnt = saidaDoMes(getMonthTx(ant), ant);
+    if(!saiuAnt) return R(`Não tenho gastos do mês anterior para comparar. Neste mês já saiu ${BRL(saiu)}.`, 'pensando');
+    const dif = saiu - saiuAnt;
+    return R(`Neste mês já saiu ${BRL(saiu)}. No mês anterior inteiro saíram ${BRL(saiuAnt)}. ${dif > 0 ? 'São ' + BRL(dif) + ' a mais.' : 'São ' + BRL(-dif) + ' a menos, até agora.'}`, dif > 0 ? 'preocupado' : 'feliz');
+  }
+  if(/(vence|vencendo|vencimento)/.test(p) && /(hoje|amanha|semana|proximos dias)/.test(p)){
+    if(mes !== mesReal) return R('Para ver o que vence nos próximos dias, volte para o mês atual no Início.', 'pensando');
+    const dia = parseInt(hoje.slice(8, 10)), ate = /hoje/.test(p) ? dia : /amanha/.test(p) ? dia + 1 : dia + 7, de = /amanha/.test(p) ? dia + 1 : dia;
+    const ab = abertasDoMes();
+    const atras = ab.filter(f => f.dueDay && f.dueDay < dia), ls = ab.filter(f => f.dueDay && f.dueDay >= de && f.dueDay <= ate).sort((a, b) => a.dueDay - b.dueDay);
+    const quando = /hoje/.test(p) ? 'hoje' : /amanha/.test(p) ? 'amanhã' : 'nos próximos 7 dias';
+    const cauda = atras.length ? ` E ${atras.length > 1 ? 'há ' + atras.length + ' contas atrasadas' : 'há 1 conta atrasada'}: ${atras.slice(0, 3).map(f => f.name).join(', ')}.` : '';
+    if(!ls.length) return R(`Nada vence ${quando}.${cauda}`, atras.length ? 'preocupado' : 'feliz', ['Abrir Contas a pagar', () => abrirFinancas('contas')]);
+    return R(`Vence ${quando}: ${ls.slice(0, 5).map(f => f.name + ' (dia ' + f.dueDay + ', ' + BRL(valorConta(f, mes)) + ')').join(', ')}${ls.length > 5 ? ' e outras' : ''}.${cauda}`, 'pensando', ['Abrir Contas a pagar', () => abrirFinancas('contas')]);
+  }
+  if(/(parcela|parcelad|comprometid)/.test(p) && nums.length < 2){
+    const pf = parcelasFuturas(mes);
+    if(!pf.length) return R('Não há nada parcelado caindo nos próximos meses.', 'feliz');
+    const tot = pf.reduce((a, x) => a + x.total, 0);
+    return R(`Você tem ${BRL(tot)} em parcelas nos próximos ${pf.length > 1 ? pf.length + ' meses' : 'mês'}. No mês que vem caem ${BRL((pf.find(x => x.mes === somarMes(mes, 1)) || { total: 0 }).total)}.`, 'pensando', ['Abrir Parcelas', () => abrirFinancas('parcelas')]);
+  }
+  if(/(melhor dia|dia bom|quando comprar|quando fecha|dia de fechamento|fecha quando)/.test(p)){
+    const cs = state.settings.cards || [];
+    if(!cs.length) return R('Você ainda não cadastrou cartão. Cadastre em Finanças > Cartões, com o dia de fechamento e o de vencimento.', 'pensando', ['Abrir Cartões', () => abrirFinancas('cartoes')]);
+    return R(cs.map(c => `${c.nome} fecha no dia ${c.fechamento} e vence no dia ${c.vencimento}. Compra feita depois do dia ${c.fechamento} só entra na fatura seguinte`).join('. ') + '.', 'explicando');
+  }
+  if(/(meta|metas|objetivo|sonho)/.test(p) && nums.length < 2 && !/(guardar por mes|do mes|do ano)/.test(p)){
+    const ob = (state.settings.objetivos || []).filter(o => !o.concluido);
+    if(!ob.length) return R('Você ainda não tem meta em andamento. Crie uma na aba Metas, em + Nova meta.', 'pensando', ['Abrir Metas', () => navigate('metas')]);
+    const tem = o => (Number(o.inicial) || 0) + (o.aportes || []).reduce((a, x) => a + (Number(x.valor) || 0), 0);
+    return R(ob.slice(0, 4).map(o => `${o.nome}: ${BRL(tem(o))} de ${BRL(o.alvo)}${o.alvo > 0 ? ' (' + Math.min(100, Math.round(tem(o) / o.alvo * 100)) + '%)' : ''}`).join('. ') + (ob.length > 4 ? '. E outras.' : '.'), 'pensando', ['Abrir Metas', () => navigate('metas')]);
+  }
+  if(state.settings.modoPro && /(quem (nao )?(me )?pagou|atrasad|inadimpl|devendo|me deve|a receber|quanto (vou|tenho a) receber)/.test(p) && typeof atrasosClientes === 'function'){
+    const at = atrasosClientes(), rs = typeof resumoClientes === 'function' ? resumoClientes(mes) : null;
+    const base = rs ? `Neste mês você já recebeu ${BRL(rs.recebido || 0)} e ainda tem ${BRL(rs.aReceber || 0)} a receber. ` : '';
+    if(!at.length) return R(base + 'Nenhum cliente em atraso.', 'feliz');
+    return R(base + `Em atraso: ${at.slice(0, 5).map(x => x.c.nome + ' (' + x.dias + ' dia' + (x.dias > 1 ? 's' : '') + ')').join(', ')}${at.length > 5 ? ' e outros' : ''}.`, 'preocupado');
+  }
+  if(/(mes que vem|proximo mes)/.test(p)){
+    const prox = somarMes(mes, 1), cs = state.settings.cards || [];
+    const fat = cs.reduce((a, c) => a + faturaDoCartao(c.nome, prox).total, 0);
+    const fixas = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, prox) && !f.fatura).reduce((a, f) => a + (Number(f.amount) || 0), 0);
+    return R(`Para o mês que vem já existem ${BRL(fixas)} em contas cadastradas${cs.length ? ' e ' + BRL(fat) + ' em faturas com o que foi lançado até agora' : ''}.`, 'pensando');
+  }
   if(/(sobra|sobrou|saldo|quanto tenho|posso gastar)/.test(p))
     return R(`Neste mês entrou ${BRL(entrou)} e já saiu ${BRL(saiu)}. Ainda faltam ${BRL(aPagar)} em contas. Depois de tudo, ${sobra >= 0 ? 'sobram ' + BRL(sobra) : 'faltam ' + BRL(-sobra)}.`, sobra >= 0 ? 'feliz' : 'preocupado');
   if(/(falta pagar|a pagar|contas|vence|atrasad|boleto)/.test(p)){
@@ -5152,6 +5327,12 @@ function respostaMascote(pergunta){
     const cs = state.settings.cards || [];
     if(!cs.length) return R('Você ainda não cadastrou cartão. Cadastre em Finanças > Cartões, com o dia de fechamento e o de vencimento, e eu passo a somar as compras na fatura.', 'pensando');
     return R(cs.map(c => `${c.nome}: ${BRL(faturaDoCartao(c.nome, mes).total)} na fatura deste mês (fecha dia ${c.fechamento}, vence dia ${c.vencimento})`).join('. ') + '.', 'pensando');
+  }
+  // Pergunta sobre uma conta pelo nome: "quanto é a internet", "já paguei a luz?".
+  const contaCitada = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && f.name && normCat(f.name).length >= 3).find(f => p.includes(normCat(f.name)));
+  if(contaCitada){
+    const paga = contaCitada.id && pagos.includes(contaCitada.id);
+    return R(`${contaCitada.name}: ${BRL(valorConta(contaCitada, mes))} neste mês${contaCitada.dueDay ? ', vence no dia ' + contaCitada.dueDay : ''}. ${paga ? 'Já está paga.' : 'Ainda está em aberto.'}`, paga ? 'feliz' : 'pensando', ['Abrir Contas a pagar', () => abrirFinancas('contas')]);
   }
   const tot = getCatTotals(mt);
   const cat = tot.find(c => p.includes(normCat(c.name)) || p.includes(normCat(nomeCat(c.name)))) || (/(mercado|comida)/.test(p) ? tot.find(c => c.name === 'alimentacao') : null);
@@ -5165,7 +5346,14 @@ function respostaMascote(pergunta){
   if(/(investi|guardad|patrimonio)/.test(p)) return R(totalInvestido() > 0 ? `Você tem ${BRL(totalInvestido())} anotados em investimentos.` : 'Você ainda não anotou investimentos. Dá para cadastrar em Finanças > Investimentos.', 'pensando');
   if(/(lancar|lanco|como uso|como faco|anotar)/.test(p)) return R('Toque em Lançar, digite o valor, escolha onde foi e como pagou. Se preferir, fale: "mercado 150 no pix".', 'acenando');
   if(/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/.test(p)) return R(`Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.`, 'acenando');
-  return R('Essa eu ainda não sei responder. Posso dizer quanto sobra no mês, o que falta pagar, onde você mais gastou, quanto está a fatura, e fazer contas como "guardar 10000 em 12 meses" ou "200 por mês por 5 anos a 0,8%".', 'pensando');
+  const a = ajudaDoNick(p);
+  if(a) return R(a.t, 'explicando', a.ir);
+  try{
+    const ns = JSON.parse(localStorage.getItem('ff_nick_naosei') || '[]');
+    ns.push({ em: hoje, q: String(pergunta || '').slice(0, 160) });
+    localStorage.setItem('ff_nick_naosei', JSON.stringify(ns.slice(-40)));
+  }catch(e){}
+  return R('Essa eu ainda não sei responder. Posso dizer quanto sobra no mês, o que falta pagar, o que vence esta semana, como estão a fatura, as parcelas e as metas, fazer contas como "guardar 10000 em 12 meses" e mostrar onde fica cada coisa: "como cadastro um cartão?".', 'pensando');
 }
 
 // ── Painel ──────────────────────────────────────────
@@ -5181,7 +5369,7 @@ function botaoMascote(){
 function abrirMascote(){
   estiloMascote();
   document.getElementById('nicoPainel')?.remove();
-  const chips = ['Quanto sobra este mês?', 'O que falta pagar?', 'Onde mais gastei?', 'Como está a fatura?'];
+  const chips = ['Quanto sobra este mês?', 'O que vence esta semana?', 'Onde mais gastei?', 'Como está a fatura?', 'Como cadastro um cartão?', 'Como estão minhas metas?'];
   const t = document.createElement('div');
   t.id = 'nicoPainel';
   t.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(7,11,18,.72);display:flex;align-items:flex-end;justify-content:center;';
@@ -5198,6 +5386,7 @@ function abrirMascote(){
       </div>
       <div id="nicoFala" style="flex:1;background:rgba(46,230,173,.1);border:1px solid rgba(46,230,173,.25);border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:13.5px;line-height:1.5;">Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.</div>
     </div>
+    <div id="nicoIr" style="margin:-4px 0 12px;"></div>
     <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;">${chips.map(c => `<button onclick="perguntarMascote('${c}')" style="flex-shrink:0;padding:8px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#c5cfdd;font:600 12px Sora,sans-serif;cursor:pointer;">${c}</button>`).join('')}</div>
     <div style="display:flex;gap:8px;">
       <input id="nicoPergunta" class="input" placeholder="Sua pergunta" maxlength="160" style="flex:1;" onkeydown="if(event.key==='Enter')perguntarMascote()">
@@ -5214,10 +5403,22 @@ function perguntarMascote(texto){
   const fig = document.getElementById('nicoFig'), fala = document.getElementById('nicoFala');
   if(fig) fig.innerHTML = mascote('pensando', 104);
   if(fala) fala.textContent = '...';
+  const irAntes = document.getElementById('nicoIr'); if(irAntes) irAntes.innerHTML = '';
   setTimeout(() => {
     const r = respostaMascote(q);
     if(fig) fig.innerHTML = mascote(r.estado, 104);
     if(fala) fala.textContent = r.texto;
+    const ir = document.getElementById('nicoIr');
+    if(ir){
+      ir.innerHTML = '';
+      if(r.ir){
+        const b = document.createElement('button');
+        b.className = 'btn btn-secondary btn-sm'; b.style.cssText = 'width:100%;';
+        b.textContent = r.ir[0];
+        b.onclick = () => { fecharMascote(); try{ r.ir[1](); }catch(e){ registrarErro('nick: atalho', e); } };
+        ir.appendChild(b);
+      }
+    }
     clearTimeout(window._nickVolta);
     window._nickVolta = setTimeout(() => { const f = document.getElementById('nicoFig'); if(f) f.innerHTML = mascote('parado', 104); }, 6000);
   }, 550);
@@ -6563,7 +6764,7 @@ function renderImportar(){
   </div>`;
 }
 
-// Tudo que vence hoje, pago ou não, no topo da aba Contas.
+// Tudo que vence hoje, pago ou não, no topo de Finanças > Contas a pagar.
 function cartaoVenceHoje(){
   const hoje = new Date();
   if(state.month !== mesAtualReal()) return '';
@@ -6601,7 +6802,7 @@ function irParaConta(id){
 // Finanças (antes Contas): primeiro os quadrados, depois a seção escolhida aberta.
 const SECOES_FIN = [
   { k:'contas',        i:'🧾', t:'Contas a pagar', s:() => { const pi = getPaidFixed(), n = (state.settings.fixedExpenses||[]).filter(f => contaNoMes(f) && !fixedPago(f, pi)).length; return n ? n + (n > 1 ? ' em aberto' : ' em aberto') : 'Tudo pago no mês'; } },
-  { k:'cartoes',       i:'💳', t:'Cartões',        s:() => { const n = (state.settings.cartoes||[]).length; return n ? n + (n > 1 ? ' cartões' : ' cartão') : 'Fatura e fechamento'; } },
+  { k:'cartoes',       i:'💳', t:'Cartões',        s:() => { const n = (state.settings.cards||[]).length; return n ? n + (n > 1 ? ' cartões' : ' cartão') : 'Fatura e fechamento'; } },
   { k:'parcelas',      i:'📆', t:'Parcelas',       s:() => 'O que já está comprometido' },
   { k:'orcamento',     i:'📊', t:'Orçamento',      s:() => 'Limite por categoria' },
   { k:'investimentos', i:'📈', t:'Investimentos',  s:() => 'O que você já tem guardado' },
@@ -6639,7 +6840,7 @@ function renderPlanning(){
     cartoes: () => `
   <div class="card">
     <div class="section-title">💳 CARTÕES DE CRÉDITO</div>
-    <p class="muted small" style="margin-bottom:12px;">A compra no crédito soma na fatura do cartão, no mês em que ela vence. Ela só sai do saldo quando você marca a fatura como paga, em Contas a pagar, logo acima.</p>
+    <p class="muted small" style="margin-bottom:12px;">A compra no crédito soma na fatura do cartão, no mês em que ela vence. Ela só sai do saldo quando você marca a fatura como paga, em Finanças > Contas a pagar.</p>
     <div id="listaCartoes">${renderListaCartoes()}</div>
     <div style="height:1px;background:rgba(255,255,255,0.06);margin:14px 0;"></div>
     <div style="display:flex;flex-direction:column;gap:10px;">
@@ -6678,9 +6879,9 @@ function renderPlanning(){
     orcamento: () => `
   <div class="card">
     <div class="section-title">🎯 ORÇAMENTO · ${state.month}</div>
-    <p class="muted small" style="margin-bottom:14px;">Limites definidos na planilha · Gastos calculados do histórico local</p>
+    <p class="muted small" style="margin-bottom:14px;">Toque no limite de uma categoria para definir ou mudar. O gasto é o mesmo do Início: contas pagas e faturas do mês.</p>
     <div id="budgetTable">${renderBudgetTable(s)}</div>
-    <button class="btn btn-secondary" style="margin-top:8px;width:100%;" onclick="syncBudgetFromSheet()">↕️ Sincronizar limites da planilha</button>
+    ${state.settings.scriptUrl && !String(state.settings.scriptUrl).includes('SEU_SCRIPT') ? `<button class="btn btn-secondary" style="margin-top:8px;width:100%;" onclick="syncBudgetFromSheet()">↕️ Sincronizar limites da planilha</button>` : ''}
   </div>`,
   };
   const aberta = state.financa && SEC[state.financa] ? state.financa : null;
@@ -7090,7 +7291,7 @@ document.addEventListener('visibilitychange', () => {
 function renderCasa(){
   if(!_casaId && !MODO_DEMO){
     return `
-    <p class="muted small" style="margin-bottom:14px;">Ainda sem casa. Entre na sua conta e abra o app de novo, ou entre numa casa já criada com o código de 6 letras.</p>
+    <p class="muted small" style="margin-bottom:14px;">Ainda sem casa. Entre na sua conta e abra o app de novo, ou entre numa casa já criada com o código de convite.</p>
     ${_campoEntrarCasa()}`;
   }
   if(ehSolo()){
@@ -7161,7 +7362,7 @@ async function compartilharCasa(){
   const texto = `Entra na nossa casa no FlowCents pra gente ver as mesmas contas.\n\n`
     + `1. Abra ${location.origin + location.pathname}\n`
     + `2. Crie sua conta ou entre na sua\n`
-    + `3. Mais > A casa > Entrar em outra casa\n`
+    + `3. Mais > Ajustes > A casa > Entrar em outra casa\n`
     + `4. Digite o código: ${codigo}\n\nO código vale por 7 dias.`;
   try{
     if(navigator.share){ await navigator.share({ title:'FlowCents', text:texto }); return; }
@@ -7397,13 +7598,13 @@ const TRILHAS = [
       pratica:{ txt:'Lance hoje tudo o que saiu do seu bolso, até o cafezinho.', v:'launch', btn:'Ir para Lançar' } },
     { id:'oBhh5stJ3rU', t:'Organizar o dinheiro sem planilha', canal:'Me Poupe!',
       resumo:['Planejamento simples funciona melhor do que planilha perfeita que ninguém abre.','Liste suas entradas do mês e depois os gastos por grupo: casa, comida, transporte, lazer.','Dê um teto para cada grupo antes do mês começar. Decidir antes é mais fácil do que cortar depois.','Revise uma vez por semana, em dez minutos. Revisão curta e frequente vence revisão longa e rara.'],
-      pratica:{ txt:'Defina um limite por categoria e acompanhe na tela inicial.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Defina um limite por categoria e acompanhe na tela inicial.', v:'planning', btn:'Ir para Finanças' } },
     { id:'3FM5ODkjOBY', t:'Orçamento pessoal simples, passo a passo', canal:'Cíntia Marques',
       resumo:['Orçamento é um plano para o dinheiro que ainda vai entrar, não um relatório do que já foi.','Comece pela renda líquida, a que cai de fato na conta.','Coloque no orçamento também o que não é mensal: IPVA, material escolar, presente. Divida por doze.','Se o plano não fecha, o ajuste é em gasto variável primeiro. Gasto fixo demora mais para mudar.'],
-      pratica:{ txt:'Cadastre suas contas fixas com o dia de vencimento.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Cadastre suas contas fixas com o dia de vencimento.', v:'planning', btn:'Ir para Finanças' } },
     { id:'RwRJrFN918s', t:'Métodos para dividir o salário', canal:'Primo Pobre', min:8,
       resumo:['Dividir o salário em partes fixas tira a decisão do calor do momento.','Uma divisão conhecida separa o essencial, o que é desejo e o que vai para o futuro. As proporções mudam conforme a renda.','Quem ganha pouco costuma gastar mais com o essencial. O método se adapta, o que não pode é não ter método.','A parte do futuro sai primeiro, no dia em que o dinheiro entra.'],
-      pratica:{ txt:'Dê um limite para cada categoria, seguindo a divisão que escolher.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Dê um limite para cada categoria, seguindo a divisão que escolher.', v:'planning', btn:'Ir para Finanças' } },
     { id:'in0XbfQEm2A', t:'Organizar as finanças e guardar dinheiro', canal:'O Primo Rico', min:17,
       resumo:['Planejamento financeiro começa por um retrato honesto: quanto entra, quanto sai e quanto se deve.','Gasto pequeno e repetido pesa mais do que parece. Só o registro mostra.','Guardar dinheiro é consequência de gastar menos do que ganha, de forma constante.','Um plano simples seguido por um ano vale mais do que um plano perfeito abandonado em um mês.'],
       pratica:{ txt:'Abra o histórico e veja para onde foi o dinheiro deste mês.', v:'history', btn:'Ir para o Histórico' } },
@@ -7414,13 +7615,13 @@ const TRILHAS = [
   { id:'dividas', icone:'🧯', nome:'Sair das dívidas', sub:'Colocar ordem, negociar e não voltar', aulas:[
     { id:'KeexbiCCw8Y', t:'10 dicas para sair das dívidas', canal:'Serasa Ensina',
       resumo:['Liste todas as dívidas em um lugar só: para quem deve, quanto, juros e atraso.','Ataque primeiro a dívida com o juro mais alto. Em geral é cartão e cheque especial.','Só feche acordo com parcela que cabe no mês. Acordo quebrado costuma piorar a situação.','Enquanto paga, pare de criar dívida nova no mesmo lugar.'],
-      pratica:{ txt:'Cadastre cada parcela de acordo como uma conta a pagar, com o dia certo.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Cadastre cada parcela de acordo como uma conta a pagar, com o dia certo.', v:'planning', btn:'Ir para Finanças' } },
     { id:'WL4yc_mGKLg', t:'Dívida de cartão e contas atrasadas: por onde começar', canal:'Me Poupe!',
       resumo:['Quando o salário some no dia em que cai, o problema é o tamanho das parcelas, não a falta de esforço.','Separe conta essencial (moradia, luz, água, comida) de dívida financeira. O essencial vem primeiro.','Trocar uma dívida cara por uma mais barata pode ajudar, desde que a antiga seja de fato quitada.','Negociação boa é a que você consegue cumprir até o fim.'],
       pratica:{ txt:'Veja na tela inicial quanto ainda falta pagar este mês.', v:'dashboard', btn:'Ir para o Início' } },
     { id:'X93INvTJ6VU', t:'Qual dívida quitar primeiro', canal:'Primo Pobre', min:8,
       resumo:['Nem toda dívida tem a mesma urgência. A ordem em que você paga muda o custo total.','O critério mais comum é o juro: a dívida mais cara cresce mais rápido e deve sair primeiro.','Dívida que ameaça o essencial, como moradia, luz e água, tem prioridade própria.','Enquanto ataca uma, mantenha o mínimo combinado nas outras para não abrir um problema novo.'],
-      pratica:{ txt:'Cadastre suas dívidas como contas a pagar e acompanhe pela ordem de vencimento.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Cadastre suas dívidas como contas a pagar e acompanhe pela ordem de vencimento.', v:'planning', btn:'Ir para Finanças' } },
     { id:'HZ28FveK_tI', t:'5 dicas para sair das dívidas', canal:'O Primo Rico', min:14,
       resumo:['Sair das dívidas exige saber o tamanho exato do problema, por pior que seja olhar para ele.','Cortar gasto por um período é parte da saída. É temporário e tem data para acabar.','Renda extra, mesmo pequena, encurta o prazo quando vai inteira para a dívida.','Negociar à vista ou em menos parcelas costuma reduzir bastante o valor final.'],
       pratica:{ txt:'Lance toda renda extra assim que entrar, para ver o efeito no mês.', v:'launch', btn:'Ir para Lançar' } },
@@ -7431,33 +7632,33 @@ const TRILHAS = [
   { id:'cartao', icone:'💳', nome:'Cartão de crédito', sub:'Usar a favor, sem cair no rotativo', aulas:[
     { id:'BSWx42IelI8', t:'Como funciona o crédito rotativo', canal:'Banco do Brasil',
       resumo:['Rotativo é o juro cobrado sobre a parte da fatura que você não pagou.','Pagar só o mínimo joga o restante para o mês seguinte, com um dos juros mais altos do mercado.','Compra no crédito não é dinheiro extra: é o salário do mês que vem, já comprometido.','Fechamento e vencimento são datas diferentes. Compra depois do fechamento cai na fatura seguinte.'],
-      pratica:{ txt:'Cadastre seu cartão com o dia de fechamento e o de vencimento.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Cadastre seu cartão com o dia de fechamento e o de vencimento.', v:'planning', btn:'Ir para Finanças' } },
     { id:'sx8fz8dyPEk', t:'Juros rotativos: o que são e como fugir', canal:'Acordo Certo',
       resumo:['O caminho para fora do rotativo é pagar a fatura inteira. Se não der, parcelar costuma custar menos do que rolar.','Antes de parcelar a fatura, compare o custo total, não só o valor da parcela.','Limite alto não é renda. Um bom teto é a fatura caber no que sobra depois das contas fixas.','Parcela pequena engana: some todas as parcelas já assumidas antes de comprar de novo.'],
-      pratica:{ txt:'Confira as parcelas já assumidas para os próximos meses.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Confira as parcelas já assumidas para os próximos meses.', v:'planning', btn:'Ir para Finanças' } },
     { id:'jRRsiTIp7oM', t:'Como funcionam os juros rotativos', canal:'Primo Pobre', min:14,
       resumo:['O rotativo entra quando a fatura é paga em parte. O que ficou de fora passa a render juros contra você.','É um dos créditos mais caros que existem. Pouco tempo nele já pesa.','Pagar o mínimo dá sensação de alívio e adia o problema com custo alto.','A proteção é simples de dizer e difícil de fazer: só passar no cartão o que cabe pagar inteiro.'],
-      pratica:{ txt:'Marque a fatura como paga pelo valor que veio, e veja o saldo real do mês.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Marque a fatura como paga pelo valor que veio, e veja o saldo real do mês.', v:'planning', btn:'Ir para Finanças' } },
   ]},
   { id:'reserva', icone:'🛟', nome:'Reserva de emergência', sub:'O colchão que evita a próxima dívida', aulas:[
     { id:'fn6pyUNE0Lg', t:'Reserva de emergência com pouco dinheiro', canal:'Nath Finanças',
       resumo:['Reserva é dinheiro para imprevisto: desemprego, saúde, conserto. Não é para viagem nem para promoção.','Comece pelo valor possível. Guardar pouco todo mês cria o hábito, e o hábito é o que importa no início.','Uma primeira meta alcançável é um mês das suas despesas essenciais.','Guarde no dia em que o dinheiro entra, não com o que sobrar no fim.'],
-      pratica:{ txt:'Crie uma meta de quanto quer que sobre por mês.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Crie uma meta de quanto quer que sobre por mês.', v:'planning', fin:'guardar', btn:'Ir para Guardar' } },
     { id:'egtTW_zvqJM', t:'5 passos para montar a reserva', canal:'Me Poupe!',
       resumo:['Calcule seu custo mensal real. Sem esse número, qualquer meta de reserva é chute.','A referência mais usada é de três a seis meses de despesas. Quem tem renda variável costuma mirar mais.','Defina um valor fixo por mês e trate como conta a pagar.','Usou a reserva? Repor vira prioridade antes de qualquer outro objetivo.'],
       pratica:{ txt:'Veja seu gasto médio nos gráficos para calcular o tamanho da reserva.', v:'charts', btn:'Ir para Gráficos' } },
     { id:'6JfNfnSyH8E', t:'Onde deixar a reserva de emergência', canal:'Me Poupe!',
       resumo:['Reserva pede três coisas: segurança, resgate rápido e rendimento que ao menos acompanhe os juros básicos.','Dinheiro parado na conta corrente perde valor para a inflação.','Evite para a reserva tudo o que oscila ou que trava o resgate por prazo longo.','Rentabilidade vem por último aqui. A reserva existe para estar disponível.'],
-      pratica:{ txt:'Anote o que você já tem guardado em Investimentos.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Anote o que você já tem guardado em Investimentos.', v:'planning', btn:'Ir para Finanças' } },
     { id:'-VpOHKWZfhQ', t:'Reserva de emergência, aula completa', canal:'Primo Pobre', min:12,
       resumo:['A reserva separa um aperto de uma crise. Sem ela, todo imprevisto vira dívida.','O tamanho se mede em meses do seu custo de vida, não em um valor mágico.','Ela precisa estar em um lugar seguro e de saque rápido.','Montar a reserva vem antes de investir pensando em rendimento.'],
-      pratica:{ txt:'Crie a meta mensal e acompanhe quanto já guardou no ano.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Crie a meta mensal e acompanhe quanto já guardou no ano.', v:'planning', fin:'guardar', btn:'Ir para Guardar' } },
     { id:'PehekTcU6kw', t:'Um plano para construir a reserva', canal:'O Primo Rico', min:14,
       resumo:['Reserva se constrói em etapas: uma primeira meta pequena, depois um mês de custos, depois o valor cheio.','Automatizar o aporte, logo depois de receber, tira a dependência da força de vontade.','Dinheiro inesperado, como décimo terceiro ou restituição, acelera muito a montagem.','Com a reserva pronta, o valor que ia para ela passa a ir para outros objetivos.'],
       pratica:{ txt:'Registre cada aporte: ele sai do saldo e soma no total guardado.', v:'launch', btn:'Ir para Lançar' } },
     { id:'Xqn6ar1EWVs', t:'O problema de não ter reserva', canal:'Gustavo Cerbasi', min:9,
       resumo:['Sem reserva, qualquer imprevisto obriga a recorrer ao crédito mais caro, na pior hora.','A falta de reserva também tira liberdade: fica mais difícil recusar um trabalho ruim ou esperar uma oportunidade melhor.','Reserva é o que permite manter os planos de longo prazo quando algo dá errado.','Ela não precisa render muito. Precisa existir e estar à mão.'],
-      pratica:{ txt:'Anote em Investimentos o que você já tem separado para emergências.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Anote em Investimentos o que você já tem separado para emergências.', v:'planning', btn:'Ir para Finanças' } },
   ]},
   { id:'casal', icone:'💑', nome:'Dinheiro a dois', sub:'Combinar regras antes de virar briga', aulas:[
     { id:'LAK-fHXgDmA', t:'Como organizar as finanças do casal', canal:'Saldo Extra',
@@ -7468,13 +7669,13 @@ const TRILHAS = [
       pratica:{ txt:'Na tela inicial, compare quanto cada um gastou no mês.', v:'dashboard', btn:'Ir para o Início' } },
     { id:'fQGC7Xi1qxo', t:'Construir o futuro financeiro juntos', canal:'Finanças Dominadas',
       resumo:['Objetivo comum dá sentido ao aperto do mês: casa, viagem, filhos, tranquilidade.','Transformem o sonho em valor e prazo. Sem número, o objetivo não entra no orçamento.','Dívida de um afeta os dois. Tratar como problema do casal acelera a saída.','Revejam as metas quando a vida mudar: emprego novo, filho, mudança de cidade.'],
-      pratica:{ txt:'Definam juntos a meta de quanto deve sobrar por mês.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Definam juntos a meta de quanto deve sobrar por mês.', v:'planning', fin:'guardar', btn:'Ir para Guardar' } },
     { id:'LeOHH71pDmc', t:'O maior erro financeiro dos casais', canal:'Gustavo Cerbasi', min:5,
       resumo:['Tratar o dinheiro como assunto de um só é a origem de muita briga.','Esconder gasto ou dívida corrói a confiança mais do que o valor em si.','Planos comuns precisam ser conversados e escritos, não presumidos.','Cada um ter espaço para escolhas próprias faz parte de um acordo saudável.'],
       pratica:{ txt:'Usem a mesma casa no app para os dois enxergarem os mesmos números.', v:'settings', btn:'Ir para Ajustes' } },
     { id:'3iNCrKGcfTA', t:'Como planejar as finanças em casal', canal:'Gustavo Cerbasi', min:5,
       resumo:['Planejar a dois começa por alinhar o que cada um quer da vida, antes de falar em valores.','Depois vêm as regras: como dividir as contas e quanto vai para os objetivos comuns.','Um encontro mensal curto para olhar os números mantém o plano vivo.','O plano muda com a vida. Rever não é desistir.'],
-      pratica:{ txt:'Definam juntos a meta de quanto deve sobrar por mês.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Definam juntos a meta de quanto deve sobrar por mês.', v:'planning', fin:'guardar', btn:'Ir para Guardar' } },
   ]},
   { id:'autonomo', icone:'🧰', nome:'Autônomo e MEI', sub:'Separar o dinheiro do trabalho do dinheiro da casa', aulas:[
     { id:'pa-UnYMFmGA', t:'Separar despesas da pessoa e da empresa', canal:'Canal Futura',
@@ -7490,10 +7691,10 @@ const TRILHAS = [
   { id:'investir', icone:'🌱', nome:'Primeiros passos para investir', sub:'Entender antes de colocar dinheiro', aulas:[
     { id:'YCgqLXlgd4U', t:'Tesouro Direto para iniciantes', canal:'Centavo a Centavo',
       resumo:['No Tesouro Direto você empresta dinheiro para o governo federal e recebe juros por isso.','Há títulos que acompanham a taxa básica de juros, títulos com taxa fixa e títulos ligados à inflação.','Cada tipo serve a um prazo. Vender antes do vencimento pode dar valor diferente do esperado em alguns deles.','Investir vem depois de quitar dívida cara e de ter a reserva montada.'],
-      pratica:{ txt:'Registre um aporte: ele sai do saldo e entra no total guardado.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Registre um aporte: ele sai do saldo e entra no total guardado.', v:'planning', btn:'Ir para Finanças' } },
     { id:'wYoLD_7h_hk', t:'Como rende o Tesouro Selic', canal:'Tesouro Direto',
       resumo:['O Tesouro Selic acompanha a taxa básica de juros da economia.','Por oscilar pouco, é um título muito citado para reserva de emergência e objetivos de curto prazo.','O rendimento tem desconto de imposto de renda, menor quanto mais tempo o dinheiro fica aplicado.','Entender como rende não é recomendação de compra. A decisão depende do seu objetivo e do seu prazo.'],
-      pratica:{ txt:'Atualize o valor dos seus investimentos para acompanhar a evolução.', v:'planning', btn:'Ir para Contas' } },
+      pratica:{ txt:'Atualize o valor dos seus investimentos para acompanhar a evolução.', v:'planning', btn:'Ir para Finanças' } },
     { id:'NMTmXh4855c', t:'O que saber antes de começar a investir', canal:'O Primo Rico', min:8,
       resumo:['Antes de investir vêm dívida cara quitada e reserva de emergência montada.','Todo investimento se avalia por três coisas: segurança, facilidade de resgate e rendimento. Nenhum é o melhor nas três.','Objetivo e prazo vêm antes do produto. O mesmo investimento pode servir a um plano e atrapalhar outro.','Promessa de ganho alto e rápido é sinal de risco alto, ou de golpe.'],
       pratica:{ txt:'Veja quanto sobra por mês antes de decidir quanto pode investir.', v:'dashboard', btn:'Ir para o Início' } },
@@ -7713,7 +7914,7 @@ function renderAula(a){
   <div class="card" style="border-left:3px solid #00e09e;">
     <div class="section-title">✅ NA PRÁTICA, NO FLOWCENTS</div>
     <p style="font-size:13.5px;line-height:1.5;color:#dfe7f5;margin-bottom:12px;">${escCli(a.pratica.txt)}</p>
-    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="irDoMais('${a.pratica.v}')">${escCli(a.pratica.btn)}</button>
+    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="${a.pratica.fin ? `abrirFinancas('${a.pratica.fin}')` : `irDoMais('${a.pratica.v}')`}">${escCli(a.pratica.btn)}</button>
   </div>
 
   <div class="card">
@@ -7824,7 +8025,7 @@ function limparComprados(){ state.settings.compras = listaCompras().filter(x => 
 async function fecharCompra(){
   const feitos = listaCompras().filter(x => x.ok);
   if(!feitos.length){ mostrarAviso('Marque o que você comprou primeiro', '#f59e0b'); return; }
-  const txt = await pedirValor('Quanto deu a compra?\nSe tiver a nota, use "Ler a nota" e o app pega tudo sozinho.');
+  const txt = await pedirValor('Quanto deu a compra?\nSe tiver a nota, use "Terminei: ler a nota da compra" e o app pega tudo sozinho.');
   if(txt === null) return;
   const v = parseFloat(txt.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'));
   if(!(v > 0)){ alert('Não entendi o valor.'); return; }
@@ -7998,6 +8199,10 @@ function abrirLeitorNota(){
 }
 async function buscarNota(url){
   if(MODO_DEMO) return notaDeDemonstracao();
+  // O QR da nota traz "|" no endereço. O servidor não aceita "|" cru, e a
+  // Sefaz de Alagoas barra o endereço codificado quando vem por http. Por isso
+  // vai sempre em https e com %7C.
+  url = String(url || '').trim().replace(/^http:\/\//i, 'https://').replace(/\|/g, '%7C').replace(/\s/g, '%20');
   const r = await fetch(URL_RELATO + '?acao=nfce', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ url }) });
   return await r.json();
 }
@@ -8009,7 +8214,7 @@ async function lerNotaCompra(){
   let nota;
   try{ nota = await buscarNota(url); }catch(e){ registrarErro('nota: buscar', e); nota = { ok: false, erro: 'rede' }; }
   if(!nota || !nota.ok){
-    const m = { endereco: 'Esse QR não é de uma nota fiscal.', layout: 'Ainda não sei ler as notas desse estado. Lance o valor pelo "Terminei".', sefaz: 'A Sefaz não respondeu agora. Tente de novo em alguns minutos.', limite: 'Muitas notas lidas nesta hora. Tente daqui a pouco.', rede: 'Sem internet para buscar a nota agora.' }[nota && nota.erro] || 'Não consegui ler essa nota.';
+    const m = { endereco: 'Esse QR não é de uma nota fiscal.', layout: 'Não achei os itens nessa nota. Ela pode ainda não estar disponível na Sefaz, ou é de um estado que ainda não sei ler. Use "Sem nota: digitar o valor".', falha: 'A busca da nota falhou do nosso lado. Use "Sem nota: digitar o valor" ou avise em Mais > Contar um problema ou ideia.', sefaz: 'A Sefaz não respondeu agora. Tente de novo em alguns minutos.', limite: 'Muitas notas lidas nesta hora. Tente daqui a pouco.', rede: 'Sem internet para buscar a nota agora.' }[nota && nota.erro] || 'Não consegui ler essa nota.';
     mostrarAviso(m, '#f59e0b', 5000); return;
   }
   const ja = notasCompra().find(n => n.id === nota.chave);
@@ -8180,21 +8385,27 @@ function setMonthRefFromSelects(){
 
 function detectCreditInText(text){
   const t=text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  const isCredit=/credito|cartao|nubank|inter|\bbb\b/.test(t);
+  const citado=cartaoCitado(t);
+  const isCredit=/credito|cartao|nubank|\binter\b|\bbb\b/.test(t) || !!citado;
   const fields=document.getElementById('quickCardFields');
   if(fields) fields.style.display=isCredit?'block':'none';
   // Auto-select card if mentioned
   if(isCredit){
     const cardEl=document.getElementById('quickCard');
     if(cardEl){
-      if(t.includes('nubank')) cardEl.value='Nubank';
-      else if(t.includes('inter')) cardEl.value='Inter';
+      if(citado) cardEl.value=citado;
+      else if(t.includes('nubank')) cardEl.value='Nubank';
+      else if(/\binter\b/.test(t)) cardEl.value='Inter';
       else if(/\bbb\b|banco do brasil/.test(t)) cardEl.value='BB';
     }
     const instEl=document.getElementById('quickInstallments');
     if(instEl){
       const m=t.match(/(\d+)\s*(?:x|vezes|parcelas)/);
-      if(m) instEl.value=Math.min(12,parseInt(m[1]));
+      if(m){
+        const n=Math.max(1,Math.min(24,parseInt(m[1])));
+        if(!instEl.querySelector('option[value="'+n+'"]')){ const o=document.createElement('option'); o.value=n; o.textContent=n+'x'; instEl.appendChild(o); }
+        instEl.value=n;
+      }
     }
   }
 }
@@ -8983,6 +9194,20 @@ function saveScript(){
   );
 }
 
+async function definirLimite(cat){
+  const atual = (state.settings.budgets||{})[cat] || 0;
+  const txt = await pedirValor('Limite de ' + (CATS[cat]?.label || cat) + ' por mês.\nDeixe em branco para tirar o limite.', atual ? atual.toFixed(2).replace('.', ',') : '');
+  if(txt === null) return;
+  const limpo = String(txt).trim();
+  let v = 0;
+  if(limpo){
+    v = parseFloat(limpo.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'));
+    if(!(v >= 0)){ alert('Não entendi o valor.'); return; }
+  }
+  state.settings.budgets = state.settings.budgets || {};
+  state.settings.budgets[cat] = v;
+  saveSettings(); render();
+}
 function saveBudgets(){
   document.querySelectorAll('[data-budget]').forEach(inp=>{state.settings.budgets[inp.dataset.budget]=parseFloat(inp.value)||0;});
   saveSettings();alert('Orçamentos salvos!');
@@ -9186,7 +9411,8 @@ function normalizecat(c){
   return String(c||'').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 }
 function renderBudgetTable(s){
-  const spent = calcBudgetStatus(state.transactions, state.month);
+  const spent = {};
+  getCatTotals(getMonthTx(state.month)).forEach(c => { spent[c.name] = c.value; });
   let out = '';
   Object.keys(DEFAULT_BUDGETS).forEach(function(cat){
     const limit = s.budgets[cat]||0;
@@ -9198,7 +9424,7 @@ function renderBudgetTable(s){
     out += '<div style="margin-bottom:14px;">';
     out += '<div style="display:flex;justify-content:space-between;margin-bottom:4px;">';
     out += '<span style="font-size:13px;font-weight:600;">'+(CATS[cat]?.icon||'📦')+' '+label+'</span>';
-    out += '<span style="font-size:12px;color:#6b7a92;">'+(limit>0?'Limite: '+BRL(limit):'Sem limite')+'</span>';
+    out += '<span onclick="definirLimite(\''+cat+'\')" style="font-size:12px;color:#8fa3c0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;" title="Definir limite">'+(limit>0?'Limite: '+BRL(limit):'Definir limite')+'</span>';
     out += '</div>';
     out += '<div style="display:flex;justify-content:space-between;margin-bottom:5px;">';
     out += '<span style="font-size:13px;color:'+cor+';font-weight:600;">Gasto: '+BRL(gastou)+'</span>';

@@ -223,6 +223,9 @@ function lerNotaCompra(e) {
     var d = {};
     try { d = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) { return saida({ ok: false, erro: 'formato' }); }
     var url = String(d.url || '').trim();
+    // O QR traz "|" no endereço e o UrlFetchApp recusa "|" cru. A Sefaz de
+    // Alagoas barra o endereço codificado quando vem por http: vai em https.
+    url = url.replace(/^http:\/\//i, 'https://').replace(/\|/g, '%7C').replace(/\s/g, '%20');
     if (!urlNotaValida(url)) return saida({ ok: false, erro: 'endereco' });
     var cache = CacheService.getScriptCache();
     var n = Number(cache.get('nfce_total') || 0);
