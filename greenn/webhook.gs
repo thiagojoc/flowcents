@@ -554,7 +554,7 @@ function instalarPainel() {
 }
 function atualizarPainel() {
   var hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
-  var users = _usuariosFirestore(['email', 'nome', 'sobrenome', 'celular', 'uf', 'cidade', 'instagram', 'profissao', 'criadoEm', 'ultimoAcesso', 'casaId']);
+  var users = _usuariosFirestore(['email', 'nome', 'sobrenome', 'celular', 'uf', 'cidade', 'instagram', 'profissao', 'criadoEm', 'ultimoAcesso', 'casaId', 'nascimento']);
   var vendas = abaVendas().getDataRange().getValues().slice(1);
   var porEmail = {};
   vendas.forEach(function (v) { var e = String(v[5] || '').toLowerCase(); if (e) porEmail[e] = { status: String(v[2]), plano: String(v[3]), quando: v[0] instanceof Date ? Utilities.formatDate(v[0], 'America/Sao_Paulo', 'yyyy-MM-dd') : String(v[0]).slice(0, 10) }; });
@@ -563,7 +563,9 @@ function atualizarPainel() {
     var dias = u.ultimoAcesso ? _dias(u.ultimoAcesso, hoje) : '';
     var situacao = dias === '' ? 'nunca abriu' : dias <= 7 ? 'ativo' : dias <= 30 ? 'esfriando' : 'parado';
     return [((u.nome || '') + ' ' + (u.sobrenome || '')).trim(), u.email, u.celular, u.cidade + (u.uf ? '/' + u.uf : ''), u.instagram, u.profissao,
-      String(u.criadoEm).slice(0, 10), String(u.ultimoAcesso).slice(0, 10), dias, situacao, v.plano || '', v.status || '', v.quando || '', u.casaId ? 'sim' : ''];
+      String(u.criadoEm).slice(0, 10), String(u.ultimoAcesso).slice(0, 10), dias, situacao, v.plano || '', v.status || '', v.quando || '', u.casaId ? 'sim' : '',
+      // UF e idade em colunas próprias, para os gráficos do backoffice.
+      u.uf || '', _idade(u.nascimento, hoje)];
   }).sort(function (a, b) { return String(b[7]).localeCompare(String(a[7])); });
   var conta = function (f) { return linhas.filter(f).length; };
   var pagas = vendas.filter(function (v) { return String(v[2]) === 'paga'; }), reemb = vendas.filter(function (v) { return /reemb|refund/i.test(String(v[2])); });
@@ -584,7 +586,7 @@ function atualizarPainel() {
   ];
   aba.getRange(1, 1, resumo.length, 2).setValues(resumo);
   aba.getRange(1, 1, resumo.length, 1).setFontWeight('bold');
-  var cab = ['Nome', 'E-mail', 'Celular', 'Cidade', 'Instagram', 'Profissão', 'Criou a conta', 'Último acesso', 'Dias sem abrir', 'Situação', 'Plano', 'Status da compra', 'Data da compra', 'Em uma casa'];
+  var cab = ['Nome', 'E-mail', 'Celular', 'Cidade', 'Instagram', 'Profissão', 'Criou a conta', 'Último acesso', 'Dias sem abrir', 'Situação', 'Plano', 'Status da compra', 'Data da compra', 'Em uma casa', 'UF', 'Idade'];
   var ini = resumo.length + 2;
   aba.getRange(ini, 1, 1, cab.length).setValues([cab]).setFontWeight('bold').setBackground('#070b12').setFontColor('#ffffff');
   if (linhas.length) aba.getRange(ini + 1, 1, linhas.length, cab.length).setValues(linhas);
@@ -623,6 +625,14 @@ function _marcarUsuario(uid, campo, valor) {
   UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + projeto + '/databases/(default)/documents/users/' + uid + '?updateMask.fieldPaths=' + campo, {
     method: 'patch', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + tokenFirebase() }, payload: JSON.stringify({ fields: fields })
   });
+}
+// Idade em anos a partir de "aaaa-mm-dd" (ou "dd/mm/aaaa"). Vazio se não veio.
+function _idade(nasc, hoje) {
+  var n = String(nasc || ''), m = n.match(/^(\d{4})-(\d{2})-(\d{2})/) || n.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (!m) return '';
+  var a = m[1].length === 4 ? [+m[1], +m[2], +m[3]] : [+m[3], +m[2], +m[1]];
+  var h = hoje.split('-').map(Number), id = h[0] - a[0] - ((h[1] < a[1] || (h[1] === a[1] && h[2] < a[2])) ? 1 : 0);
+  return id > 0 && id < 120 ? id : '';
 }
 function _dias(iso, hoje) { return Math.floor((Date.parse(hoje) - Date.parse(String(iso).slice(0, 10))) / 86400000); }
 function emailSumido(email, nome, dias) {
