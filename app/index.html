@@ -2246,7 +2246,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261213130222';
+const VERSAO_APP = '20261213145413';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5522,7 +5522,7 @@ function renderHistory(){
       <input type="hidden" id="editId">
       <div class="input-group"><div class="input-label">DESCRIÇÃO</div><input id="editDesc" class="input"></div>
       <div class="grid2" style="margin-bottom:14px;">
-        <div><div class="input-label">TIPO</div><select id="editType" class="input"><option value="expense">Despesa</option><option value="income">Receita</option></select></div>
+        <div><div class="input-label">TIPO</div><select id="editType" class="input" onchange="editCamposCartao()"><option value="expense">Despesa</option><option value="income">Receita</option></select></div>
         <div><div class="input-label">VALOR (R$)</div><input id="editValue" type="text" inputmode="decimal" class="input" placeholder="0,00"></div>
       </div>
       <div class="grid2" style="margin-bottom:14px;">
@@ -5530,8 +5530,15 @@ function renderHistory(){
         <div style="${ehSolo()?'display:none;':''}"><div class="input-label">QUEM</div><select id="editPerson" class="input"><option value="eu">👑 Patrão</option><option value="esposa">👸 Patroa</option></select></div>
       </div>
       <div class="grid2" style="margin-bottom:18px;">
-        <div><div class="input-label">PAGAMENTO</div><select id="editPayment" class="input"><option value="pix">Pix</option><option value="débito">Débito</option><option value="crédito">Crédito</option><option value="dinheiro">Dinheiro</option></select></div>
+        <div><div class="input-label">PAGAMENTO</div><select id="editPayment" class="input" onchange="editCamposCartao()"><option value="pix">Pix</option><option value="débito">Débito</option><option value="crédito">Crédito</option><option value="dinheiro">Dinheiro</option></select></div>
         <div><div class="input-label">DATA</div><input id="editDate" type="date" class="input"></div>
+      </div>
+      <div id="editCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin:-4px 0 18px;border:1px solid rgba(79,158,255,0.2);">
+        <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">COMPRA NO CRÉDITO</div>
+        <div class="grid2">
+          <div><div class="input-label">CARTÃO</div><select id="editCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
+          <div><div class="input-label">PARCELAS</div><select id="editInstallments" class="input">${Array.from({length:24},(_,i)=>`<option value="${i+1}">${i ? (i+1)+'x' : 'À vista (1x)'}</option>`).join('')}</select></div>
+        </div>
       </div>
       <button class="btn btn-primary" onclick="saveEdit()">Salvar alterações</button>
     </div>
@@ -9329,7 +9336,25 @@ function openEdit(id){
   document.getElementById('editPerson').value = tx.person || 'eu';
   document.getElementById('editPayment').value = tx.paymentMethod || 'pix';
   document.getElementById('editDate').value = tx.date || todayStr();
+  const ec = document.getElementById('editCard'), ei = document.getElementById('editInstallments');
+  if(ec){
+    // Cartão que o lançamento já tinha, mesmo que não esteja mais na lista.
+    if(tx.cardName && ![...ec.options].some(o => o.value === tx.cardName)){ const o = document.createElement('option'); o.value = tx.cardName; o.textContent = tx.cardName; ec.appendChild(o); }
+    if(tx.cardName) ec.value = tx.cardName;
+  }
+  if(ei){
+    const n = Math.max(1, parseInt(tx.installments) || 1);
+    if(![...ei.options].some(o => +o.value === n)){ const o = document.createElement('option'); o.value = n; o.textContent = n + 'x'; ei.appendChild(o); }
+    ei.value = n;
+  }
+  editCamposCartao();
   modal.style.display = 'flex';
+}
+// Cartão e parcelas só aparecem em despesa no crédito.
+function editCamposCartao(){
+  const f = document.getElementById('editCardFields'); if(!f) return;
+  const credito = document.getElementById('editPayment').value === 'crédito' && document.getElementById('editType').value === 'expense';
+  f.style.display = credito ? 'block' : 'none';
 }
 function closeEdit(){
   const modal = document.getElementById('editModal');
@@ -9355,6 +9380,12 @@ async function saveEdit(){
     date: document.getElementById('editDate').value,
     atualizadoEm: Date.now(),
   };
+  // Crédito leva cartão e parcelas; fora dele os dois são limpos, para a
+  // compra não continuar caindo numa fatura.
+  if(updated.paymentMethod === 'crédito' && updated.type === 'expense'){
+    updated.cardName = (document.getElementById('editCard')?.value) || updated.cardName || null;
+    updated.installments = Math.max(1, parseInt(document.getElementById('editInstallments')?.value) || 1);
+  } else { updated.cardName = null; updated.installments = 1; }
   const mesAntes = mesDoLancamento(state.transactions[idx]);
   state.transactions[idx] = updated;
   saveTxLocally();
