@@ -244,7 +244,9 @@ function _modeloGemini(chave) {
   }).map(function (x) { return x.name.replace('models/', ''); });
   if (!lista.length) return '';
   var versao = function (n) { return parseFloat((/gemini-([\d.]+)/.exec(n) || [0, 0])[1]) || 0; };
-  lista.sort(function (a, b) { return versao(b) - versao(a) || (/lite/.test(a) ? 1 : 0) - (/lite/.test(b) ? 1 : 0); });
+  // Entre os da versão mais nova, o "lite" vem primeiro: responde em segundos
+  // e basta para respostas curtas.
+  lista.sort(function (a, b) { return versao(b) - versao(a) || (/lite/.test(b) ? 1 : 0) - (/lite/.test(a) ? 1 : 0); });
   cache.put('nick_modelo', lista[0], 21600);
   return lista[0];
 }
@@ -272,20 +274,33 @@ function responderNick(e) {
     if (!modelo) return saida({ ok: false, erro: 'modelo' });
     var n = d.mes || {}, num = function (x) { var v = Number(x); return isFinite(v) ? v.toFixed(2) : '0.00'; };
     var contexto = 'Números do mês da pessoa, em reais: entrou ' + num(n.entrou) + ', já saiu ' + num(n.saiu) + ', ainda falta pagar em contas ' + num(n.aPagar) + ', sobra depois de tudo ' + num(n.sobra) + '.';
-    var r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
-      method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': chave },
-      payload: JSON.stringify({
-        systemInstruction: { parts: [{ text: NICK_SISTEMA }] },
-        contents: [{ role: 'user', parts: [{ text: contexto + '\n\nPergunta: ' + q }] }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 400 }
-      })
-    });
+    // Modelos novos "pensam" antes de responder, o que deixa a resposta lenta e
+    // come o limite de palavras. Pedimos o mínimo de raciocínio. O nome desse
+    // ajuste muda de modelo para modelo, então tentamos em ordem e guardamos o
+    // que funcionou.
+    var jeitos = [{ thinkingLevel: 'minimal' }, { thinkingBudget: 0 }, { thinkingLevel: 'low' }, null];
+    var guardado = cache.get('nick_jeito_' + modelo), r = null, usado = -1;
+    var ordem = guardado !== null && guardado !== undefined && guardado !== '' ? [Number(guardado)] : [0, 1, 2, 3];
+    for (var k = 0; k < ordem.length; k++) {
+      var cfg = { temperature: 0.4, maxOutputTokens: 1500 };
+      if (jeitos[ordem[k]]) cfg.thinkingConfig = jeitos[ordem[k]];
+      r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': chave },
+        payload: JSON.stringify({
+          systemInstruction: { parts: [{ text: NICK_SISTEMA }] },
+          contents: [{ role: 'user', parts: [{ text: contexto + '\n\nPergunta: ' + q }] }],
+          generationConfig: cfg
+        })
+      });
+      if (r.getResponseCode() !== 400) { usado = ordem[k]; break; }
+    }
+    if (usado >= 0 && r.getResponseCode() === 200) cache.put('nick_jeito_' + modelo, String(usado), 21600);
     if (r.getResponseCode() !== 200) return saida({ ok: false, erro: 'ia', codigo: r.getResponseCode() });
     var c = (JSON.parse(r.getContentText()).candidates || [])[0];
     var texto = c && c.content && c.content.parts ? c.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
     texto = texto.replace(/[*_#`]/g, '').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, 700);
     if (!texto) return saida({ ok: false, erro: 'vazia' });
-    return saida({ ok: true, texto: texto });
+    return saida({ ok: true, texto: texto, modelo: modelo });
   } catch (err) {
     return saida({ ok: false, erro: 'falha' });
   }

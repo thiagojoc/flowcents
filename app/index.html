@@ -2246,7 +2246,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261213151236';
+const VERSAO_APP = '20261213153951';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5365,7 +5365,7 @@ async function perguntarNickIA(q, mes){
   if(MODO_DEMO || typeof _currentUser === 'undefined' || !_currentUser) return null;
   try{
     const tok = await _currentUser.getIdToken();
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 14000);
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
     const r = await fetch(URL_RELATO + '?acao=nick', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ idToken: tok, q: String(q).slice(0, 300), mes }) });
     clearTimeout(t);
     const j = await r.json();
