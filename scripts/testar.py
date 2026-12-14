@@ -117,7 +117,14 @@ async def rodar():
         except Exception as e:
             falhas.append(f"lançamento rápido: {e}")
 
-        # 5. Modo profissional: Início, Lançar e depois Clientes
+        # 5. Nick: perguntas de dinheiro do dia a dia têm resposta própria
+        nick = await pg.evaluate("qs=>qs.map(q=>{const x=respostaMascote(q);return [q,!!x.naoSei,x.texto]})",
+            ["como faço para guardar mais dinheiro?", "preciso ficar rico", "como sair das dívidas?", "quanto sobra esse mês?"])
+        for q, naoSei, texto in nick:
+            if naoSei or texto.startswith('Toque em Lançar'):
+                falhas.append(f"Nick '{q}': resposta errada ({texto[:60]})")
+
+        # 6. Modo profissional: Início, Lançar e depois Clientes
         ordem = await pg.evaluate("state.settings.modoPro=true; const o=navItens().map(n=>n.id); state.settings.modoPro=false; o")
         if ordem[:3] != ['dashboard', 'launch', 'clients']:
             falhas.append(f"barra do modo profissional fora de ordem: {ordem}")
