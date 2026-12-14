@@ -792,6 +792,9 @@ function callAI(text){
       value = parseFloat(milEM[1].replace(',','.')) * 1000 + parseInt(milEM[2]);
     } else if (milM) {
       value = parseFloat(milM[1].replace(',','.')) * 1000;
+      // "3 mil e quinhentos": o resto vem por extenso
+      const restoM = tRaw.slice(milM.index + milM[0].length).match(/^\s*e\s+([a-z\s]+?)(?=\s+(?:no|na|nos|nas|em|de|do|da|com|pra|pro|para|reais|real)\b|$)/);
+      if(restoM){ const r = numExtenso(restoM[1].trim()); if(r > 0 && r < 1000) value += r; }
     } else if (eCentM && !/\d+\s*(reais|real)\s+e\s+\d+\s*centavos?/.test(tRaw)) {
       // "12 e 50" falado vira 12,50
       value = parseInt(eCentM[1]) + parseInt(eCentM[2].padEnd(2,'0')) / 100;
@@ -815,7 +818,8 @@ function callAI(text){
         cands.push({ v: parseNumero(mm[1]), contagem });
       }
       const validos = cands.filter(c => !c.contagem);
-      const usar = validos.length ? validos : cands;
+      // Só "5x" ou "3 vezes", sem preço: não é valor.
+      const usar = validos;
       const numM = usar.length;
       if (numM) value = Math.max(...usar.map(c => c.v));
       else value = numExtenso(t);   // tudo por extenso: "mil e duzentos no conserto"
@@ -849,22 +853,24 @@ function callAI(text){
     // Parcelou, foi no cartão.
     if(installments > 1 && !paymentMethod) paymentMethod = "crédito";
     const catRules=[
-      {cat:"alimentacao",words:["almoco","jantar","janta","cafe da manha","pao","paes","lanchonete","marmita","mcdonalds","quitanda","bebida","cerveja","refrigerante","mercado","supermercado","conveniencia","feira","padaria","acougue","restaurante","lanche","pizza","hamburguer","comida","alimento","pacoca","sorvete","cafe","ifood","rappi","delivery","hortifruti","bolo","salgado","fruta","carne","frango","peixe","acai"]},
-      {cat:"transporte",words:["gasolina","combustivel","uber","99 pop","99pop","99 taxi","taxi","onibus","metro","estacionamento","pedagio","posto","mototaxi","oleo","pneu","carro"]},
-      {cat:"saude",words:["farmacia","remedio","medico","consulta","exame","hospital","clinica","dentista","plano","unimed","academia","gym","suplemento","vitamina"]},
+      {cat:"alimentacao",words:["almoco","jantar","janta","cafe da manha","pao","paes","lanchonete","marmita","mcdonalds","quitanda","bebida","cerveja","refrigerante","mercado","supermercado","conveniencia","feira","padaria","acougue","restaurante","lanche","pizza","hamburguer","comida","alimento","pacoca","sorvete","cafe","ifood","rappi","delivery","hortifruti","bolo","salgado","fruta","carne","frango","peixe","acai","vendinha","mercadinho","minimercado","mercearia","bodega","budega","armazem","atacadao","atacarejo","sacolao","emporio","padoca","panificadora","espetinho","quentinha","pastel","pastelaria","tapioca","cuscuz","dogao","cachorro quente","churrascaria","sorveteria","cantina","self service","selfservice","buffet","coxinha","empada","sushi","bomboniere","distribuidora"]},
+      {cat:"transporte",words:["etanol","diesel","van","lotacao","passagem","gasolina","combustivel","uber","99 pop","99pop","99 taxi","taxi","onibus","metro","estacionamento","pedagio","posto","mototaxi","oleo","pneu","carro"]},
+      {cat:"saude",words:["drogaria","otica","oculos","laboratorio","posto de saude","fisioterapia","psicologo","terapia","farmacia","remedio","medico","consulta","exame","hospital","clinica","dentista","plano","unimed","academia","gym","suplemento","vitamina"]},
       {cat:"lazer",words:["cinema","teatro","show","netflix","spotify","streaming","viagem","hotel","passeio","praia","parque","jogo","game","bar","balada","festa","churrasco","piscina","serie"]},
       {cat:"transporte",words:["oficina","mecanico","funilaria","borracheiro","autocentro","auto center","troca de oleo","revisao","freio","bateria do carro","pneu","alignment","alinhamento","balanceamento","retifica"]},
-      {cat:"moradia",words:["geladeira","fogao","sofa","movel","moveis","eletrodomestico","cama","colchao","maquina de lavar","aluguel","condominio","iptu","agua","luz","energia","gas","internet","telefone","celular","manutencao","reforma"]},
+      {cat:"moradia",words:["material de construcao","construcao","cimento","home center","geladeira","fogao","sofa","movel","moveis","eletrodomestico","cama","colchao","maquina de lavar","aluguel","condominio","iptu","agua","luz","energia","gas","internet","telefone","celular","manutencao","reforma"]},
       {cat:"pets",words:["racao","pet shop","petshop","veterinario","veterinaria","banho e tosa","tosa","vacina do cachorro","vacina do gato","areia do gato","coleira","casa de racao"]},
       {cat:"educacao",words:["escola","faculdade","curso","livro","material","mensalidade","matricula","jiu jitsu","jiu-jitsu","ingles","idioma","apostila"]},
       {cat:"vestuario",words:["roupa","sapato","tenis","blusa","calca","vestido","camisa","shorts","moda","calcado"]},
-      {cat:"servicos",words:["cabelo","barbearia","salao","manicure","servico","reparo","conserto","faxina","diarista","mecanico","pintura","eletricista"]},
+      {cat:"servicos",words:["cabelo","barbeiro","barbearia","salao","manicure","servico","reparo","conserto","faxina","diarista","mecanico","pintura","eletricista"]},
       {cat:"salario",words:["salario","pro-labore","pro labore","prolabore","holerite"]},
       {cat:"freelance",words:["freela","freelance","projeto","cliente","comissao","servico prestado"]},
       {cat:"investimento",words:["investimento","aplicacao","poupanca","dividendo","rendimento","tesouro","fundo"]},
     ];
     let category=type==="income"?"freelance":"outros";
     for(const rule of catRules){if(rule.words.some(temPalavra)){category=rule.cat;break;}}
+    // Locais que a casa criou no lançamento rápido valem antes das regras.
+    if(type!=="income"){ try{ const meu=(state.settings.locaisProprios||[]).find(l=>l&&l.label&&l.cat&&temPalavra(normCat(l.label))); if(meu) category=meu.cat; }catch(e){} }
     if(type==="income" && /\b(vendi|vendemos|venda)\b/.test(t) && category==="freelance") category="outros";
     if(type==="income" && /\b13\s*[º°]|d[eé]cimo\s+terceiro/i.test(text)) category="salario";   // 13º é salário
     if(ehInvest) category="investimento";
@@ -878,7 +884,7 @@ function callAI(text){
     let dTmp = text
       .replace(/\b(\d{1,2})\s*([º°ª])/g, (m, n, o) => { ordinais.push(n + (o === 'ª' ? 'ª' : 'º')); return ' qqordqq' + 'abcdefghij'[ordinais.length - 1] + ' '; })
       .replace(/\s+e\s+(?:paguei|dividi|coloquei|parcelei|ficou|foi).*$/gi, '')
-      .replace(/\s+(?:no cartão|no cartao|no credito|no crédito|no débito|no debito|no pix|em dinheiro|pelo pix|à vista|a vista|em \d+\s*(?:vezes|x)|parcelei|parcelado|em vezes).*$/gi, '')
+      .replace(/\s+(?:no|do)\s+cart[aã]o(?:\s+de\s+(?:cr[eé]dito|d[eé]bito))?(?:\s+(?:do|da)\s+\S+)?|\s+(?:no|em)\s+(?:cr[eé]dito|d[eé]bito)|\s+(?:no|pelo)\s+pix|\s+em\s+dinheiro|\s+(?:à|a)\s+vista|\s+em\s+\d+\s*(?:vezes|x)|\s+parcelei|\s+parcelado|\s+em\s+vezes/gi, ' ')
       .replace(/^(?:gastei|paguei|comprei|recebi|ganhei|fui ao|fui na|fui no|minha esposa|minha mulher)\s+/gi, '')
       .replace(/r\$\s*\d+(?:[.,]\d{1,3})*/gi, '')
       .replace(/\d+(?:[.,]\d{1,3})?(?:\s*(?:reais?|real))?/gi, '')
@@ -907,6 +913,8 @@ function callAI(text){
     description = description.replace(/qqordqq([a-j])/g, (m, k) => ordinais['abcdefghij'.indexOf(k)] || '').replace(/\s+/g, ' ').trim();
 
     // Se a descrição é só "no/na X" (sem item antes), remove a preposição: "no shopping" → "shopping"
+    // O nome do cartão não é o que foi comprado: "cartão nubank no mercado" vira "Mercado".
+    if(cardName) description = description.replace(new RegExp('^(?:(?:no|do|da)\\s+)?' + cardName.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '\\s+', 'i'), '').trim();
     const onlyLocMatch = description.match(/^(?:no|na|nos|nas)\s+(.+)$/i);
     if(onlyLocMatch) description = onlyLocMatch[1];
 
@@ -2246,7 +2254,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261214095133';
+const VERSAO_APP = '20261214095524';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -9062,7 +9070,7 @@ function mesclar3(base, local, nuvem){
   return local;   // valor simples mudou dos dois lados: vale o deste aparelho
 }
 
-const PADRAO_CASA = { fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{} };
+const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{} };
 function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
