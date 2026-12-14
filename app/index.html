@@ -131,11 +131,11 @@
     .number-input:focus{outline:none;border-color:#00e09e;}
     .fixed-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04);}
     .fixed-card{background:#111b2e;border-radius:14px;padding:14px 16px;margin-bottom:10px;border:1px solid rgba(255,255,255,0.07);display:flex;align-items:center;gap:14px;transition:opacity .2s;}
-    .fixed-card.paid{opacity:0.5;}
+    .fixed-card.paid{opacity:1;background:rgba(46,230,173,.04);}
     .fixed-card-icon{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}
     .fixed-card-body{flex:1;min-width:0;}
     .fixed-card-name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-    .fixed-card-name.striked{text-decoration:line-through;color:#6b7a92;}
+    .fixed-card-name.striked{color:#c3cddd;}
     .fixed-card-meta{font-size:11px;color:#6b7a92;margin-top:3px;}
     .fixed-card-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;}
     .fixed-card-amount{font-size:15px;font-weight:700;color:#fff;}
@@ -1708,9 +1708,12 @@ async function toggleFixedPaid(fixedId){
       pv[state.month][fixedId] = Number(v) || 0;
       const pe = state.settings.paidEm = state.settings.paidEm || {};
       (pe[state.month] = pe[state.month] || {})[fixedId] = todayStr();
+      const pp = state.settings.paidPor = state.settings.paidPor || {};
+      (pp[state.month] = pp[state.month] || {})[fixedId] = state.settings.person === 'patrão' ? 'eu' : 'esposa';
     } else {
       delete pv[state.month][fixedId];
       if(state.settings.paidEm && state.settings.paidEm[state.month]) delete state.settings.paidEm[state.month][fixedId];
+      if(state.settings.paidPor && state.settings.paidPor[state.month]) delete state.settings.paidPor[state.month][fixedId];
     }
     saveSettings(); saveFixedToFirestore();
   }
@@ -2254,7 +2257,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261214103744';
+const VERSAO_APP = '20261214231752';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -2946,13 +2949,22 @@ async function apagarComprovanteDoc(fid, mes, docId){
 }
 
 // Abre câmera ou galeria e sobe mais um comprovante do gasto fixo.
-function anexarComprovante(fid, mes){
+// aoCancelar: chamado quando a pessoa fecha a câmera ou a galeria sem escolher
+// nada (assim o convite de anexar volta em vez de sumir).
+function anexarComprovante(fid, mes, aoCancelar){
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/*';
+  let escolheu = false, avisado = false;
+  const cancelou = () => { if(escolheu || avisado) return; avisado = true; if(typeof aoCancelar === 'function') aoCancelar(); };
+  input.addEventListener('cancel', cancelou);
+  // Aparelhos sem o evento cancel: quando a página volta ao foco sem arquivo.
+  const aoVoltar = () => { window.removeEventListener('focus', aoVoltar); setTimeout(() => { if(!input.files || !input.files.length) cancelou(); }, 1500); };
+  setTimeout(() => window.addEventListener('focus', aoVoltar), 400);
   input.onchange = async () => {
     const file = input.files && input.files[0];
-    if(!file) return;
+    if(!file){ cancelou(); return; }
+    escolheu = true;
     mostrarAviso('Preparando o comprovante...', '#4f9eff');
     try{
       const dataUrl = await comprimirImagem(file);
@@ -3365,9 +3377,12 @@ function toggleSom(){
 
 // Convite para anexar o comprovante. Não usa confirm() de propósito: ele
 // bloqueia a thread principal e congelaria a chuva de cifrões no meio.
-function perguntarComprovante(f, fixedId){
+let _conviteAtual = null, _conviteTimer = null;
+function perguntarComprovante(f, fixedId, deNovo){
   const antigo = document.getElementById('convConvite');
   if(antigo) antigo.remove();
+  _conviteAtual = { f, fixedId };
+  clearTimeout(_conviteTimer);
 
   const el = document.createElement('div');
   el.id = 'convConvite';
@@ -3376,15 +3391,22 @@ function perguntarComprovante(f, fixedId){
     <div style="font-size:13px;font-weight:700;color:#e8eef9;margin-bottom:2px;">${escCli(f.name)} pago ✅</div>
     <div style="font-size:11px;color:#8892a4;margin-bottom:11px;">Quer anexar o comprovante agora?</div>
     <div style="display:flex;gap:8px;">
-      <button onclick="fecharConvite();anexarComprovante('${fixedId}','${state.month}')" style="flex:1;background:rgba(0,224,158,0.16);color:#00e09e;border:1px solid rgba(0,224,158,0.35);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">📎 Anexar</button>
+      <button onclick="anexarDoConvite()" style="flex:1;background:rgba(0,224,158,0.16);color:#00e09e;border:1px solid rgba(0,224,158,0.35);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">📎 Anexar</button>
       <button onclick="fecharConvite()" style="flex:1;background:rgba(255,255,255,0.05);color:#8892a4;border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Agora não</button>
     </div>`;
   document.body.appendChild(el);
 
   // Entra junto com o fim da chuva, não por cima dela
-  setTimeout(() => { el.style.transform = 'translateY(0)'; }, 1900);
+  setTimeout(() => { el.style.transform = 'translateY(0)'; }, deNovo ? 60 : 1900);
   // Some sozinho se a pessoa ignorar
-  setTimeout(fecharConvite, 14000);
+  _conviteTimer = setTimeout(fecharConvite, 14000);
+}
+// Abre a câmera ou a galeria. Se a pessoa fechar sem escolher, o convite volta.
+function anexarDoConvite(){
+  const c = _conviteAtual; if(!c) return;
+  clearTimeout(_conviteTimer);
+  fecharConvite();
+  anexarComprovante(c.fixedId, state.month, () => perguntarComprovante(c.f, c.fixedId, true));
 }
 
 function fecharConvite(){
@@ -3809,6 +3831,24 @@ function cartaoHoje(sobra, catTotals, income){
   }
 }
 
+// Lembrete na tela inicial: contas marcadas como pagas neste mês que ainda
+// não têm comprovante. "Agora não" esconde até o mês que vem.
+function cartaoSemComprovante(allFixed, paidIdx){
+  try{
+    if(localStorage.getItem('ff_semcomp_oculto') === state.month) return '';
+    const sem = (allFixed || []).filter(f => contaNoMes(f) && fixedPago(f, paidIdx) && !listaComprovantes(f.id, state.month).length);
+    if(!sem.length) return '';
+    const n = sem.length;
+    return `<div class="card" style="padding:14px;border:1px solid rgba(79,158,255,.22);background:rgba(79,158,255,.06);">
+      <div style="font-size:11px;color:#4f9eff;font-weight:700;letter-spacing:.4px;margin-bottom:4px;">📎 COMPROVANTES</div>
+      <div style="font-size:13px;color:#e8eef9;margin-bottom:10px;">${n === 1 ? '1 conta paga ainda está' : n + ' contas pagas ainda estão'} sem comprovante.</div>
+      ${sem.slice(0, 4).map(f => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);font-size:13px;"><span>${escCli(f.name)}</span><button onclick="anexarComprovante('${f.id}','${state.month}')" style="background:rgba(79,158,255,.14);color:#4f9eff;border:1px solid rgba(79,158,255,.3);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">Anexar</button></div>`).join('')}
+      ${n > 4 ? `<div onclick="abrirFinancas('contas')" style="font-size:12px;color:#4f9eff;margin-top:6px;cursor:pointer;">Ver as outras ${n - 4} ›</div>` : ''}
+      <div onclick="localStorage.setItem('ff_semcomp_oculto','${state.month}');render()" style="font-size:11px;color:#6b7a92;margin-top:8px;cursor:pointer;">Agora não</div>
+    </div>`;
+  }catch(e){ return ''; }
+}
+
 function renderDashboard(){
   const [y,m]=state.month.split('-').map(Number);
   const mt=getMonthTx();
@@ -3916,6 +3956,7 @@ function renderDashboard(){
     </div>`; })():''}
   </div>`;
 
+  html += cartaoSemComprovante(allFixed, paidIdx);
   html += cartaoClientesInicio();
   html += cartaoMetasInicio();
   html += renderMetaDashboard(balance - aPagar);
@@ -4319,6 +4360,7 @@ async function handleQuickSubmit(){
   if(_qTipo === 'income'){
     if(!_qFonte){ alert('Selecione de onde veio a receita.'); return; }
     const fonte = Q_FONTES.find(f=>f.id===_qFonte);
+    if(!(await confirmarRepetido({ type:'income', value, description: fonte ? fonte.label : _qFonte, date: todayStr() }))) return;
     state.processing = true; state.lastResult = null; render();
     const tx = await saveTx({
       type:'income', value,
@@ -4359,6 +4401,7 @@ async function handleQuickSubmit(){
   const cardName = _qPay==='crédito' ? (document.getElementById('qCard')?.value||null) : null;
   const installments = _qPay==='crédito' ? (parseInt(document.getElementById('qInst')?.value)||1) : 1;
 
+  if(!(await confirmarRepetido({ type:'expense', value, description, date: todayStr() }))) return;
   state.processing = true;
   state.lastResult = null;
   render();
@@ -4380,6 +4423,7 @@ async function handleQuickSubmit(){
 
 function renderManualForm(){
   return`<div style="display:flex;flex-direction:column;gap:10px;">
+    <button class="btn btn-secondary" onclick="lerNotaManual()" style="border-color:rgba(79,158,255,.35);color:#4f9eff;">🧾 Ler nota fiscal (QR do cupom)</button>
     <div class="grid2">
       <div><div class="input-label">TIPO</div><select id="mType" class="input"><option value="expense">Despesa</option><option value="income">Receita</option></select></div>
       <div><div class="input-label">VALOR (R$)</div><input id="mValue" type="text" inputmode="decimal" class="input" placeholder="0,00"></div>
@@ -4416,6 +4460,33 @@ let _histFrom = '';
 let _histTo = '';
 
 function setHistFilter(f){ _histFilter=f; render(); }
+// Busca no histórico: procura em todos os meses por nome, categoria, cartão,
+// observação ou valor ("89", "89,90").
+let _histBusca = '', _histBuscaTimer = null;
+function semAcento(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function buscarNoHistorico(termo){
+  const q = semAcento(termo).trim();
+  if(!q) return [];
+  const num = q.replace(/r\$\s*/, '').replace(/\./g, '').replace(',', '.');
+  const valorBusca = /^\d+(\.\d{1,2})?$/.test(num) ? parseFloat(num) : null;
+  return (state.transactions || []).filter(t => {
+    if(valorBusca !== null){
+      const v = Number(t.value) || 0;
+      if(/\./.test(num) ? Math.abs(v - valorBusca) < 0.005 : Math.floor(v) === valorBusca) return true;
+    }
+    const alvo = semAcento([t.description, nomeCat(t.category), t.cardName, t.obs, t.paymentMethod].filter(Boolean).join(' '));
+    return q.split(/\s+/).every(p => alvo.includes(p));
+  }).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.timestamp || 0) - (a.timestamp || 0));
+}
+function digitarBuscaHist(v){
+  _histBusca = v;
+  clearTimeout(_histBuscaTimer);
+  _histBuscaTimer = setTimeout(() => {
+    render();
+    const el = document.getElementById('histBusca');
+    if(el){ el.focus(); const n = el.value.length; try{ el.setSelectionRange(n, n); }catch(e){} }
+  }, 250);
+}
 
 function navToMonth(mk){
   // mk = 'YYYY-MM' — navega para o filtro desse mês específico
@@ -5397,6 +5468,16 @@ function respostaMascote(pergunta){
     }
     if(/^(tudo bem|td bem|como vai|como voce esta|beleza|blz)/.test(p))
       return R('Tudo ótimo, ainda mais quando as contas estão em dia. E as suas, como estão? Pergunte "o que vence esta semana" que eu te conto.', 'feliz');
+    // Família do Nick: brinca, mas não confirma nem cita ninguém de verdade.
+    if(/(\bnicolas\b|\bnicolau\b|\bnico\b|humberto)/.test(p) || /(filho|filha|parente|familia|irmao|pai|mae) d(o|a|e) (quem (criou|fez|inventou)|dono|dona|criador|criadora|thiago|thiagao|ana|ise|laise|thomas|tomas)/.test(p) || /(irmao|irmaozinho) (do|de) (thomas|tomas)/.test(p) || /(quem (e|eh) (seu|teu) (pai|criador|dono)|quem (te )?(criou|fez|inventou)|quem criou (o app|o flowcents|voce))/.test(p)){
+      const r = [
+        'Isso é segredo de família 🤫. Só posso dizer que puxei os óculos de alguém. O resto do meu tempo eu passo cuidando do seu dinheiro.',
+        'Minha árvore genealógica é confidencial, igual extrato de banco. Mas, se quiser, eu abro outro segredo: quanto sobra no seu mês.',
+        'Eu nasci dentro deste app, entre uma conta de luz e uma fatura de cartão. Família? Prefiro não falar sem o meu advogado 😄',
+        'Pergunta difícil, essa. Digamos que eu sou o filho mais organizado da casa: nunca esqueço um vencimento.'
+      ];
+      return R(r[Math.floor(Math.random() * r.length)], 'feliz');
+    }
     if(/(voce e (uma |um )?(ia|robo|bot|inteligencia artificial|humano|gente|de verdade|real)|voce existe)/.test(p))
       return R(`Sou o ${NICO.nome}, o ajudante do FlowCents. Não tenho bolso, então quem cuida do dinheiro é você. Eu fico com a parte chata das contas.`, 'acenando');
   }
@@ -5630,7 +5711,7 @@ function perguntarMascote(texto){
 
 function renderHistory(){
   const [y,m]=state.month.split('-').map(Number);
-  const mt = getHistTx();
+  const mt = _histBusca.trim() ? buscarNoHistorico(_histBusca) : getHistTx();
   const income=calcIncome(mt),expense=calcExpense(mt);
 
   // Filtros
@@ -5639,16 +5720,24 @@ function renderHistory(){
     : `${MONTHS[m-1]} ${y}`;
 
   let html=``;
+  const buscando = _histBusca.trim().length > 0;
+
+  html+=`<div style="position:relative;margin-bottom:12px;">
+    <input id="histBusca" class="input" type="search" placeholder="🔎 Buscar: mercado, Nubank, 89,90..." value="${escCli(_histBusca)}" oninput="digitarBuscaHist(this.value)" style="padding-right:38px;">
+    ${buscando ? `<button onclick="_histBusca='';render()" aria-label="Limpar busca" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:#8892a4;font-size:18px;cursor:pointer;">×</button>` : ''}
+  </div>`;
 
   // Selector de filtro
-  html+=`<div style="display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px;">
+  if(!buscando) html+=`<div style="display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px;">
     <button onclick="setHistFilter('month')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='month'?'#00e09e':'rgba(255,255,255,0.1)'};background:${_histFilter==='month'?'rgba(0,224,158,0.12)':'transparent'};color:${_histFilter==='month'?'#00e09e':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">Este mês</button>
     <button onclick="setHistFilter('monthly')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='monthly'?'#f59e0b':'rgba(255,255,255,0.1)'};background:${_histFilter==='monthly'?'rgba(245,158,11,0.12)':'transparent'};color:${_histFilter==='monthly'?'#f59e0b':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">📅 Por mês</button>
     <button onclick="setHistFilter('period')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='period'?'#4f9eff':'rgba(255,255,255,0.1)'};background:${_histFilter==='period'?'rgba(79,158,255,0.18)':'transparent'};color:${_histFilter==='period'?'#4f9eff':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">Período</button>
     <button onclick="setHistFilter('all')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='all'?'#c084fc':'rgba(255,255,255,0.1)'};background:${_histFilter==='all'?'rgba(192,132,252,0.12)':'transparent'};color:${_histFilter==='all'?'#c084fc':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">Todos</button>
   </div>`;
 
-  if(_histFilter==='month'){
+  if(buscando){
+    html+=`<div style="margin-bottom:12px;font-size:13px;color:#6b7a92;">Buscando em todos os meses</div>`;
+  } else if(_histFilter==='month'){
     html+=`<div class="month-nav" style="margin-bottom:12px;"><button onclick="navMonth(-1)">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:11px;color:#6b7a92;">▾</span></h2><button onclick="navMonth(1)">›</button></div>`;
   } else if(_histFilter==='period'){
     html+=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
@@ -5712,7 +5801,9 @@ function renderHistory(){
     <div onclick="setHistTipo('income')" style="cursor:pointer;background:rgba(0,224,158,${_histTipo==='income'?'0.16':'0.06'});border-radius:12px;padding:12px 14px;border:${_histTipo==='income'?'2px solid #00e09e':'1px solid rgba(0,224,158,0.1)'};opacity:${_histTipo==='expense'?'.45':'1'};"><div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:4px;">↑ RECEITAS${_histTipo==='income'?' · só elas':''}</div><div style="font-weight:700;font-size:17px;">${BRL(income)}</div><div class="small muted">${mt.filter(t=>t.type==='income').length} lançamentos</div></div>
     <div onclick="setHistTipo('expense')" style="cursor:pointer;background:rgba(255,77,109,${_histTipo==='expense'?'0.16':'0.06'});border-radius:12px;padding:12px 14px;border:${_histTipo==='expense'?'2px solid #ff4d6d':'1px solid rgba(255,77,109,0.1)'};opacity:${_histTipo==='income'?'.45':'1'};"><div style="font-size:11px;color:#ff4d6d;font-weight:600;margin-bottom:4px;">↓ DESPESAS${_histTipo==='expense'?' · só elas':''}</div><div style="font-weight:700;font-size:17px;">${BRL(expense)}</div><div class="small muted">${mt.filter(t=>t.type==='expense').length} lançamentos</div></div>
   </div>`;
-  const lista = _histTipo ? mt.filter(t => t.type === _histTipo) : mt;
+  const base = mt;
+  const lista = _histTipo ? base.filter(t => t.type === _histTipo) : base;
+  if(buscando) html+=`<div style="margin:-6px 0 12px;font-size:12px;color:#8892a4;">${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'} para “${escCli(_histBusca.trim())}”</div>`;
   if(_histTipo) html+=`<div style="display:flex;justify-content:space-between;align-items:center;margin:-6px 0 12px;font-size:12px;color:#8892a4;"><span>Mostrando só ${_histTipo==='income'?'receitas':'despesas'} · ${lista.length}</span><button onclick="setHistTipo('')" style="background:none;border:0;color:#4f9eff;font:600 12px Sora,sans-serif;cursor:pointer;">Ver tudo</button></div>`;
   if(lista.length===0){html+=`<div style="text-align:center;padding:52px 0;color:#6b7a92;"><div style="font-size:52px;margin-bottom:14px;">📋</div><p>${_histTipo?(_histTipo==='income'?'Nenhuma receita neste período':'Nenhuma despesa neste período'):'Sem transações neste período'}</p></div>`;}
   html+=lista.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${escCli(t.description)}</div><div class="tx-meta">${String(t.date||'').split('-').reverse().slice(0,2).join('/')}${t.time?' · '+t.time:''} ${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${escCli(t.obs)}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;">${t._conta?'<span style="font-size:10px;color:#6b7a92;">conta paga</span>':`<button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button>`}</div></div></div></div>`).join('');
@@ -7612,6 +7703,66 @@ async function confirmarEntrarCasa(){
   }
 }
 
+// ── FICHA DA CONTA ─────────────────────────────────
+// Tocar no nome da conta abre tudo o que dá para fazer com ela.
+function pagoEmDe(fid, mes){ mes = mes || state.month; return ((state.settings.paidEm || {})[mes] || {})[fid] || null; }
+function pagoPorDe(fid, mes){ mes = mes || state.month; return ((state.settings.paidPor || {})[mes] || {})[fid] || null; }
+function definirPagamento(fid, campo, valor){
+  const chave = { em: 'paidEm', por: 'paidPor', valor: 'paidValores' }[campo];
+  const obj = state.settings[chave] = state.settings[chave] || {};
+  const m = obj[state.month] = obj[state.month] || {};
+  if(campo === 'valor'){ const v = lerValor(valor); if(!(v >= 0)) return; m[fid] = v; }
+  else if(campo === 'em'){ if(!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return; m[fid] = valor; }
+  else m[fid] = valor;
+  saveSettings(); saveFixedToFirestore(); render();
+  abrirConta(fid);
+  mostrarAviso('Salvo', '#00e09e', 1500);
+}
+function fecharConta(){ document.getElementById('fichaConta')?.remove(); }
+function abrirConta(fid){
+  fecharConta();
+  const lista = state.settings.fixedExpenses || [];
+  const idx = lista.findIndex(x => x.id === fid), f = lista[idx];
+  if(!f) return;
+  const pago = fixedPago(f), n = listaComprovantes(fid, state.month).length;
+  const em = pagoEmDe(fid), por = pagoPorDe(fid), solo = ehSolo();
+  const btn = (txt, acao, cor) => `<button onclick="${acao}" style="width:100%;text-align:left;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:${cor || '#e8eef8'};font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">${txt}</button>`;
+  // Os últimos meses em que a conta foi paga, com data e valor.
+  const hist = [];
+  for(let k = 1; k <= 6; k++){
+    const mes = somarMes(state.month, -k), dia = pagoEmDe(fid, mes);
+    if(dia) hist.push(`<div style="display:flex;justify-content:space-between;font-size:12px;color:#aab6cc;padding:5px 0;border-top:1px solid rgba(255,255,255,.05);"><span>${MONTHS[Number(mes.slice(5)) - 1]}: paga em ${dia.split('-').reverse().slice(0, 2).join('/')}</span><span>${BRL(((state.settings.paidValores || {})[mes] || {})[fid] || valorConta(f))}</span></div>`);
+  }
+  const d = document.createElement('div');
+  d.id = 'fichaConta';
+  d.style.cssText = 'position:fixed;inset:0;z-index:9997;background:rgba(3,6,12,.72);display:flex;align-items:flex-end;justify-content:center';
+  d.onclick = e => { if(e.target === d) fecharConta(); };
+  d.innerHTML = `<div style="width:100%;max-width:480px;max-height:88vh;overflow:auto;background:#101a2c;border-radius:22px 22px 0 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom));">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+      <div><div style="font-weight:800;font-size:18px;color:#fff;">${escCli(f.name)}</div>
+      <div style="font-size:13px;color:#8892a4;margin-top:3px;">Vence dia ${f.dueDay || '-'} · ${BRL(valorConta(f))}</div></div>
+      <button onclick="fecharConta()" aria-label="Fechar" style="background:none;border:none;color:#8892a4;font-size:24px;cursor:pointer;line-height:1;">×</button>
+    </div>
+    <div style="margin:14px 0;padding:12px 14px;border-radius:12px;background:${pago ? 'rgba(46,230,173,.08)' : 'rgba(245,158,11,.08)'};font-size:14px;color:${pago ? '#2ee6ad' : '#f59e0b'};font-weight:700;">
+      ${pago ? '✓ Paga' + (em ? ' em ' + em.split('-').reverse().join('/') : '') + (por && !solo ? ' por ' + (por === 'eu' ? 'Patrão' : 'Patroa') : '') : 'Ainda não paga neste mês'}
+    </div>
+    ${pago ? `<div class="grid2" style="margin-bottom:10px;">
+      <div><div class="input-label">DATA DO PAGAMENTO</div><input type="date" class="input" value="${em || todayStr()}" onchange="definirPagamento('${fid}','em',this.value)"></div>
+      <div><div class="input-label">VALOR PAGO</div><input class="input" inputmode="decimal" value="${valorParaCampo(valorConta(f))}" onchange="definirPagamento('${fid}','valor',this.value)"></div>
+    </div>
+    ${solo ? '' : `<div class="input-label">QUEM PAGOU</div><div style="display:flex;gap:8px;margin-bottom:12px;">${[['eu', '👑 Patrão'], ['esposa', '👸 Patroa']].map(([k, l]) => `<button onclick="definirPagamento('${fid}','por','${k}')" style="flex:1;padding:11px;border-radius:12px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;border:1px solid ${por === k ? '#2ee6ad' : 'rgba(255,255,255,.1)'};background:${por === k ? 'rgba(46,230,173,.12)' : 'rgba(255,255,255,.03)'};color:${por === k ? '#2ee6ad' : '#aab6cc'};">${l}</button>`).join('')}</div>`}` : ''}
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${btn(pago ? '↩️ Desmarcar como paga' : '✅ Marcar como paga', `fecharConta();toggleFixedPaid('${fid}')`, pago ? '#aab6cc' : '#2ee6ad')}
+      ${n ? btn('📎 Ver comprovantes (' + n + ')', `fecharConta();verComprovante('${fid}','${state.month}')`) : ''}
+      ${btn(n ? '➕ Anexar mais um comprovante' : '📎 Anexar comprovante', `fecharConta();anexarComprovante('${fid}','${state.month}',()=>abrirConta('${fid}'))`, '#4f9eff')}
+      ${btn('✏️ Editar conta (nome, valor, dia, forma de pagar)', `fecharConta();editFixed(${idx})`)}
+      ${btn('🗑️ Excluir conta', `fecharConta();removeFixed(${idx})`, '#ff4d6d')}
+    </div>
+    ${hist.length ? `<div style="margin-top:16px;"><div class="input-label">MESES ANTERIORES</div>${hist.join('')}</div>` : ''}
+  </div>`;
+  document.body.appendChild(d);
+}
+
 function renderFixedList(){
   const grupoConta=f=>f.active===false?2:(fixedPago(f,paidIdx)?1:0);
   const list=state.settings.fixedExpenses;
@@ -7660,16 +7811,16 @@ function renderFixedList(){
       else if(diff>0 && diff<=3) badge=`<span class="fixed-badge badge-soon">Vence em ${diff} dias</span>`;
       else if(diff<0) badge=`<span class="fixed-badge badge-today">Vencido há ${Math.abs(diff)}d</span>`;
     }
-    if(isPaid) badge=`<span class="fixed-badge badge-paid">✓ Pago</span>`;
+    if(isPaid){ const em = pagoEmDe(f.id), por = pagoPorDe(f.id); badge=`<span class="fixed-badge badge-paid">✓ Paga${em ? ' em ' + em.split('-').reverse().slice(0,2).join('/') : ''}${por && !ehSolo() ? ' · ' + (por === 'eu' ? 'Patrão' : 'Patroa') : ''}</span>`; }
     return`<div class="fixed-card${isPaid?' paid':''}" data-fid="${f.id}">
       <input type="checkbox" ${isPaid?'checked':''} onchange="toggleFixedPaid('${f.id}')"
         style="width:20px;height:20px;accent-color:#00e09e;cursor:pointer;flex-shrink:0;">
-      <div class="fixed-card-body">
+      <div class="fixed-card-body" onclick="if(!event.target.closest('button'))abrirConta('${f.id}')" style="cursor:pointer;">
         <div class="fixed-card-name${isPaid?' striked':''}">${escCli(f.name)}</div>
         <div class="fixed-card-meta">${badge?badge+' ':''}Dia ${dueDay||'-'} · ${f.fatura?(f.cartao?'fatura do '+escCli(f.cartao):'fatura de cartão'):(f.paymentMethod||'-')}</div>
         ${temComprovante(f.id)
           ? `<button onclick="verComprovante('${f.id}','${state.month}')" style="display:block;margin-top:4px;background:none;color:#00e09e;border:none;padding:2px 0;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;text-align:left;">📎 Ver comprovante${listaComprovantes(f.id).length>1?' ('+listaComprovantes(f.id).length+')':''}</button>`
-          : (isPaid ? `<button onclick="anexarComprovante('${f.id}','${state.month}')" style="display:block;margin-top:4px;background:none;color:#6b7a92;border:none;padding:2px 0;font-size:11px;font-weight:500;cursor:pointer;font-family:inherit;text-align:left;">📎 Anexar comprovante</button>` : '')}
+          : (isPaid ? `<button onclick="anexarComprovante('${f.id}','${state.month}')" style="display:block;margin-top:4px;background:none;color:#4f9eff;border:none;padding:2px 0;font-size:11px;font-weight:500;cursor:pointer;font-family:inherit;text-align:left;">📎 Anexar comprovante</button>` : '')}
       </div>
       <div class="fixed-card-right">
         <div class="fixed-card-amount" ${f.fatura?`onclick="ajustarFatura('${f.id}')" style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;" title="Ajustar valor da fatura"`:''}>${BRL(valorConta(f))}</div>
@@ -8417,6 +8568,36 @@ async function buscarNota(url){
   const r = await fetch(URL_RELATO + '?acao=nfce', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ url }) });
   return await r.json();
 }
+// Lançamento manual a partir da nota: lê o QR e preenche valor, local, data
+// e forma de pagamento. A pessoa confere e toca em Salvar.
+async function lerNotaManual(){
+  const url = MODO_DEMO ? 'demo' : await abrirLeitorNota();
+  if(!url) return;
+  if(!/^https?:\/\/[^\s]+\.gov\.br\//i.test(url) && !MODO_DEMO){ alert('Esse QR não é de uma nota fiscal. Procure o QR no rodapé do cupom.'); return; }
+  mostrarAviso('Buscando a nota na Sefaz...', '#4f9eff', 8000);
+  let nota;
+  try{ nota = await buscarNota(url); }catch(e){ registrarErro('nota manual: buscar', e); nota = { ok: false, erro: 'rede' }; }
+  if(!nota || !nota.ok){
+    const m = { endereco: 'Esse QR não é de uma nota fiscal.', layout: 'Não consegui ler os dados dessa nota. Ela pode ainda não estar na Sefaz. Preencha à mão.', sefaz: 'A Sefaz não respondeu agora. Tente de novo em alguns minutos.', limite: 'Muitas notas lidas nesta hora. Tente daqui a pouco.', rede: 'Sem internet para buscar a nota agora.' }[nota && nota.erro] || 'Não consegui ler essa nota. Preencha à mão.';
+    mostrarAviso(m, '#f59e0b', 5000); return;
+  }
+  const conhecido = mercadosCompra()[nota.cnpj];
+  const set = (id, v) => { const el = document.getElementById(id); if(el && v != null && v !== '') el.value = v; };
+  set('mType', 'expense');
+  set('mValue', valorParaCampo(nota.total));
+  set('mDesc', conhecido ? conhecido.nome : tituloNome(nota.mercado || ''));
+  if(nota.data) set('mDate', nota.data);
+  const pg = semAcento(nota.pagamento || '');
+  const forma = /credito/.test(pg) ? 'crédito' : /debito/.test(pg) ? 'débito' : /pix/.test(pg) ? 'pix' : /dinheiro/.test(pg) ? 'dinheiro' : '';
+  const sel = document.getElementById('mPayment');
+  if(forma && sel && [...sel.options].some(o => o.value === forma)){ sel.value = forma; toggleCardFields('m'); }
+  const dCat = /mercado|supermerc|atacad|padaria|panific|acougue|hortifruti|restaurante|lanch/.test(semAcento(nota.mercado)) ? 'alimentacao' : /farma|drogar/.test(semAcento(nota.mercado)) ? 'saude' : /posto|combust/.test(semAcento(nota.mercado)) ? 'transporte' : '';
+  if(dCat) set('mCat', dCat);
+  const obs = document.getElementById('mObs');
+  if(obs && !obs.value) obs.value = nota.itens.length + (nota.itens.length > 1 ? ' itens' : ' item') + ' na nota';
+  mostrarAviso('Nota lida. Confira e toque em Salvar.', '#00e09e', 4000);
+}
+
 async function lerNotaCompra(){
   const url = MODO_DEMO ? 'demo' : await abrirLeitorNota();
   if(!url) return;
@@ -8621,6 +8802,50 @@ function detectCreditInText(text){
   }
 }
 
+// Folha de escolha: mostra um título, um texto e botões; devolve o valor do
+// botão tocado, ou null se a pessoa fechar.
+function escolherNaFolha(titulo, texto, opcoes){
+  return new Promise(resolve => {
+    const velho = document.getElementById('folhaEscolha'); if(velho) velho.remove();
+    const d = document.createElement('div');
+    d.id = 'folhaEscolha';
+    d.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(3,6,12,.72);display:flex;align-items:flex-end;justify-content:center';
+    d.innerHTML = `<div style="width:100%;max-width:480px;background:#101a2c;border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.4)">
+      <div style="font-weight:800;font-size:17px;color:#fff;margin-bottom:6px">${escCli(titulo)}</div>
+      ${texto ? `<div style="font-size:14px;color:#aab6cc;margin-bottom:14px;line-height:1.45">${escCli(texto)}</div>` : ''}
+      <div style="display:flex;flex-direction:column;gap:8px">${opcoes.map((o, i) => `<button data-i="${i}" style="padding:14px;border-radius:14px;font-weight:700;font-size:15px;border:1px solid ${o.cor ? o.cor : 'rgba(255,255,255,.12)'};background:${o.cor ? o.cor : 'rgba(255,255,255,.04)'};color:${o.cor ? '#06231a' : '#e8eef8'}">${escCli(o.t)}</button>`).join('')}</div>
+    </div>`;
+    const fim = v => { d.remove(); resolve(v); };
+    d.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => fim(opcoes[+b.dataset.i].v));
+    d.onclick = e => { if(e.target === d) fim(null); };
+    document.body.appendChild(d);
+  });
+}
+// Já existe um lançamento do mesmo tipo, com o mesmo valor, na mesma data?
+function lancamentoRepetido(p){
+  const dia = p.date || todayStr();
+  return (state.transactions || []).find(t => t.type === p.type && t.date === dia && Math.abs((Number(t.value) || 0) - (Number(p.value) || 0)) < 0.005);
+}
+// Pergunta antes de lançar de novo o mesmo valor no mesmo dia.
+async function confirmarRepetido(p){
+  const r = lancamentoRepetido(p);
+  if(!r) return true;
+  const quando = (p.date || todayStr()) === todayStr() ? 'hoje' : 'nesse dia';
+  const v = await escolherNaFolha('Esse valor já foi lançado', `Já existe um lançamento de ${BRL(p.value)} ${quando}${r.description ? ' (' + r.description + ')' : ''}. É outro gasto ou foi lançado duas vezes?`,
+    [{ v: 'sim', t: 'É outro, lançar mesmo assim', cor: '#2ee6ad' }, { v: null, t: 'Não lançar' }]);
+  return v === 'sim';
+}
+// Crédito sem cartão dito na frase: pergunta qual, quando há mais de um.
+async function cartaoDaFrase(texto){
+  const cs = state.settings.cards || [];
+  const t = String(texto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const citado = cartaoCitado(t);
+  if(citado) return citado;
+  if(cs.length === 1) return cs[0].nome;
+  if(!cs.length) return '';
+  return await escolherNaFolha('Em qual cartão?', 'Você disse crédito, mas não falou o cartão.', cs.map(c => ({ v: c.nome, t: c.nome })));
+}
+
 async function handleTextSubmit(){
   const input=document.getElementById('cmdInput');
   const text=input?.value?.trim();
@@ -8633,10 +8858,20 @@ async function handleTextSubmit(){
     const quickInst=document.getElementById('quickInstallments');
     const quickFields=document.getElementById('quickCardFields');
     if(quickFields&&quickFields.style.display!=='none'&&parsed.paymentMethod==='crédito'){
-      if(quickCard) parsed.cardName=quickCard.value;
       if(quickInst) parsed.installments=parseInt(quickInst.value)||1;
     }
+    if(parsed.valid && parsed.paymentMethod==='crédito'){
+      if(!(state.settings.cards||[]).length){
+        state.processing=false; render();
+        alert('Cadastre o cartão primeiro, em Finanças > Cartões, com o dia de fechamento e o de vencimento. Assim a compra entra na fatura certa.');
+        return;
+      }
+      const qual = await cartaoDaFrase(text);
+      if(!qual){ state.processing=false; render(); return; }
+      parsed.cardName = qual;
+    }
     if(!parsed.valid){state.lastResult={ok:false,msg:'Não reconheci o valor. Tente: "Gastei 89 reais no mercado"'};}
+    else if(!(await confirmarRepetido(parsed))){ state.processing=false; render(); return; }
     else{const savedTx=await saveTx(parsed);state.lastResult={ok:true,tx:savedTx};}
   }catch(e){state.lastResult={ok:false,msg:'Erro: '+e.message};}
   state.processing=false;render();
@@ -8671,13 +8906,14 @@ function handleVoice(){
   recognition.start();
 }
 
-function handleManualSubmit(){
+async function handleManualSubmit(){
   const type=document.getElementById('mType')?.value,value=lerValor(document.getElementById('mValue')?.value),desc=document.getElementById('mDesc')?.value?.trim(),cat=document.getElementById('mCat')?.value,person=document.getElementById('mPerson')?.value,payment=document.getElementById('mPayment')?.value,date=document.getElementById('mDate')?.value||todayStr();
   if(!desc||!value||value<=0){alert('Preencha descrição e valor.');return;}
   if(value>99999999){alert('Esse valor é alto demais. Confira os números.');return;}
   const cardName=payment==='crédito'?(document.getElementById('mCard')?.value||null):null;
   const installments=payment==='crédito'?parseInt(document.getElementById('mInstallments')?.value||'1'):1;
   const obs=(document.getElementById('mObs')?.value||'').trim()||null;
+  if(!(await confirmarRepetido({type,value,description:desc,date}))) return;
   if(type==='income') animarReceita(value); else animarDespesa(value);
   saveTx({type,value,description:desc,category:cat,person,paymentMethod:payment,cardName,installments,date,time:nowTimeStr(),obs,valid:true}).then(savedTx=>{
     state.lastResult={ok:true,tx:savedTx};render();
@@ -9111,7 +9347,7 @@ async function setupPushNotifications(){
 // compara três versões: a última que este aparelho viu na nuvem (base), a
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
-const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed'];
+const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed','paidPor'];
 function _J(v){ return JSON.stringify(v === undefined ? null : v); }
 function _ehObj(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
 function _chaveItem(x){ if(!_ehObj(x)) return undefined; const k = x.id != null ? x.id : (x.nome != null ? x.nome : x.name); return k == null ? undefined : String(k); }
@@ -9170,7 +9406,7 @@ function mesclar3(base, local, nuvem){
   return local;   // valor simples mudou dos dois lados: vale o deste aparelho
 }
 
-const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{} };
+const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{} };
 function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);

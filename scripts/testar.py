@@ -136,6 +136,24 @@ async def rodar():
             if x[0] or (deve and deve not in x[1]):
                 falhas.append(f"Nick '{q}': resposta errada ({x[1][:60]})")
 
+        # 5b. Nick: família (brinca sem confirmar ninguém)
+        for q in ["você é o Nicolas?", "você é filho do dono do app?", "é o filho do Thiago?", "você é irmão do Thomas?", "quem te criou?", "você é filho da Ise?"]:
+            x = await pg.evaluate("q=>{const x=respostaMascote(q);return [!!x.naoSei,x.texto]}", q)
+            if x[0] or "Thiago" in x[1] or "Nicolas" in x[1]:
+                falhas.append(f"Nick família '{q}': resposta errada ({x[1][:60]})")
+
+        # 5c. Busca no histórico, aviso de repetido e cartão citado na frase
+        r = await pg.evaluate("""()=>{
+          const n = buscarNoHistorico('a').length;
+          const t0 = state.transactions[0];
+          const rep = t0 ? !!lancamentoRepetido({type:t0.type, value:t0.value, date:t0.date}) : true;
+          const nao = !lancamentoRepetido({type:'expense', value:987654.32, date:todayStr()});
+          const val = t0 ? buscarNoHistorico(String(Math.floor(t0.value))).length > 0 : true;
+          return [n, rep, nao, val];
+        }""")
+        if not (r[1] and r[2] and r[3]):
+            falhas.append(f"busca/repetido com problema: {r}")
+
         # 6. Modo profissional: Início, Lançar e depois Clientes
         ordem = await pg.evaluate("state.settings.modoPro=true; const o=navItens().map(n=>n.id); state.settings.modoPro=false; o")
         if ordem[:3] != ['dashboard', 'launch', 'clients']:
