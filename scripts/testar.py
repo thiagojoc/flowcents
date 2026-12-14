@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Bateria de testes do FlowCents. Roda antes de toda publicação e no GitHub
+a cada envio. Se qualquer coisa falhar, sai com erro e lista o que quebrou.
+
+Uso: python3 scripts/testar.py   (sobe um servidor local sozinho)
+"""
+import asyncio, json, subprocess, sys, time, os, socket
+from playwright.async_api import async_playwright
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORTA = 8799
+
+# Frase falada → (valor, categoria). Cobre os erros que já aconteceram.
+FRASES = [
+    ("gastei 5 reais na vendinha", 5, "alimentacao"),
+    ("gastei 12 no mercadinho", 12, "alimentacao"),
+    ("paguei 30 na bodega", 30, "alimentacao"),
+    ("comprei pão na padoca 7 reais", 7, "alimentacao"),
+    ("comprei uma quentinha de 18", 18, "alimentacao"),
+    ("gastei 22 na drogaria", 22, "saude"),
+    ("gastei 50 de gasolina no pix", 50, "transporte"),
+    ("paguei 8 de van", 8, "transporte"),
+    ("gastei 300 no material de construção", 300, "moradia"),
+    ("paguei 150 de luz", 150, "moradia"),
+    ("paguei 25 no barbeiro", 25, "servicos"),
+    ("comprei ração 90 reais", 90, "pets"),
+    ("recebi 2000 de salário", 2000, "salario"),
+    ("gastei cinquenta reais no mercado", 50, "alimentacao"),
+    ("gastei 4,50 no café", 4.5, "alimentacao"),
+    ("gastei 3 mil e quinhentos no notebook em 10x", 3500, None),
+    ("gastei 2 mil e trezentos no conserto do carro", 2300, "transporte"),
+    ("gastei 1 mil e 200 na geladeira", 1200, "moradia"),
+    ("comprei tênis em 5x no cartão", 0, "vestuario"),
+    ("gastei 100 no cartão nubank no mercado", 100, "alimentacao"),
+    ("gastei 25 com remédio na farmácia no débito", 25, "saude"),
+    ("gastei 30 na barraca do zé", 30, "alimentacao"),   # local criado pela casa
+]
+DESCRICOES = [
+    ("gastei 200 no cartão em 3x na loja de roupa", "Loja de Roupa"),
+    ("gastei 100 no cartão nubank no mercado", "Mercado"),
+]
+
+
+def porta_livre(p):
+    with socket.socket() as s:
+        return s.connect_ex(('127.0.0.1', p)) != 0
+
+
+async def rodar():
+    falhas = []
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        pg = await b.new_page(viewport={'width': 390, 'height': 844})
+        erros = []
+        pg.on('pageerror', lambda e: erros.append(str(e)))
+        await pg.goto(f'http://127.0.0.1:{PORTA}/app/?demo=1&limpo=1')
+        await pg.wait_for_timeout(2500)
+
+        # 1. Toda tela abre sem erro
+        telas = await pg.evaluate("NAV.map(n=>n.id).concat(['clientes','agenda'])")
+        for t in telas:
+            antes = len(erros)
+            await pg.evaluate(f"state.view={json.dumps(t)};render()")
+            await pg.wait_for_timeout(300)
+            if len(erros) > antes:
+                falhas.append(f"tela {t}: {erros[-1]}")
+
+        # 2. O que vai para a nuvem da casa vira JSON sem quebrar, mesmo com campos vazios
+        r = await pg.evaluate("""(()=>{const bak=JSON.stringify(state.settings);
+          try{CAMPOS_CASA.forEach(f=>{ if(f!=='paidFixed') delete state.settings[f]; });
+              CAMPOS_CASA.forEach(f=>JSON.parse(JSON.stringify(valorLocalCasa(f)))); return 'ok';}
+          catch(e){return String(e);} finally{state.settings=JSON.parse(bak);} })()""")
+        if r != 'ok':
+            falhas.append(f"salvar na nuvem: {r}")
+        faltando = await pg.evaluate("CAMPOS_CASA.filter(f=>!(f in PADRAO_CASA))")
+        if faltando:
+            falhas.append(f"campos da casa sem valor padrão: {faltando}")
+
+        # 3. Lançamento falado
+        await pg.evaluate("state.settings.locaisProprios=[{id:'p_bz',label:'Barraca do Zé',icon:'📍',cat:'alimentacao'}]")
+        res = await pg.evaluate("async fr=>{const o=[];for(const f of fr){try{const x=await callAI(f);o.push([x.value,x.category,x.description]);}catch(e){o.push(['ERRO',String(e),''])}}return o}",
+                                [f[0] for f in FRASES] + [d[0] for d in DESCRICOES])
+        for (frase, valor, cat), (v, c, _) in zip(FRASES, res):
+            if v == 'ERRO':
+                falhas.append(f"voz '{frase}': {c}"); continue
+            if abs((v or 0) - valor) > 0.001:
+                falhas.append(f"voz '{frase}': valor {v}, esperado {valor}")
+            if cat and c != cat:
+                falhas.append(f"voz '{frase}': categoria {c}, esperado {cat}")
+        for (frase, desc), (_, _, d) in zip(DESCRICOES, res[len(FRASES):]):
+            if d != desc:
+                falhas.append(f"voz '{frase}': descrição '{d}', esperado '{desc}'")
+
+        # 4. Lançamento rápido: escolher local, criar local novo, registrar
+        await pg.evaluate("state.view='launch';_qPlace='';_qPay='';render()")
+        await pg.wait_for_timeout(300)
+        topo = await pg.evaluate("[...document.querySelectorAll('#qLocaisTop .chip-local')].map(b=>b.dataset.v)")
+        for fixo in ('lanchonete', 'hortifruti', 'shopping'):
+            if fixo not in topo:
+                falhas.append(f"lançamento rápido: {fixo} não aparece no topo")
+        try:
+            await pg.fill('#qAmount', '1890')
+            await pg.click("text=Não achei, vou escrever")
+            await pg.fill('#qLocalNome', 'teste da esquina')
+            await pg.select_option('#qLocalGrupo', 'alimentacao')
+            await pg.wait_for_timeout(300)
+            val = await pg.eval_on_selector('#qAmount', 'e=>e.value')
+            if val != '18,90':
+                falhas.append(f"lançamento rápido: valor digitado se perdeu ({val})")
+            await pg.select_option('#qSelPay', 'pix')
+            pg.on('dialog', lambda d: asyncio.ensure_future(d.dismiss()))
+            await pg.click("text=Registrar gasto")
+            await pg.wait_for_timeout(1200)
+            tx = await pg.evaluate("state.lastResult&&state.lastResult.tx&&[state.lastResult.tx.category,state.lastResult.tx.value]")
+            if tx != ['alimentacao', 18.9]:
+                falhas.append(f"lançamento rápido: gasto salvo errado {tx}")
+        except Exception as e:
+            falhas.append(f"lançamento rápido: {e}")
+
+        # 5. Modo profissional: Início, Lançar e depois Clientes
+        ordem = await pg.evaluate("state.settings.modoPro=true; const o=navItens().map(n=>n.id); state.settings.modoPro=false; o")
+        if ordem[:3] != ['dashboard', 'launch', 'clients']:
+            falhas.append(f"barra do modo profissional fora de ordem: {ordem}")
+
+        for e in erros:
+            msg = f"erro na página: {e}"
+            if msg not in falhas:
+                falhas.append(msg)
+        await b.close()
+    return falhas
+
+
+def main():
+    srv = None
+    if porta_livre(PORTA):
+        srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA)], cwd=RAIZ,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1)
+    try:
+        falhas = asyncio.run(rodar())
+    finally:
+        if srv:
+            srv.terminate()
+    if falhas:
+        print("FALHOU:")
+        for f in falhas:
+            print(" -", f)
+        sys.exit(1)
+    print("TUDO OK")
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,19 @@
+# Roda a bateria de testes do app a cada envio e todo dia de manhã.
+# Se falhar, o GitHub manda e-mail para o dono do repositório.
+name: Testes do app
+on:
+  push:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python scripts/testar.py

@@ -2254,7 +2254,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261214095524';
+const VERSAO_APP = '20261214100439';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -2284,6 +2284,23 @@ function registrarErro(onde, e){
     _erros.push({ em: new Date().toISOString(), onde: String(onde).slice(0, 60), msg, tela: (typeof state !== 'undefined' && state.view) || '' });
     if(_erros.length > 30) _erros = _erros.slice(-30);
     localStorage.setItem('ff_erros', JSON.stringify(_erros));
+    avisarErro(String(onde).slice(0, 60), msg);
+  }catch(x){}
+}
+// Todo erro também vai para a planilha do suporte, que avisa por e-mail quando
+// aparece um erro novo no dia. Cada erro vai uma vez por sessão, no máximo 15.
+const _errosAvisados = new Set();
+function avisarErro(onde, msg){
+  try{
+    if(typeof MODO_DEMO !== 'undefined' && MODO_DEMO) return;
+    if(!/flowcents\.com\.br$/.test(location.hostname)) return;
+    const k = onde + '|' + msg;
+    if(_errosAvisados.has(k) || _errosAvisados.size >= 15) return;
+    _errosAvisados.add(k);
+    const u = (typeof _currentUser !== 'undefined' && _currentUser) || null;
+    const corpo = JSON.stringify({ onde, msg, tela: (typeof state !== 'undefined' && state.view) || '', versao: VERSAO_APP,
+      quem: u ? (u.email || ('uid ' + String(u.uid).slice(0, 8))) : 'sem login', aparelho: navigator.userAgent.slice(0, 160) });
+    fetch(URL_RELATO + '?acao=erro', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo, keepalive: true }).catch(() => {});
   }catch(x){}
 }
 window.addEventListener('error', ev => registrarErro('tela', ev.error || ev.message));
@@ -4035,6 +4052,7 @@ const Q_PLACES = [
   {id:'supermercado',label:'Supermercado',icon:'🛒',cat:'alimentacao'},
   {id:'padaria',    label:'Padaria',     icon:'🍞',cat:'alimentacao'},
   {id:'feira',      label:'Feira',       icon:'🥬',cat:'alimentacao'},
+  {id:'hortifruti', label:'Hortifruti',  icon:'🍎',cat:'alimentacao'},
   {id:'acougue',    label:'Açougue',     icon:'🥩',cat:'alimentacao'},
   {id:'lanchonete', label:'Lanchonete',  icon:'🍔',cat:'alimentacao'},
   {id:'restaurante',label:'Restaurante', icon:'🍽️',cat:'alimentacao'},
@@ -4060,7 +4078,7 @@ const Q_GRUPOS = [
 // Locais que a casa criou em "Não achei, vou escrever". Viajam com a casa.
 function locaisTodos(){ return Q_PLACES.concat((state.settings.locaisProprios || []).filter(l => l && l.id && l.label)); }
 function localPorId(id){ return locaisTodos().find(l => l.id === id); }
-// Os 6 locais mais usados nos gastos dos últimos 90 dias. Quem é novo vê os comuns.
+// Os 6 locais mais usados nos gastos dos últimos 90 dias, mais Lanchonete, Hortifruti e Shopping sempre à vista. Quem é novo vê os comuns.
 function locaisMaisUsados(){
   const todos = locaisTodos(), porNome = {}, corte = new Date(Date.now() - 90*864e5).toISOString().slice(0,10);
   todos.forEach(l => { porNome[normCat(l.label)] = l.id; });
@@ -4070,8 +4088,10 @@ function locaisMaisUsados(){
     const id = porNome[normCat(t.description)]; if(id && id !== 'outros') cont[id] = (cont[id] || 0) + 1;
   });
   const top = Object.keys(cont).sort((a,b) => cont[b] - cont[a]).slice(0,6);
-  ['supermercado','padaria','restaurante','farmacia','transporte','lanchonete'].forEach(id => { if(top.length < 6 && !top.includes(id)) top.push(id); });
-  if(_qPlace && !top.includes(_qPlace) && localPorId(_qPlace)) top[5] = _qPlace;
+  ['supermercado','padaria','restaurante','farmacia','transporte','feira'].forEach(id => { if(top.length < 6 && !top.includes(id)) top.push(id); });
+  // Estes ficam sempre à vista, além dos 6 mais usados.
+  ['lanchonete','hortifruti','shopping'].forEach(id => { if(!top.includes(id)) top.push(id); });
+  if(_qPlace && !top.includes(_qPlace) && localPorId(_qPlace)) top.push(_qPlace);
   return top.map(localPorId).filter(Boolean);
 }
 function chipLocal(l){
@@ -4090,9 +4110,7 @@ function painelLocais(){
     <div id="qLocaisTodos" style="display:none;">${grupos}</div>
     <div id="qLocalNovo" style="display:none;margin-top:8px;padding:12px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
       <input id="qLocalNome" class="input" maxlength="30" placeholder="Nome do lugar. Ex.: Açaí da esquina" autocomplete="off">
-      <select id="qLocalGrupo" class="input" style="margin-top:8px;"><option value="">Isso é de qual grupo?</option>${Q_GRUPOS.filter(g => g.id !== 'outros').map(g => `<option value="${g.id}">${g.label}</option>`).join('')}</select>
-      <button type="button" class="btn-primary" style="width:100%;margin-top:8px;" onclick="criarLocal()">Usar este local</button>
-      <div style="font-size:11px;color:#6b7a92;margin-top:6px;">Ele vira um botão seu e entra no grupo certo do orçamento.</div>
+      <select id="qLocalGrupo" class="input" style="margin-top:8px;" onchange="criarLocal()"><option value="">Isso é de qual grupo?</option>${Q_GRUPOS.filter(g => g.id !== 'outros').map(g => `<option value="${g.id}">${g.label}</option>`).join('')}</select>
     </div>`;
 }
 function alternarBloco(id){
@@ -4109,8 +4127,8 @@ function redesenharLancamento(){
 function criarLocal(){
   const nome = (document.getElementById('qLocalNome')?.value || '').trim().replace(/\s+/g,' ');
   const cat = document.getElementById('qLocalGrupo')?.value || '';
-  if(nome.length < 2){ alert('Escreva o nome do lugar.'); return; }
-  if(!cat){ alert('Escolha de qual grupo ele é. Assim o gasto entra no orçamento certo.'); return; }
+  if(!cat) return;
+  if(nome.length < 2){ const g = document.getElementById('qLocalGrupo'); if(g) g.value = ''; alert('Escreva o nome do lugar primeiro.'); document.getElementById('qLocalNome')?.focus(); return; }
   const existe = locaisTodos().find(l => normCat(l.label) === normCat(nome));
   if(existe){ _qPlace = existe.id; redesenharLancamento(); return; }
   const id = 'p_' + normCat(nome).replace(/[^a-z0-9]+/g,'_').slice(0,24) + '_' + Date.now().toString(36).slice(-4);
@@ -4328,7 +4346,7 @@ async function handleQuickSubmit(){
 
   // Detecta categoria pelo local
   const catMap = {
-    padaria:'alimentacao', feira:'alimentacao', acougue:'alimentacao',
+    padaria:'alimentacao', feira:'alimentacao', acougue:'alimentacao', hortifruti:'alimentacao',
     supermercado:'alimentacao', lanchonete:'alimentacao', restaurante:'alimentacao', conveniencia:'alimentacao',
     oficina:'transporte', transporte:'transporte', farmacia:'saude',
     lazer:'lazer', vestuario:'vestuario', moradia:'moradia',
@@ -4447,7 +4465,8 @@ function modoPro(){ return !!state.settings.modoPro; }
 function navItens(){
   if(!modoPro()) return NAV;
   const n = NAV.slice();
-  n.splice(1, 0, { id:'clients', icon:'👥', label:'Clientes' });
+  // Início e Lançar vêm primeiro; Clientes entra logo depois.
+  n.splice(2, 0, { id:'clients', icon:'👥', label:'Clientes' });
   return n;
 }
 // Demonstração: um personal trainer fictício, com clientes em situações

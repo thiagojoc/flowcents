@@ -88,6 +88,7 @@ function doPost(e) {
   if (e && e.parameter && e.parameter.acao === 'nfce') return lerNotaCompra(e);
   if (e && e.parameter && e.parameter.acao === 'casa') return boasVindasCasa(e);
   if (e && e.parameter && e.parameter.acao === 'nick') return responderNick(e);
+  if (e && e.parameter && e.parameter.acao === 'erro') return receberErro(e);
   var trava = LockService.getScriptLock();
   trava.waitLock(25000);
   try {
@@ -409,6 +410,44 @@ function receberRelato(e) {
     var opc = { to: SUPORTE, subject: 'FlowCents: relato' + (nome ? ' de ' + nome : ''), body: (nome ? 'De: ' + nome + (email ? ' <' + email + '>' : '') + '\n\n' : '') + texto, name: 'Relatos FlowCents' };
     if (email) opc.replyTo = email;
     MailApp.sendEmail(opc);
+    return resposta('ok');
+  } catch (err) {
+    return resposta('erro');
+  }
+}
+
+// ── Erros do app ─────────────────────────────────────────────────────────
+// O app manda aqui todo erro que acontece no aparelho de quem usa. Cada erro
+// vira uma linha na aba "Erros". Erro novo do dia (mesma mensagem no mesmo
+// lugar) manda e-mail na hora para o suporte; repetição só soma na planilha.
+// Limites para ninguém lotar a planilha: 40 por pessoa e 400 no total por hora.
+function receberErro(e) {
+  try {
+    var d = {};
+    try { d = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) { return resposta('formato invalido'); }
+    var limpa = function (v, n) { return String(v == null ? '' : v).replace(/[\r\n<>]/g, ' ').slice(0, n).trim(); };
+    var onde = limpa(d.onde, 80), msg = limpa(d.msg, 300);
+    if (!msg) return resposta('vazio');
+    var quem = limpa(d.quem, 60) || 'anonimo';
+    var cache = CacheService.getScriptCache();
+    var total = Number(cache.get('erros_total') || 0), dele = Number(cache.get('erros_' + quem) || 0);
+    if (total >= 400 || dele >= 40) return resposta('limite');
+    cache.put('erros_total', String(total + 1), 3600);
+    cache.put('erros_' + quem, String(dele + 1), 3600);
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var aba = ss.getSheetByName('Erros') || ss.insertSheet('Erros');
+    if (aba.getLastRow() === 0) { aba.appendRow(['Quando', 'Versão', 'Onde', 'Erro', 'Tela', 'Quem', 'Aparelho', 'Novo hoje']); aba.setFrozenRows(1); }
+    var assinatura = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, onde + '|' + msg)).slice(0, 16);
+    var hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd');
+    var prop = PropertiesService.getScriptProperties(), chave = 'erro_' + hoje + '_' + assinatura;
+    var novo = !prop.getProperty(chave);
+    aba.appendRow([new Date(), limpa(d.versao, 20), onde, msg, limpa(d.tela, 30), quem, limpa(d.aparelho, 160), novo ? 'sim' : '']);
+    if (novo) {
+      prop.setProperty(chave, '1');
+      MailApp.sendEmail({ to: SUPORTE, subject: 'FlowCents: ERRO no app (' + onde + ')', name: 'Alerta FlowCents',
+        body: 'Apareceu um erro novo hoje no app.\n\nOnde: ' + onde + '\nErro: ' + msg + '\nTela: ' + limpa(d.tela, 30) + '\nVersão: ' + limpa(d.versao, 20) + '\nQuem: ' + quem + '\nAparelho: ' + limpa(d.aparelho, 160) + '\n\nTodos os erros ficam na aba Erros da planilha.' });
+    }
     return resposta('ok');
   } catch (err) {
     return resposta('erro');
