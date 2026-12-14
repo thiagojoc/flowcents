@@ -2254,7 +2254,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261214103208';
+const VERSAO_APP = '20261214103744';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5330,6 +5330,77 @@ function respostaMascote(pergunta){
   if(/^(quem e voce|o que voce (faz|sabe)|ajuda|me ajuda|o que posso perguntar)/.test(p))
     return R(`Eu sou o ${NICO.nome}. Sei dizer quanto sobra no mês, o que falta pagar, o que vence, como está a fatura, as parcelas e as metas. Faço contas de guardar e de parcelas. E mostro onde fica cada coisa no app: pergunte "como cadastro um cartão?".`, 'acenando');
 
+  // Conversa de dinheiro do dia a dia. Vem antes do mapa de caminhos para
+  // "como funciona o rotativo" não virar explicação de tela. Pergunta que
+  // cita ação dentro do app (cadastrar, lançar, editar...) pula este bloco.
+  if(!/(cadastr|lanc|adicion|apag|edit|exclu|onde fica|onde vejo|abrir|configur)/.test(p)){
+    const tx = (typeof _taxas !== 'undefined' && _taxas && _taxas.ok) ? _taxas : null;
+    const pct = v => Number(v).toFixed(2).replace('.', ',') + '%';
+    const custoMes = saiu + aPagar;
+    const topCorte = getCatTotals(mt).find(c => !['moradia','educacao','saude'].includes(c.name));
+    // Conselho de dinheiro do dia a dia, com os números da própria pessoa.
+    if(/(guardar mais|guardar dinheiro|economiz|poupar|sobrar mais|juntar dinheiro|gastar menos|cortar gasto)/.test(p)){
+      const t0 = topCorte;
+      return R(`${t0 ? 'O que mais pesou neste mês foi ' + nomeCat(t0.name) + ', com ' + BRL(t0.value) + '. É por aí que vale começar a cortar. ' : ''}O que mais funciona: quando o dinheiro entrar, separe primeiro um valor fixo para guardar, antes de gastar, e não o contrário. Crie uma meta e eu acompanho com você.`, 'explicando', ['Abrir Metas', () => irDoMais('metas')]);
+    }
+    if(/(ganhar mais|ganhar dinheiro|renda extra|aumentar (a |minha )?renda|fazer dinheiro|ganho extra|bico)/.test(p))
+      return R(`Para ganhar mais, o caminho costuma ser vender algo que você já sabe fazer: um serviço nas horas vagas, revender, cozinhar, consertar, dar aula. Comece pequeno, sem gastar para começar, e anote cada entrada aqui como receita, para ver se vale a pena. ${entrou > 0 ? 'Neste mês entrou ' + BRL(entrou) + '. ' : ''}E enquanto a renda não cresce, cortar o que mais pesa no mês ajuda tanto quanto.`, 'explicando');
+    if(/(ficar rico|enriquec|milionari|ganhar muito dinheiro|ficar milion)/.test(p))
+      return R(`Atalho não existe, e desconfie de quem promete. O que funciona é gastar menos do que entra, todo mês, e deixar a diferença rendendo por anos. ${sobra > 0 ? 'Neste mês, depois das contas, sobram ' + BRL(sobra) + '. ' : ''}Quer ver o efeito do tempo? Pergunte: "R$ 500 por mês por 10 anos".`, 'explicando');
+    if(/(divida|endivid|nome sujo|negativad|sair do vermelho|no vermelho|cheque especial)/.test(p))
+      return R('Comece listando todas as dívidas com o juro de cada uma. Pague primeiro a de juro mais alto, que costuma ser o rotativo do cartão e o cheque especial, e tente negociar: credor costuma dar desconto para quitar. Enquanto isso, cadastre as parcelas nas contas a pagar para nenhuma atrasar.', 'explicando', ['Abrir Contas a pagar', () => abrirFinancas('contas')]);
+    if(/(reserva de emergencia|reserva emergencia|fundo de emergencia|reserva)/.test(p))
+      return R(`É um dinheiro guardado só para imprevisto: perder a renda, um conserto, uma consulta. A conta mais usada é de 3 a 6 meses do custo da casa.${custoMes > 0 ? ' Pelo seu mês, isso dá entre ' + BRL(custoMes * 3) + ' e ' + BRL(custoMes * 6) + '.' : ''} Deixe num lugar que rende e que você saca no mesmo dia.`, 'explicando', ['Abrir Metas', () => irDoMais('metas')]);
+    if(/(juros compost|juros sobre juros|juro composto)/.test(p))
+      return R(`É juro que rende em cima do juro que já rendeu. R$ 1.000 a 1% ao mês viram ${BRL(1000 * Math.pow(1.01, 12))} em um ano, e não R$ 1.120. A favor, na aplicação, ele trabalha para você. Contra, na dívida do cartão, ele trabalha contra você, e com muito mais vontade.`, 'explicando');
+    if(/\bcdi\b/.test(p) && nums.length === 0)
+      return R(`O CDI é a taxa que os bancos usam para emprestar dinheiro entre si, e anda quase colado na Selic. Quando uma aplicação diz "100% do CDI", ela rende o mesmo que essa taxa.${tx && tx.cdi ? ' Hoje ele está em ' + pct(tx.cdi) + ' ao ano.' : ''}`, 'explicando', ['Abrir Quanto rende', () => abrirFinancas('rende')]);
+    if(/\bselic\b/.test(p) && nums.length === 0)
+      return R(`A Selic é a taxa básica de juros do país, definida pelo Banco Central. Quando ela sobe, empréstimo fica mais caro e a renda fixa rende mais. Quando cai, acontece o contrário.${tx && tx.selic ? ' Hoje ela está em ' + pct(tx.selic) + ' ao ano.' : ''}`, 'explicando', ['Abrir Quanto rende', () => abrirFinancas('rende')]);
+    if(/(inflacao|ipca|tudo (ta|esta) caro|preco (subiu|sobe))/.test(p))
+      return R(`Inflação é o quanto os preços sobem com o tempo. Se o seu dinheiro rende menos que ela, ele encolhe mesmo parado na conta.${tx && tx.ipca12 ? ' Nos últimos 12 meses ela ficou em ' + pct(tx.ipca12) + '.' : ''}`, 'explicando', ['Abrir Quanto rende', () => abrirFinancas('rende')]);
+    if(/\bpoupanca\b/.test(p))
+      return R('A poupança é simples, não tem imposto e você saca quando quiser. O ponto é comparar: em Quanto rende eu mostro lado a lado quanto o mesmo valor renderia em cada opção, e a decisão fica com você.', 'explicando', ['Abrir Quanto rende', () => abrirFinancas('rende')]);
+    if(/(rotativo|pagar o minimo|pagamento minimo|minimo da fatura|so o minimo)/.test(p))
+      return R('Pagar só o mínimo joga o resto no rotativo, um dos juros mais caros do país. Se não der para pagar a fatura inteira, parcelar a fatura no próprio banco costuma sair mais barato do que ficar no rotativo, mas compare o custo total antes de aceitar.', 'explicando');
+    if(/(emprestimo|consignado|financiamento|pegar dinheiro emprestado)/.test(p))
+      return R('Antes de assinar, olhe o custo total (o CET), não só o tamanho da parcela. Parcela pequena em prazo longo engana bem. Empréstimo faz mais sentido para trocar uma dívida cara por uma mais barata do que para comprar alguma coisa.', 'explicando');
+    if(/(a vista ou parcel|parcelar ou (pagar )?a vista|vale a pena parcelar|melhor parcelar)/.test(p))
+      return R('Se o à vista tem desconto, quase sempre ele ganha: poucas aplicações rendem o que um desconto de 5% rende na hora. Se o preço é o mesmo, parcelar sem juros e deixar o dinheiro rendendo pode valer, desde que a parcela caiba no mês e você não esqueça dela.', 'explicando');
+    if(/(decimo terceiro|13o|13 salario)/.test(p))
+      return R('O 13º é a melhor chance do ano de tirar uma dívida cara da frente ou reforçar a reserva. Decida o destino dele antes de o dinheiro cair, porque depois que ele entra na conta, some rapidinho.', 'explicando');
+    if(/(por onde comeco|por onde comecar|organizar (minhas |as )?financas|organizar (meu |o )?dinheiro|controlar (meu |o )?dinheiro)/.test(p))
+      return R('Três passos. Primeiro, anote tudo o que sai por um mês, até o cafezinho. Segundo, cadastre as contas fixas para eu avisar antes de vencer. Terceiro, coloque um limite por categoria no Orçamento. Em um mês você descobre para onde o dinheiro anda fugindo.', 'explicando', ['Abrir Contas a pagar', () => abrirFinancas('contas')]);
+    if(/(dividir (meu |o )?salario|50.?30.?20|quanto (devo|tenho que) guardar|quanto guardar por mes)/.test(p))
+      return R(`Uma regra simples: 50% para o essencial, 30% para o resto da vida e 20% para guardar ou quitar dívida.${entrou > 0 ? ' Com o que entrou neste mês, isso dá ' + BRL(entrou * .5) + ', ' + BRL(entrou * .3) + ' e ' + BRL(entrou * .2) + '.' : ''} Não precisa ser exato: o importante é a parte de guardar sair primeiro.`, 'explicando');
+    if(/(dividir (as )?contas|casal|meio a meio|marido|esposa|namorad)/.test(p))
+      return R('Dois jeitos comuns: meio a meio, ou proporcional à renda de cada um, que costuma ser mais justo quando um ganha bem mais que o outro. O que não pode é ninguém saber quem pagou o quê. Com a casa compartilhada do app, os dois veem tudo.', 'explicando');
+    if(/(imposto de renda|declarar|declaracao|receita federal|\bleao\b)/.test(p))
+      return R('Imposto de renda é terreno da Receita Federal, e eu não me meto com o Leão, ele não gosta de concorrência. A declaração é feita no programa da Receita. O que eu faço é te ajudar a juntar tudo o que entrou e saiu no ano, em Exportar.', 'feliz');
+    if(/(melhor banco|qual banco|melhor cartao|qual cartao|cartao bom)/.test(p))
+      return R('Banco e cartão eu não indico, mas dá para comparar sozinho: tarifa mensal, anuidade e se o app deles funciona bem. Para a maioria das pessoas, um cartão sem anuidade já resolve.', 'explicando');
+    if(/(aposentadoria|aposentar|previdencia|inss)/.test(p))
+      return R('O INSS é a aposentadoria pública, paga por quem contribui. Previdência privada é um investimento de longo prazo à parte. Não indico qual, mas compare as taxas de administração e de carregamento, porque elas comem o rendimento por décadas.', 'explicando');
+    if(/(golpe|fraude|clonaram|clonado|me pediram (um )?pix|codigo de seguranca)/.test(p))
+      return R('Desconfie de pressa. Banco não pede senha, código nem pix para liberar nada. Na dúvida, desligue e ligue você mesmo para o número que está atrás do cartão. Se já caiu, avise o banco na hora e registre um boletim de ocorrência.', 'pensando');
+    if(/(estou sem dinheiro|to sem dinheiro|sem grana|liso|no vermelho|estourei|gastei demais|nao (vai|vou) dar|apertado)/.test(p))
+      return R(`Respira, dá para arrumar. Primeiro garanta o essencial: moradia, luz, água e comida. Depois veja o que dá para adiar e negocie o resto antes de atrasar, porque atraso vira juro.${topCorte ? ' Neste mês o que mais pesou, fora o essencial, foi ' + nomeCat(topCorte.name) + ', com ' + BRL(topCorte.value) + '.' : ''}`, 'pensando', ['Abrir Contas a pagar', () => abrirFinancas('contas')]);
+    if(/(piada|me faz rir|conta uma|algo engracado)/.test(p)){
+      const piadas = [
+        'Meu salário e eu temos um relacionamento à distância: ele entra na conta e eu nunca mais vejo.',
+        'Dinheiro não traz felicidade. Mas boleto pago traz um alívio que é bem parecido.',
+        'Sabe qual é o animal mais rápido do mundo? O salário. Chega na segunda e na terça já foi embora.',
+        'O cartão de crédito é o amigo que te empresta dinheiro, manda a conta com juros e ainda pergunta se você gostou da experiência.',
+        'Eu ia fazer uma piada sobre poupança, mas ela ainda não rendeu.'
+      ];
+      return R(piadas[Math.floor(Math.random() * piadas.length)], 'feliz');
+    }
+    if(/^(tudo bem|td bem|como vai|como voce esta|beleza|blz)/.test(p))
+      return R('Tudo ótimo, ainda mais quando as contas estão em dia. E as suas, como estão? Pergunte "o que vence esta semana" que eu te conto.', 'feliz');
+    if(/(voce e (uma |um )?(ia|robo|bot|inteligencia artificial|humano|gente|de verdade|real)|voce existe)/.test(p))
+      return R(`Sou o ${NICO.nome}, o ajudante do FlowCents. Não tenho bolso, então quem cuida do dinheiro é você. Eu fico com a parte chata das contas.`, 'acenando');
+  }
+
   // "Como eu faço...": o mapa de caminhos responde primeiro.
   if(NICK_PEDE_CAMINHO.test(p)){
     const a = ajudaDoNick(p);
@@ -5427,17 +5498,6 @@ function respostaMascote(pergunta){
     if(!cs.length) return R('Você ainda não cadastrou cartão. Cadastre em Finanças > Cartões, com o dia de fechamento e o de vencimento, e eu passo a somar as compras na fatura.', 'pensando');
     return R(cs.map(c => `${c.nome}: ${BRL(faturaDoCartao(c.nome, mes).total)} na fatura deste mês (fecha dia ${c.fechamento}, vence dia ${c.vencimento})`).join('. ') + '.', 'pensando');
   }
-  // Conselho de dinheiro do dia a dia, com os números da própria pessoa.
-  if(/(guardar mais|guardar dinheiro|economiz|poupar|sobrar mais|juntar dinheiro|gastar menos|cortar gasto)/.test(p)){
-    const t0 = getCatTotals(mt).find(c => !['moradia','educacao','saude'].includes(c.name));   // o que dá para cortar, não aluguel
-    return R(`${t0 ? 'O que mais pesou neste mês foi ' + nomeCat(t0.name) + ', com ' + BRL(t0.value) + '. É por aí que vale começar a cortar. ' : ''}O que mais funciona: quando o dinheiro entrar, separe primeiro um valor fixo para guardar, antes de gastar, e não o contrário. Crie uma meta e eu acompanho com você.`, 'explicando', ['Abrir Metas', () => irDoMais('metas')]);
-  }
-  if(/(ganhar mais|ganhar dinheiro|renda extra|aumentar (a |minha )?renda|fazer dinheiro|ganho extra|bico)/.test(p))
-    return R(`Para ganhar mais, o caminho costuma ser vender algo que você já sabe fazer: um serviço nas horas vagas, revender, cozinhar, consertar, dar aula. Comece pequeno, sem gastar para começar, e anote cada entrada aqui como receita, para ver se vale a pena. ${entrou > 0 ? 'Neste mês entrou ' + BRL(entrou) + '. ' : ''}E enquanto a renda não cresce, cortar o que mais pesa no mês ajuda tanto quanto.`, 'explicando');
-  if(/(ficar rico|enriquec|milionari|ganhar muito dinheiro|ficar milion)/.test(p))
-    return R(`Atalho não existe, e desconfie de quem promete. O que funciona é gastar menos do que entra, todo mês, e deixar a diferença rendendo por anos. ${sobra > 0 ? 'Neste mês, depois das contas, sobram ' + BRL(sobra) + '. ' : ''}Quer ver o efeito do tempo? Pergunte: "R$ 500 por mês por 10 anos".`, 'explicando');
-  if(/(divida|endivid|nome sujo|negativad|sair do vermelho|no vermelho|cheque especial)/.test(p))
-    return R('Comece listando todas as dívidas com o juro de cada uma. Pague primeiro a de juro mais alto, que costuma ser o rotativo do cartão e o cheque especial, e tente negociar: credor costuma dar desconto para quitar. Enquanto isso, cadastre as parcelas nas contas a pagar para nenhuma atrasar.', 'explicando', ['Abrir Contas a pagar', () => abrirFinancas('contas')]);
   // Pergunta sobre uma conta pelo nome: "quanto é a internet", "já paguei a luz?".
   const contaCitada = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && f.name && normCat(f.name).length >= 3).find(f => p.includes(normCat(f.name)));
   if(contaCitada){
@@ -5463,7 +5523,17 @@ function respostaMascote(pergunta){
     ns.push({ em: hoje, q: String(pergunta || '').slice(0, 160) });
     localStorage.setItem('ff_nick_naosei', JSON.stringify(ns.slice(-40)));
   }catch(e){}
-  const fim = R('Essa eu ainda não sei responder. Posso dizer quanto sobra no mês, o que falta pagar, o que vence esta semana, como estão a fatura, as parcelas e as metas, fazer contas como "guardar R$ 10.000 em 12 meses" e mostrar onde fica cada coisa: "como cadastro um cartão?".', 'pensando');
+  const sug = ['Quanto sobra este mês?', 'O que vence esta semana?', 'Onde mais gastei?', 'Como está a fatura?', 'Guardar R$ 10.000 em 12 meses', 'Como faço para guardar mais?', 'R$ 500 por mês por 10 anos', 'Como estão minhas metas?', 'Como sair das dívidas?'];
+  const sorteia = l => l[Math.floor(Math.random() * l.length)];
+  const s1 = sorteia(sug); let s2 = sorteia(sug); while(s2 === s1) s2 = sorteia(sug);
+  const fim = R(sorteia([
+    `Ixi, nessa você me apertou! Vou ficar devendo, e olha que eu odeio dever. Mas se quiser saber "${s1}" ou "${s2}", comigo é na hora.`,
+    `Eita, essa passou voando por cima da minha cabeça. Sou bom mesmo é com dinheiro: me pergunte "${s1}" ou "${s2}".`,
+    `Rapaz, essa nem os meus óculos ajudaram a enxergar. Agora, "${s1}" ou "${s2}", isso eu respondo de olhos fechados.`,
+    `Opa, essa não estava na minha cola. Eu sou especialista em boleto, fatura e meta. Tenta "${s1}" ou "${s2}".`,
+    `Vixe, me pegou desprevenido. Fiquei mais perdido que nota de três reais. Mas pergunte "${s1}" ou "${s2}" que eu brilho.`,
+    `Essa eu vou ficar te devendo, mas sem juros, prometo. Enquanto isso, que tal "${s1}" ou "${s2}"?`
+  ]), 'pensando');
   // Marca para o painel tentar a IA do servidor, levando só quatro números do mês.
   fim.naoSei = true; fim.mes = { entrou, saiu, aPagar, sobra };
   return fim;

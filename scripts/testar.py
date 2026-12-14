@@ -123,9 +123,18 @@ async def rodar():
         for q, naoSei, texto in nick:
             if naoSei or texto.startswith('Toque em Lançar'):
                 falhas.append(f"Nick '{q}': resposta errada ({texto[:60]})")
-        fim = await pg.evaluate("respostaMascote('qual o melhor time do brasil').texto")
-        if 'R$ 10.000' not in fim:
-            falhas.append("Nick: exemplo de valor sem formato de dinheiro")
+        for _ in range(12):
+            fim = await pg.evaluate("(()=>{const x=respostaMascote('qual o melhor time do brasil');return [!!x.naoSei,x.texto]})()")
+            if not fim[0] or '10000' in fim[1] or '—' in fim[1]:
+                falhas.append(f"Nick: resposta de 'não sei' errada ({fim[1][:60]})"); break
+        conceitos = {"o que é reserva de emergência?": "imprevisto", "como funciona o rotativo do cartão?": "rotativo",
+            "o que é juros compostos": "juro", "o que é CDI": "CDI", "vale a pena parcelar ou pagar à vista?": "desconto",
+            "estou sem dinheiro": "essencial", "me conta uma piada": "", "como cadastro um cartão?": "Cartões",
+            "como faço pra lançar?": "Lançar", "quanto sobra esse mês?": "sobram"}
+        for q, deve in conceitos.items():
+            x = await pg.evaluate("q=>{const x=respostaMascote(q);return [!!x.naoSei,x.texto]}", q)
+            if x[0] or (deve and deve not in x[1]):
+                falhas.append(f"Nick '{q}': resposta errada ({x[1][:60]})")
 
         # 6. Modo profissional: Início, Lançar e depois Clientes
         ordem = await pg.evaluate("state.settings.modoPro=true; const o=navItens().map(n=>n.id); state.settings.modoPro=false; o")
