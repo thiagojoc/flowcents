@@ -2246,7 +2246,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261213185608';
+const VERSAO_APP = '20261214095133';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4022,26 +4022,95 @@ function selectQPaySel(v){
   if(campos) campos.style.display = (v === 'crédito') ? 'block' : 'none';
 }
 
+// Cada local já sabe em que grupo do orçamento cai.
 const Q_PLACES = [
-  {id:'feira',      label:'Feira',       icon:'🥬'},
-  {id:'lazer',      label:'Lazer',       icon:'🎉'},
-  {id:'padaria',    label:'Padaria',     icon:'🍞'},
-  {id:'outros',     label:'Outros',      icon:'📦'},
-  {id:'acougue',    label:'Açougue',     icon:'🥩'},
-  {id:'farmacia',   label:'Farmácia',    icon:'💊'},
-  {id:'moradia',    label:'Moradia',     icon:'🏠'},
-  {id:'oficina',    label:'Oficina',     icon:'🔧'},
-  {id:'servicos',   label:'Serviços',    icon:'🔑'},
-  {id:'educacao',   label:'Educação',    icon:'📚'},
-  {id:'vestuario',  label:'Vestuário',   icon:'👕'},
-  {id:'lanchonete', label:'Lanchonete',  icon:'🍔'},
-  {id:'transporte', label:'Transporte',  icon:'🚗'},
-  {id:'restaurante',label:'Restaurante', icon:'🍽️'},
-  {id:'conveniencia',label:'Conveniência',icon:'🏪'},
-  {id:'supermercado',label:'Supermercado',icon:'🛒'},
-  {id:'shopping',   label:'Shopping',    icon:'🛍️'},
-  {id:'racao',      label:'Casa de ração',icon:'🐾'},
+  {id:'supermercado',label:'Supermercado',icon:'🛒',cat:'alimentacao'},
+  {id:'padaria',    label:'Padaria',     icon:'🍞',cat:'alimentacao'},
+  {id:'feira',      label:'Feira',       icon:'🥬',cat:'alimentacao'},
+  {id:'acougue',    label:'Açougue',     icon:'🥩',cat:'alimentacao'},
+  {id:'lanchonete', label:'Lanchonete',  icon:'🍔',cat:'alimentacao'},
+  {id:'restaurante',label:'Restaurante', icon:'🍽️',cat:'alimentacao'},
+  {id:'conveniencia',label:'Conveniência',icon:'🏪',cat:'alimentacao'},
+  {id:'moradia',    label:'Moradia',     icon:'🏠',cat:'moradia'},
+  {id:'transporte', label:'Transporte',  icon:'🚗',cat:'transporte'},
+  {id:'oficina',    label:'Oficina',     icon:'🔧',cat:'transporte'},
+  {id:'farmacia',   label:'Farmácia',    icon:'💊',cat:'saude'},
+  {id:'lazer',      label:'Lazer',       icon:'🎉',cat:'lazer'},
+  {id:'educacao',   label:'Educação',    icon:'📚',cat:'educacao'},
+  {id:'vestuario',  label:'Vestuário',   icon:'👕',cat:'vestuario'},
+  {id:'servicos',   label:'Serviços',    icon:'🔑',cat:'servicos'},
+  {id:'racao',      label:'Casa de ração',icon:'🐾',cat:'pets'},
+  {id:'shopping',   label:'Shopping',    icon:'🛍️',cat:'outros'},
+  {id:'outros',     label:'Outros',      icon:'📦',cat:'outros'},
 ];
+// Grupos do orçamento, na ordem em que aparecem em "Ver todos".
+const Q_GRUPOS = [
+  {id:'alimentacao',label:'Comida'}, {id:'moradia',label:'Casa'}, {id:'transporte',label:'Transporte'},
+  {id:'saude',label:'Saúde'}, {id:'lazer',label:'Lazer'}, {id:'educacao',label:'Educação'},
+  {id:'vestuario',label:'Roupa'}, {id:'servicos',label:'Serviços'}, {id:'pets',label:'Pets'}, {id:'outros',label:'Outros'}
+];
+// Locais que a casa criou em "Não achei, vou escrever". Viajam com a casa.
+function locaisTodos(){ return Q_PLACES.concat((state.settings.locaisProprios || []).filter(l => l && l.id && l.label)); }
+function localPorId(id){ return locaisTodos().find(l => l.id === id); }
+// Os 6 locais mais usados nos gastos dos últimos 90 dias. Quem é novo vê os comuns.
+function locaisMaisUsados(){
+  const todos = locaisTodos(), porNome = {}, corte = new Date(Date.now() - 90*864e5).toISOString().slice(0,10);
+  todos.forEach(l => { porNome[normCat(l.label)] = l.id; });
+  const cont = {};
+  (state.transactions || []).forEach(t => {
+    if(!t || t.type !== 'expense' || String(t.date || '') < corte) return;
+    const id = porNome[normCat(t.description)]; if(id && id !== 'outros') cont[id] = (cont[id] || 0) + 1;
+  });
+  const top = Object.keys(cont).sort((a,b) => cont[b] - cont[a]).slice(0,6);
+  ['supermercado','padaria','restaurante','farmacia','transporte','lanchonete'].forEach(id => { if(top.length < 6 && !top.includes(id)) top.push(id); });
+  if(_qPlace && !top.includes(_qPlace) && localPorId(_qPlace)) top[5] = _qPlace;
+  return top.map(localPorId).filter(Boolean);
+}
+function chipLocal(l){
+  const on = _qPlace === l.id;
+  return `<button type="button" class="chip-local" data-v="${l.id}" onclick="selectQPlace('${l.id}')" style="padding:9px 13px;border-radius:20px;border:1px solid ${on?'#00e09e':'rgba(255,255,255,0.1)'};background:${on?'rgba(0,224,158,.14)':'rgba(255,255,255,0.03)'};color:${on?'#00e09e':'#c5cfdd'};font:600 13px Sora,sans-serif;cursor:pointer;">${l.icon || '📍'} ${escCli(l.label)}</button>`;
+}
+function painelLocais(){
+  const top = locaisMaisUsados(), todos = locaisTodos();
+  const grupos = Q_GRUPOS.map(g => { const ls = todos.filter(l => (l.cat || 'outros') === g.id); return ls.length ? `<div style="margin-top:10px;"><div style="font:700 10.5px Sora,sans-serif;letter-spacing:1px;color:#6b7a92;margin-bottom:6px;">${g.label.toUpperCase()}</div><div style="display:flex;flex-wrap:wrap;gap:7px;">${ls.map(chipLocal).join('')}</div></div>` : ''; }).join('');
+  const lnk = 'background:none;border:0;color:#4f9eff;font:600 12px Sora,sans-serif;cursor:pointer;padding:6px 2px;';
+  return `<div id="qLocaisTop" style="display:flex;flex-wrap:wrap;gap:7px;">${top.map(chipLocal).join('')}</div>
+    <div style="display:flex;gap:16px;margin-top:6px;">
+      <button type="button" style="${lnk}" onclick="alternarBloco('qLocaisTodos')">Ver todos</button>
+      <button type="button" style="${lnk}" onclick="alternarBloco('qLocalNovo')">Não achei, vou escrever</button>
+    </div>
+    <div id="qLocaisTodos" style="display:none;">${grupos}</div>
+    <div id="qLocalNovo" style="display:none;margin-top:8px;padding:12px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
+      <input id="qLocalNome" class="input" maxlength="30" placeholder="Nome do lugar. Ex.: Açaí da esquina" autocomplete="off">
+      <select id="qLocalGrupo" class="input" style="margin-top:8px;"><option value="">Isso é de qual grupo?</option>${Q_GRUPOS.filter(g => g.id !== 'outros').map(g => `<option value="${g.id}">${g.label}</option>`).join('')}</select>
+      <button type="button" class="btn-primary" style="width:100%;margin-top:8px;" onclick="criarLocal()">Usar este local</button>
+      <div style="font-size:11px;color:#6b7a92;margin-top:6px;">Ele vira um botão seu e entra no grupo certo do orçamento.</div>
+    </div>`;
+}
+function alternarBloco(id){
+  ['qLocaisTodos','qLocalNovo'].forEach(b => { const el = document.getElementById(b); if(el) el.style.display = (b === id && el.style.display === 'none') ? 'block' : 'none'; });
+}
+// Redesenha a tela sem perder o que já foi digitado.
+function redesenharLancamento(){
+  const v = document.getElementById('qAmount')?.value || '', o = document.getElementById('qObs')?.value || '';
+  render();
+  const a = document.getElementById('qAmount'); if(a) a.value = v;
+  const b = document.getElementById('qObs'); if(b) b.value = o;
+  if(_qPay) selectQPaySel(_qPay);
+}
+function criarLocal(){
+  const nome = (document.getElementById('qLocalNome')?.value || '').trim().replace(/\s+/g,' ');
+  const cat = document.getElementById('qLocalGrupo')?.value || '';
+  if(nome.length < 2){ alert('Escreva o nome do lugar.'); return; }
+  if(!cat){ alert('Escolha de qual grupo ele é. Assim o gasto entra no orçamento certo.'); return; }
+  const existe = locaisTodos().find(l => normCat(l.label) === normCat(nome));
+  if(existe){ _qPlace = existe.id; redesenharLancamento(); return; }
+  const id = 'p_' + normCat(nome).replace(/[^a-z0-9]+/g,'_').slice(0,24) + '_' + Date.now().toString(36).slice(-4);
+  state.settings.locaisProprios = (state.settings.locaisProprios || []).concat([{ id, label: nome.charAt(0).toUpperCase() + nome.slice(1), icon:'📍', cat }]);
+  saveSettings(); salvarCasa('locais');
+  _qPlace = id;
+  redesenharLancamento();
+}
 const Q_PAYS = [
   {id:'dinheiro', label:'Dinheiro', icon:'💵'},
   {id:'pix',      label:'Pix',      icon:'⚡'},
@@ -4051,8 +4120,9 @@ const Q_PAYS = [
 
 function selectQPlace(id){
   _qPlace = (_qPlace===id) ? '' : id;
-  document.querySelectorAll('.chip-place').forEach(el=>{
-    el.classList.toggle('selected', el.dataset.id===_qPlace);
+  document.querySelectorAll('.chip-local').forEach(el=>{
+    const on = el.dataset.v === _qPlace;
+    el.style.borderColor = on ? '#00e09e' : 'rgba(255,255,255,0.1)'; el.style.background = on ? 'rgba(0,224,158,.14)' : 'rgba(255,255,255,0.03)'; el.style.color = on ? '#00e09e' : '#c5cfdd';
   });
 }
 function selectQPay(id){
@@ -4102,12 +4172,12 @@ function renderLaunch(){
       </div>
 
       <div class="input-group">
-        <div class="input-label" style="display:flex;justify-content:space-between;align-items:center;">${ehReceita?'DE ONDE VEIO':'ONDE FOI'}${linkAtalhos('qSelOrigem')}</div>
-        <select id="qSelOrigem" class="input" onchange="${ehReceita?'_qFonte':'_qPlace'}=this.value;marcarAtalho('qSelOrigem')">
+        ${ehReceita ? `<div class="input-label" style="display:flex;justify-content:space-between;align-items:center;">DE ONDE VEIO${linkAtalhos('qSelOrigem')}</div>
+        <select id="qSelOrigem" class="input" onchange="_qFonte=this.value;marcarAtalho('qSelOrigem')">
           <option value="">Selecione...</option>
-          ${(ehReceita?Q_FONTES:Q_PLACES).map(p=>`<option value="${p.id}" ${((ehReceita?_qFonte:_qPlace)===p.id)?'selected':''}>${p.label}</option>`).join('')}
+          ${Q_FONTES.map(p=>`<option value="${p.id}" ${_qFonte===p.id?'selected':''}>${p.label}</option>`).join('')}
         </select>
-        ${gradeAtalhos('qSelOrigem', ehReceita?Q_FONTES:Q_PLACES, ehReceita?_qFonte:_qPlace)}
+        ${gradeAtalhos('qSelOrigem', Q_FONTES, _qFonte)}` : `<div class="input-label">ONDE FOI</div>${painelLocais()}`}
       </div>
 
       ${ehReceita ? '' : `<div class="input-group">
@@ -4245,7 +4315,7 @@ async function handleQuickSubmit(){
   }
 
   // Monta a descrição a partir do local
-  const placeObj = Q_PLACES.find(p=>p.id===_qPlace);
+  const placeObj = localPorId(_qPlace);
   const description = placeObj ? placeObj.label : _qPlace;
 
   // Detecta categoria pelo local
@@ -4257,7 +4327,7 @@ async function handleQuickSubmit(){
     educacao:'educacao', servicos:'servicos', outros:'outros',
     racao:'pets', shopping:'outros',
   };
-  const category = catMap[_qPlace] || 'outros';
+  const category = (placeObj && placeObj.cat) || catMap[_qPlace] || 'outros';
 
   // Crédito
   const cardName = _qPay==='crédito' ? (document.getElementById('qCard')?.value||null) : null;
@@ -8933,7 +9003,7 @@ async function setupPushNotifications(){
 // compara três versões: a última que este aparelho viu na nuvem (base), a
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
-const CAMPOS_CASA = ['fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed'];
+const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed'];
 function _J(v){ return JSON.stringify(v === undefined ? null : v); }
 function _ehObj(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
 function _chaveItem(x){ if(!_ehObj(x)) return undefined; const k = x.id != null ? x.id : (x.nome != null ? x.nome : x.name); return k == null ? undefined : String(k); }
