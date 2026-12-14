@@ -260,6 +260,10 @@ function responderNick(e) {
     if (q.length < 3) return saida({ ok: false, erro: 'vazio' });
     var chave = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
     if (!chave) return saida({ ok: false, erro: 'semchave' });
+    // Se a IA falhou nos últimos minutos, responde na hora em vez de deixar a
+    // pessoa esperando por outra falha.
+    if (CacheService.getScriptCache().get('nick_pane')) return saida({ ok: false, erro: 'fora' });
+    var t0 = Date.now();
     if (!d.idToken) return saida({ ok: false, erro: 'login' });
     var lg = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ idToken: String(d.idToken) })
@@ -272,7 +276,7 @@ function responderNick(e) {
     if (quem >= 12 || tot >= 300) return saida({ ok: false, erro: 'limite' });
     cache.put(kQuem, String(quem + 1), 3600); cache.put(kTot, String(tot + 1), 3600);
     var modelo = _modeloGemini(chave);
-    if (!modelo) return saida({ ok: false, erro: 'modelo' });
+    if (!modelo) { _nickFalhou('sem modelo Gemini disponivel para a chave'); return saida({ ok: false, erro: 'modelo' }); }
     var n = d.mes || {}, num = function (x) { var v = Number(x); return isFinite(v) ? v.toFixed(2) : '0.00'; };
     var contexto = 'Números do mês da pessoa, em reais: entrou ' + num(n.entrou) + ', já saiu ' + num(n.saiu) + ', ainda falta pagar em contas ' + num(n.aPagar) + ', sobra depois de tudo ' + num(n.sobra) + '.';
     // Modelos novos "pensam" antes de responder, o que deixa a resposta lenta e
@@ -283,7 +287,7 @@ function responderNick(e) {
     var guardado = cache.get('nick_jeito_' + modelo), r = null, usado = -1;
     var ordem = guardado !== null && guardado !== undefined && guardado !== '' ? [Number(guardado)] : [0, 1, 2, 3];
     for (var k = 0; k < ordem.length; k++) {
-      var cfg = { temperature: 0.4, maxOutputTokens: 1500 };
+      var cfg = { temperature: 0.4, maxOutputTokens: 600 };
       if (jeitos[ordem[k]]) cfg.thinkingConfig = jeitos[ordem[k]];
       r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
         method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': chave },
@@ -296,15 +300,27 @@ function responderNick(e) {
       if (r.getResponseCode() !== 400) { usado = ordem[k]; break; }
     }
     if (usado >= 0 && r.getResponseCode() === 200) cache.put('nick_jeito_' + modelo, String(usado), 21600);
-    if (r.getResponseCode() !== 200) return saida({ ok: false, erro: 'ia', codigo: r.getResponseCode() });
+    if (r.getResponseCode() !== 200) {
+      _nickFalhou('modelo ' + modelo + ', codigo ' + r.getResponseCode() + ', ' + String(r.getContentText()).replace(/\s+/g, ' ').slice(0, 180));
+      return saida({ ok: false, erro: 'ia', codigo: r.getResponseCode() });
+    }
+    var ms = Date.now() - t0;
+    if (ms > 12000) gravarErro('nick-lento', 'modelo ' + modelo + ' levou ' + Math.round(ms / 1000) + 's', '', 'nick', conta.localId, '');
     var c = (JSON.parse(r.getContentText()).candidates || [])[0];
     var texto = c && c.content && c.content.parts ? c.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
     texto = texto.replace(/[*_#`]/g, '').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, 700);
-    if (!texto) return saida({ ok: false, erro: 'vazia' });
+    if (!texto) { _nickFalhou('resposta vazia do modelo ' + modelo + ', motivo ' + (c && c.finishReason)); return saida({ ok: false, erro: 'vazia' }); }
     return saida({ ok: true, texto: texto, modelo: modelo });
   } catch (err) {
+    _nickFalhou('falha: ' + (err && err.message));
     return saida({ ok: false, erro: 'falha' });
   }
+}
+// Anota a falha na aba Erros (com e-mail no primeiro do dia) e pausa a IA por
+// 10 minutos, para ninguém ficar esperando à toa.
+function _nickFalhou(msg) {
+  try { CacheService.getScriptCache().put('nick_pane', '1', 600); } catch (e) {}
+  gravarErro('nick-ia', msg, '', 'nick', '', '');
 }
 
 // ── Nota do supermercado (NFC-e) ─────────────────────────────────────────
@@ -435,6 +451,19 @@ function receberErro(e) {
     cache.put('erros_total', String(total + 1), 3600);
     cache.put('erros_' + quem, String(dele + 1), 3600);
 
+    gravarErro(onde, msg, limpa(d.versao, 20), limpa(d.tela, 30), quem, limpa(d.aparelho, 160));
+    return resposta('ok');
+  } catch (err) {
+    return resposta('erro');
+  }
+}
+// Grava o erro na aba Erros e manda e-mail no primeiro de cada tipo no dia.
+// Usado pelo app (acao=erro) e pelo próprio script quando a IA do Nick falha.
+function gravarErro(onde, msg, versao, tela, quem, aparelho) {
+  try {
+    var limpa = function (v, n) { return String(v == null ? '' : v).replace(/[\r\n<>]/g, ' ').slice(0, n).trim(); };
+    onde = limpa(onde, 80); msg = limpa(msg, 300);
+    var d = { versao: versao, tela: tela, aparelho: aparelho };
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var aba = ss.getSheetByName('Erros') || ss.insertSheet('Erros');
     if (aba.getLastRow() === 0) { aba.appendRow(['Quando', 'Versão', 'Onde', 'Erro', 'Tela', 'Quem', 'Aparelho', 'Novo hoje']); aba.setFrozenRows(1); }

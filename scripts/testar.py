@@ -119,10 +119,13 @@ async def rodar():
 
         # 5. Nick: perguntas de dinheiro do dia a dia têm resposta própria
         nick = await pg.evaluate("qs=>qs.map(q=>{const x=respostaMascote(q);return [q,!!x.naoSei,x.texto]})",
-            ["como faço para guardar mais dinheiro?", "preciso ficar rico", "como sair das dívidas?", "quanto sobra esse mês?"])
+            ["como faço para guardar mais dinheiro?", "preciso ficar rico", "preciso ganhar mais dinheiro", "quero uma renda extra", "como sair das dívidas?", "quanto sobra esse mês?"])
         for q, naoSei, texto in nick:
             if naoSei or texto.startswith('Toque em Lançar'):
                 falhas.append(f"Nick '{q}': resposta errada ({texto[:60]})")
+        fim = await pg.evaluate("respostaMascote('qual o melhor time do brasil').texto")
+        if 'R$ 10.000' not in fim:
+            falhas.append("Nick: exemplo de valor sem formato de dinheiro")
 
         # 6. Modo profissional: Início, Lançar e depois Clientes
         ordem = await pg.evaluate("state.settings.modoPro=true; const o=navItens().map(n=>n.id); state.settings.modoPro=false; o")

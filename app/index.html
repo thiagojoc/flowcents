@@ -2254,7 +2254,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261214102214';
+const VERSAO_APP = '20261214103208';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5432,8 +5432,10 @@ function respostaMascote(pergunta){
     const t0 = getCatTotals(mt).find(c => !['moradia','educacao','saude'].includes(c.name));   // o que dá para cortar, não aluguel
     return R(`${t0 ? 'O que mais pesou neste mês foi ' + nomeCat(t0.name) + ', com ' + BRL(t0.value) + '. É por aí que vale começar a cortar. ' : ''}O que mais funciona: quando o dinheiro entrar, separe primeiro um valor fixo para guardar, antes de gastar, e não o contrário. Crie uma meta e eu acompanho com você.`, 'explicando', ['Abrir Metas', () => irDoMais('metas')]);
   }
+  if(/(ganhar mais|ganhar dinheiro|renda extra|aumentar (a |minha )?renda|fazer dinheiro|ganho extra|bico)/.test(p))
+    return R(`Para ganhar mais, o caminho costuma ser vender algo que você já sabe fazer: um serviço nas horas vagas, revender, cozinhar, consertar, dar aula. Comece pequeno, sem gastar para começar, e anote cada entrada aqui como receita, para ver se vale a pena. ${entrou > 0 ? 'Neste mês entrou ' + BRL(entrou) + '. ' : ''}E enquanto a renda não cresce, cortar o que mais pesa no mês ajuda tanto quanto.`, 'explicando');
   if(/(ficar rico|enriquec|milionari|ganhar muito dinheiro|ficar milion)/.test(p))
-    return R(`Atalho não existe, e desconfie de quem promete. O que funciona é gastar menos do que entra, todo mês, e deixar a diferença rendendo por anos. ${sobra > 0 ? 'Neste mês, depois das contas, sobram ' + BRL(sobra) + '. ' : ''}Quer ver o efeito do tempo? Pergunte: "500 por mês por 10 anos".`, 'explicando');
+    return R(`Atalho não existe, e desconfie de quem promete. O que funciona é gastar menos do que entra, todo mês, e deixar a diferença rendendo por anos. ${sobra > 0 ? 'Neste mês, depois das contas, sobram ' + BRL(sobra) + '. ' : ''}Quer ver o efeito do tempo? Pergunte: "R$ 500 por mês por 10 anos".`, 'explicando');
   if(/(divida|endivid|nome sujo|negativad|sair do vermelho|no vermelho|cheque especial)/.test(p))
     return R('Comece listando todas as dívidas com o juro de cada uma. Pague primeiro a de juro mais alto, que costuma ser o rotativo do cartão e o cheque especial, e tente negociar: credor costuma dar desconto para quitar. Enquanto isso, cadastre as parcelas nas contas a pagar para nenhuma atrasar.', 'explicando', ['Abrir Contas a pagar', () => abrirFinancas('contas')]);
   // Pergunta sobre uma conta pelo nome: "quanto é a internet", "já paguei a luz?".
@@ -5461,7 +5463,7 @@ function respostaMascote(pergunta){
     ns.push({ em: hoje, q: String(pergunta || '').slice(0, 160) });
     localStorage.setItem('ff_nick_naosei', JSON.stringify(ns.slice(-40)));
   }catch(e){}
-  const fim = R('Essa eu ainda não sei responder. Posso dizer quanto sobra no mês, o que falta pagar, o que vence esta semana, como estão a fatura, as parcelas e as metas, fazer contas como "guardar 10000 em 12 meses" e mostrar onde fica cada coisa: "como cadastro um cartão?".', 'pensando');
+  const fim = R('Essa eu ainda não sei responder. Posso dizer quanto sobra no mês, o que falta pagar, o que vence esta semana, como estão a fatura, as parcelas e as metas, fazer contas como "guardar R$ 10.000 em 12 meses" e mostrar onde fica cada coisa: "como cadastro um cartão?".', 'pensando');
   // Marca para o painel tentar a IA do servidor, levando só quatro números do mês.
   fim.naoSei = true; fim.mes = { entrou, saiu, aPagar, sobra };
   return fim;
@@ -5473,7 +5475,7 @@ async function perguntarNickIA(q, mes){
   if(MODO_DEMO || typeof _currentUser === 'undefined' || !_currentUser) return null;
   try{
     const tok = await _currentUser.getIdToken();
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
     const r = await fetch(URL_RELATO + '?acao=nick', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ idToken: tok, q: String(q).slice(0, 300), mes }) });
     clearTimeout(t);
     const j = await r.json();
