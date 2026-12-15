@@ -2257,7 +2257,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215013049';
+const VERSAO_APP = '20261215013754';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5471,7 +5471,7 @@ function respostaMascote(pergunta){
     // Família do Nick: brinca, mas não confirma nem cita ninguém de verdade.
     if(/(\bnicolas\b|\bnicolau\b|\bnico\b|humberto)/.test(p) || /(filho|filha|parente|familia|irmao|pai|mae) d(o|a|e) (quem (criou|fez|inventou)|dono|dona|criador|criadora|thiago|thiagao|ana|ise|laise|thomas|tomas)/.test(p) || /(irmao|irmaozinho) (do|de) (thomas|tomas)/.test(p) || /(quem (e|eh) (seu|teu) (pai|criador|dono)|quem (te )?(criou|fez|inventou)|quem criou (o app|o flowcents|voce))/.test(p)){
       const r = [
-        'Isso é segredo de família 🤫. Só posso dizer que puxei os óculos de alguém. O resto do meu tempo eu passo cuidando do seu dinheiro.',
+        'Isso é segredo de família 🤫. O que eu posso contar é que nasci com a mania de anotar cada centavo, e é com isso que eu passo o meu tempo: cuidando do seu dinheiro.',
         'Minha árvore genealógica é confidencial, igual extrato de banco. Mas, se quiser, eu abro outro segredo: quanto sobra no seu mês.',
         'Eu nasci dentro deste app, entre uma conta de luz e uma fatura de cartão. Família? Prefiro não falar sem o meu advogado 😄',
         'Pergunta difícil, essa. Digamos que eu sou o filho mais organizado da casa: nunca esqueço um vencimento.'
@@ -6714,9 +6714,10 @@ function renderMetas(){
   const totT = ativas.reduce((s, g) => s + guardadoMeta(g), 0), totA = ativas.reduce((s, g) => s + (Number(g.alvo) || 0), 0);
   const sm = sobraMediaMensal();
   const soma = ativas.reduce((s, g) => { const a = analisarMeta(g); return s + (a.precisa || 0); }, 0);
-  let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-    <div><div style="font-size:22px;font-weight:800;">Metas</div><div class="muted small">O que você quer conquistar com o seu dinheiro</div></div>
-    <div style="display:flex;gap:8px;align-items:center;flex:none;">${botaoOlhoMetas()}<button class="btn btn-primary btn-sm" style="flex:none;" onclick="abrirFormMeta()">+ Nova meta</button></div></div>`;
+  let html = `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px;">
+    <div style="font-size:22px;font-weight:800;">Metas</div>
+    <div style="display:flex;gap:8px;align-items:center;flex:none;">${botaoOlhoMetas()}<button class="btn btn-primary btn-sm" style="flex:none;height:42px;display:flex;align-items:center;border-radius:12px;" onclick="abrirFormMeta()">+ Nova meta</button></div></div>
+    <div class="muted small" style="margin-bottom:14px;">O que você quer conquistar com o seu dinheiro</div>`;
   if(!lista.length){
     html += `<div class="card" style="text-align:center;padding:26px 18px;">
       <div data-emoji style="font-size:44px;">🎯</div>
@@ -8902,15 +8903,21 @@ function escolherNaFolha(titulo, texto, opcoes){
   });
 }
 // Já existe um lançamento do mesmo tipo, com o mesmo valor, na mesma data?
+const lugarNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 function lancamentoRepetido(p){
-  const dia = p.date || todayStr();
-  return (state.transactions || []).find(t => t.type === p.type && t.date === dia && Math.abs((Number(t.value) || 0) - (Number(p.value) || 0)) < 0.005);
+  const dia = p.date || todayStr(), lugar = lugarNorm(p.description);
+  const dias = d => Math.abs((new Date(d + 'T12:00:00') - new Date(dia + 'T12:00:00')) / 86400000);
+  const mesmoValor = t => t.type === p.type && Math.abs((Number(t.value) || 0) - (Number(p.value) || 0)) < 0.005;
+  const lista = state.transactions || [];
+  // mesmo valor no mesmo dia, ou no mesmo lugar em até 7 dias (cobrança em dobro costuma cair em dias diferentes)
+  return lista.find(t => mesmoValor(t) && t.date === dia) || (lugar ? lista.find(t => mesmoValor(t) && t.date && dias(t.date) <= 7 && lugarNorm(t.description) === lugar) : null);
 }
 // Pergunta antes de lançar de novo o mesmo valor no mesmo dia.
 async function confirmarRepetido(p){
   const r = lancamentoRepetido(p);
   if(!r) return true;
-  const quando = (p.date || todayStr()) === todayStr() ? 'hoje' : 'nesse dia';
+  const dia = p.date || todayStr();
+  const quando = r.date === dia ? (dia === todayStr() ? 'hoje' : 'nesse dia') : 'em ' + String(r.date).split('-').reverse().slice(0, 2).join('/');
   const v = await escolherNaFolha('Esse valor já foi lançado', `Já existe um lançamento de ${BRL(p.value)} ${quando}${r.description ? ' (' + r.description + ')' : ''}. É outro gasto ou foi lançado duas vezes?`,
     [{ v: 'sim', t: 'É outro, lançar mesmo assim', cor: '#2ee6ad' }, { v: null, t: 'Não lançar' }]);
   return v === 'sim';
@@ -8946,9 +8953,22 @@ async function handleTextSubmit(){
         alert('Cadastre o cartão primeiro, em Finanças > Cartões, com o dia de fechamento e o de vencimento. Assim a compra entra na fatura certa.');
         return;
       }
+      const tn = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const disseCartao = !!cartaoCitado(tn) || (state.settings.cards||[]).length === 1;
       const qual = await cartaoDaFrase(text);
       if(!qual){ state.processing=false; render(); return; }
       parsed.cardName = qual;
+      const disseParcelas = /(\d+)\s*(x|vezes|parcelas?)\b|a vista|avista|parcela unica|uma vez so/.test(tn);
+      let perguntou = !disseCartao;
+      if(!disseParcelas && !(quickFields&&quickFields.style.display!=='none')){
+        perguntou = true;
+        let n = await escolherNaFolha('À vista ou parcelado?', 'No ' + qual + ', ' + BRL(parsed.value) + ' no total.', [
+          { v: 1, t: 'À vista', cor: '#2ee6ad' }, { v: 2, t: '2x' }, { v: 3, t: '3x' }, { v: 4, t: '4x' }, { v: 6, t: '6x' }, { v: 10, t: '10x' }, { v: 12, t: '12x' }, { v: 'outro', t: 'Outro número de parcelas' } ]);
+        if(n === 'outro'){ const txt = await pedirValor('Em quantas parcelas?', '', 'texto'); n = parseInt(String(txt || '').replace(/\D/g, '')) || null; }
+        if(!n){ state.processing=false; render(); return; }
+        parsed.installments = Math.max(1, Math.min(48, n));
+      }
+      if(perguntou) setTimeout(() => mostrarAviso('Dica: da próxima vez, fale o cartão e as parcelas. Ex: "Gastei 300 no ' + qual + ' em 3x"', '#4f9eff', 6000), 400);
     }
     if(!parsed.valid){state.lastResult={ok:false,msg:'Não reconheci o valor. Tente: "Gastei 89 reais no mercado"'};}
     else if(!(await confirmarRepetido(parsed))){ state.processing=false; render(); return; }
