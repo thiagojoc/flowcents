@@ -2257,7 +2257,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215012710';
+const VERSAO_APP = '20261215012919';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -6271,8 +6271,30 @@ function renderSimulador(){
   if(!t) return '<p class="muted small" style="margin:0;">Buscando as taxas do Banco Central...</p>';
   if(!t.ok) return '<p class="muted small" style="margin:0;">Não consegui buscar as taxas do Banco Central agora. Tente de novo mais tarde.</p>';
   const num = v => { const n = parseFloat(String(v || '').replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return n > 0 ? n : 0; };
-  const ini = num(sim.ini), ap = num(sim.ap), meses = sim.meses;
+  const ini = num(sim.ini), ap = num(sim.ap);
   const fmtSim = v => Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `
+    <div style="display:flex;gap:8px;margin-bottom:8px;">
+      <div style="flex:1;"><div class="muted small" style="margin-bottom:4px;">Tenho hoje</div><div style="position:relative;"><span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#8892a4;font-weight:600;pointer-events:none;z-index:3;">R$</span><input id="simIni" class="input" inputmode="numeric" style="padding-left:44px;text-align:left;position:relative;z-index:1;" value="${fmtSim(ini)}" oninput="maskMoney(this);simDigitar('ini',this.value)"></div></div>
+      <div style="flex:1;"><div class="muted small" style="margin-bottom:4px;">Guardo por mês</div><div style="position:relative;"><span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#8892a4;font-weight:600;pointer-events:none;z-index:3;">R$</span><input id="simAp" class="input" inputmode="numeric" style="padding-left:44px;text-align:left;position:relative;z-index:1;" value="${fmtSim(ap)}" oninput="maskMoney(this);simDigitar('ap',this.value)"></div></div>
+    </div>
+    <div id="simRes">${resultadoSimulador()}</div>`;
+}
+// Guarda o valor digitado e refaz só o resultado, sem redesenhar a tela
+// (redesenhar fechava o teclado e perdia o que a pessoa tinha digitado).
+let _simTimer = null;
+function simDigitar(campo, valor){
+  state.sim[campo] = String(parseMaskedMoney(valor) || 0);
+  clearTimeout(_simTimer);
+  _simTimer = setTimeout(atualizarSimulador, 250);
+}
+function simPrazo(m){ state.sim.meses = m; atualizarSimulador(); }
+function atualizarSimulador(){ const el = document.getElementById('simRes'); if(el) el.innerHTML = resultadoSimulador(); }
+function resultadoSimulador(){
+  const sim = state.sim, t = _taxas;
+  if(!sim || !t || !t.ok) return '';
+  const num = v => { const n = parseFloat(String(v || '').replace(',', '.')); return n > 0 ? n : 0; };
+  const ini = num(sim.ini), ap = num(sim.ap), meses = sim.meses;
   const mes = aa => Math.pow(1 + aa / 100, 1 / 12) - 1;
   const ir = irRegressivo(meses);
   const opcoes = [
@@ -6284,11 +6306,7 @@ function renderSimulador(){
   const max = Math.max(...opcoes.map(o => o.r.ganho), 1);
   const inflacao = simularRendimento(ini, ap, meses, mes(t.ipca12), 0);
   return `
-    <div style="display:flex;gap:8px;margin-bottom:8px;">
-      <div style="flex:1;"><div class="muted small" style="margin-bottom:4px;">Tenho hoje</div><div style="position:relative;"><span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#8892a4;font-weight:600;pointer-events:none;z-index:3;">R$</span><input class="input" inputmode="numeric" style="padding-left:44px;text-align:left;position:relative;z-index:1;" value="${fmtSim(ini)}" oninput="maskMoney(this)" onchange="state.sim.ini=String(parseMaskedMoney(this.value)||0);render()"></div></div>
-      <div style="flex:1;"><div class="muted small" style="margin-bottom:4px;">Guardo por mês</div><div style="position:relative;"><span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#8892a4;font-weight:600;pointer-events:none;z-index:3;">R$</span><input class="input" inputmode="numeric" style="padding-left:44px;text-align:left;position:relative;z-index:1;" value="${fmtSim(ap)}" oninput="maskMoney(this)" onchange="state.sim.ap=String(parseMaskedMoney(this.value)||0);render()"></div></div>
-    </div>
-    <div style="display:flex;gap:6px;margin-bottom:14px;">${[6, 12, 24, 36, 60].map(m => `<button onclick="state.sim.meses=${m};render()" style="flex:1;padding:8px 0;border-radius:10px;border:1px solid ${m === meses ? '#00e09e' : 'rgba(255,255,255,.1)'};background:${m === meses ? 'rgba(0,224,158,.12)' : 'transparent'};color:${m === meses ? '#00e09e' : '#aab6cc'};font-size:12px;font-weight:600;font-family:inherit;white-space:nowrap;cursor:pointer;">${m < 12 ? m + ' meses' : (m / 12) + (m === 12 ? ' ano' : ' anos')}</button>`).join('')}</div>
+    <div style="display:flex;gap:6px;margin-bottom:14px;">${[6, 12, 24, 36, 60].map(m => `<button onclick="simPrazo(${m})" style="flex:1;padding:8px 0;border-radius:10px;border:1px solid ${m === meses ? '#00e09e' : 'rgba(255,255,255,.1)'};background:${m === meses ? 'rgba(0,224,158,.12)' : 'transparent'};color:${m === meses ? '#00e09e' : '#aab6cc'};font-size:12px;font-weight:600;font-family:inherit;white-space:nowrap;cursor:pointer;">${m < 12 ? m + ' meses' : (m / 12) + (m === 12 ? ' ano' : ' anos')}</button>`).join('')}</div>
     <div class="muted small" style="margin-bottom:10px;">Você coloca ${BRL(ini + ap * meses)} no total. Em ${meses} meses fica assim:</div>
     ${opcoes.sort((a, b) => b.r.final - a.r.final).map(o => `
       <div style="margin-bottom:12px;">
