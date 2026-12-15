@@ -1825,7 +1825,55 @@ async function descontoResposta(teve){
 // vier por último. Se os dados demoram mais, ele espera; se vêm antes, o
 // mínimo garante que a animação da moeda não corte no meio.
 // Um número só para ajustar a duração:
-const SPLASH_MIN_MS = 3000;
+// ── Voltar para a mesma tela ─────────────────────────
+// O celular às vezes encerra o app quando a pessoa vai para outro aplicativo,
+// e o app também recarrega sozinho quando sai versão nova. Nos dois casos a
+// tela, a aba de Finanças, o mês e a posição da rolagem são guardados e
+// voltam como estavam, se a pessoa voltar em até 2 horas.
+const TELA_VALIDADE_MS = 2 * 60 * 60 * 1000;
+function salvarTela(){
+  try{
+    if(MODO_DEMO || typeof state === 'undefined' || !state.settings.person) return;
+    if(['setup','login'].includes(state.view)) return;
+    localStorage.setItem('ff_tela', JSON.stringify({ view: state.view, financa: state.financa || null, metaAberta: state.metaAberta || null,
+      month: state.month, y: Math.round(window.scrollY || 0), t: Date.now() }));
+  }catch(e){}
+}
+function lerTelaSalva(){
+  try{
+    if(MODO_DEMO) return null;
+    const t = JSON.parse(localStorage.getItem('ff_tela') || 'null');
+    if(!t || !t.view || Date.now() - (t.t || 0) > TELA_VALIDADE_MS) return null;
+    return t;
+  }catch(e){ return null; }
+}
+const _telaSalva = lerTelaSalva();
+function restaurarTela(){
+  const t = _telaSalva;
+  if(!t || !state.settings.person || state.view === 'setup') return;
+  state.view = t.view;
+  if(t.financa) state.financa = t.financa;
+  if(t.metaAberta) state.metaAberta = t.metaAberta;
+  if(/^\d{4}-\d{2}$/.test(t.month || '')) state.month = t.month;
+  // A rolagem só volta quando a página já tem altura para isso (os dados da
+  // nuvem chegam depois da primeira tela).
+  if(t.y > 0){
+    const ate = Date.now() + 7000;
+    const tentar = () => {
+      if(state.view !== t.view) return;
+      if(document.documentElement.scrollHeight >= t.y + window.innerHeight * 0.5){ window.scrollTo(0, t.y); return; }
+      if(Date.now() < ate) setTimeout(tentar, 250);
+    };
+    setTimeout(tentar, 300);
+  }
+}
+document.addEventListener('visibilitychange', () => { if(document.hidden) salvarTela(); });
+window.addEventListener('pagehide', salvarTela);
+let _salvarTelaTimer = null;
+window.addEventListener('scroll', () => { clearTimeout(_salvarTelaTimer); _salvarTelaTimer = setTimeout(salvarTela, 600); }, { passive: true });
+
+// Voltando para a mesma tela, a abertura animada é só um piscar.
+const SPLASH_MIN_MS = _telaSalva ? 500 : 3000;
 const _splashNasceuEm = Date.now();
 let _splashSumiu = false;
 
@@ -2346,7 +2394,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215163531';
+const VERSAO_APP = '20261215163647';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -2362,6 +2410,13 @@ async function conferirVersaoNova(){
     // (Na demonstração o armazenamento é só de memória e não serviria.)
     const q = new URLSearchParams(location.search);
     if(q.get('v') === v) return;
+    // Não recarrega no meio de algo: digitando, com janela aberta ou
+    // gravando voz. Tenta de novo na próxima volta para o app.
+    const ae = document.activeElement;
+    if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    const aberto = id => { const el = document.getElementById(id); return el && getComputedStyle(el).display !== 'none'; };
+    if(['editModal','caixaValor','convConvite','visorComprovante'].some(aberto) || (typeof state !== 'undefined' && state.listening)) return;
+    salvarTela();
     q.set('v', v);
     location.replace(location.pathname + '?' + q.toString());
   }catch(e){}
@@ -8956,7 +9011,7 @@ function posicionarIndicador(){
 // Rotação de tela muda as larguras
 window.addEventListener('resize', posicionarIndicador);
 
-function navigate(view){if(view!=='metas')state.metaAberta=null;state.view=view;state.lastResult=null;state.listening=false;render();}
+function navigate(view){if(view!=='metas')state.metaAberta=null;state.view=view;state.lastResult=null;state.listening=false;render();salvarTela();}
 function navMonth(dir){const[y,m]=state.month.split('-').map(Number),dt=new Date(y,m-1+dir,1);state.month=getYM(dt);render();}
 function setMonthRef(val){state.month=val;render();}
 // Toque no nome do mês: abre o seletor de mês do próprio aparelho.
@@ -10156,6 +10211,7 @@ function calcBudgetStatus(txs, month){
 // INIT
 // ═══════════════════════════════════════════════════
 loadState();
+restaurarTela();
 
 // Retry any pending transactions first
 retryPending().catch(()=>{});
