@@ -2279,7 +2279,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215152629';
+const VERSAO_APP = '20261215163221';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3421,20 +3421,30 @@ function perguntarComprovante(f, fixedId, deNovo){
   _conviteAtual = { f, fixedId };
   clearTimeout(_conviteTimer);
 
+  // Aparece no meio da tela, com o fundo escurecido, para não passar batido.
   const el = document.createElement('div');
   el.id = 'convConvite';
-  el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9998;background:rgba(13,21,37,0.98);border:1px solid rgba(0,224,158,0.28);border-radius:14px;padding:13px 15px;box-shadow:0 12px 36px rgba(0,0,0,0.55);transform:translateY(140%);transition:transform .38s cubic-bezier(.2,.9,.3,1.15);';
+  el.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(4,8,16,0);transition:background .3s ease;';
+  el.onclick = e => { if(e.target === el) fecharConvite(); };
   el.innerHTML = `
-    <div style="font-size:13px;font-weight:700;color:#e8eef9;margin-bottom:2px;">${escCli(f.name)} pago ✅</div>
-    <div style="font-size:11px;color:#8892a4;margin-bottom:11px;">Quer anexar o comprovante agora?</div>
-    <div style="display:flex;gap:8px;">
-      <button onclick="anexarDoConvite()" style="flex:1;background:rgba(0,224,158,0.16);color:#00e09e;border:1px solid rgba(0,224,158,0.35);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">📎 Anexar</button>
-      <button onclick="fecharConvite()" style="flex:1;background:rgba(255,255,255,0.05);color:#8892a4;border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Agora não</button>
+    <div id="convCartao" style="width:100%;max-width:340px;background:#0d1525;border:1px solid rgba(0,224,158,0.28);border-radius:20px;padding:22px 20px 18px;box-shadow:0 24px 60px rgba(0,0,0,0.6);text-align:center;opacity:0;transform:scale(.88);transition:transform .34s cubic-bezier(.2,.9,.3,1.2),opacity .25s ease;">
+      <div style="width:52px;height:52px;margin:0 auto 12px;border-radius:16px;background:rgba(0,224,158,0.14);display:flex;align-items:center;justify-content:center;font-size:26px;">🧾</div>
+      <div style="font-size:12px;font-weight:700;color:#00e09e;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px;">Conta paga</div>
+      <div style="font-size:17px;font-weight:700;color:#e8eef9;margin-bottom:6px;">${escCli(f.name)}</div>
+      <div style="font-size:13px;color:#8892a4;margin-bottom:18px;">Quer anexar o comprovante agora?</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button onclick="anexarDoConvite()" style="background:rgba(0,224,158,0.18);color:#00e09e;border:1px solid rgba(0,224,158,0.4);border-radius:12px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">📎 Anexar comprovante</button>
+        <button onclick="fecharConvite()" style="background:rgba(255,255,255,0.05);color:#8892a4;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;">Agora não</button>
+      </div>
     </div>`;
   document.body.appendChild(el);
 
   // Entra junto com o fim da chuva, não por cima dela
-  setTimeout(() => { el.style.transform = 'translateY(0)'; }, deNovo ? 60 : 1900);
+  setTimeout(() => {
+    el.style.background = 'rgba(4,8,16,0.6)';
+    const c = document.getElementById('convCartao');
+    if(c){ c.style.opacity = '1'; c.style.transform = 'scale(1)'; }
+  }, deNovo ? 60 : 1900);
   // Some sozinho se a pessoa ignorar
   _conviteTimer = setTimeout(fecharConvite, 14000);
 }
@@ -3449,8 +3459,12 @@ function anexarDoConvite(){
 function fecharConvite(){
   const el = document.getElementById('convConvite');
   if(!el) return;
-  el.style.transform = 'translateY(140%)';
-  setTimeout(() => el.remove(), 420);
+  clearTimeout(_conviteTimer);
+  el.style.background = 'rgba(4,8,16,0)';
+  const c = document.getElementById('convCartao');
+  if(c){ c.style.opacity = '0'; c.style.transform = 'scale(.9)'; }
+  el.style.pointerEvents = 'none';
+  setTimeout(() => el.remove(), 320);
 }
 
 // Pagar uma conta é alívio, não vitória: toca um sino curto. O aplauso
