@@ -347,6 +347,18 @@
 .fixed-btn{width:28px!important;height:28px!important;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center}
 .fixed-btn .ic-traco svg{width:15px;height:15px}
 .fixed-badge{padding:2px 7px!important;font-size:10px!important}
+
+/* Toque: todo clique dá um retorno visível (sombra que se abre a partir do
+   botão) e o que demora mostra que está carregando. Nada aqui muda o tamanho
+   ou a posição dos elementos. */
+button, .btn, [onclick], [role=button], label.btn { -webkit-tap-highlight-color: transparent; }
+button, .btn, label.btn { transition: transform .12s ease, filter .12s ease, box-shadow .25s ease; }
+button:active, .btn:active, label.btn:active { transform: scale(.96); filter: brightness(1.12); }
+[onclick]:not(button):active { filter: brightness(1.15); }
+.ff-toque { animation: ffToque .45s ease-out; }
+@keyframes ffToque { 0% { box-shadow: 0 0 0 0 rgba(46,230,173,.55); } 100% { box-shadow: 0 0 0 14px rgba(46,230,173,0); } }
+.ff-carregando { pointer-events: none; cursor: progress; animation: ffCarrega 1s ease-in-out infinite !important; }
+@keyframes ffCarrega { 0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(46,230,173,.45); } 50% { opacity: .6; box-shadow: 0 0 0 8px rgba(46,230,173,0); } }
 </style>
 </head>
 <body>
@@ -885,6 +897,11 @@ function callAI(text){
       .replace(/\b(\d{1,2})\s*([º°ª])/g, (m, n, o) => { ordinais.push(n + (o === 'ª' ? 'ª' : 'º')); return ' qqordqq' + 'abcdefghij'[ordinais.length - 1] + ' '; })
       .replace(/\s+e\s+(?:paguei|dividi|coloquei|parcelei|ficou|foi).*$/gi, '')
       .replace(/\s+(?:no|do)\s+cart[aã]o(?:\s+de\s+(?:cr[eé]dito|d[eé]bito))?(?:\s+(?:do|da)\s+\S+)?|\s+(?:no|em)\s+(?:cr[eé]dito|d[eé]bito)|\s+(?:no|pelo)\s+pix|\s+em\s+dinheiro|\s+(?:à|a)\s+vista|\s+em\s+\d+\s*(?:vezes|x)|\s+parcelei|\s+parcelado|\s+em\s+vezes/gi, ' ')
+      .replace(/[.!?…]+\s*$/g, '')
+      .replace(/\s+com\s+(?:o\s+)?cart[aã]o(?:\s+de\s+(?:cr[eé]dito|d[eé]bito))?(?:\s+(?:do|da)\s+\S+)?/gi, ' ')
+      .replace(/\b(?:l[aá]|aqui|ali|ai|a[ií])\s+(?=(?:no|na|nos|nas|em)\b)/gi, '')
+      .replace(/^(?:(?:eu|n[oó]s|a gente|hoje|agora|ontem|agorinha|ainda hoje)\s+)*(?:(?:acabei|acabamos|acabou)\s+de|tive\s+que|tivemos\s+que|precisei|fui|fomos)\s+(?:gastar|comprar|pagar|fazer\s+(?:uma\s+)?compras?)\b\s*/i, '')
+      .replace(/^(?:(?:eu|n[oó]s|a gente|hoje|agora|ontem)\s+)+(?=(?:gastei|paguei|comprei|recebi|ganhei|gastamos|pagamos|compramos|fui)\b)/i, '')
       .replace(/^(?:gastei|paguei|comprei|recebi|ganhei|fui ao|fui na|fui no|minha esposa|minha mulher)\s+/gi, '')
       .replace(/r\$\s*\d+(?:[.,]\d{1,3})*/gi, '')
       .replace(/\d+(?:[.,]\d{1,3})?(?:\s*(?:reais?|real))?/gi, '')
@@ -906,6 +923,7 @@ function callAI(text){
       description = description
         .replace(/^(?:de|do|da|num|numa|para|pro|pra|com|por|a|o|meu|minha|meus|minhas|e|em|no|na|um|uma)\s+/gi, '')
         .replace(/\s+(?:de|do|da|dos|das|um|uma|e|por|em|no|na|com|pra|pro|para)\s*$/gi, '')
+        .replace(/\s+(?:de|por)\s+(?=(?:no|na|nos|nas|em|pelo|pela)\s)/gi, ' ')
         .replace(/^(?:conta|boleto)\s+(?:de|do|da)\s+(?=\S)/i, m => m)   // "conta de luz" fica como está
         .trim();
     }
@@ -2257,7 +2275,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215143045';
+const VERSAO_APP = '20261215150922';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -9944,16 +9962,17 @@ async function saveEdit(){
   const mesAntes = mesDoLancamento(state.transactions[idx]);
   state.transactions[idx] = updated;
   saveTxLocally();
-  nuvemSalvarTx(updated, mesAntes).catch(()=>{});
-  // Update in Sheets: use updateTransaction action (no delete+add = no duplicate)
-  const url = state.settings.scriptUrl;
-  if(url && !url.includes('SEU_SCRIPT')){
-    try{
-      await fetch(url+'?action=update',{method:'POST',body:JSON.stringify({...updated,coupleCode:'flowfinance_family'})});
-    }catch(e){ registrarErro('planilha: atualizar', e); }
-  }
+  // Fecha e mostra na hora. A nuvem e a planilha atualizam por trás: esperar
+  // a planilha do Google aqui deixava o botão parado por vários segundos.
   closeEdit();
   render();
+  mostrarAviso('Alterações salvas', '#00e09e');
+  nuvemSalvarTx(updated, mesAntes).catch(()=>{});
+  const url = state.settings.scriptUrl;
+  if(url && !url.includes('SEU_SCRIPT')){
+    fetch(url+'?action=update',{method:'POST',body:JSON.stringify({...updated,coupleCode:'flowfinance_family'})})
+      .catch(e => registrarErro('planilha: atualizar', e));
+  }
 }
 
 // ── iOS Safari voice — hold to record ─────────────────────────────
@@ -10987,6 +11006,51 @@ if(MODO_DEMO){
     o.value=k;o.textContent=v.icon+' '+(v.label||k);
     sel.appendChild(o);
   });
+})();
+</script>
+<script>
+// Retorno de toque e de carregamento para todo o app.
+(function(){
+  const ALVO = 'button, .btn, [onclick], [role=button], label.btn';
+  let ultimo = null, quando = 0;
+  document.addEventListener('pointerdown', e => {
+    const el = e.target.closest && e.target.closest(ALVO);
+    if(!el || el.disabled) return;
+    el.classList.remove('ff-toque'); void el.offsetWidth; el.classList.add('ff-toque');
+    setTimeout(() => el.classList.remove('ff-toque'), 500);
+  }, { passive: true, capture: true });
+  document.addEventListener('click', e => {
+    const el = e.target.closest && e.target.closest(ALVO);
+    ultimo = el || null; quando = Date.now();
+  }, true);
+  // Funções assíncronas chamadas por um toque: se passarem de 250 ms, o
+  // botão tocado pulsa e fica travado até terminar (evita toque duplo).
+  function marcar(el, p){
+    let feito = false;
+    const fim = () => { feito = true; el.classList.remove('ff-carregando'); el.removeAttribute('aria-busy'); };
+    Promise.resolve(p).then(fim, fim);
+    setTimeout(() => { if(!feito && el.isConnected){ el.classList.add('ff-carregando'); el.setAttribute('aria-busy', 'true'); } }, 250);
+    setTimeout(fim, 20000);
+  }
+  function embrulhar(){
+    const AsyncFn = (async () => {}).constructor;
+    Object.getOwnPropertyNames(window).forEach(nome => {
+      let fn; try{ fn = window[nome]; }catch(e){ return; }
+      if(typeof fn !== 'function' || !(fn instanceof AsyncFn) || fn.__ffToque) return;
+      const d = Object.getOwnPropertyDescriptor(window, nome);
+      if(!d || !d.writable) return;
+      const novo = function(...a){
+        const el = (ultimo && Date.now() - quando < 60) ? ultimo : null;
+        if(el) ultimo = null;
+        const r = fn.apply(this, a);
+        if(el) marcar(el, r);
+        return r;
+      };
+      novo.__ffToque = true;
+      try{ window[nome] = novo; }catch(e){}
+    });
+  }
+  if(document.readyState === 'complete') embrulhar(); else window.addEventListener('load', embrulhar);
 })();
 </script>
 </body>
