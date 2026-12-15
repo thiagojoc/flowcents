@@ -1837,7 +1837,7 @@ function salvarTela(){
   try{
     if(MODO_DEMO || typeof state === 'undefined' || !state.settings.person) return;
     if(['setup','login'].includes(state.view)) return;
-    localStorage.setItem('ff_tela', JSON.stringify({ view: state.view, financa: state.financa || null, metaAberta: state.metaAberta || null,
+    localStorage.setItem('ff_tela', JSON.stringify({ view: state.view, financa: state.financa || null, metaAberta: state.metaAberta || null, orcCat: state.orcCat || null,
       month: state.month, y: Math.round(window.scrollY || 0), t: Date.now() }));
   }catch(e){}
 }
@@ -1856,6 +1856,7 @@ function restaurarTela(){
   state.view = t.view;
   if(t.financa) state.financa = t.financa;
   if(t.metaAberta) state.metaAberta = t.metaAberta;
+  if(t.orcCat) state.orcCat = t.orcCat;
   if(/^\d{4}-\d{2}$/.test(t.month || '')) state.month = t.month;
   // A rolagem só volta quando a página já tem altura para isso (os dados da
   // nuvem chegam depois da primeira tela).
@@ -2396,7 +2397,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215210211';
+const VERSAO_APP = '20261215210354';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7370,7 +7371,7 @@ const SECOES_FIN = [
   { k:'rende',         i:'🧮', t:'Quanto rende',   s:() => 'Compare as aplicações' },
   { k:'guardar',       i:'💚', t:'Guardar',  s:() => 'Quanto guardar no mês e no ano' }
 ];
-function abrirFinancas(k){ state.financa = k || null; navigate('planning'); window.scrollTo(0, 0); }
+function abrirFinancas(k){ state.financa = k || null; state.orcCat = null; navigate('planning'); window.scrollTo(0, 0); }
 function renderPlanning(){
   const s = state.settings;
   const SEC = {
@@ -7437,7 +7438,7 @@ function renderPlanning(){
     <p class="muted small" style="margin-bottom:12px;">Compare quanto o mesmo dinheiro rende em cada aplicação, com as taxas de hoje.</p>
     ${renderSimulador()}
   </div>`,
-    orcamento: () => `
+    orcamento: () => state.orcCat ? renderCategoriaOrc(state.orcCat) : `
   <div class="card">
     <div class="section-title">🎯 ORÇAMENTO · ${state.month}</div>
     <p class="muted small" style="margin-bottom:14px;">Toque no limite de uma categoria para definir ou mudar. O gasto é o mesmo do Início: contas pagas e faturas do mês.</p>
@@ -7450,11 +7451,11 @@ function renderPlanning(){
     const d = SECOES_FIN.find(x => x.k === aberta);
     let sub = ''; try{ sub = d.s(); }catch(e){}
     return `<div class="fin-aberta">
-  <button class="fin-voltar" onclick="state.financa=null;render();window.scrollTo(0,0)"><span>‹</span> Finanças</button>
+  <button class="fin-voltar" onclick="state.financa=null;state.orcCat=null;render();window.scrollTo(0,0)"><span>‹</span> Finanças</button>
   <div class="fin-topo"><div class="fin-ic">${d.i}</div><div><div class="fin-tit">${d.t}</div><div class="fin-sub">${sub}</div></div></div>
   ${aberta === 'contas' ? cartaoVenceHoje() : ''}
 ${SEC[aberta]().replace('<div class="card">', '<div class="card fin-sec">')}
-  <button class="fin-voltar" style="margin:4px 0 90px;" onclick="state.financa=null;render();window.scrollTo(0,0)"><span>‹</span> Voltar para Finanças</button>
+  <button class="fin-voltar" style="margin:4px 0 90px;" onclick="state.financa=null;state.orcCat=null;render();window.scrollTo(0,0)"><span>‹</span> Voltar para Finanças</button>
   </div>`;
   }
   return `
@@ -10171,10 +10172,10 @@ function renderBudgetTable(s){
     const pct = limit > 0 ? Math.min(100, Math.round(gastou/limit*100)) : 0;
     const cor = pct>=100?'#ff4d6d':pct>=80?'#f59e0b':'#00e09e';
     const label = CATS[cat]?.label||cat;
-    out += '<div style="margin-bottom:14px;">';
+    out += '<div onclick="abrirCategoriaOrc(\''+cat+'\')" style="margin-bottom:6px;padding:8px 10px;margin-left:-10px;margin-right:-10px;border-radius:12px;cursor:pointer;">';
     out += '<div style="display:flex;justify-content:space-between;margin-bottom:4px;">';
-    out += '<span style="font-size:13px;font-weight:600;">'+(CATS[cat]?.icon||'📦')+' '+label+'</span>';
-    out += '<span onclick="definirLimite(\''+cat+'\')" style="font-size:12px;color:#8fa3c0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;" title="Definir limite">'+(limit>0?'Limite: '+BRL(limit):'Definir limite')+'</span>';
+    out += '<span style="font-size:13px;font-weight:600;">'+(CATS[cat]?.icon||'📦')+' '+label+' <span style="color:#6b7a92;font-weight:400;">›</span></span>';
+    out += '<span onclick="event.stopPropagation();definirLimite(\''+cat+'\')" style="font-size:12px;color:#8fa3c0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;" title="Definir limite">'+(limit>0?'Limite: '+BRL(limit):'Definir limite')+'</span>';
     out += '</div>';
     out += '<div style="display:flex;justify-content:space-between;margin-bottom:5px;">';
     out += '<span style="font-size:13px;color:'+cor+';font-weight:600;">Gasto: '+BRL(gastou)+'</span>';
@@ -10185,6 +10186,50 @@ function renderBudgetTable(s){
   });
   return out;
 }
+// Orçamento > categoria: os gastos que formam o "Gasto" daquela linha.
+// Usa a mesma conta do Início (contas pagas, compras e parcelas que caem no
+// mês), para a soma da lista bater com o número do orçamento.
+function abrirCategoriaOrc(cat){ state.orcCat = cat; state.financa = 'orcamento'; if(state.view !== 'planning') navigate('planning'); else render(); window.scrollTo(0, 0); }
+function fecharCategoriaOrc(){ state.orcCat = null; render(); window.scrollTo(0, 0); }
+function renderCategoriaOrc(cat){
+  const info = CATS[cat] || { icon: '📦', label: cat };
+  const itens = getMonthTx(state.month).filter(t => t.type === 'expense' && normCat(t.category || 'outros') === cat)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.value - a.value));
+  const total = itens.reduce((a, t) => a + (Number(t.value) || 0), 0);
+  const limite = (state.settings.budgets || {})[cat] || 0;
+  const [y, m] = state.month.split('-').map(Number);
+  const linha = t => {
+    const quando = t.date ? t.date.slice(8, 10) + '/' + t.date.slice(5, 7) : '';
+    const tipo = t._conta ? 'Conta paga' : t._naFatura ? 'Na fatura' : (t.paymentMethod || '');
+    const acao = t._conta ? "abrirFinancas('contas')" : `verLancamento('${String(t.id).replace(/'/g, '')}')`;
+    return `<div onclick="${acao}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;">
+      <div style="min-width:0;"><div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(t.description || 'Sem descrição')}</div>
+      <div style="font-size:11px;color:#6b7a92;margin-top:2px;">${quando}${tipo ? ' · ' + escCli(tipo) : ''}</div></div>
+      <div style="font-size:14px;font-weight:700;color:#ff4d6d;white-space:nowrap;">${BRLo(t.value)}</div></div>`;
+  };
+  return `<div class="card">
+    <button onclick="fecharCategoriaOrc()" style="background:none;border:none;color:#00e09e;font:600 13px inherit;font-family:inherit;padding:0;margin-bottom:12px;cursor:pointer;">‹ Orçamento</button>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+      <div style="font-size:30px;">${info.icon || '📦'}</div>
+      <div><div style="font-size:17px;font-weight:800;">${escCli(info.label || cat)}</div>
+      <div style="font-size:12px;color:#8892a4;">${MONTHS[m - 1]} ${y} · ${itens.length} ${itens.length === 1 ? 'gasto' : 'gastos'}</div></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:10px;">
+      <span style="color:#8892a4;">Total</span><span style="font-weight:800;">${BRLo(total)}${limite ? ` <span style="color:#6b7a92;font-weight:500;">de ${BRLo(limite)}</span>` : ''}</span>
+    </div>
+    ${itens.length ? itens.map(linha).join('') : `<div style="text-align:center;padding:30px 0;color:#6b7a92;font-size:13px;">Nenhum gasto nesta categoria em ${MONTHS[m - 1]}.</div>`}
+  </div>`;
+}
+// Abre o lançamento para editar, lá no Histórico do mês dele.
+function verLancamento(id){
+  const t = (state.transactions || []).find(x => String(x.id) === String(id));
+  if(!t) return;
+  if(t.date) state.month = t.date.slice(0, 7);
+  _histFilter = 'month'; _histBusca = '';
+  navigate('history');
+  setTimeout(() => { try{ openEdit(t.id); }catch(e){} }, 60);
+}
+
 // ═══════════════════════════════════════════════════
 // BUDGET SYNC FROM SHEETS
 // ═══════════════════════════════════════════════════
