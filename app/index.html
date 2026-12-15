@@ -2257,7 +2257,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215012919';
+const VERSAO_APP = '20261215013049';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5327,7 +5327,7 @@ const AJUDA_NICK = [
   { k:'orcamento', re:/limite|orcamento|teto de gasto/,
     t:'Finanças > Orçamento. Toque no limite de uma categoria para definir ou mudar. A tela mostra o limite, o gasto e o saldo de cada categoria no mês.', ir:['Abrir Orçamento', () => abrirFinancas('orcamento')] },
   { k:'investimentos', re:/(cadastr|adicion|anot|registr|atualiz|coloc).*(investimento|aplicacao|cdb|tesouro|poupanca|caixinha)|aporte/,
-    t:'Finanças > Investimentos. Preencha onde está e quanto tem hoje e toque em + Adicionar. Para um aporte ou para atualizar, toque no lápis e informe quanto tem hoje: o app pergunta se o dinheiro saiu do saldo ou se foi rendimento.', ir:['Abrir Investimentos', () => abrirFinancas('investimentos')] },
+    t:'Finanças > Investimentos. Preencha onde está, quanto tem hoje e quanto rende (% do CDI, taxa ao ano ou poupança) e toque em + Adicionar. Com a taxa, o app mostra quanto você tem hoje somando o rendimento estimado. Para um aporte ou para atualizar, toque no lápis e informe quanto tem hoje: o app pergunta se o dinheiro saiu do saldo ou se foi rendimento.', ir:['Abrir Investimentos', () => abrirFinancas('investimentos')] },
   { k:'quanto-rende', re:/simul|quanto rende|compar.*(aplicac|investimento)/,
     t:'Finanças > Quanto rende. Informe quanto tem hoje, quanto guarda por mês e o prazo. O app compara poupança, CDB, Tesouro Selic e LCI ou LCA. É simulação, não recomendação.', ir:['Abrir Quanto rende', () => abrirFinancas('rende')] },
   { k:'guardar', re:/guardar por mes|quanto guardar|meta de guardar|meta do mes|meta do ano/,
@@ -6212,28 +6212,81 @@ function renderParcelasFuturas(){
 // ═══════════════════════════════════════════════════
 // INVESTIMENTOS E METAS
 // ═══════════════════════════════════════════════════
-function totalInvestido(){ return (state.settings.investimentos||[]).reduce((s,i)=>s+(Number(i.valor)||0),0); }
+// Quanto rende cada investimento: a pessoa informa (% do CDI, % ao ano ou poupança)
+// e o app soma o rendimento estimado desde a última vez que ela atualizou o valor.
+const TIPOS_RENDE = { cdi:'% do CDI', aa:'% ao ano', poup:'Poupança' };
+function taxaAnualDe(i){
+  const r = i && i.rende; if(!r || !r.tipo) return null;
+  const t = _taxas && _taxas.ok ? _taxas : taxasGuardadas();
+  if(r.tipo === 'aa') return Number(r.taxa) > 0 ? Number(r.taxa) : null;
+  if(!t) return null;
+  if(r.tipo === 'cdi') return t.cdi > 0 && Number(r.taxa) > 0 ? t.cdi * Number(r.taxa) / 100 : null;
+  if(r.tipo === 'poup') return t.poupancaMes > 0 ? (Math.pow(1 + t.poupancaMes / 100, 12) - 1) * 100 : null;
+  return null;
+}
+function taxasGuardadas(){ try{ const t = JSON.parse(localStorage.getItem('ff_taxas') || 'null'); return t && t.ok ? t : null; }catch(e){ return null; } }
+function valorAtualInv(i){
+  const base = Number(i.valor) || 0, aa = taxaAnualDe(i);
+  if(!aa || !i.em) return base;
+  const dias = Math.max(0, Math.floor((new Date(todayStr() + 'T12:00:00') - new Date(i.em + 'T12:00:00')) / 86400000));
+  return Math.round(base * Math.pow(1 + aa / 100, dias / 365) * 100) / 100;
+}
+function textoRende(i){
+  const r = i.rende; if(!r || !r.tipo) return '';
+  if(r.tipo === 'poup') return 'rende como a poupança';
+  return 'rende ' + String(r.taxa).replace('.', ',') + TIPOS_RENDE[r.tipo];
+}
+async function perguntarRende(){
+  const tipo = await escolherNaFolha('Quanto esse investimento rende?', 'Com isso o app mostra quanto você tem hoje, somando o rendimento. Está no app do banco, perto do nome da aplicação.', [
+    { t:'Um percentual do CDI (ex: 100% do CDI)', v:'cdi' }, { t:'Uma taxa fixa ao ano (ex: 12% ao ano)', v:'aa' }, { t:'Rende como a poupança', v:'poup' }, { t:'Não sei ou varia (ações, fundos)', v:'nao' } ]);
+  if(!tipo) return undefined;
+  if(tipo === 'nao') return null;
+  if(tipo === 'poup') return { tipo };
+  const txt = await pedirValor(tipo === 'cdi' ? 'Quantos % do CDI? (ex: 100)' : 'Quantos % ao ano? (ex: 12)', tipo === 'cdi' ? '100' : '', 'texto');
+  if(txt === null) return undefined;
+  const taxa = parseFloat(String(txt).replace(',', '.').replace(/[^\d.]/g, ''));
+  if(!(taxa > 0) || taxa > 500){ alert('Não entendi a taxa.'); return undefined; }
+  return { tipo, taxa };
+}
+async function definirRende(id){
+  const i = (state.settings.investimentos||[]).find(x => x.id === id); if(!i) return;
+  const r = await perguntarRende(); if(r === undefined) return;
+  // o rendimento estimado até agora passa a ser o valor base, e a nova taxa vale daqui pra frente
+  i.valor = valorAtualInv(i); i.em = todayStr();
+  if(r) i.rende = r; else delete i.rende;
+  salvarInvestimentos();
+}
+function totalInvestido(){ return (state.settings.investimentos||[]).reduce((s,i)=>s+valorAtualInv(i),0); }
 
 function renderInvestimentos(){
   const lista = state.settings.investimentos || [];
+  if(lista.some(i => i.rende && i.rende.tipo !== 'aa')) buscarTaxas();
+  const dataBr = d => d ? String(d).split('-').reverse().join('/') : '-';
   let out = lista.length ? '' : '<div style="padding:4px 0 12px;color:#6b7a92;font-size:12px;">Nada cadastrado ainda. Anote aqui o que você tem guardado: poupança, CDB, Tesouro, ações, previdência.</div>';
   out += lista.map(i => `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(i.nome)}</div>
-        <div style="font-size:10px;color:#6b7a92;margin-top:2px;">atualizado em ${i.em || '-'}</div>
+        <div style="font-size:10px;color:#6b7a92;margin-top:2px;">${i.rende ? `${BRL(i.valor)} em ${dataBr(i.em)} · ${textoRende(i)}` : `atualizado em ${dataBr(i.em)}`}</div>
+        <button onclick="definirRende('${i.id}')" style="background:none;border:0;padding:4px 0 0;display:block;text-align:left;color:#4f9eff;font:600 11px Sora,sans-serif;cursor:pointer;">${i.rende ? 'Mudar quanto rende' : 'Informar quanto rende'}</button>
       </div>
-      <div style="font-size:14px;font-weight:700;flex-shrink:0;">${BRL(i.valor)}</div>
+      <div style="text-align:right;flex-shrink:0;"><div style="font-size:14px;font-weight:700;">${BRL(valorAtualInv(i))}</div>${valorAtualInv(i) > (Number(i.valor) || 0) ? `<div style="font-size:10px;color:#00e09e;margin-top:2px;">+ ${BRL(valorAtualInv(i) - (Number(i.valor) || 0))} estimado</div>` : ''}</div>
       <button class="fixed-btn fixed-btn-edit" onclick="atualizarInvestimento('${i.id}')" title="Atualizar valor">✏️</button>
       <button class="fixed-btn fixed-btn-del" onclick="removerInvestimento('${i.id}')">🗑️</button>
     </div>`).join('');
   if(lista.length) out += `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
-      <span style="font-size:12px;color:#6b7a92;">Total guardado</span>
+      <span style="font-size:12px;color:#6b7a92;">Total guardado hoje</span>
       <span style="font-size:18px;font-weight:800;color:#38bdf8;">${BRL(totalInvestido())}</span>
-    </div>`;
+    </div>${lista.some(i => i.rende) ? '<div style="font-size:10px;color:#6b7a92;margin-top:6px;line-height:1.4;">O rendimento é uma estimativa com a taxa que você informou e as taxas do Banco Central, antes do imposto. Para acertar com o banco, toque no lápis e informe quanto tem.</div>' : ''}`;
   out += `<div style="height:1px;background:rgba(255,255,255,0.06);margin:14px 0;"></div>
     <div style="display:flex;flex-direction:column;gap:10px;">
       <input id="invNome" class="input" placeholder="Onde está (ex: CDB Inter)" maxlength="40">
       <input id="invValor" class="input" type="text" inputmode="numeric" placeholder="Quanto tem hoje" oninput="maskMoney(this)">
+      <div style="display:flex;gap:8px;">
+        <select id="invTipo" class="input" style="flex:1.4;" onchange="document.getElementById('invTaxa').style.display=(this.value==='cdi'||this.value==='aa')?'':'none';document.getElementById('invTaxa').placeholder=this.value==='cdi'?'% do CDI':'% ao ano'">
+          <option value="">Quanto rende? Não sei</option><option value="cdi">% do CDI</option><option value="aa">% ao ano (taxa fixa)</option><option value="poup">Como a poupança</option>
+        </select>
+        <input id="invTaxa" class="input" inputmode="decimal" placeholder="% do CDI" style="flex:1;display:none;">
+      </div>
       <label style="display:flex;align-items:flex-start;gap:10px;font-size:12px;color:#aab6cc;line-height:1.4;cursor:pointer;">
         <input type="checkbox" id="invSai" checked style="margin-top:2px;width:18px;height:18px;accent-color:#2BC598;flex-shrink:0;">
         <span>Esse dinheiro está saindo do meu saldo agora. Desmarque se for algo que você já tinha guardado antes de usar o app.</span>
@@ -6252,6 +6305,7 @@ function buscarTaxas(){
   _taxasBuscando = true; _taxasTentativas++;
   fetch(URL_RELATO + '?acao=taxas').then(r => r.json()).then(t => {
     _taxas = t && t.ok ? t : { ok:false };
+    if(_taxas.ok){ try{ localStorage.setItem('ff_taxas', JSON.stringify(_taxas)); }catch(e){} }
     if(!_taxas.ok && _taxasTentativas < 3) setTimeout(() => { _taxas = null; buscarTaxas(); }, 3000);
   })
     .catch(() => { _taxas = { ok:false }; }).finally(() => { _taxasBuscando = false; if(state.view === 'planning') render(); });
@@ -6326,7 +6380,12 @@ function addInvestimento(){
   if(!(valor > 0)){ alert('Informe quanto tem hoje.'); return; }
   state.settings.investimentos = state.settings.investimentos || [];
   const sai = document.getElementById('invSai')?.checked !== false;
-  state.settings.investimentos.push({ id: 'inv_' + Date.now(), nome, valor, em: todayStr() });
+  const tipo = document.getElementById('invTipo')?.value || '';
+  const taxa = parseFloat(String(document.getElementById('invTaxa')?.value || '').replace(',', '.'));
+  if((tipo === 'cdi' || tipo === 'aa') && !(taxa > 0 && taxa <= 500)){ alert(tipo === 'cdi' ? 'Informe quantos % do CDI rende (ex: 100).' : 'Informe a taxa ao ano (ex: 12).'); return; }
+  const novo = { id: 'inv_' + Date.now(), nome, valor, em: todayStr() };
+  if(tipo) novo.rende = tipo === 'poup' ? { tipo } : { tipo, taxa };
+  state.settings.investimentos.push(novo);
   if(sai) lancarAporte(nome, valor);
   salvarInvestimentos();
   mostrarAviso(sai ? nome + ' adicionado. ' + BRL(valor) + ' saiu do saldo.' : nome + ' adicionado', '#00e09e', 3500);
@@ -6339,11 +6398,12 @@ function lancarAporte(nome, valor){
 async function atualizarInvestimento(id){
   const i = (state.settings.investimentos||[]).find(x => x.id === id);
   if(!i) return;
-  const txt = await pedirValor('Quanto tem hoje em ' + i.nome + '?', Number(i.valor).toFixed(2).replace('.', ','));
+  const hoje = valorAtualInv(i);
+  const txt = await pedirValor('Quanto tem hoje em ' + i.nome + '?', Number(hoje).toFixed(2).replace('.', ','));
   if(txt === null) return;
   const v = parseFloat(txt.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'));
   if(!(v >= 0)){ alert('Não entendi o valor.'); return; }
-  const dif = Math.round((v - Number(i.valor || 0)) * 100) / 100;
+  const dif = Math.round((v - hoje) * 100) / 100;
   i.valor = v; i.em = todayStr();
   // Subiu: pode ser dinheiro novo (sai do saldo) ou só rendimento (não sai).
   if(dif > 0 && confirm('Aumentou ' + BRL(dif) + '.\n\nOK: coloquei esse dinheiro agora, tirar do saldo.\nCancelar: foi rendimento, não mexer no saldo.')) lancarAporte(i.nome, dif);
@@ -8958,7 +9018,7 @@ async function saveTx(parsed){
       const lista = state.settings.investimentos = state.settings.investimentos || [];
       const nome = String(tx.description || '').replace(/^(investimento|investi|apliquei|aportei|guardei|poupei|coloquei|aporte)\b:?\s*/i, '').replace(/^(no|na|em|de|do|da)\s+/i, '').trim() || 'Investimentos';
       const ja = lista.find(i => String(i.nome).toLowerCase() === nome.toLowerCase());
-      if(ja){ ja.valor = Math.round(((Number(ja.valor) || 0) + tx.value) * 100) / 100; ja.em = todayStr(); }
+      if(ja){ ja.valor = Math.round((valorAtualInv(ja) + tx.value) * 100) / 100; ja.em = todayStr(); }
       else lista.push({ id: 'inv_' + Date.now(), nome, valor: tx.value, em: todayStr() });
       saveSettings(); saveFixedToFirestore();
     }catch(e){ registrarErro('investimento no lançamento', e); }
