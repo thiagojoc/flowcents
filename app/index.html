@@ -1348,7 +1348,7 @@ function pedirValor(msg, inicial, tipo){
       <div style="font-size:15px;font-weight:700;line-height:1.45;margin-bottom:14px;">${msgHtml}</div>
       <div style="display:flex;align-items:center;gap:8px;background:#141f30;border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:4px 14px;margin-bottom:14px;">
         ${dia || texto ? '' : '<span style="color:#6b7a92;font-weight:700;">R$</span>'}
-        <input id="caixaValorIn" type="text" inputmode="${texto ? 'text' : dia ? 'numeric' : 'decimal'}" autocomplete="off" placeholder="${texto ? '' : dia ? 'dia' : '0,00'}" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 22px Sora,sans-serif;padding:10px 0;">
+        <input id="caixaValorIn" type="text" inputmode="${texto ? 'text' : 'numeric'}" autocomplete="off" placeholder="${texto ? '' : dia ? 'dia' : '0,00'}" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 22px Sora,sans-serif;padding:10px 0;">
       </div>
       <div style="display:flex;gap:8px;">
         <button id="caixaValorNao" class="btn btn-secondary" style="flex:1;">Cancelar</button>
@@ -1356,7 +1356,11 @@ function pedirValor(msg, inicial, tipo){
       </div></div>`;
     document.body.appendChild(t);
     const inp = t.querySelector('#caixaValorIn');
-    inp.value = inicial == null ? '' : String(inicial);
+    if(!texto && !dia){
+      // Dinheiro: vírgula e ponto entram sozinhos enquanto a pessoa digita.
+      inp.value = inicial == null || inicial === '' ? '' : campoDinheiro(lerValor(String(inicial)));
+      inp.addEventListener('input', () => maskMoney(inp));
+    } else inp.value = inicial == null ? '' : String(inicial);
     const fim = v => { t.remove(); resolve(v); };
     t.querySelector('#caixaValorOk').onclick = () => fim(inp.value);
     t.querySelector('#caixaValorNao').onclick = () => fim(null);
@@ -2279,7 +2283,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215163221';
+const VERSAO_APP = '20261215163409';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3749,7 +3753,7 @@ function desenharConfig(){
       <h2 style="font-size:22px;margin:6px 0 6px;">Quanto entrou na casa este mês?</h2>
       <p style="color:#8892a4;font-size:14px;margin:0 0 14px;">Salário, renda, o que for. Com isso o app calcula o que sobra depois de pagar as contas. Dá para pular e lançar depois.</p>
       <div style="display:flex;align-items:center;gap:8px;background:#141f30;border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:6px 14px;">
-        <span style="color:#6b7a92;font-weight:700;">R$</span><input id="cfgEntrada" inputmode="decimal" placeholder="0,00" value="${escCli(_cfg.entrada)}" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 24px Sora,sans-serif;padding:8px 0;">
+        <span style="color:#6b7a92;font-weight:700;">R$</span><input id="cfgEntrada" inputmode="numeric" placeholder="0,00" value="${campoDinheiro(_cfgNum(_cfg.entrada))}" oninput="maskMoney(this)" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 24px Sora,sans-serif;padding:8px 0;">
       </div>
       ${total ? `<p style="margin:14px 0 0;color:#8892a4;font-size:14px;">Suas contas do mês somam ${BRL(total)}.</p>` : ''}`;
   } else {
@@ -4395,6 +4399,9 @@ function lerValor(str){
   return isFinite(v) ? v : 0;
 }
 function valorParaCampo(v){ const n = Number(v); return n > 0 ? n.toFixed(2).replace('.', ',') : ''; }
+// Valor já no formato da máscara (1.234,56), para o campo começar certo e a
+// máscara continuar a partir dele quando a pessoa digitar.
+function campoDinheiro(v){ const n = Number(v); if(!(n > 0)) return ''; const c = Math.round(n * 100); return Math.floor(c / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + String(c % 100).padStart(2, '0'); }
 function parseMaskedMoney(str){
   if(!str) return 0;
   return parseFloat(str.replace(/\./g,'').replace(',','.')) || 0;
@@ -4477,7 +4484,7 @@ function renderManualForm(){
     <button class="btn btn-secondary" onclick="lerNotaManual()" style="border-color:rgba(79,158,255,.35);color:#4f9eff;">🧾 Ler nota fiscal (QR do cupom)</button>
     <div class="grid2">
       <div><div class="input-label">TIPO</div><select id="mType" class="input"><option value="expense">Despesa</option><option value="income">Receita</option></select></div>
-      <div><div class="input-label">VALOR (R$)</div><input id="mValue" type="text" inputmode="decimal" class="input" placeholder="0,00"></div>
+      <div><div class="input-label">VALOR (R$)</div><input id="mValue" type="text" inputmode="numeric" class="input" placeholder="0,00" oninput="maskMoney(this)"></div>
     </div>
     <div><div class="input-label">DESCRIÇÃO</div><input id="mDesc" class="input" placeholder="Ex: Supermercado"></div>
     <div class="grid2">
@@ -5871,7 +5878,7 @@ function renderHistory(){
       <div class="input-group"><div class="input-label">DESCRIÇÃO</div><input id="editDesc" class="input"></div>
       <div class="grid2" style="margin-bottom:14px;">
         <div><div class="input-label">TIPO</div><select id="editType" class="input" onchange="editCamposCartao()"><option value="expense">Despesa</option><option value="income">Receita</option></select></div>
-        <div><div class="input-label">VALOR (R$)</div><input id="editValue" type="text" inputmode="decimal" class="input" placeholder="0,00"></div>
+        <div><div class="input-label">VALOR (R$)</div><input id="editValue" type="text" inputmode="numeric" class="input" placeholder="0,00" oninput="maskMoney(this)"></div>
       </div>
       <div class="grid2" style="margin-bottom:14px;">
         <div><div class="input-label">CATEGORIA</div><select id="editCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${v.label||k}</option>`).join('')}</select></div>
@@ -7880,7 +7887,7 @@ function abrirConta(fid){
     </div>
     ${pago ? `<div class="grid2" style="margin-bottom:10px;">
       <div><div class="input-label">DATA DO PAGAMENTO</div><input type="date" class="input" value="${em || todayStr()}" onchange="definirPagamento('${fid}','em',this.value)"></div>
-      <div><div class="input-label">VALOR PAGO</div><input class="input" inputmode="decimal" value="${valorParaCampo(valorConta(f))}" onchange="definirPagamento('${fid}','valor',this.value)"></div>
+      <div><div class="input-label">VALOR PAGO</div><input class="input" inputmode="numeric" value="${campoDinheiro(valorConta(f))}" oninput="maskMoney(this)" onchange="definirPagamento('${fid}','valor',this.value)"></div>
     </div>
     ${solo ? '' : `<div class="input-label">QUEM PAGOU</div><div style="display:flex;gap:8px;margin-bottom:12px;">${[['eu', '👑 Patrão'], ['esposa', '👸 Patroa']].map(([k, l]) => `<button onclick="definirPagamento('${fid}','por','${k}')" style="flex:1;padding:11px;border-radius:12px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;border:1px solid ${por === k ? '#2ee6ad' : 'rgba(255,255,255,.1)'};background:${por === k ? 'rgba(46,230,173,.12)' : 'rgba(255,255,255,.03)'};color:${por === k ? '#2ee6ad' : '#aab6cc'};">${l}</button>`).join('')}</div>`}` : ''}
     <div style="display:flex;flex-direction:column;gap:8px;">
@@ -9833,7 +9840,7 @@ function editFixed(idx){
   const f=state.settings.fixedExpenses[idx];if(!f) return;
   document.getElementById('efIdx').value=idx;
   document.getElementById('efName').value=f.name||'';
-  document.getElementById('efAmount').value=valorParaCampo(f.amount);
+  document.getElementById('efAmount').value=campoDinheiro(f.amount);
   document.getElementById('efDay').value=f.dueDay||'';
   document.getElementById('efPayment').value=f.paymentMethod||'pix';
   { const cb=document.getElementById('efFatura'); if(cb) cb.checked=!!f.fatura; }
@@ -9922,7 +9929,7 @@ function openEdit(id){
   document.getElementById('editId').value = id;
   document.getElementById('editDesc').value = tx.description || '';
   document.getElementById('editType').value = tx.type || 'expense';
-  document.getElementById('editValue').value = valorParaCampo(tx.value);
+  document.getElementById('editValue').value = campoDinheiro(tx.value);
   document.getElementById('editCat').value = tx.category || 'outros';
   document.getElementById('editPerson').value = tx.person || 'eu';
   document.getElementById('editPayment').value = tx.paymentMethod || 'pix';
@@ -10993,7 +11000,7 @@ if(MODO_DEMO){
       <input id="efName" class="input" placeholder="Nome">
       <div class="grid2">
         <select id="efCat" class="input"></select>
-        <input id="efAmount" type="text" inputmode="decimal" class="input" placeholder="0,00">
+        <input id="efAmount" type="text" inputmode="numeric" class="input" placeholder="0,00" oninput="maskMoney(this)">
       </div>
       <div class="grid2">
         <select id="efDay" class="input"><option value="">Vence dia...</option><option value="1">Dia 1</option><option value="2">Dia 2</option><option value="3">Dia 3</option><option value="4">Dia 4</option><option value="5">Dia 5</option><option value="6">Dia 6</option><option value="7">Dia 7</option><option value="8">Dia 8</option><option value="9">Dia 9</option><option value="10">Dia 10</option><option value="11">Dia 11</option><option value="12">Dia 12</option><option value="13">Dia 13</option><option value="14">Dia 14</option><option value="15">Dia 15</option><option value="16">Dia 16</option><option value="17">Dia 17</option><option value="18">Dia 18</option><option value="19">Dia 19</option><option value="20">Dia 20</option><option value="21">Dia 21</option><option value="22">Dia 22</option><option value="23">Dia 23</option><option value="24">Dia 24</option><option value="25">Dia 25</option><option value="26">Dia 26</option><option value="27">Dia 27</option><option value="28">Dia 28</option><option value="29">Dia 29</option><option value="30">Dia 30</option><option value="31">Dia 31</option></select>
