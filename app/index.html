@@ -1804,17 +1804,19 @@ async function descontoResposta(teve){
   const pv = state.settings.paidValores = state.settings.paidValores || {};
   const valor = Number((pv[mes] || {})[fixedId]) || valorConta(f);
   await new Promise(r => setTimeout(r, 330));
-  const txt = await pedirValor('Quanto foi o desconto em ' + f.name + '?' + (valor > 0 ? '\nO valor da conta era ' + BRL(valor) + '.' : ''), '');
+  const txt = await pedirValor('Quanto você pagou em ' + f.name + '?' + (valor > 0 ? '\nO valor da conta era ' + BRL(valor) + '.' : ''), '');
   if(txt === null || !String(txt).trim()){ segue(); return; }
-  const d = lerValor(txt);
-  if(!(d > 0)){ segue(); return; }
-  if(valor > 0 && d >= valor){ alert('O desconto não pode ser maior que a conta. Confira o valor.'); segue(); return; }
-  (pv[mes] = pv[mes] || {})[fixedId] = Math.round((valor - d) * 100) / 100;
+  const pago = lerValor(txt);
+  if(!(pago > 0)){ segue(); return; }
+  const d = valor > 0 ? Math.round((valor - pago) * 100) / 100 : 0;
+  (pv[mes] = pv[mes] || {})[fixedId] = Math.round(pago * 100) / 100;
   const pd = state.settings.paidDesconto = state.settings.paidDesconto || {};
-  (pd[mes] = pd[mes] || {})[fixedId] = d;
+  pd[mes] = pd[mes] || {};
+  if(d > 0) pd[mes][fixedId] = d; else delete pd[mes][fixedId];
   saveSettings(); saveFixedToFirestore();
   render();
-  mostrarAviso('Desconto de ' + BRL(d) + ' guardado. ' + f.name + ' ficou em ' + BRL(valor - d) + '.', '#00e09e', 5000);
+  if(d > 0) mostrarAviso('Pago ' + BRL(pago) + '. Desconto de ' + BRL(d) + ' guardado.', '#00e09e', 5000);
+  else mostrarAviso('Valor pago atualizado: ' + BRL(pago) + '.', '#00e09e', 4000);
   segue();
 }
 
@@ -2394,7 +2396,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215163647';
+const VERSAO_APP = '20261215210211';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
