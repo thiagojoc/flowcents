@@ -356,6 +356,10 @@ button, .btn, label.btn { transition: transform .12s ease, filter .12s ease, box
 button:active, .btn:active, label.btn:active { transform: scale(.96); filter: brightness(1.12); }
 [onclick]:not(button):active { filter: brightness(1.15); }
 .ff-toque { animation: ffToque .45s ease-out; }
+/* Ícones e abas sem fundo (olho, menu de baixo): o brilho segue o desenho
+   do ícone em vez de formar um quadrado em volta. */
+.ff-toque-brilho { animation: ffBrilho .45s ease-out; }
+@keyframes ffBrilho { 0% { filter: drop-shadow(0 0 0 rgba(46,230,173,0)) drop-shadow(0 0 0 rgba(46,230,173,0)); } 30% { filter: drop-shadow(0 0 5px rgba(46,230,173,1)) drop-shadow(0 0 12px rgba(46,230,173,.7)); } 100% { filter: drop-shadow(0 0 0 rgba(46,230,173,0)) drop-shadow(0 0 0 rgba(46,230,173,0)); } }
 @keyframes ffToque { 0% { box-shadow: 0 0 0 0 rgba(46,230,173,.55); } 100% { box-shadow: 0 0 0 14px rgba(46,230,173,0); } }
 .ff-carregando { pointer-events: none; cursor: progress; animation: ffCarrega 1s ease-in-out infinite !important; }
 @keyframes ffCarrega { 0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(46,230,173,.45); } 50% { opacity: .6; box-shadow: 0 0 0 8px rgba(46,230,173,0); } }
@@ -2275,7 +2279,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215150922';
+const VERSAO_APP = '20261215152629';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -11013,11 +11017,22 @@ if(MODO_DEMO){
 (function(){
   const ALVO = 'button, .btn, [onclick], [role=button], label.btn';
   let ultimo = null, quando = 0;
+  // Sem fundo e sem borda visíveis, ou com cantos retos: a sombra em caixa
+  // desenharia um quadrado; nesses casos o brilho acompanha o ícone.
+  function semMoldura(el){
+    const cs = getComputedStyle(el);
+    const transparente = c => !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c);
+    const temFundo = !transparente(cs.backgroundColor) || (cs.backgroundImage && cs.backgroundImage !== 'none');
+    const temBorda = parseFloat(cs.borderTopWidth) > 0 && !transparente(cs.borderTopColor);
+    const raio = parseFloat(cs.borderTopLeftRadius) || 0;
+    return (!temFundo && !temBorda) || raio < 4;
+  }
   document.addEventListener('pointerdown', e => {
     const el = e.target.closest && e.target.closest(ALVO);
     if(!el || el.disabled) return;
-    el.classList.remove('ff-toque'); void el.offsetWidth; el.classList.add('ff-toque');
-    setTimeout(() => el.classList.remove('ff-toque'), 500);
+    const cls = semMoldura(el) ? 'ff-toque-brilho' : 'ff-toque';
+    el.classList.remove('ff-toque', 'ff-toque-brilho'); void el.offsetWidth; el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), 500);
   }, { passive: true, capture: true });
   document.addEventListener('click', e => {
     const el = e.target.closest && e.target.closest(ALVO);
