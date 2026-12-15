@@ -2257,7 +2257,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261214231752';
+const VERSAO_APP = '20261215012710';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5722,15 +5722,15 @@ function renderHistory(){
   let html=``;
   const buscando = _histBusca.trim().length > 0;
 
-  html+=`<div style="position:relative;margin-bottom:12px;">
-    <input id="histBusca" class="input" type="search" placeholder="🔎 Buscar: mercado, Nubank, 89,90..." value="${escCli(_histBusca)}" oninput="digitarBuscaHist(this.value)" style="padding-right:38px;">
+  const campoBusca = `<div style="position:relative;margin-bottom:12px;">
+    <input id="histBusca" class="input" type="search" placeholder="Buscar: mercado, Nubank, 89,90..." value="${escCli(_histBusca)}" oninput="digitarBuscaHist(this.value)" style="padding-right:38px;">
     ${buscando ? `<button onclick="_histBusca='';render()" aria-label="Limpar busca" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:#8892a4;font-size:18px;cursor:pointer;">×</button>` : ''}
   </div>`;
 
   // Selector de filtro
   if(!buscando) html+=`<div style="display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px;">
     <button onclick="setHistFilter('month')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='month'?'#00e09e':'rgba(255,255,255,0.1)'};background:${_histFilter==='month'?'rgba(0,224,158,0.12)':'transparent'};color:${_histFilter==='month'?'#00e09e':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">Este mês</button>
-    <button onclick="setHistFilter('monthly')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='monthly'?'#f59e0b':'rgba(255,255,255,0.1)'};background:${_histFilter==='monthly'?'rgba(245,158,11,0.12)':'transparent'};color:${_histFilter==='monthly'?'#f59e0b':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">📅 Por mês</button>
+    <button onclick="setHistFilter('monthly')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='monthly'?'#f59e0b':'rgba(255,255,255,0.1)'};background:${_histFilter==='monthly'?'rgba(245,158,11,0.12)':'transparent'};color:${_histFilter==='monthly'?'#f59e0b':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">Por mês</button>
     <button onclick="setHistFilter('period')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='period'?'#4f9eff':'rgba(255,255,255,0.1)'};background:${_histFilter==='period'?'rgba(79,158,255,0.18)':'transparent'};color:${_histFilter==='period'?'#4f9eff':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">Período</button>
     <button onclick="setHistFilter('all')" style="flex-shrink:0;padding:7px 14px;border-radius:20px;border:1px solid ${_histFilter==='all'?'#c084fc':'rgba(255,255,255,0.1)'};background:${_histFilter==='all'?'rgba(192,132,252,0.12)':'transparent'};color:${_histFilter==='all'?'#c084fc':'#8892a4'};font-size:13px;font-weight:600;cursor:pointer;">Todos</button>
   </div>`;
@@ -5760,6 +5760,7 @@ function renderHistory(){
       byMonth[key].count++;
     });
     const months = Object.keys(byMonth).sort().reverse();
+    html+=campoBusca;
     if(months.length===0){
       html+=`<div style="text-align:center;padding:40px 0;color:#6b7a92;"><div style="font-size:40px;margin-bottom:10px;">📅</div><p>Sem dados ainda</p></div>`;
     } else {
@@ -5801,9 +5802,10 @@ function renderHistory(){
     <div onclick="setHistTipo('income')" style="cursor:pointer;background:rgba(0,224,158,${_histTipo==='income'?'0.16':'0.06'});border-radius:12px;padding:12px 14px;border:${_histTipo==='income'?'2px solid #00e09e':'1px solid rgba(0,224,158,0.1)'};opacity:${_histTipo==='expense'?'.45':'1'};"><div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:4px;">↑ RECEITAS${_histTipo==='income'?' · só elas':''}</div><div style="font-weight:700;font-size:17px;">${BRL(income)}</div><div class="small muted">${mt.filter(t=>t.type==='income').length} lançamentos</div></div>
     <div onclick="setHistTipo('expense')" style="cursor:pointer;background:rgba(255,77,109,${_histTipo==='expense'?'0.16':'0.06'});border-radius:12px;padding:12px 14px;border:${_histTipo==='expense'?'2px solid #ff4d6d':'1px solid rgba(255,77,109,0.1)'};opacity:${_histTipo==='income'?'.45':'1'};"><div style="font-size:11px;color:#ff4d6d;font-weight:600;margin-bottom:4px;">↓ DESPESAS${_histTipo==='expense'?' · só elas':''}</div><div style="font-weight:700;font-size:17px;">${BRL(expense)}</div><div class="small muted">${mt.filter(t=>t.type==='expense').length} lançamentos</div></div>
   </div>`;
+  html+=campoBusca;
   const base = mt;
   const lista = _histTipo ? base.filter(t => t.type === _histTipo) : base;
-  if(buscando) html+=`<div style="margin:-6px 0 12px;font-size:12px;color:#8892a4;">${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'} para “${escCli(_histBusca.trim())}”</div>`;
+  if(buscando) html+=`<div style="margin:-4px 0 12px;font-size:12px;color:#8892a4;">${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'} para “${escCli(_histBusca.trim())}”</div>`;
   if(_histTipo) html+=`<div style="display:flex;justify-content:space-between;align-items:center;margin:-6px 0 12px;font-size:12px;color:#8892a4;"><span>Mostrando só ${_histTipo==='income'?'receitas':'despesas'} · ${lista.length}</span><button onclick="setHistTipo('')" style="background:none;border:0;color:#4f9eff;font:600 12px Sora,sans-serif;cursor:pointer;">Ver tudo</button></div>`;
   if(lista.length===0){html+=`<div style="text-align:center;padding:52px 0;color:#6b7a92;"><div style="font-size:52px;margin-bottom:14px;">📋</div><p>${_histTipo?(_histTipo==='income'?'Nenhuma receita neste período':'Nenhuma despesa neste período'):'Sem transações neste período'}</p></div>`;}
   html+=lista.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${escCli(t.description)}</div><div class="tx-meta">${String(t.date||'').split('-').reverse().slice(0,2).join('/')}${t.time?' · '+t.time:''} ${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${escCli(t.obs)}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;">${t._conta?'<span style="font-size:10px;color:#6b7a92;">conta paga</span>':`<button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button>`}</div></div></div></div>`).join('');
