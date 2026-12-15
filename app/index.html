@@ -1740,19 +1740,82 @@ async function toggleFixedPaid(fixedId){
       delete pv[state.month][fixedId];
       if(state.settings.paidEm && state.settings.paidEm[state.month]) delete state.settings.paidEm[state.month][fixedId];
       if(state.settings.paidPor && state.settings.paidPor[state.month]) delete state.settings.paidPor[state.month][fixedId];
+      if(state.settings.paidDesconto && state.settings.paidDesconto[state.month]) delete state.settings.paidDesconto[state.month][fixedId];
     }
     saveSettings(); saveFixedToFirestore();
   }
   render();
   if(paying){
     celebratePaid(fixedId);
-    // Oferece anexar o comprovante logo depois dos confetes, que é quando
-    // a pessoa ainda está com o comprovante na mão.
-    if(!temComprovante(fixedId)){
-      const f = (state.settings.fixedExpenses||[]).find(x => x.id === fixedId);
-      if(f) perguntarComprovante(f, fixedId);
-    }
+    const f = (state.settings.fixedExpenses||[]).find(x => x.id === fixedId);
+    // Pagou antes do vencimento: parabeniza e pergunta se teve desconto.
+    // Depois disso (ou direto, se pagou no dia) vem o convite do comprovante.
+    const dias = f && !f.fatura ? diasAntesDoVencimento(f) : 0;
+    if(f && dias >= 1) perguntarDesconto(f, fixedId, dias);
+    else if(f && !temComprovante(fixedId)) perguntarComprovante(f, fixedId);
   }
+}
+
+// Quantos dias faltavam para a conta vencer no mês aberto na tela.
+function diasAntesDoVencimento(f){
+  const [y, m] = String(state.month).split('-').map(Number);
+  if(!y || !m) return 0;
+  const dia = Math.min(parseInt(f.dueDay) || 1, new Date(y, m, 0).getDate());
+  const venc = new Date(y, m - 1, dia);
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  return Math.round((venc - hoje) / 864e5);
+}
+
+function perguntarDesconto(f, fixedId, dias){
+  document.getElementById('convConvite')?.remove();
+  clearTimeout(_conviteTimer);
+  _conviteAtual = { f, fixedId };
+  const el = document.createElement('div');
+  el.id = 'convConvite';
+  el.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(4,8,16,0);transition:background .3s ease;';
+  el.onclick = e => { if(e.target === el) descontoResposta(false); };
+  const quando = dias === 1 ? '1 dia antes do vencimento' : dias + ' dias antes do vencimento';
+  el.innerHTML = `
+    <div id="convCartao" style="width:100%;max-width:340px;background:#0d1525;border:1px solid rgba(0,224,158,0.28);border-radius:20px;padding:22px 20px 18px;box-shadow:0 24px 60px rgba(0,0,0,0.6);text-align:center;opacity:0;transform:scale(.88);transition:transform .34s cubic-bezier(.2,.9,.3,1.2),opacity .25s ease;">
+      <div style="width:52px;height:52px;margin:0 auto 12px;border-radius:16px;background:rgba(0,224,158,0.14);display:flex;align-items:center;justify-content:center;font-size:26px;">👏</div>
+      <div style="font-size:12px;font-weight:700;color:#00e09e;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px;">Pago ${quando}</div>
+      <div style="font-size:17px;font-weight:700;color:#e8eef9;margin-bottom:6px;">${escCli(f.name)}</div>
+      <div style="font-size:13px;color:#8892a4;margin-bottom:18px;line-height:1.45;">Boa! Conta em dia, sem correria e sem risco de juros. Pagar antes gerou algum desconto?</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button onclick="descontoResposta(true)" style="background:rgba(0,224,158,0.18);color:#00e09e;border:1px solid rgba(0,224,158,0.4);border-radius:12px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">Sim, tive desconto</button>
+        <button onclick="descontoResposta(false)" style="background:rgba(255,255,255,0.05);color:#8892a4;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;">Não teve desconto</button>
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  setTimeout(() => {
+    el.style.background = 'rgba(4,8,16,0.6)';
+    const c = document.getElementById('convCartao');
+    if(c){ c.style.opacity = '1'; c.style.transform = 'scale(1)'; }
+  }, 1900);
+}
+
+async function descontoResposta(teve){
+  const c = _conviteAtual; if(!c) return;
+  const { f, fixedId } = c;
+  fecharConvite();
+  const segue = () => { if(!temComprovante(fixedId)) setTimeout(() => perguntarComprovante(f, fixedId, true), 350); };
+  if(!teve){ segue(); return; }
+  const mes = state.month;
+  const pv = state.settings.paidValores = state.settings.paidValores || {};
+  const valor = Number((pv[mes] || {})[fixedId]) || valorConta(f);
+  await new Promise(r => setTimeout(r, 330));
+  const txt = await pedirValor('Quanto foi o desconto em ' + f.name + '?' + (valor > 0 ? '\nO valor da conta era ' + BRL(valor) + '.' : ''), '');
+  if(txt === null || !String(txt).trim()){ segue(); return; }
+  const d = lerValor(txt);
+  if(!(d > 0)){ segue(); return; }
+  if(valor > 0 && d >= valor){ alert('O desconto não pode ser maior que a conta. Confira o valor.'); segue(); return; }
+  (pv[mes] = pv[mes] || {})[fixedId] = Math.round((valor - d) * 100) / 100;
+  const pd = state.settings.paidDesconto = state.settings.paidDesconto || {};
+  (pd[mes] = pd[mes] || {})[fixedId] = d;
+  saveSettings(); saveFixedToFirestore();
+  render();
+  mostrarAviso('Desconto de ' + BRL(d) + ' guardado. ' + f.name + ' ficou em ' + BRL(valor - d) + '.', '#00e09e', 5000);
+  segue();
 }
 
 // ═══════════════════════════════════════════════════
@@ -2283,7 +2346,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215163409';
+const VERSAO_APP = '20261215163531';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -9505,7 +9568,7 @@ async function setupPushNotifications(){
 // compara três versões: a última que este aparelho viu na nuvem (base), a
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
-const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed','paidPor'];
+const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed','paidPor','paidDesconto'];
 function _J(v){ return JSON.stringify(v === undefined ? null : v); }
 function _ehObj(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
 function _chaveItem(x){ if(!_ehObj(x)) return undefined; const k = x.id != null ? x.id : (x.nome != null ? x.nome : x.name); return k == null ? undefined : String(k); }
@@ -9564,7 +9627,7 @@ function mesclar3(base, local, nuvem){
   return local;   // valor simples mudou dos dois lados: vale o deste aparelho
 }
 
-const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{} };
+const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidDesconto:{} };
 function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
