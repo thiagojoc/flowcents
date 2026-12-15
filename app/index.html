@@ -2257,7 +2257,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261215013754';
+const VERSAO_APP = '20261215143045';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -2749,6 +2749,7 @@ const COMPROVANTE_AVISO_MESES = 11;
 const COMPROVANTE_MAX_LADO = 1200;
 const COMPROVANTE_QUALIDADE = 0.62;
 const COMPROVANTE_MAX_BYTES = 900 * 1024; // abaixo do teto de 1 MiB por documento
+const COMPROVANTES_POR_VEZ = 10;
 
 // { "fid_2026-12": [ {id, bytes, criadoEm}, ... ] }
 let _comprovantesIndex = null;
@@ -2882,7 +2883,7 @@ async function migrarComprovantesParaCasa(){
 const _demoCompro = {};
 async function salvarComprovante(fid, mes, dataUrl){
   if(MODO_DEMO){
-    const grupo = grupoComprovante(fid, mes), docId = grupo + '_' + Date.now();
+    const grupo = grupoComprovante(fid, mes), docId = grupo + '_' + Date.now() + '_' + Math.random().toString(36).slice(2,6);
     _demoCompro[docId] = { fid, mes: mes || state.month, data: dataUrl, criadoEm: Date.now() };
     if(!_comprovantesIndex) _comprovantesIndex = {};
     const atual = listaComprovantes(fid, mes);
@@ -2894,7 +2895,7 @@ async function salvarComprovante(fid, mes, dataUrl){
   const uid = _currentUser?.uid;
   if(!uid) throw new Error('sem login');
   const grupo = grupoComprovante(fid, mes);
-  const docId = grupo + '_' + Date.now();
+  const docId = grupo + '_' + Date.now() + '_' + Math.random().toString(36).slice(2,6);
   const fb = await _fbInit();
   const ref = refComprovante(fb, docId, null);
   if(!ref) throw new Error('sem login');
@@ -2948,13 +2949,15 @@ async function apagarComprovanteDoc(fid, mes, docId){
   await salvarIndiceComprovantes();
 }
 
-// Abre câmera ou galeria e sobe mais um comprovante do gasto fixo.
+// Abre câmera ou galeria e sobe um ou vários comprovantes do gasto fixo
+// de uma vez (a galeria deixa marcar mais de uma foto).
 // aoCancelar: chamado quando a pessoa fecha a câmera ou a galeria sem escolher
 // nada (assim o convite de anexar volta em vez de sumir).
 function anexarComprovante(fid, mes, aoCancelar){
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/*';
+  input.multiple = true;
   let escolheu = false, avisado = false;
   const cancelou = () => { if(escolheu || avisado) return; avisado = true; if(typeof aoCancelar === 'function') aoCancelar(); };
   input.addEventListener('cancel', cancelou);
@@ -2962,23 +2965,35 @@ function anexarComprovante(fid, mes, aoCancelar){
   const aoVoltar = () => { window.removeEventListener('focus', aoVoltar); setTimeout(() => { if(!input.files || !input.files.length) cancelou(); }, 1500); };
   setTimeout(() => window.addEventListener('focus', aoVoltar), 400);
   input.onchange = async () => {
-    const file = input.files && input.files[0];
-    if(!file){ cancelou(); return; }
+    const arquivos = Array.from(input.files || []).slice(0, COMPROVANTES_POR_VEZ);
+    if(!arquivos.length){ cancelou(); return; }
     escolheu = true;
-    mostrarAviso('Preparando o comprovante...', '#4f9eff');
-    try{
-      const dataUrl = await comprimirImagem(file);
-      const bytes = tamanhoDataUrl(dataUrl);
-      if(bytes > COMPROVANTE_MAX_BYTES){
-        mostrarAviso('Foto grande demais mesmo comprimida. Enquadre só o comprovante.', '#ff4d6d');
-        return;
-      }
-      await salvarComprovante(fid, mes, dataUrl);
-      const n = listaComprovantes(fid, mes).length;
-      mostrarAviso(`Comprovante ${n} anexado · ${formatarBytes(bytes)}`, '#00e09e');
-      render();
-    }catch(e){
-      mostrarAviso('Não consegui anexar. ' + explicarErro(e), '#ff4d6d', 7000);
+    const sobra = (input.files.length || 0) - arquivos.length;
+    const total = arquivos.length;
+    let ok = 0, grandes = 0, falhas = 0, ultimoErro = null;
+    for(let i = 0; i < total; i++){
+      mostrarAviso(total > 1 ? `Anexando ${i + 1} de ${total}...` : 'Preparando o comprovante...', '#4f9eff');
+      try{
+        const dataUrl = await comprimirImagem(arquivos[i]);
+        if(tamanhoDataUrl(dataUrl) > COMPROVANTE_MAX_BYTES){ grandes++; continue; }
+        await salvarComprovante(fid, mes, dataUrl);
+        ok++;
+      }catch(e){ falhas++; ultimoErro = e; }
+    }
+    if(ok) render();
+    const n = listaComprovantes(fid, mes).length;
+    if(ok && !grandes && !falhas && !sobra){
+      mostrarAviso(ok === 1 ? `Comprovante ${n} anexado` : `${ok} comprovantes anexados · ${n} nesta conta`, '#00e09e');
+    } else if(ok){
+      const partes = [`${ok} de ${total + sobra} anexados`];
+      if(grandes) partes.push(`${grandes} grande${grandes > 1 ? 's' : ''} demais`);
+      if(falhas) partes.push(`${falhas} com erro`);
+      if(sobra) partes.push(`até ${COMPROVANTES_POR_VEZ} por vez`);
+      mostrarAviso(partes.join(' · '), '#f59e0b', 6500);
+    } else if(grandes && !falhas){
+      mostrarAviso('Foto grande demais mesmo comprimida. Enquadre só o comprovante.', '#ff4d6d');
+    } else {
+      mostrarAviso('Não consegui anexar. ' + explicarErro(ultimoErro), '#ff4d6d', 7000);
     }
   };
   input.click();
@@ -3044,7 +3059,7 @@ async function desenharVisor(){
         <a href="${doc.data}" download="${arquivo}" style="flex:1;text-align:center;background:rgba(79,158,255,0.16);color:#4f9eff;border:1px solid rgba(79,158,255,0.3);border-radius:10px;padding:10px;font-size:12px;font-weight:700;text-decoration:none;">⬇️ Baixar</a>
         <button onclick="excluirComprovanteAtual()" style="flex:1;background:rgba(255,77,109,0.16);color:#ff4d6d;border:1px solid rgba(255,77,109,0.3);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;">🗑️ Excluir este</button>
       </div>
-      <button onclick="fecharComprovante();anexarComprovante('${fid}','${mes}')" style="width:100%;background:rgba(0,224,158,0.14);color:#00e09e;border:1px solid rgba(0,224,158,0.3);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;">➕ Anexar outro comprovante</button>
+      <button onclick="fecharComprovante();anexarComprovante('${fid}','${mes}')" style="width:100%;background:rgba(0,224,158,0.14);color:#00e09e;border:1px solid rgba(0,224,158,0.3);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;">➕ Anexar mais comprovantes</button>
     </div>`;
 }
 
@@ -5303,7 +5318,7 @@ const AJUDA_NICK = [
   { k:'fatura-ajustar', re:/(ajust|corrig|mud|alter|acert).*fatura|fatura.*(errad|diferent|ajust|nao bate)/,
     t:'Em Finanças > Contas a pagar, toque no valor sublinhado da fatura e digite o valor certo. Deixando em branco, ela volta a somar as compras lançadas.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'comprovante', re:/comprovante|recibo/,
-    t:'Marque a conta como paga em Finanças > Contas a pagar e toque em Anexar comprovante. Depois ele fica em Ver comprovante, na própria conta.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+    t:'Marque a conta como paga em Finanças > Contas a pagar e toque em Anexar comprovante. Dá para escolher várias fotos de uma vez na galeria. Depois ele fica em Ver comprovante, na própria conta.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'conta-editar', re:/(edit|alter|mud|apag|exclu|remov|tir).*(conta|boleto)/,
     t:'Em Finanças > Contas a pagar, o lápis edita a conta e a lixeira remove.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'conta-cadastrar', re:/(cadastr|adicion|cri(ar|o)|nova|inclu|coloc).*(conta|boleto|despesa fixa|gasto fixo|aluguel|assinatura|mensalidade da)/,
@@ -7835,7 +7850,7 @@ function abrirConta(fid){
     <div style="display:flex;flex-direction:column;gap:8px;">
       ${btn(pago ? '↩️ Desmarcar como paga' : '✅ Marcar como paga', `fecharConta();toggleFixedPaid('${fid}')`, pago ? '#aab6cc' : '#2ee6ad')}
       ${n ? btn('📎 Ver comprovantes (' + n + ')', `fecharConta();verComprovante('${fid}','${state.month}')`) : ''}
-      ${btn(n ? '➕ Anexar mais um comprovante' : '📎 Anexar comprovante', `fecharConta();anexarComprovante('${fid}','${state.month}',()=>abrirConta('${fid}'))`, '#4f9eff')}
+      ${btn(n ? '➕ Anexar mais comprovantes' : '📎 Anexar comprovante', `fecharConta();anexarComprovante('${fid}','${state.month}',()=>abrirConta('${fid}'))`, '#4f9eff')}
       ${btn('✏️ Editar conta (nome, valor, dia, forma de pagar)', `fecharConta();editFixed(${idx})`)}
       ${btn('🗑️ Excluir conta', `fecharConta();removeFixed(${idx})`, '#ff4d6d')}
     </div>
