@@ -151,7 +151,7 @@
     .fixed-progress-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#00e09e,#4f9eff);transition:width .4s;}
     .fixed-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:1200;align-items:flex-end;justify-content:center;}
     .fixed-modal.open{display:flex;}
-    .fixed-modal-box{background:#0d1525;border-radius:20px 20px 0 0;padding:24px 20px 36px;width:100%;max-width:480px;border-top:1px solid rgba(255,255,255,0.1);}
+    .fixed-modal-box{background:#0d1525;border-radius:20px 20px 0 0;padding:24px 20px calc(36px + env(safe-area-inset-bottom));width:100%;max-width:480px;border-top:1px solid rgba(255,255,255,0.1);max-height:92vh;max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;}
     .fixed-modal-title{font-size:16px;font-weight:700;margin-bottom:18px;}
     .sync-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 10px;border-radius:99px;}
     .sync-ok{background:rgba(0,224,158,0.1);color:#00e09e;}
@@ -2397,7 +2397,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261216002111';
+const VERSAO_APP = '20261216003058';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7978,7 +7978,27 @@ function definirPagamento(fid, campo, valor){
   abrirConta(fid);
   mostrarAviso('Salvo', '#00e09e', 1500);
 }
-function fecharConta(){ document.getElementById('fichaConta')?.remove(); }
+function fecharConta(){ const tinha = !!_valorPagoPend; valorPagoFim(true); document.getElementById('fichaConta')?.remove(); if(tinha) render(); }
+// Valor pago editado direto na ficha: salva enquanto a pessoa digita (sem
+// redesenhar e tirar o teclado) e atualiza a tela quando ela sai do campo ou
+// fecha a ficha. Antes só salvava no "change", que se perdia ao fechar.
+let _valorPagoPend = null, _valorPagoTimer = null;
+function valorPagoDigitando(fid, txt){
+  const v = lerValor(txt);
+  if(!(v >= 0)) return;
+  const pv = state.settings.paidValores = state.settings.paidValores || {};
+  (pv[state.month] = pv[state.month] || {})[fid] = v;
+  _valorPagoPend = fid;
+  clearTimeout(_valorPagoTimer);
+  _valorPagoTimer = setTimeout(() => { saveSettings(); saveFixedToFirestore(); }, 700);
+}
+function valorPagoFim(semRedesenhar){
+  if(!_valorPagoPend) return;
+  clearTimeout(_valorPagoTimer);
+  saveSettings(); saveFixedToFirestore();
+  _valorPagoPend = null;
+  if(!semRedesenhar){ render(); mostrarAviso('Valor pago salvo', '#00e09e', 1500); }
+}
 function abrirConta(fid){
   fecharConta();
   const lista = state.settings.fixedExpenses || [];
@@ -8008,7 +8028,7 @@ function abrirConta(fid){
     </div>
     ${pago ? `<div class="grid2" style="margin-bottom:10px;">
       <div><div class="input-label">DATA DO PAGAMENTO</div><input type="date" class="input" value="${em || todayStr()}" onchange="definirPagamento('${fid}','em',this.value)"></div>
-      <div><div class="input-label">VALOR PAGO</div><input class="input" inputmode="numeric" value="${campoDinheiro(valorConta(f))}" oninput="maskMoney(this)" onchange="definirPagamento('${fid}','valor',this.value)"></div>
+      <div><div class="input-label">VALOR PAGO</div><input class="input" inputmode="numeric" value="${campoDinheiro(valorConta(f))}" oninput="maskMoney(this);valorPagoDigitando('${fid}',this.value)" onblur="valorPagoFim()"></div>
     </div>
     ${solo ? '' : `<div class="input-label">QUEM PAGOU</div><div style="display:flex;gap:8px;margin-bottom:12px;">${[['eu', '👑 Patrão'], ['esposa', '👸 Patroa']].map(([k, l]) => `<button onclick="definirPagamento('${fid}','por','${k}')" style="flex:1;padding:11px;border-radius:12px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;border:1px solid ${por === k ? '#2ee6ad' : 'rgba(255,255,255,.1)'};background:${por === k ? 'rgba(46,230,173,.12)' : 'rgba(255,255,255,.03)'};color:${por === k ? '#2ee6ad' : '#aab6cc'};">${l}</button>`).join('')}</div>`}` : ''}
     <div style="display:flex;flex-direction:column;gap:8px;">
@@ -9986,11 +10006,20 @@ function saveEditFixed(){
   if(!name||!amount){alert('Preencha nome e valor.');return;}
   if(!(dueDay>=1&&dueDay<=31)){alert('Informe o dia do vencimento, de 1 a 31.');return;}
   state.settings.fixedExpenses[idx]={...f,name,amount,dueDay,paymentMethod:payment,category:cat,fatura:!!document.getElementById('efFatura')?.checked};
+  // Conta já paga neste mês guarda o valor pago à parte, e ele vence o valor
+  // da conta na tela. Mudou o valor da conta: o pago do mês acompanha
+  // (mantendo o desconto, se houve).
+  if(amount !== f.amount && fixedPago(f)){
+    const pv = (state.settings.paidValores = state.settings.paidValores || {});
+    const desc = Number(((state.settings.paidDesconto || {})[state.month] || {})[f.id]) || 0;
+    (pv[state.month] = pv[state.month] || {})[f.id] = Math.max(0, Math.round((amount - desc) * 100) / 100);
+  }
   if(prepararFaturas()) salvarCartoesNaNuvem();
   saveSettings();
-  { const el = document.getElementById('fixedList'); if(el) el.innerHTML=renderFixedList(); }
   closeEditFixed();
+  render();
   saveFixedToFirestore();
+  mostrarAviso('Conta salva · ' + BRL(amount), '#00e09e', 2500);
 }
 
 async function syncNow(){
