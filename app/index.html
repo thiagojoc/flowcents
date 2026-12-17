@@ -2460,7 +2460,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217031005';
+const VERSAO_APP = '20261217031035';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5950,7 +5950,17 @@ const AJUDA_NICK = [
   { k:'comprovante', re:/comprovante|recibo/,
     t:'Marque a conta como paga em Finanças > Contas a pagar e toque em Anexar comprovante. Dá para escolher várias fotos de uma vez na galeria. Depois ele fica em Ver comprovante, na própria conta.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'conta-editar', re:/(edit|alter|mud|apag|exclu|remov|tir).*(conta|boleto)/,
-    t:'Em Finanças > Contas a pagar, o lápis edita a conta e a lixeira remove.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+    t:'Em Finanças > Contas a pagar, o lápis edita a conta e a lixeira encerra. Se a conta já foi paga algum mês, ela para de aparecer daqui para frente e os meses antigos continuam com a saída. Também dá para apagar de tudo.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'devendo', re:/(emprest|me deve|devendo|devo |divida com|dívida com|fiado)/,
+    t:'Finanças > Me devem e devo. Escolha Alguém me deve ou Eu devo, escreva o nome e o valor e toque em + Anotar. Quando pagarem, toque em Recebi (dá para receber em partes). O botão Lembrar no WhatsApp já traz a mensagem pronta.', ir:['Abrir Me devem e devo', () => abrirFinancas('devendo')] },
+  { k:'calendario', re:/(calend[aá]rio|que dia vence|dias de vencimento)/,
+    t:'Finanças > Contas a pagar mostra o CALENDÁRIO DO MÊS: cada dia com conta tem uma bolinha (laranja a pagar, vermelha atrasada, verde paga). Toque no dia para ver as contas.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'assinaturas', re:/(assinatura|recorrent|todo m[eê]s igual|se repete)/,
+    t:'Quando o mesmo gasto aparece todo mês com o mesmo valor, Contas a pagar mostra PARECE CONTA DE TODO MÊS, com quanto isso soma no ano. Toque em Virar conta para o app avisar antes de vencer.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'retro', re:/(retrospectiva|meu ano|resumo do ano)/,
+    t:'Mais > Retrospectiva: o seu ano em números, com o que entrou, o que sobrou, para onde o dinheiro foi, o melhor e o pior mês e as contas pagas em dia.', ir:['Abrir Retrospectiva', () => irDoMais('retro')] },
+  { k:'ritmo', re:/(ritmo|como (o m[eê]s )?vai fechar|fechar o m[eê]s|m[eê]s que vem)/,
+    t:'No Início, NO RITMO DE HOJE mostra como o mês fecha se os gastos do dia a dia continuarem iguais. Logo abaixo, o próximo mês aparece com o que já está comprometido em contas, faturas e parcelas.', ir:['Abrir Início', () => navigate('dashboard')] },
   { k:'conta-cadastrar', re:/(cadastr|adicion|cri(ar|o)|nova|inclu|coloc).*(conta|boleto|despesa fixa|gasto fixo|aluguel|assinatura|mensalidade da)/,
     t:'Finanças > Contas a pagar. Em NOVA CONTA A PAGAR, preencha nome, categoria, valor e o dia do vencimento, e toque em + Adicionar conta.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'conta-pagar', re:/(marc|dar baixa|dou baixa|quit).*(conta|boleto|fatura|pag)|como (eu )?pago|(conta|boleto|fatura).*(como paga|ja pag)/,
