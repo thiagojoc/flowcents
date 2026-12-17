@@ -2454,7 +2454,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217025739';
+const VERSAO_APP = '20261217025935';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4155,6 +4155,51 @@ function cartaoSemComprovante(allFixed, paidIdx){
   }catch(e){ return ''; }
 }
 
+// ── RITMO DO MÊS E MÊS QUE VEM ─────────────────────
+// Ritmo: quanto sai por dia em pix, débito e dinheiro (o crédito vai para a
+// fatura do mês seguinte). Projeta o fim do mês somando esse ritmo aos dias
+// que faltam, depois das contas ainda abertas.
+function ritmoDoMes(sobraDepoisContas){
+  const hoje = new Date(), mes = mesAtualReal();
+  if(state.month !== mes) return null;
+  const dia = hoje.getDate(), diasMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+  if(dia < 5 || dia >= diasMes) return null;
+  const doDia = (state.transactions || []).filter(t => t.type === 'expense' && String(t.date || '').slice(0, 7) === mes
+    && t.paymentMethod !== 'crédito' && (parseInt(t.installments) || 1) <= 1 && !t.fixedId && !t.contaFixa);
+  const total = doDia.reduce((a, t) => a + (Number(t.value) || 0), 0);
+  if(doDia.length < 3 || total <= 0) return null;
+  const porDia = total / dia, faltam = diasMes - dia;
+  const fim = sobraDepoisContas - porDia * faltam;
+  return { porDia, faltam, fim };
+}
+// Mês que vem: contas fixas e faturas (com as parcelas já lançadas) que
+// caem no próximo mês, comparadas com a média do que entrou nos últimos 3.
+function mesQueVem(){
+  const prox = somarMes(mesAtualReal(), 1);
+  const contas = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, prox));
+  const comprometido = contas.reduce((a, f) => a + (Number(valorConta(f, prox)) || 0), 0);
+  const faturas = contas.filter(f => f.fatura).reduce((a, f) => a + (Number(valorConta(f, prox)) || 0), 0);
+  const ult = [1, 2, 3].map(k => calcIncome(getMonthTx(somarMes(mesAtualReal(), -k)))).filter(v => v > 0);
+  const media = ult.length ? ult.reduce((a, b) => a + b, 0) / ult.length : 0;
+  return { prox, comprometido, faturas, contas: comprometido - faturas, media, pct: media > 0 ? Math.round(comprometido / media * 100) : null };
+}
+function cartaoMesQueVem(){
+  if(state.month !== mesAtualReal()) return '';
+  const r = mesQueVem();
+  if(!(r.comprometido > 0)) return '';
+  const nome = MONTHS[parseInt(r.prox.split('-')[1]) - 1];
+  const cor = r.pct == null ? '#4f9eff' : r.pct >= 90 ? '#ff4d6d' : r.pct >= 70 ? '#f59e0b' : '#2ee6ad';
+  return `<div class="card">
+    <div class="section-title">${nome.toUpperCase()} JÁ COMEÇA COM</div>
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;">
+      <div style="font-size:22px;font-weight:800;color:${cor};">${BRLo(r.comprometido)}</div>
+      ${r.pct != null ? `<div style="font-size:12px;color:#8892a4;text-align:right;">${r.pct}% do que costuma entrar</div>` : ''}
+    </div>
+    <div style="font-size:12px;color:#8892a4;margin-top:8px;line-height:1.5;">${r.contas > 0 ? 'Contas fixas ' + BRLo(r.contas) : ''}${r.contas > 0 && r.faturas > 0 ? ' · ' : ''}${r.faturas > 0 ? 'Faturas e parcelas já lançadas ' + BRLo(r.faturas) : ''}</div>
+    ${r.pct != null ? `<div class="fixed-progress" style="margin-top:10px;"><div class="fixed-progress-fill" style="width:${Math.min(100, r.pct)}%;background:${cor};"></div></div>` : ''}
+  </div>`;
+}
+
 function renderDashboard(){
   const [y,m]=state.month.split('-').map(Number);
   const mt=getMonthTx();
@@ -4263,6 +4308,13 @@ function renderDashboard(){
     </div>`; })():''}
   </div>`;
 
+  { const rt = ritmoDoMes(balance - aPagar);
+    if(rt){ const ok = rt.fim >= 0, cor = ok ? '#2ee6ad' : '#ff4d6d';
+      html = html.replace(/<\/div>\s*$/, '') + `<div style="margin-top:10px;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;"><span style="font-size:11px;color:#8892a4;font-weight:700;letter-spacing:.4px;">NO RITMO DE HOJE</span><span style="font-weight:800;font-size:16px;color:${cor};">${ok ? '' : '− '}${BRLo(Math.abs(rt.fim))}</span></div>
+        <div style="font-size:11.5px;color:#6b7a92;margin-top:4px;line-height:1.45;">Saem ${BRLo(rt.porDia)} por dia no pix, débito e dinheiro. Faltam ${rt.faltam} dias: é assim que o mês fecha${ok ? '.' : ', no vermelho.'}</div>
+      </div></div>`; } }
+  html += cartaoMesQueVem();
   html += cartaoSemComprovante(allFixed, paidIdx);
   html += cartaoClientesInicio();
   html += cartaoMetasInicio();
