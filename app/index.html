@@ -2542,7 +2542,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217130108';
+const VERSAO_APP = '20261217130525';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -9495,7 +9495,6 @@ const ICONE_STORY = {
   contas: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h3"/>',
   meta: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>'
 };
-const COR_STORY = { ontem: '#4f9eff', semana: '#4f9eff', aula: '#2ee6ad', frase: '#ffffff', contas: '#ff6b81', meta: '#2ee6ad' };
 const svgStory = (k, t, w) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || 1.6}" stroke-linecap="round" stroke-linejoin="round">${ICONE_STORY[k] || ''}</svg>`;
 function storiesVistos(){
   try{ const v = JSON.parse(localStorage.getItem('ff_story_vistos') || '{}'); return v.dia === todayStr() ? (v.ids || []) : []; }catch(e){ return []; }
@@ -9554,7 +9553,7 @@ function renderStories(){
   const vistos = storiesVistos();
   return `<div id="ffStories" style="display:flex;justify-content:${lista.length >= 4 ? 'space-between' : 'flex-start'};gap:${lista.length >= 4 ? '4px' : '14px'};padding:2px 2px 14px;">${lista.map((s, i) => { const v = vistos.includes(s.id);
     return `<button class="st-bola" onclick="abrirStories(${i})" aria-label="${s.rot}" style="background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px;width:64px;cursor:pointer;font-family:inherit;">
-      <span style="width:58px;height:58px;border-radius:50%;padding:3px;box-sizing:border-box;background:${v ? 'rgba(255,255,255,.22)' : 'conic-gradient(#2ee6ad,#4f9eff,#2ee6ad)'};${v ? '' : 'box-shadow:0 0 14px rgba(46,230,173,.35);'}"><span style="width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#1a2638,#0e1420);border:2.5px solid #070b12;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:${COR_STORY[s.ic] || '#fff'};opacity:${v ? .75 : 1};">${svgStory(s.ic, 25, 2)}</span></span>
+      <span style="width:58px;height:58px;border-radius:50%;padding:3px;box-sizing:border-box;background:${v ? 'rgba(255,255,255,.22)' : 'linear-gradient(45deg,#feda75,#fa7e1e 25%,#d62976 50%,#962fbf 75%,#4f5bd5)'};"><span style="width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#1a2638,#0e1420);border:2.5px solid #070b12;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:${v ? '#8892a4' : '#dfe7f5'};">${svgStory(s.ic, 25, 2)}</span></span>
       <span style="font-size:10.5px;letter-spacing:-.1px;color:${v ? '#aab6c8' : '#ffffff'};font-weight:700;white-space:nowrap;">${s.rot}</span></button>`; }).join('')}</div>`;
 }
 let _st = null;
