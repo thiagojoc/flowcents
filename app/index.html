@@ -2455,7 +2455,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217030210';
+const VERSAO_APP = '20261217030309';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4274,6 +4274,41 @@ function virarConta(k){
   saveSettings(); saveFixedToFirestore();
   mostrarAviso(x.nome + ' virou conta' + (x.jaEsteMes ? ', a partir do mês que vem' : ''), '#00e09e', 3500);
   render();
+}
+
+// ── CALENDÁRIO DE VENCIMENTOS ──────────────────────
+let _calDia = null;
+function cartaoCalendarioContas(){
+  const [y, m] = state.month.split('-').map(Number);
+  const dias = new Date(y, m, 0).getDate(), ini = new Date(y, m - 1, 1).getDay();
+  const paid = getPaidFixed();
+  const contas = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f) && (Number(valorConta(f)) || 0) > 0);
+  if(!contas.length) return '';
+  const hoje = new Date(), ehMes = state.month === mesAtualReal(), dHoje = hoje.getDate();
+  const porDia = {};
+  contas.forEach(f => { const d = Math.min(parseInt(f.dueDay) || 1, dias); (porDia[d] = porDia[d] || []).push(f); });
+  const estado = d => { const l = porDia[d]; if(!l) return null; if(l.every(f => fixedPago(f, paid))) return 'pago';
+    if(ehMes && d < dHoje) return 'atraso'; if(state.month < mesAtualReal()) return 'atraso'; return 'aberto'; };
+  const cor = { pago: '#2ee6ad', atraso: '#ff4d6d', aberto: '#f59e0b' };
+  let cel = '';
+  for(let k = 0; k < ini; k++) cel += '<div></div>';
+  for(let d = 1; d <= dias; d++){
+    const e = estado(d), sel = _calDia === d, eHoje = ehMes && d === dHoje;
+    cel += `<div onclick="${porDia[d] ? `_calDia=${sel ? 'null' : d};render()` : ''}" style="aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;font-size:12.5px;${porDia[d] ? 'cursor:pointer;' : ''}${sel ? 'background:rgba(79,158,255,.18);' : e ? 'background:rgba(255,255,255,.04);' : ''}${eHoje ? 'outline:1.5px solid #4f9eff;' : ''}color:${e ? '#fff' : '#5d6b80'};font-weight:${e ? 700 : 500};">
+      ${d}${e ? `<span style="width:6px;height:6px;border-radius:50%;background:${cor[e]};margin-top:3px;"></span>` : ''}</div>`;
+  }
+  const lista = _calDia && porDia[_calDia] ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06);">
+    <div style="font-size:11px;color:#8892a4;font-weight:700;margin-bottom:4px;">DIA ${_calDia}</div>
+    ${porDia[_calDia].map(f => `<div onclick="irParaConta('${f.id}')" style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:13.5px;cursor:pointer;"><span style="${fixedPago(f, paid) ? 'color:#6b7a92;text-decoration:line-through;' : ''}">${escCli(f.name)}</span><span style="font-weight:700;">${BRLo(valorConta(f))}</span></div>`).join('')}
+  </div>` : '';
+  const totDia = Object.keys(porDia).length;
+  return `<div class="card" data-extra="1">
+    <div class="section-title">CALENDÁRIO DO MÊS</div>
+    <div class="mostrar" style="display:flex;gap:12px;font-size:11px;color:#8892a4;margin-bottom:8px;flex-wrap:wrap;"><span><span style="color:#f59e0b;">●</span> a pagar</span><span><span style="color:#ff4d6d;">●</span> atrasada</span><span><span style="color:#2ee6ad;">●</span> paga</span><span style="margin-left:auto;">${totDia} ${totDia === 1 ? 'dia' : 'dias'} com conta</span></div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:10px;color:#6b7a92;margin-bottom:4px;">${['D','S','T','Q','Q','S','S'].map(x => `<div>${x}</div>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${cel}</div>
+    ${lista}
+  </div>`;
 }
 
 // ── RITMO DO MÊS E MÊS QUE VEM ─────────────────────
@@ -7821,7 +7856,7 @@ function abrirFinancas(k){ state.financa = k || null; state.orcCat = null; state
 function renderPlanning(){
   const s = state.settings;
   const SEC = {
-    contas: () => cartaoRecorrentes() + `
+    contas: () => cartaoRecorrentes() + cartaoCalendarioContas() + `
   <div class="card">
     <div class="section-title">🧾 CONTAS A PAGAR · ${MONTHS[parseInt(state.month.split('-')[1])-1]}</div>
     <p class="muted small" style="margin-bottom:10px;">Marque o que já foi pago neste mês: o valor sai do saldo na hora. A fatura de cada cartão aparece aqui sozinha, com a soma das compras. Toque no valor dela para ajustar.</p>
