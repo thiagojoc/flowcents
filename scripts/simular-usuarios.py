@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Simulador de usuários do FlowCents.
 
-Oito pessoas com jeitos diferentes de usar o app, cada uma num navegador
+Nove pessoas com jeitos diferentes de usar o app, cada uma num navegador
 limpo, no modo demonstração (memória própria, sem banco e sem planilha).
 Cada passo confere:
   1. erro de JavaScript na página;
@@ -136,7 +136,7 @@ class Pessoa:
             await self.js(f"abrirFinancas('{s}')"); await self.conferir(f'{rotulo}Finanças > {s}')
         for i in range(await self.js('(state.settings.cards || []).length')):
             await self.js(f'abrirCartao({i})'); await self.conferir(f'{rotulo}tela do cartão {i}')
-        for t in ['metas', 'aprender', 'mercado', 'clients', 'agenda', 'settings']:
+        for t in ['metas', 'aprender', 'compras', 'charts', 'retro', 'clients', 'agenda', 'settings']:
             try:
                 await self.js(f"navigate('{t}')"); await self.conferir(f'{rotulo}{t}')
             except Exception as e:
@@ -395,6 +395,44 @@ async def rafa(p):
     await p.meses(3)
 
 
+async def gui(p):
+    """Usa as funções novas: recorrentes, calendário, me devem, encerrar conta e cartão, retrospectiva."""
+    await p.js("window.__duplicado = 'sim'")
+    await p.js("""[1,2,3].forEach(k => { const m = somarMes(mesAtualReal(), -k); state.transactions.push({id: 'gym' + k, type: 'expense', value: 89.9, description: 'Academia', category: 'saude', paymentMethod: 'pix', installments: 1, date: m + '-05', time: '', timestamp: Date.now(), person: 'eu'}); }); saveTxLocally();""")
+    await p.js("abrirFinancas('contas')"); await p.conferir('contas com gasto que se repete')
+    if not await p.js("gastosRecorrentes().some(x => x.k === 'academia')"): p.falha('recorrentes', 'Academia 3 meses seguidos com o mesmo valor não foi detectada')
+    s0 = await p.js('__soma()')
+    await p.js("virarConta('academia')"); await p.conferir('virar conta')
+    s1 = await p.js('__soma()')
+    if not perto(s1['e'], s0['e']): p.falha('virar conta', f'a despesa do mês mudou de {s0["e"]} para {s1["e"]} só por virar conta')
+    await p.js("_calDia = 5; render()"); await p.conferir('calendário com dia aberto')
+    # Me devem e devo
+    await p.js("abrirFinancas('devendo')"); await p.conferir('me devem e devo')
+    await p.pg.fill('#divQuem', 'Zé'); await p.pg.fill('#divValor', '15000')
+    s0 = await p.js('__soma()')
+    await p.responder('sim'); await p.js('addDivida()'); await p.pg.wait_for_timeout(500); await p.conferir('anotar empréstimo')
+    s1 = await p.js('__soma()')
+    if not perto(s1['e'] - s0['e'], 150): p.falha('empréstimo', f'saída do mês mudou {s1["e"] - s0["e"]}, esperado 150')
+    did = await p.js('dividas()[0].id')
+    await p.responder('100,00'); await p.js(f"pagamentoDivida('{did}')"); await p.pg.wait_for_timeout(500); await p.conferir('receber parte')
+    if not perto(await p.js(f"restaDivida(dividas().find(d => d.id === '{did}'))"), 50): p.falha('empréstimo', 'depois de receber 100 de 150 não ficou faltando 50')
+    # Encerrar conta paga e cartão com compras: o passado não muda.
+    ms = await p.js('[-3,-2,-1,0,1,2].map(k => somarMes(mesAtualReal(), k))')
+    foto = "ms => ms.map(m => Math.round(saidaDoMes(getMonthTx(m), m) * 100) / 100)"
+    antes = await p.js(foto, ms)
+    i = await p.js("state.settings.fixedExpenses.findIndex(f => !f.fatura && f.id && mesesPagosDaConta(f.id).length)")
+    if i >= 0:
+        await p.responder('encerrar'); await p.js("abrirFinancas('contas')"); await p.js(f'removeFixed({i})'); await p.pg.wait_for_timeout(400); await p.conferir('encerrar conta paga')
+        depois = await p.js(foto, ms)
+        if antes[:4] != depois[:4]: p.falha('encerrar conta', f'o passado mudou: {antes[:4]} virou {depois[:4]}')
+    antes = await p.js(foto, ms)
+    await p.responder('encerrar'); await p.js("abrirFinancas('cartoes')"); await p.js('removerCartao(0)'); await p.pg.wait_for_timeout(400); await p.conferir('encerrar cartão')
+    depois = await p.js(foto, ms)
+    if antes != depois: p.falha('encerrar cartão', f'saídas mudaram: {antes} virou {depois}')
+    await p.js("navigate('retro')"); await p.conferir('retrospectiva')
+    await p.varrer('funções novas · ')
+
+
 PESSOAS = [
     ('Maria', 'casal que já usa, olha tudo e cutuca botões', maria),
     ('João', 'acabou de comprar, casa vazia', joao),
@@ -404,6 +442,7 @@ PESSOAS = [
     ('Pedro', 'caminho infeliz: erros de digitação, toque duplo, editar, excluir', pedro),
     ('Bia', 'profissional autônoma com clientes', bia),
     ('Rafa', 'orçamento, metas e investimentos', rafa),
+    ('Gui', 'funções novas: recorrentes, calendário, empréstimos, encerrar conta e cartão, retrospectiva', gui),
 ]
 
 

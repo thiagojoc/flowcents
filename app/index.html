@@ -2460,7 +2460,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217030709';
+const VERSAO_APP = '20261217031005';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4186,6 +4186,7 @@ function dadosRetro(ano){
 }
 function cartaoRetroInicio(){
   const d = new Date(); if(!(d.getMonth() === 11 || d.getMonth() === 0)) return '';
+  if(DEMO_LIMPO) return '';
   try{ if(localStorage.getItem('ff_retro_vista') === String(anoDaRetro())) return ''; }catch(e){}
   if(!(state.transactions || []).some(t => String(t.date || '').slice(0, 4) === String(anoDaRetro()))) return '';
   return `<div class="card" data-fixo="1" onclick="navigate('retro')" style="cursor:pointer;display:flex;gap:12px;align-items:center;border-color:rgba(46,230,173,.35)!important;">
