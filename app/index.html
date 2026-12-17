@@ -72,6 +72,10 @@
     .nav-btn span:last-child{font-size:10px;font-weight:600;color:#c8d4e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
     .nav-btn.active span:last-child{color:#00e09e;font-weight:700;}
     .nav-btn.active span:first-child{filter:drop-shadow(0 0 4px rgba(0,224,158,0.5));}
+    /* Cada tópico do menu no seu quadro, separados um do outro */
+    .nav{gap:4px;padding-left:8px!important;padding-right:8px!important}
+    .nav-btn{background:rgba(255,255,255,.035);border-radius:16px;margin:6px 0}
+    .nav-btn.active{background:none}
 
     .card{position:relative;background:linear-gradient(155deg,rgba(255,255,255,0.035),rgba(255,255,255,0.008));backdrop-filter:blur(26px) saturate(185%);-webkit-backdrop-filter:blur(26px) saturate(185%);border-radius:20px;padding:20px;margin-bottom:14px;border:1px solid rgba(255,255,255,0.05);box-shadow:0 8px 28px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.05);}
     .card-hero{position:relative;background:linear-gradient(150deg,rgba(43,197,152,0.14),rgba(79,158,255,0.07) 55%,rgba(255,255,255,0.02));backdrop-filter:blur(26px) saturate(190%);-webkit-backdrop-filter:blur(26px) saturate(190%);border-radius:24px;padding:24px;margin-bottom:14px;border:1px solid rgba(255,255,255,0.06);box-shadow:0 10px 34px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.08);}
@@ -185,6 +189,8 @@
     .launch-tabs{display:flex;gap:0;background:#0d1525;border-radius:14px;padding:4px;margin-bottom:20px;border:1px solid rgba(255,255,255,0.06);}
     .launch-tab{flex:1 1 auto;padding:10px 6px;white-space:nowrap;letter-spacing:-.2px;border:none;background:none;color:#6b7a92;font-size:13px;font-weight:600;cursor:pointer;border-radius:10px;transition:all .2s;font-family:'Sora',sans-serif;}
     .launch-tab.active{background:linear-gradient(135deg,#00e09e22,#4f9eff22);color:#fff;box-shadow:0 0 0 1px rgba(0,224,158,0.25);}
+    .launch-tabs{gap:4px;}
+    .launch-tab:not(.active){background:rgba(255,255,255,.035);}
 
     /* ── Quick Amount ── */
     .amount-big{font-size:48px;font-weight:800;background:none;border:none;border-bottom:2px solid rgba(0,224,158,0.4);color:#fff;width:100%;text-align:center;padding:8px 0 12px;letter-spacing:-2px;caret-color:#00e09e;font-family:'Sora',sans-serif;}
@@ -2508,7 +2514,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217074414';
+const VERSAO_APP = '20261217080350';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5905,7 +5911,7 @@ function renderAgenda(){
 function mudarSemana(n){ const d = diaDe(_agDia || isoDia(new Date())); d.setDate(d.getDate() + n); _agDia = isoDia(d); render(); }
 
 function abasPro(){
-  const b = (id, t) => `<button onclick="_proAba='${id}';_cliForm=null;_agForm=null;render()" style="flex:1;padding:10px 0;border-radius:12px;border:0;background:${_proAba === id ? 'rgba(0,224,158,.16)' : 'transparent'};color:${_proAba === id ? '#00e09e' : '#8892a4'};font:700 13px Sora,sans-serif;cursor:pointer;">${t}</button>`;
+  const b = (id, t) => `<button onclick="_proAba='${id}';_cliForm=null;_agForm=null;render()" style="flex:1;padding:10px 0;border-radius:12px;border:0;background:${_proAba === id ? 'rgba(0,224,158,.16)' : 'rgba(255,255,255,.035)'};color:${_proAba === id ? '#00e09e' : '#8892a4'};font:700 13px Sora,sans-serif;cursor:pointer;">${t}</button>`;
   return `<div style="display:flex;gap:6px;background:rgba(255,255,255,.04);border-radius:14px;padding:4px;margin-bottom:14px;">${b('cobrancas','Financeiro')}${b('agenda','Agenda')}</div>`;
 }
 function renderPro(){ return abasPro() + (_proAba === 'agenda' ? renderAgenda() : renderClientes()); }
