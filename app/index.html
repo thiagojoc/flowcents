@@ -2436,7 +2436,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217021310';
+const VERSAO_APP = '20261217021433';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4318,7 +4318,7 @@ function renderDashboard(){
 let _launchTab = 'quick'; // 'quick' | 'text'
 // Estado do formulário rápido
 let _qPlace = '';   // local selecionado
-let _qPay   = '';   // pagamento selecionado
+let _qPay   = '';   // pagamento selecionado (começa com o último usado, ver ultimoPagamento)
 
 // Origens de receita, espelhando a lista de locais de gasto
 const Q_FONTES = [
@@ -4336,7 +4336,7 @@ let _qFonte = '';
 
 function selectQTipo(t){
   if(_qTipo === t) return;
-  _qTipo = t; _qPlace = ''; _qFonte = ''; _qPay = '';
+  _qTipo = t; _qPlace = ''; _qFonte = ''; _qPay = t === 'income' ? '' : ultimoPagamento();
   render();
 }
 function selectQFonte(id){ _qFonte = (_qFonte === id ? '' : id); render(); }
@@ -4473,6 +4473,7 @@ const Q_PAYS = [
   {id:'débito',   label:'Débito',   icon:'💳'},
   {id:'crédito',  label:'Crédito',  icon:'💰'},
 ];
+_qPay = ultimoPagamento();
 
 function selectQPlace(id){
   _qPlace = (_qPlace===id) ? '' : id;
@@ -4707,11 +4708,14 @@ async function handleQuickSubmit(){
   const savedTx = await saveTx(parsed);
   state.lastResult = {ok:true, tx:savedTx};
   state.processing = false;
-  // Reset selects para próximo lançamento
+  // Reset para o próximo lançamento. A forma de pagamento fica a última
+  // usada: quase sempre é a mesma, e economiza um toque por gasto.
+  try{ if(_qPay) localStorage.setItem('ff_ultimo_pag', _qPay); }catch(e){}
   _qPlace = '';
-  _qPay = '';
+  _qPay = ultimoPagamento();
   render();
 }
+function ultimoPagamento(){ try{ const v = localStorage.getItem('ff_ultimo_pag') || ''; return Q_PAYS.some(p => p.id === v) ? v : ''; }catch(e){ return ''; } }
 
 function renderManualForm(){
   return`<div style="display:flex;flex-direction:column;gap:10px;">
@@ -5551,7 +5555,8 @@ function estiloMascote(){
   @keyframes nickPensa{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
   @keyframes nickTreme{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
   @keyframes nickEntra{from{opacity:.3;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
-  #nicoBotao{position:fixed;right:14px;bottom:96px;z-index:900;width:60px;height:60px;border-radius:50%;border:2px solid #2ee6ad;background:#0b1220;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:0;cursor:pointer;overflow:hidden}
+  #nicoBotao{position:fixed;right:14px;bottom:96px;z-index:900;width:60px;height:60px;border-radius:50%;border:2px solid #2ee6ad;background:#0b1220;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:0;cursor:pointer;overflow:hidden;transition:opacity .25s ease,transform .25s ease}
+  #nicoBotao.ff-rolando{opacity:.18;transform:scale(.8);pointer-events:none}
   @media (prefers-reduced-motion: reduce){.nick{animation:none!important}}`;
   document.head.appendChild(st);
   // Deixa as poses carregadas para a troca não piscar.
@@ -9544,7 +9549,7 @@ async function handleDelete(id){
   deleteTxFromSheets(id).catch(()=>{});render();
 }
 
-function resetLaunch(){state.lastResult=null;_launchTab='quick';_qPlace='';_qPay='';render();}
+function resetLaunch(){state.lastResult=null;_launchTab='quick';_qPlace='';_qPay=ultimoPagamento();render();}
 
 // ═══════════════════════════════════════════════════
 // NOTIFICATION SYSTEM — lembretes de gastos fixos via FCM
@@ -11572,6 +11577,14 @@ if(MODO_DEMO){
     });
   }
   if(document.readyState === 'complete') embrulhar(); else window.addEventListener('load', embrulhar);
+  // O Nick fica por cima dos botões da direita: enquanto a tela rola, ele
+  // some quase todo e não bloqueia o toque; volta quando a rolagem para.
+  let tRolar = null;
+  window.addEventListener('scroll', () => {
+    const n = document.getElementById('nicoBotao'); if(!n) return;
+    n.classList.add('ff-rolando'); clearTimeout(tRolar);
+    tRolar = setTimeout(() => n.classList.remove('ff-rolando'), 900);
+  }, { passive: true });
 })();
 </script>
 </body>
