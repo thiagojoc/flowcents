@@ -2436,7 +2436,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217021433';
+const VERSAO_APP = '20261217022740';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3997,7 +3997,7 @@ function adiarPendencia(k){
 function renderPendenciasCasa(){
   const ps = pendenciasCasa();
   if(!ps.length) return '';
-  return ps.map(p => `<div class="card" style="border-color:rgba(245,158,11,0.3);margin-bottom:12px;padding:14px 16px;">
+  return ps.map(p => `<div class="card" data-fixo="1" style="border-color:rgba(245,158,11,0.3);margin-bottom:12px;padding:14px 16px;">
     <div style="display:flex;gap:12px;align-items:flex-start;">
       <div style="font-size:22px;line-height:1;">${p.icone}</div>
       <div style="flex:1;min-width:0;">
@@ -4127,7 +4127,7 @@ function cartaoSemComprovante(allFixed, paidIdx){
     const sem = (allFixed || []).filter(f => contaNoMes(f) && fixedPago(f, paidIdx) && !listaComprovantes(f.id, state.month).length);
     if(!sem.length) return '';
     const n = sem.length;
-    return `<div class="card" style="padding:14px;border:1px solid rgba(79,158,255,.22);background:rgba(79,158,255,.06);">
+    return `<div class="card" data-fixo="1" style="padding:14px;border:1px solid rgba(79,158,255,.22);background:rgba(79,158,255,.06);">
       <div style="font-size:11px;color:#4f9eff;font-weight:700;letter-spacing:.4px;margin-bottom:4px;">📎 COMPROVANTES</div>
       <div style="font-size:13px;color:#e8eef9;margin-bottom:10px;">${n === 1 ? '1 conta paga ainda está' : n + ' contas pagas ainda estão'} sem comprovante.</div>
       ${sem.slice(0, 4).map(f => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);font-size:13px;"><span>${escCli(f.name)}</span><button onclick="anexarComprovante('${f.id}','${state.month}')" style="background:rgba(79,158,255,.14);color:#4f9eff;border:1px solid rgba(79,158,255,.3);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">Anexar</button></div>`).join('')}
