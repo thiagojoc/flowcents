@@ -1553,6 +1553,7 @@ function renderView(){
     case'settings':return renderSettings();
     case'aprender':return renderAprender();
     case'compras':return renderCompras();
+    case'retro':return renderRetro();
     default:return renderDashboard();
   }
 }
@@ -2454,7 +2455,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217025935';
+const VERSAO_APP = '20261217030044';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4155,6 +4156,63 @@ function cartaoSemComprovante(allFixed, paidIdx){
   }catch(e){ return ''; }
 }
 
+// ── RETROSPECTIVA DO ANO ───────────────────────────
+// Em dezembro mostra o ano corrente; em janeiro, o que acabou de fechar.
+function anoDaRetro(){ const d = new Date(); return d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(); }
+function dadosRetro(ano){
+  const ate = String(ano) === mesAtualReal().slice(0, 4) ? parseInt(mesAtualReal().slice(5)) : 12;
+  const meses = []; for(let k = 1; k <= ate; k++) meses.push(ano + '-' + String(k).padStart(2, '0'));
+  const porMes = meses.map(m => { const l = getMonthTx(m); return { m, entrou: calcIncome(l), saiu: saidaDoMes(l, m), cats: getCatTotals(l) }; });
+  const comDado = porMes.filter(x => x.entrou > 0 || x.saiu > 0);
+  const entrou = porMes.reduce((a, x) => a + x.entrou, 0), saiu = porMes.reduce((a, x) => a + x.saiu, 0);
+  const cats = {}; porMes.forEach(x => x.cats.forEach(c => { cats[c.name] = (cats[c.name] || 0) + c.value; }));
+  const topCats = Object.entries(cats).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v).slice(0, 3);
+  const txs = (state.transactions || []).filter(t => String(t.date || '').slice(0, 4) === String(ano));
+  const gastos = txs.filter(t => t.type === 'expense');
+  const maior = gastos.slice().sort((a, b) => (b.value || 0) - (a.value || 0))[0] || null;
+  const dias = new Set(txs.map(t => t.date)).size;
+  let contasPagas = 0, emDia = 0;
+  meses.forEach(m => { const pe = (state.settings.paidEm || {})[m] || {}; Object.entries(pe).forEach(([fid, d]) => { contasPagas++; const f = (state.settings.fixedExpenses || []).find(x => x.id === fid); if(!f || !d) return; const [y, mm] = m.split('-').map(Number); const venc = m + '-' + String(Math.min(parseInt(f.dueDay) || 1, new Date(y, mm, 0).getDate())).padStart(2, '0'); if(d <= venc) emDia++; }); });
+  const melhor = comDado.slice().sort((a, b) => (b.entrou - b.saiu) - (a.entrou - a.saiu))[0] || null;
+  const pesado = comDado.slice().sort((a, b) => b.saiu - a.saiu)[0] || null;
+  const metas = (state.settings.objetivos || []).filter(o => o.concluido && String(o.concluido).slice(0, 4) === String(ano)).length;
+  return { ano, meses: comDado.length, entrou, saiu, sobrou: entrou - saiu, taxa: entrou > 0 ? Math.round((entrou - saiu) / entrou * 100) : null, topCats, lanc: txs.length, dias, maior, contasPagas, emDia, melhor, pesado, metas };
+}
+function cartaoRetroInicio(){
+  const d = new Date(); if(!(d.getMonth() === 11 || d.getMonth() === 0)) return '';
+  try{ if(localStorage.getItem('ff_retro_vista') === String(anoDaRetro())) return ''; }catch(e){}
+  if(!(state.transactions || []).some(t => String(t.date || '').slice(0, 4) === String(anoDaRetro()))) return '';
+  return `<div class="card" data-fixo="1" onclick="navigate('retro')" style="cursor:pointer;display:flex;gap:12px;align-items:center;border-color:rgba(46,230,173,.35)!important;">
+    <div style="font-size:28px;">🎉</div>
+    <div style="flex:1;min-width:0;"><div style="font-size:10.5px;color:#2ee6ad;font-weight:700;letter-spacing:.5px;">RETROSPECTIVA ${anoDaRetro()}</div><div style="font-size:14px;font-weight:700;margin-top:2px;">O seu ano em números está pronto</div></div>
+    <span style="color:#6b7a92;font-size:18px;">›</span>
+  </div>`;
+}
+function renderRetro(){
+  const ano = anoDaRetro(), r = dadosRetro(ano);
+  try{ localStorage.setItem('ff_retro_vista', String(ano)); }catch(e){}
+  const nm = m => MONTHS[parseInt(m.split('-')[1]) - 1];
+  const bloco = (cor, rot, grande, sub) => `<div style="border-radius:20px;padding:20px 18px;margin-bottom:12px;background:linear-gradient(150deg,${cor}22,#0e1420 70%);border:1px solid ${cor}44;">
+    <div style="font-size:11px;font-weight:800;letter-spacing:.8px;color:${cor};">${rot}</div>
+    <div style="font-size:28px;font-weight:800;margin-top:6px;line-height:1.15;">${grande}</div>
+    ${sub ? `<div style="font-size:13px;color:#a9b4c6;margin-top:8px;line-height:1.5;">${sub}</div>` : ''}
+  </div>`;
+  if(!r.lanc) return `<button class="fin-voltar" onclick="navigate('dashboard')"><span>‹</span> Início</button>
+    <div style="text-align:center;padding:50px 10px;color:#8892a4;"><div style="font-size:44px;margin-bottom:10px;">🎉</div>A retrospectiva de ${ano} aparece aqui quando houver lançamentos no ano.</div>`;
+  let h = `<button class="fin-voltar" onclick="navigate('dashboard')"><span>‹</span> Início</button>
+  <div style="margin:16px 0 18px;"><div style="font-size:12px;color:#2ee6ad;font-weight:800;letter-spacing:1px;">RETROSPECTIVA</div><div style="font-size:30px;font-weight:800;letter-spacing:-.5px;">O seu ${ano}</div>
+  <div style="font-size:13px;color:#8892a4;margin-top:4px;">${r.meses} ${r.meses === 1 ? 'mês' : 'meses'} com o FlowCents. ${r.lanc} lançamentos em ${r.dias} dias diferentes.</div></div>`;
+  h += bloco('#2ee6ad', 'ENTROU NO ANO', BRLo(r.entrou), 'Saíram ' + BRLo(r.saiu) + '.');
+  h += bloco(r.sobrou >= 0 ? '#4f9eff' : '#ff4d6d', r.sobrou >= 0 ? 'SOBROU' : 'FALTOU', BRLo(Math.abs(r.sobrou)), r.taxa != null && r.sobrou >= 0 ? 'De cada R$ 100 que entraram, R$ ' + r.taxa + ' ficaram.' : 'O ano gastou mais do que entrou. O próximo começa com esse aprendizado.');
+  if(r.topCats.length) h += bloco('#a78bfa', 'PARA ONDE O DINHEIRO FOI', (CATS[normCat(r.topCats[0].k)]?.icon || '') + ' ' + nomeCat(r.topCats[0].k), r.topCats.map((c, i) => (i + 1) + 'º ' + nomeCat(c.k) + ': ' + BRLo(c.v)).join('<br>'));
+  if(r.melhor && r.pesado) h += bloco('#f59e0b', 'O MELHOR E O MAIS PESADO', nm(r.melhor.m) + ' e ' + nm(r.pesado.m), nm(r.melhor.m) + ' foi o mês que mais sobrou (' + BRLo(r.melhor.entrou - r.melhor.saiu) + '). ' + nm(r.pesado.m) + ' foi o que mais saiu (' + BRLo(r.pesado.saiu) + ').');
+  if(r.maior) h += bloco('#ff4d6d', 'O MAIOR GASTO', BRLo(r.maior.value), escCli(r.maior.description || '') + ', em ' + String(r.maior.date).split('-').reverse().slice(0, 2).join('/') + '.');
+  if(r.contasPagas) h += bloco('#2ee6ad', 'CONTAS PAGAS', r.contasPagas + (r.contasPagas === 1 ? ' conta' : ' contas'), r.emDia === r.contasPagas ? 'Todas em dia. Nenhum juro de atraso.' : r.emDia + ' em dia, ' + (r.contasPagas - r.emDia) + ' depois do vencimento.');
+  if(r.metas) h += bloco('#4f9eff', 'METAS CONCLUÍDAS', String(r.metas), 'Objetivo cumprido é dinheiro que virou plano.');
+  h += `<div style="text-align:center;font-size:13px;color:#8892a4;line-height:1.6;margin:18px 6px 26px;">Cada número aqui existe porque alguém anotou.<br>Que ${ano + 1} seja anotado do mesmo jeito.</div>`;
+  return h;
+}
+
 // ── RITMO DO MÊS E MÊS QUE VEM ─────────────────────
 // Ritmo: quanto sai por dia em pix, débito e dinheiro (o crédito vai para a
 // fatura do mês seguinte). Projeta o fim do mês somando esse ritmo aos dias
@@ -4315,6 +4373,7 @@ function renderDashboard(){
         <div style="font-size:11.5px;color:#6b7a92;margin-top:4px;line-height:1.45;">Saem ${BRLo(rt.porDia)} por dia no pix, débito e dinheiro. Faltam ${rt.faltam} dias: é assim que o mês fecha${ok ? '.' : ', no vermelho.'}</div>
       </div></div>`; } }
   html += cartaoMesQueVem();
+  html += cartaoRetroInicio();
   html += cartaoSemComprovante(allFixed, paidIdx);
   html += cartaoClientesInicio();
   html += cartaoMetasInicio();
@@ -8531,6 +8590,7 @@ function abrirMais(){
     { v:'aprender', i:'🎓', t:'Aprender', s: ap.feitas ? ap.feitas + ' de ' + ap.total + ' aulas' : ap.total + ' aulas em vídeo' },
     { v:'compras',  i:'🛒', t:'Lista de compras', s: cp ? cp + (cp > 1 ? ' itens' : ' item') + ' na lista' : 'Nada na lista' },
     { v:'charts',   i:'📊', t:'Gráficos', s:'Para onde o dinheiro foi' },
+    { v:'retro',    i:'🎉', t:'Retrospectiva ' + anoDaRetro(), s:'O seu ano em números' },
     { v:'settings', i:'⚙️', t:'Ajustes', s:'Lembretes, som, senha, casa' },
   ];
   const p = document.createElement('div'); p.id = 'painelMais';
