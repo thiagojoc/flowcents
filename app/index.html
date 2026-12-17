@@ -1427,7 +1427,7 @@ function sincronizarFaturas(){
 function pedirValor(msg, inicial, tipo){
   return new Promise(resolve => {
     document.getElementById('caixaValor')?.remove();
-    const dia = tipo === 'dia', texto = tipo === 'texto';
+    const dia = tipo === 'dia' || tipo === 'numero', texto = tipo === 'texto';
     const t = document.createElement('div'); t.id = 'caixaValor';
     t.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;';
     const msgHtml = String(msg || '').split('\n').map(l => l.replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))).join('<br>');
@@ -1435,7 +1435,7 @@ function pedirValor(msg, inicial, tipo){
       <div style="font-size:15px;font-weight:700;line-height:1.45;margin-bottom:14px;">${msgHtml}</div>
       <div style="display:flex;align-items:center;gap:8px;background:#141f30;border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:4px 14px;margin-bottom:14px;">
         ${dia || texto ? '' : '<span style="color:#6b7a92;font-weight:700;">R$</span>'}
-        <input id="caixaValorIn" type="text" inputmode="${texto ? 'text' : 'numeric'}" autocomplete="off" placeholder="${texto ? '' : dia ? 'dia' : '0,00'}" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 22px Sora,sans-serif;padding:10px 0;">
+        <input id="caixaValorIn" type="text" inputmode="${texto ? 'text' : 'numeric'}" autocomplete="off" placeholder="${texto ? '' : tipo === 'numero' ? 'nº' : dia ? 'dia' : '0,00'}" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 22px Sora,sans-serif;padding:10px 0;">
       </div>
       <div style="display:flex;gap:8px;">
         <button id="caixaValorNao" class="btn btn-secondary" style="flex:1;">Cancelar</button>
@@ -2515,7 +2515,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217081007';
+const VERSAO_APP = '20261217081205';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -8816,7 +8816,7 @@ function renderFixedList(){
         style="width:20px;height:20px;accent-color:#00e09e;cursor:pointer;flex-shrink:0;">
       <div class="fixed-card-body" onclick="if(!event.target.closest('button'))abrirConta('${f.id}')" style="cursor:pointer;">
         <div class="fixed-card-name${isPaid?' striked':''}">${escCli(f.name)}</div>
-        <div class="fixed-card-meta">${badge?badge+' ':''}Dia ${dueDay||'-'} · ${f.fatura?(f.cartao?'fatura do '+escCli(f.cartao):'fatura de cartão'):(f.paymentMethod||'-')}</div>
+        <div class="fixed-card-meta">${badge?badge+' ':''}Dia ${dueDay||'-'} · ${f.fatura?(f.cartao?'fatura do '+escCli(f.cartao):'fatura de cartão'):(f.paymentMethod||'-')}${!f.fatura&&f.vezes&&f.desde?(f.vezes===1?' · só este mês':' · '+(mesesEntre(f.desde,state.month)+1)+' de '+f.vezes):''}</div>
         ${temComprovante(f.id)
           ? `<button onclick="verComprovante('${f.id}','${state.month}')" style="display:block;margin-top:4px;background:none;color:#00e09e;border:none;padding:2px 0;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;text-align:left;">📎 Ver comprovante${listaComprovantes(f.id).length>1?' ('+listaComprovantes(f.id).length+')':''}</button>`
           : (isPaid ? `<button onclick="anexarComprovante('${f.id}','${state.month}')" style="display:block;margin-top:4px;background:none;color:#4f9eff;border:none;padding:2px 0;font-size:11px;font-weight:500;cursor:pointer;font-family:inherit;text-align:left;">📎 Anexar comprovante</button>` : '')}
@@ -10827,11 +10827,27 @@ function saveBudgets(){
   saveSettings();alert('Orçamentos salvos!');
 }
 
-function addFixed(){
+async function addFixed(){
   const name=document.getElementById('fName')?.value?.trim(),cat=document.getElementById('fCat')?.value,amount=parseMaskedMoney(document.getElementById('fAmount')?.value)||0,dueDay=parseInt(document.getElementById('fDay')?.value)||null,payment=document.getElementById('fPayment')?.value;
   if(!name||!amount){alert('Preencha nome e valor.');return;}
   if(!(dueDay>=1&&dueDay<=31)){alert('Informe o dia do vencimento, de 1 a 31.');return;}
-  state.settings.fixedExpenses.push({id:novoFixedId(),name,category:cat,amount,dueDay,paymentMethod:payment,active:true,desde:mesDeEntradaConta(),fatura:!!document.getElementById('fFatura')?.checked});
+  const ehFatura = !!document.getElementById('fFatura')?.checked, desde = mesDeEntradaConta();
+  // A conta se repete? Todo mês, só neste ou por alguns meses (carnê, parcelas de boleto).
+  let ate = null, vezes = null;
+  if(!ehFatura){
+    const nomeM = MONTHS[parseInt(desde.split('-')[1]) - 1].toLowerCase();
+    const r = await escolherNaFolha('Essa conta se repete nos outros meses?', name + ' · ' + BRL(amount) + ' · vence dia ' + dueDay, [
+      { v: 'sempre', t: 'Sim, todo mês', cor: '#2ee6ad' }, { v: 'algum', t: 'Sim, por alguns meses' }, { v: 'uma', t: 'Não, só em ' + nomeM } ]);
+    if(!r) return;
+    if(r === 'uma') ate = desde;
+    vezes = r === 'uma' ? 1 : null;
+    if(r === 'algum'){
+      const n = parseInt(await pedirValor('Por quantos meses, contando ' + nomeM + '?', '', 'numero'));
+      if(!(n >= 1)) return;
+      ate = somarMes(desde, Math.min(n, 120) - 1); vezes = Math.min(n, 120);
+    }
+  }
+  state.settings.fixedExpenses.push({id:novoFixedId(),name,category:cat,amount,dueDay,paymentMethod:payment,active:true,desde,fatura:ehFatura,...(ate ? {ate, vezes} : {})});
   if(prepararFaturas()) salvarCartoesNaNuvem();
   { const cb=document.getElementById('fFatura'); if(cb) cb.checked=false; }
   saveSettings();{ const el = document.getElementById('fixedList'); if(el) el.innerHTML=renderFixedList(); }
