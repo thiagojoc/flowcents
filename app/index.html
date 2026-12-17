@@ -225,6 +225,12 @@
     #splash .barra{width:116px;height:3px;border-radius:3px;background:rgba(255,255,255,0.07);overflow:hidden;}
     #splash .barra span{display:block;height:100%;width:40%;border-radius:3px;background:linear-gradient(90deg,transparent,#2BC598,transparent);animation:splashBarra 1.25s ease-in-out infinite;}
     @keyframes splashNome{to{opacity:1;}}
+    .slogan{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:13px;line-height:1.35;color:#c8d4e8;font-weight:600;}
+    .slogan span+span{color:#8892a4;font-weight:500;}
+    #splash .slogan{opacity:0;animation:splashNome .7s ease .55s forwards;}
+    .login-slogan{margin:-30px 0 34px;}
+    .giro-slogan{text-decoration:none;display:inline-block;color:#2BC598;border-bottom:2px solid rgba(43,197,152,.6);line-height:1.15;transition:opacity .3s,transform .3s;}
+    .giro-slogan.sai{opacity:0;transform:translateY(4px);}
     @keyframes splashBarra{0%{transform:translateX(-120%);}100%{transform:translateX(360%);}}
     /* A onda sobe enchendo o círculo e balança de lado, como líquido */
     @keyframes encher{0%{transform:translateY(54px);}100%{transform:translateY(-6px);}}
@@ -395,9 +401,27 @@ button:active, .btn:active, label.btn:active { transform: scale(.96); filter: br
     </svg>
     <div class="nome"><b>Flow</b><i>Cents</i></div>
   </div>
+  <div class="slogan"><span>Cada centavo no lugar certo.</span><span>Sua vida financeira <u class="giro-slogan">organizada.</u></span></div>
   <div class="barra"><span></span></div>
 </div>
 
+
+<script>
+// Slogan que gira na abertura e no login (o mesmo da página de vendas).
+(function(){
+  var palavras = ['organizada.', 'sem susto.', 'em dia.', 'equilibrada.', 'num só lugar.'], i = 0;
+  if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches){ document.querySelectorAll('.giro-slogan').forEach(function(e){ e.textContent = palavras[4]; }); return; }
+  function proxima(){
+    var els = document.querySelectorAll('.giro-slogan'); if(!els.length) return;
+    var vis = [].some.call(els, function(e){ return e.offsetParent; });
+    if(!vis){ setTimeout(proxima, 2000); return; }
+    i = (i + 1) % palavras.length;
+    els.forEach(function(e){ e.classList.add('sai'); });
+    setTimeout(function(){ els.forEach(function(e){ e.textContent = palavras[i]; e.classList.remove('sai'); }); setTimeout(proxima, i === 4 ? 3600 : 2000); }, 300);
+  }
+  setTimeout(proxima, 1400);
+})();
+</script>
 
 <!-- ══ TELA DE LOGIN ══ -->
 <div id="login-screen">
@@ -415,6 +439,7 @@ button:active, .btn:active, label.btn:active { transform: scale(.96); filter: br
       <span>Cents</span>
     </div>
   </div>
+  <div class="slogan login-slogan"><span>Cada centavo no lugar certo.</span><span>Sua vida financeira <u class="giro-slogan">organizada.</u></span></div>
 
   <div id="loginCheck" style="color:#6b7a92;font-size:13px;display:flex;align-items:center;gap:8px;">
     <span style="width:14px;height:14px;border:2px solid rgba(43,197,152,0.25);border-top-color:#2BC598;border-radius:50%;display:inline-block;animation:girar .7s linear infinite;"></span>
@@ -2516,7 +2541,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217100135';
+const VERSAO_APP = '20261217123127';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a

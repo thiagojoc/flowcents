@@ -9,9 +9,9 @@
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FlowCents · Sua vida financeira, centavo por centavo</title>
+<title>FlowCents · Cada centavo no lugar certo</title>
 <meta name="description" content="Controle financeiro pessoal e para casais. Lance um gasto em 5 segundos, receba aviso antes de a conta vencer e veja quanto sobra de verdade. Pagamento único, sem mensalidade.">
-<meta property="og:title" content="FlowCents · Sua vida financeira, centavo por centavo">
+<meta property="og:title" content="FlowCents · Cada centavo no lugar certo">
 <meta property="og:description" content="Pagamento único a partir de R$ 47. Sem mensalidade.">
 <meta property="og:image" content="https://flowcents.com.br/icon-512.png">
 <meta property="og:type" content="website">
@@ -61,6 +61,15 @@
   /* primeira dobra */
   .hero{padding:140px 0 0;text-align:center;overflow:hidden;color:#fff;background:radial-gradient(90% 70% at 50% 100%,rgba(46,230,173,.22),transparent 60%),radial-gradient(120% 90% at 80% 0%,#12314a 0%,#0b1220 45%,#070b12 100%)}
   .hero h1 em{font-style:normal;color:var(--menta)}
+  .lema{display:flex;flex-direction:column;justify-content:center;border-left:1px solid rgba(0,0,0,.18);padding-left:10px;margin-left:2px;font-size:11.5px;line-height:1.3;font-weight:600;letter-spacing:0;white-space:nowrap}
+  .lema span+span{font-weight:500;color:#55554f}
+  #giro{display:inline-block;color:#0a8f68;border-bottom:2px solid #2ee6ad;line-height:1.15;transition:opacity .3s,transform .3s}
+  #giro.sai{opacity:0;transform:translateY(5px)}
+  .menu{max-width:920px}
+  .menu nav{gap:22px;white-space:nowrap}
+  @media(max-width:980px){.menu nav{display:none}}
+  @media(max-width:520px){.marca .nome{display:none}.lema{border-left:0;padding-left:0;margin-left:0;font-size:10.5px}.menu{padding-left:12px}.menu .pill{padding:10px 14px;font-size:13px}}
+  @media(max-width:340px){.lema{display:none}.marca .nome{display:inline}}
   .hero .preta{background:var(--menta);color:#06261c}
   .hero .preta:hover{background:#5cf0c2;box-shadow:0 10px 30px rgba(46,230,173,.3)}
   .hero .clara{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
@@ -312,7 +321,7 @@
 
 <header>
   <div class="menu">
-    <a class="marca" href="#topo"><img src="icon-192.png" alt="">FlowCents</a>
+    <a class="marca" href="#topo"><img src="icon-192.png" alt="FlowCents"><span class="nome">FlowCents</span><span class="lema" aria-label="Cada centavo no lugar certo. Sua vida financeira num só lugar."><span>Cada centavo no lugar certo.</span><span>Sua vida financeira <em id="giro" style="font-style:normal">organizada.</em></span></span></a>
     <nav>
       <a href="#como">Como funciona</a>
       <a href="#recursos">Recursos</a>
@@ -325,7 +334,7 @@
 
 <section class="hero" id="topo">
   <div class="wrap">
-    <h1>Sua vida financeira, <em>centavo por centavo.</em></h1>
+    <h1>As contas da casa, organizadas <em>em um só lugar.</em></h1>
     <p class="sub">Lance um gasto em 5 segundos, receba aviso antes de a conta vencer e veja quanto sobra de verdade. Pagamento único, sem mensalidade.</p>
     <div class="acoes">
       <a class="pill preta" href="#planos">Quero o meu · a partir de R$ 47</a>
@@ -686,6 +695,20 @@
   var v=document.getElementById('reelLp'), b=document.getElementById('reelSom');
   if(v && 'IntersectionObserver' in window){ new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ v.play().catch(function(){}); } else { v.pause(); } }); },{threshold:.4}).observe(v); }
   if(v && b){ b.addEventListener('click',function(){ v.muted=!v.muted; if(!v.muted){ v.currentTime=0; v.play().catch(function(){}); } b.textContent=v.muted?'Ativar som':'Tirar som'; }); }
+})();
+</script>
+<script>
+// Slogan que gira: a última palavra muda sem parar e segura mais em "num só lugar".
+(function(){
+  var el = document.getElementById('giro'); if(!el) return;
+  var palavras = ['organizada.', 'sem susto.', 'em dia.', 'equilibrada.', 'num só lugar.'], i = 0;
+  if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches){ el.textContent = palavras[palavras.length - 1]; return; }
+  function proxima(){
+    i = (i + 1) % palavras.length;
+    el.classList.add('sai');
+    setTimeout(function(){ el.textContent = palavras[i]; el.classList.remove('sai'); setTimeout(proxima, i === palavras.length - 1 ? 3600 : 2000); }, 320);
+  }
+  setTimeout(proxima, 2000);
 })();
 </script>
 </body>
