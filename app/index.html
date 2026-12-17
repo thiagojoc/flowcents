@@ -1945,8 +1945,9 @@ async function descontoResposta(teve){
 // O celular às vezes encerra o app quando a pessoa vai para outro aplicativo,
 // e o app também recarrega sozinho quando sai versão nova. Nos dois casos a
 // tela, a aba de Finanças, o mês e a posição da rolagem são guardados e
-// voltam como estavam, se a pessoa voltar em até 2 horas.
-const TELA_VALIDADE_MS = 2 * 60 * 60 * 1000;
+// voltam como estavam, se a pessoa voltar em até 5 minutos. Depois disso
+// o app abre no Início.
+const TELA_VALIDADE_MS = 5 * 60 * 1000;
 function salvarTela(){
   try{
     if(MODO_DEMO || typeof state === 'undefined' || !state.settings.person) return;
@@ -2541,7 +2542,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217123127';
+const VERSAO_APP = '20261217130108';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -9490,11 +9491,12 @@ const ICONE_STORY = {
   ontem: '<path d="M4 19V9m6 10V5m6 14v-7m4 7H2"/>',
   semana: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4m8-4v4"/>',
   aula: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/>',
-  frase: '<path d="M7 7h4v6c0 2-1 4-4 4m8-10h4v6c0 2-1 4-4 4"/>',
+  frase: '<path d="M10 11H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v4c0 3-1.5 5-4 6"/><path d="M19 11h-4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v4c0 3-1.5 5-4 6"/>',
   contas: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h3"/>',
   meta: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>'
 };
-const svgStory = (k, t) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONE_STORY[k] || ''}</svg>`;
+const COR_STORY = { ontem: '#4f9eff', semana: '#4f9eff', aula: '#2ee6ad', frase: '#ffffff', contas: '#ff6b81', meta: '#2ee6ad' };
+const svgStory = (k, t, w) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || 1.6}" stroke-linecap="round" stroke-linejoin="round">${ICONE_STORY[k] || ''}</svg>`;
 function storiesVistos(){
   try{ const v = JSON.parse(localStorage.getItem('ff_story_vistos') || '{}'); return v.dia === todayStr() ? (v.ids || []) : []; }catch(e){ return []; }
 }
@@ -9552,8 +9554,8 @@ function renderStories(){
   const vistos = storiesVistos();
   return `<div id="ffStories" style="display:flex;justify-content:${lista.length >= 4 ? 'space-between' : 'flex-start'};gap:${lista.length >= 4 ? '4px' : '14px'};padding:2px 2px 14px;">${lista.map((s, i) => { const v = vistos.includes(s.id);
     return `<button class="st-bola" onclick="abrirStories(${i})" aria-label="${s.rot}" style="background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px;width:64px;cursor:pointer;font-family:inherit;">
-      <span style="width:56px;height:56px;border-radius:50%;padding:2.5px;box-sizing:border-box;background:${v ? 'rgba(255,255,255,.15)' : 'conic-gradient(#2ee6ad,#4f9eff,#2ee6ad)'};"><span style="width:100%;height:100%;border-radius:50%;background:#0e1420;border:2.5px solid #070b12;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:${v ? '#6b7a92' : '#dfe7f5'};">${svgStory(s.ic, 22)}</span></span>
-      <span style="font-size:10.5px;color:${v ? '#6b7a92' : '#c8d4e8'};font-weight:600;white-space:nowrap;">${s.rot}</span></button>`; }).join('')}</div>`;
+      <span style="width:58px;height:58px;border-radius:50%;padding:3px;box-sizing:border-box;background:${v ? 'rgba(255,255,255,.22)' : 'conic-gradient(#2ee6ad,#4f9eff,#2ee6ad)'};${v ? '' : 'box-shadow:0 0 14px rgba(46,230,173,.35);'}"><span style="width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#1a2638,#0e1420);border:2.5px solid #070b12;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:${COR_STORY[s.ic] || '#fff'};opacity:${v ? .75 : 1};">${svgStory(s.ic, 25, 2)}</span></span>
+      <span style="font-size:10.5px;letter-spacing:-.1px;color:${v ? '#aab6c8' : '#ffffff'};font-weight:700;white-space:nowrap;">${s.rot}</span></button>`; }).join('')}</div>`;
 }
 let _st = null;
 function abrirStories(i){
@@ -9566,10 +9568,23 @@ function abrirStories(i){
   let y0 = null;
   el.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
   el.addEventListener('touchend', e => { if(y0 != null && e.changedTouches[0].clientY - y0 > 90) fecharStories(); y0 = null; });
-  el.addEventListener('click', e => {
+  // Segurar o dedo pausa o story; soltar continua. Um toque rápido passa.
+  let p0 = null;
+  el.addEventListener('pointerdown', e => {
     if(e.target.closest('button,a')) return;
-    if(e.clientX < window.innerWidth * 0.3) passarStory(-1); else passarStory(1);
+    p0 = { t: Date.now(), x: e.clientX, y: e.clientY }; pausarStory();
   });
+  const soltar = e => {
+    if(!p0) return;
+    const rapido = Date.now() - p0.t < 260 && Math.abs(e.clientX - p0.x) < 20 && Math.abs(e.clientY - p0.y) < 20;
+    p0 = null;
+    if(!_st) return;
+    if(rapido){ if(e.clientX < window.innerWidth * 0.3) passarStory(-1); else passarStory(1); }
+    else retomarStory();
+  };
+  el.addEventListener('pointerup', soltar);
+  el.addEventListener('pointercancel', soltar);
+  el.addEventListener('contextmenu', e => e.preventDefault());
   desenharStory();
 }
 function desenharStory(){
@@ -9577,16 +9592,27 @@ function desenharStory(){
   const s = _st.lista[_st.i]; let sl = {};
   try{ sl = s.slide() || {}; }catch(e){ registrarErro('stories: ' + s.id, e); sl = { corpo: '<div class="st-txt">Não consegui montar este story.</div>' }; }
   marcarStoryVisto(s.id);
-  el.innerHTML = `<style>#ffStoryTela .st-num{font-size:38px;font-weight:800;line-height:1.12;letter-spacing:-.5px}#ffStoryTela .st-txt{font-size:15.5px;color:#c8d4e8;line-height:1.55;margin-top:4px}@keyframes stBarra{from{width:0}to{width:100%}}</style>
-    <div style="display:flex;gap:4px;">${_st.lista.map((x, k) => `<div style="flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden;"><div style="height:100%;background:#fff;width:${k < _st.i ? '100%' : '0'};${k === _st.i ? 'animation:stBarra 7s linear forwards;' : ''}"></div></div>`).join('')}</div>
+  el.innerHTML = `<style>#ffStoryTela .st-num{font-size:38px;font-weight:800;line-height:1.12;letter-spacing:-.5px}#ffStoryTela{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#ffStoryTela .st-txt{font-size:15.5px;color:#c8d4e8;line-height:1.55;margin-top:4px}@keyframes stBarra{from{width:0}to{width:100%}}</style>
+    <div style="display:flex;gap:4px;">${_st.lista.map((x, k) => `<div style="flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden;"><div class="${k === _st.i ? 'st-atual' : ''}" style="height:100%;background:#fff;width:${k < _st.i ? '100%' : '0'};${k === _st.i ? 'animation:stBarra 7s linear forwards;' : ''}"></div></div>`).join('')}</div>
     <div style="display:flex;align-items:center;gap:9px;margin-top:12px;color:#c8d4e8;font-size:13.5px;font-weight:700;"><span style="width:28px;height:28px;border-radius:50%;background:#0e1420;display:flex;align-items:center;justify-content:center;">${svgStory(s.ic, 16)}</span>${s.titulo}<button onclick="fecharStories()" aria-label="Fechar" style="margin-left:auto;background:none;border:0;color:#8892a4;font-size:28px;line-height:1;cursor:pointer;padding:0 4px;">×</button></div>
     <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;min-height:0;overflow:auto;">
       ${sl.sub ? `<div style="font-size:14px;color:#8892a4;font-weight:600;">${sl.sub}</div>` : ''}${sl.corpo || ''}
     </div>
     ${sl.botao ? `<button onclick="${sl.botao[1]}" style="background:linear-gradient(90deg,#2ee6ad,#4f9eff);color:#05080e;border:0;border-radius:16px;padding:16px;font:800 15.5px Sora,sans-serif;cursor:pointer;">${sl.botao[0]}</button>` : ''}
-    ${sl.nota ? `<div style="text-align:center;font-size:12px;color:#6b7a92;margin-top:10px;">${sl.nota}</div>` : `<div style="text-align:center;font-size:11.5px;color:#4b5668;margin-top:10px;">toque do lado para passar · arraste para baixo para fechar</div>`}`;
-  clearTimeout(_st.timer);
-  _st.timer = setTimeout(() => passarStory(1), 7000);
+    ${sl.nota ? `<div style="text-align:center;font-size:12px;color:#6b7a92;margin-top:10px;">${sl.nota}</div>` : `<div style="text-align:center;font-size:11.5px;color:#4b5668;margin-top:10px;">toque do lado para passar · segure para pausar</div>`}`;
+  _st.resta = 7000; retomarStory();
+}
+function pausarStory(){
+  if(!_st || _st.pausado) return;
+  clearTimeout(_st.timer); _st.pausado = true;
+  _st.resta = Math.max(0, _st.resta - (Date.now() - _st.desde));
+  const b = document.querySelector('#ffStoryTela .st-atual'); if(b) b.style.animationPlayState = 'paused';
+}
+function retomarStory(){
+  if(!_st) return;
+  clearTimeout(_st.timer); _st.pausado = false; _st.desde = Date.now();
+  const b = document.querySelector('#ffStoryTela .st-atual'); if(b) b.style.animationPlayState = 'running';
+  _st.timer = setTimeout(() => passarStory(1), _st.resta);
 }
 function passarStory(d){
   if(!_st) return;
