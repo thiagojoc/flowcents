@@ -251,6 +251,15 @@ async def ana(p):
     # A conta "fatura" de cada cartão tem que bater com a soma das compras.
     r = await p.js('() => { const out = []; (state.settings.cards || []).forEach(c => { const f = (state.settings.fixedExpenses || []).find(x => x.fatura && x.cartao === c.nome); for(let k = 0; k < 4; k++){ const m = somarMes(mesAtualReal(), k); const a = f ? valorConta(f, m) : null, b = faturaDoCartao(c.nome, m).total; if(f && Math.abs(a - b) > 0.005) out.push(c.nome + " " + m + ": conta " + a + " x compras " + b); if(!f) out.push(c.nome + ": sem conta de fatura em Contas a pagar"); } }); return out; }')
     for x in r: p.falha('fatura x compras', x)
+    # Limite: tudo o que ainda não foi pago sai do limite (à vista + todas as parcelas).
+    r = await p.js("() => { const c = cartaoPorNome('Nubank'); c.limite = 10000; render(); return limiteDoCartao(c); }")
+    if not r or not perto(r['usado'], 2149.99) or not perto(r['disponivel'], 7850.01):
+        p.falha('limite do cartão', f'esperado usado 2149.99 e disponível 7850.01, veio {r}')
+    await p.js("abrirCartao(state.settings.cards.findIndex(c => c.nome === 'Nubank'))")
+    tela = await p.js("document.getElementById('content').innerText")
+    if 'LIMITE DISPONÍVEL' not in tela: p.falha('limite do cartão', 'a tela do cartão não mostra o limite')
+    await p.conferir('limite do cartão')
+    await p.js('fecharCartao()')
     # Saldo do mês não pode contar a compra no crédito duas vezes.
     r = await p.js('() => { const m = state.month; const l = getMonthTx(m); const ids = l.filter(t => t._naFatura).map(t => t.id); const contasFatura = l.filter(t => t._conta && /fatura/i.test(t.description || "")); return { compras: ids.length, contasFatura: contasFatura.length }; }')
     await p.varrer('cartões · ')

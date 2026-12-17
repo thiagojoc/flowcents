@@ -2542,7 +2542,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217130525';
+const VERSAO_APP = '20261217211033';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4909,6 +4909,7 @@ function avisoFaturaDoLancamento(tx){
   return `<div style="margin-top:12px;padding:12px 14px;background:rgba(79,158,255,0.08);border:1px solid rgba(79,158,255,0.25);border-radius:12px;font-size:13px;line-height:1.45;color:#dfe7f5;">
     💳 ${parc} na fatura de <b>${nomeMes}</b> do ${escCli(c.nome)}, que vence dia <b>${vencimentoDaFatura(c, mes)}</b>.
     ${parseInt(c.fechamento) < parseInt(String(tx.date).slice(8, 10)) ? `<div style="font-size:11.5px;color:#8892a4;margin-top:4px;">O ${escCli(c.nome)} fechou dia ${c.fechamento}, então a compra foi para a próxima fatura.</div>` : ''}
+    ${(L => L ? `<div style="font-size:12px;margin-top:6px;color:${L.disponivel < 0 ? '#ff4d6d' : L.pct >= 80 ? '#ff8a5c' : '#8892a4'};">${L.disponivel < 0 ? 'Passou do limite em ' + BRLo(-L.disponivel) + '.' : 'Limite disponível: ' + BRLo(L.disponivel) + '.'}</div>` : '')(limiteDoCartao(c))}
     <button onclick="abrirCartao(${i})" style="margin-top:8px;background:none;border:none;color:#4f9eff;font-size:12.5px;font-weight:700;font-family:inherit;padding:0;cursor:pointer;">Ver a fatura ›</button>
   </div>`;
 }
@@ -6071,6 +6072,8 @@ const AJUDA_NICK = [
     t:'Histórico, no menu de baixo. Dá para filtrar por Este mês, Por mês, Período ou Todos, e tocar em RECEITAS ou DESPESAS para ver só um tipo.', ir:['Abrir Histórico', () => navigate('history')] },
   { k:'parcelas-ver', re:/(ver|onde|quais|cade).*parcelas|parcelas (futuras|assumidas|dos proximos)/,
     t:'Finanças > Parcelas mostra quanto já está comprometido em cada um dos próximos meses.', ir:['Abrir Parcelas', () => abrirFinancas('parcelas')] },
+  { k:'limitecartao', re:/limite (do|de|no) (meu )?cart|limite disponivel|quanto (tenho|sobra) de limite/,
+    t:'Finanças > Cartões > toque no cartão > Informar o limite. O app tira do limite tudo o que ainda não foi pago: a fatura aberta e as parcelas que vêm pela frente. Quando a fatura é marcada como paga, o limite volta.', ir:['Abrir Cartões', () => abrirFinancas('cartoes')] },
   { k:'orcamento', re:/limite|orcamento|teto de gasto/,
     t:'Finanças > Orçamento. Toque no limite de uma categoria para definir ou mudar. A tela mostra o limite, o gasto e o saldo de cada categoria no mês.', ir:['Abrir Orçamento', () => abrirFinancas('orcamento')] },
   { k:'investimentos', re:/(cadastr|adicion|anot|registr|atualiz|coloc).*(investimento|aplicacao|cdb|tesouro|poupanca|caixinha)|aporte/,
@@ -6924,6 +6927,51 @@ function initCharts(){
 // recorrente de administrar as contas, feito várias vezes por mês.
 
 // ── CARTÕES ─────────────────────────────────────────
+// Limite do cartão: o que já está comprometido são as faturas ainda não
+// pagas, da última fechada em diante, com as parcelas que vêm pela frente.
+function limiteDoCartao(c){
+  const lim = parseFloat(c && c.limite) || 0;
+  if(!lim) return null;
+  const fat = (state.settings.fixedExpenses || []).find(x => x.fatura && x.cartao === c.nome);
+  const ini = somarMes(mesFaturaAberta(c), -1);
+  let usado = 0;
+  for(let k = 0; k < 30; k++){
+    const m = somarMes(ini, k);
+    if(fat && pagosDoMes(m).includes(fat.id)) continue;
+    usado += fat ? valorConta(fat, m) : faturaDoCartao(c.nome, m).total;
+  }
+  usado = Math.round(usado * 100) / 100;
+  return { limite: lim, usado, disponivel: Math.round((lim - usado) * 100) / 100, pct: Math.min(100, usado / lim * 100) };
+}
+async function definirLimiteCartao(i){
+  const c = (state.settings.cards || [])[i]; if(!c) return;
+  const atual = parseFloat(c.limite) || 0;
+  const txt = await pedirValor('Qual o limite total do ' + c.nome + '?\nDeixe em branco para tirar.', atual ? atual.toFixed(2).replace('.', ',') : '');
+  if(txt === null) return;
+  const limpo = String(txt).trim();
+  let v = 0;
+  if(limpo){
+    v = parseFloat(limpo.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'));
+    if(!(v >= 0) || v > 99999999){ alert('Não entendi o valor.'); return; }
+  }
+  if(v) c.limite = v; else delete c.limite;
+  saveSettings(); salvarCartoesNaNuvem(); render();
+  mostrarAviso(v ? 'Limite do ' + c.nome + ' salvo' : 'Limite tirado', '#00e09e');
+}
+function blocoLimiteCartao(c, i){
+  const L = limiteDoCartao(c);
+  if(!L) return `<button onclick="definirLimiteCartao(${i})" style="width:100%;margin-bottom:14px;background:rgba(79,158,255,0.08);color:#8fc0ff;border:1px dashed rgba(79,158,255,0.35);border-radius:12px;padding:12px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;">+ Informar o limite do cartão</button>`;
+  const cor = L.disponivel < 0 ? '#ff4d6d' : L.pct >= 80 ? '#ff8a5c' : '#2ee6ad';
+  return `<div style="padding:12px 14px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);margin-bottom:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
+      <span style="font-size:12px;color:#8892a4;font-weight:600;letter-spacing:.4px;">LIMITE DISPONÍVEL</span>
+      <button onclick="definirLimiteCartao(${i})" style="background:none;border:none;color:#4f9eff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;padding:0;">Mudar limite</button>
+    </div>
+    <div style="font-size:22px;font-weight:800;color:${cor};margin-top:4px;">${BRLo(L.disponivel)}</div>
+    <div class="progress-track" style="height:8px;margin:8px 0 6px;"><div class="progress-fill" style="width:${L.pct}%;background:${cor};"></div></div>
+    <div style="font-size:11.5px;color:#8892a4;">${BRLo(L.usado)} usados de ${BRLo(L.limite)}${L.disponivel < 0 ? ' · passou do limite' : ''}</div>
+  </div>`;
+}
 function renderListaCartoes(){
   const cs = state.settings.cards || [];
   if(!cs.length) return '<div style="padding:12px 0;color:#6b7a92;font-size:12px;">Nenhum cartão cadastrado. Sem fechamento e vencimento, a compra fica no mês em que foi feita.</div>';
@@ -6940,6 +6988,7 @@ function renderListaCartoes(){
       <div style="text-align:right;flex-shrink:0;">
         <div style="font-size:13px;font-weight:700;">${BRL(f.total)}</div>
         <div style="font-size:9px;color:#6b7a92;">fatura aberta · vence ${vencimentoDaFatura(c, mesAb)}</div>
+        ${(L => L ? `<div style="font-size:10px;color:${L.disponivel < 0 ? '#ff4d6d' : L.pct >= 80 ? '#ff8a5c' : '#2ee6ad'};margin-top:2px;">disponível ${BRLo(L.disponivel)}</div>` : '')(limiteDoCartao(c))}
       </div>
       <button class="fixed-btn fixed-btn-del" onclick="event.stopPropagation();removerCartao(${i})">🗑️</button>
     </div>`;
@@ -6988,6 +7037,7 @@ function renderCartaoDetalhe(nome){
       <div style="font-size:12px;color:#8892a4;margin-top:3px;">Fecha dia ${c.fechamento} · vence dia ${c.vencimento}</div></div>
       <button onclick="conferirDatasCartao(${i})" style="background:rgba(255,255,255,0.05);color:#c8d4e8;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Editar datas</button>
     </div>
+    ${blocoLimiteCartao(c, i)}
     <div style="display:flex;justify-content:space-between;padding:12px 14px;border-radius:12px;background:rgba(245,158,11,0.08);margin-bottom:14px;">
       <span style="font-size:13px;color:#f5c26b;">Ainda a pagar neste cartão</span><span style="font-size:15px;font-weight:800;color:#f59e0b;">${BRLo(futuro)}</span>
     </div>
@@ -7005,7 +7055,10 @@ function addCartao(){
   if(!fecha || fecha<1 || fecha>31 || !vence || vence<1 || vence>31){ alert('Informe os dias de fechamento e vencimento.'); return; }
   if(!state.settings.cards) state.settings.cards = [];
   if(state.settings.cards.some(c=>c.nome.toLowerCase()===nome.toLowerCase())){ alert('Já existe cartão com esse nome.'); return; }
-  state.settings.cards.push({nome, fechamento:fecha, vencimento:vence, fechamentoConferido: mesAtualReal()});
+  const novo = {nome, fechamento:fecha, vencimento:vence, fechamentoConferido: mesAtualReal()};
+  const limTxt = (document.getElementById('cdLimite')?.value || '').trim();
+  if(limTxt){ const lv = parseFloat(limTxt.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.')); if(lv > 0 && lv <= 99999999) novo.limite = lv; }
+  state.settings.cards.push(novo);
   prepararFaturas();
   saveSettings(); salvarCartoesNaNuvem(); saveFixedToFirestore();
   mostrarAviso(nome + ' cadastrado', '#00e09e');
@@ -8164,6 +8217,7 @@ function renderPlanning(){
         <div><div class="input-label">FECHA DIA</div>${seletorDia('cdFecha', '', 'Escolha')}</div>
         <div><div class="input-label">VENCE DIA</div>${seletorDia('cdVence', '', 'Escolha')}</div>
       </div>
+      <div><div class="input-label">LIMITE (OPCIONAL)</div><input id="cdLimite" class="input" inputmode="numeric" placeholder="0,00" oninput="maskMoney(this)"></div>
       <button class="btn btn-primary" onclick="addCartao()">+ Adicionar cartão</button>
     </div>
   </div>`,
