@@ -292,6 +292,7 @@ async function processUser(uid, data, now){
     // Conta pausada no app não gera lembrete.
     if(!f || f.active === false) return;
     if(f.desde && f.desde > monthKey(now)) return;
+    if(f.ate && f.ate < monthKey(now)) return;  // conta encerrada
     const pago = (f.id && paidThisMonth.includes(f.id)) || paidThisMonth.includes(idx);
     if(pago) return;
     const due = parseInt(f.dueDay);

@@ -1297,7 +1297,7 @@ function faturaDoCartao(nomeCartao, mes){
 // Conta cadastrada vale do mês em que entrou para frente. Sem isso, quem
 // voltava a um mês antigo via todas as contas de hoje como "falta pagar".
 // Contas antigas, sem a marca, continuam valendo em todos os meses.
-function contaNoMes(f, mes){ mes = mes || state.month; return f.active !== false && (!f.desde || mes >= f.desde); }
+function contaNoMes(f, mes){ mes = mes || state.month; return f.active !== false && (!f.desde || mes >= f.desde) && (!f.ate || mes <= f.ate); }
 function mesDeEntradaConta(){ const r = mesAtualReal(); return state.month && state.month < r ? state.month : r; }
 function valorConta(f, mes){
   mes = mes || state.month;
@@ -2455,7 +2455,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217030447';
+const VERSAO_APP = '20261217030607';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3377,7 +3377,7 @@ function gerarNotificacoes(){
   const diaISO = isoDia(hoje), mesISO = diaISO.slice(0, 7);
 
   (state.settings.fixedExpenses||[]).forEach(f => {
-    if(f.active === false || fixedPago(f, pagos)) return;
+    if(!contaNoMes(f, mesAtualReal()) || fixedPago(f, pagos)) return;
     const dia = parseInt(f.dueDay);
     if(isNaN(dia)) return;
     const falta = daysUntilDue(dia, hoje);
@@ -8601,7 +8601,7 @@ function abrirConta(fid){
       ${n ? btn('📎 Ver comprovantes (' + n + ')', `fecharConta();verComprovante('${fid}','${state.month}')`) : ''}
       ${btn(n ? '➕ Anexar mais comprovantes' : '📎 Anexar comprovante', `fecharConta();anexarComprovante('${fid}','${state.month}',()=>abrirConta('${fid}'))`, '#4f9eff')}
       ${btn('✏️ Editar conta (nome, valor, dia, forma de pagar)', `fecharConta();editFixed(${idx})`)}
-      ${btn('🗑️ Excluir conta', `fecharConta();removeFixed(${idx})`, '#ff4d6d')}
+      ${btn('🗑️ Encerrar conta', `fecharConta();removeFixed(${idx})`, '#ff4d6d')}
     </div>
     ${hist.length ? `<div style="margin-top:16px;"><div class="input-label">MESES ANTERIORES</div>${hist.join('')}</div>` : ''}
   </div>`;
@@ -8641,7 +8641,7 @@ function renderFixedList(){
   // Em aberto primeiro, depois as pagas, e as pausadas no fim. Dentro de cada
   // grupo, sempre em ordem de vencimento. A posição original (i) segue junto porque
   // editar e apagar usam ela.
-  const ordenada=list.map((f,i)=>({f,i})).filter(x=>!x.f.desde||state.month>=x.f.desde).sort((x,y)=>(grupoConta(x.f)-grupoConta(y.f))||((parseInt(x.f.dueDay)||99)-(parseInt(y.f.dueDay)||99))||(x.i-y.i));
+  const ordenada=list.map((f,i)=>({f,i})).filter(x=>(!x.f.desde||state.month>=x.f.desde)&&(!x.f.ate||state.month<=x.f.ate)).sort((x,y)=>(grupoConta(x.f)-grupoConta(y.f))||((parseInt(x.f.dueDay)||99)-(parseInt(y.f.dueDay)||99))||(x.i-y.i));
   out+=ordenada.map(({f,i})=>{
     const isPaid=fixedPago(f,paidIdx);
     const icon=CATS[f.category]?.icon||'📦';
@@ -10583,10 +10583,33 @@ function addFixed(){
   saveFixedToFirestore();
 }
 
-function removeFixed(idx){
-  if(!confirm('Remover esta conta?')) return;
-  state.settings.fixedExpenses.splice(idx,1);saveSettings();{ const el = document.getElementById('fixedList'); if(el) el.innerHTML=renderFixedList(); }
-  saveFixedToFirestore();
+// Conta que já foi paga em algum mês não some do histórico: ela é
+// encerrada, e os meses em que foi paga continuam com essa saída.
+// Apagar de tudo ainda é possível, com aviso de que o passado muda.
+function mesesPagosDaConta(fid){
+  const ms = new Set();
+  try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(k && k.startsWith('ff_paidfixed_')){ const m = k.slice(13); if(pagosDoMes(m).includes(fid)) ms.add(m); } } }catch(e){}
+  if(_paidFixedCloud) Object.keys(_paidFixedCloud).forEach(m => { if(pagosDoMes(m).includes(fid)) ms.add(m); });
+  Object.keys(state.settings.paidValores || {}).forEach(m => { if(((state.settings.paidValores || {})[m] || {})[fid] !== undefined && pagosDoMes(m).includes(fid)) ms.add(m); });
+  return [...ms].sort();
+}
+async function removeFixed(idx){
+  const f = state.settings.fixedExpenses[idx]; if(!f) return;
+  const pagos = f.id ? mesesPagosDaConta(f.id) : [];
+  const tirar = () => { state.settings.fixedExpenses.splice(idx, 1); saveSettings(); { const el = document.getElementById('fixedList'); if(el) el.innerHTML = renderFixedList(); } saveFixedToFirestore(); render(); };
+  if(!pagos.length){ if(!confirm('Remover ' + (f.name || 'esta conta') + '?')) return; tirar(); return; }
+  const mes = state.month, pagoNoMes = pagos.includes(mes), nomeM = MONTHS[parseInt(mes.split('-')[1]) - 1].toLowerCase();
+  const r = await escolherNaFolha('Encerrar ' + (f.name || 'a conta') + '?', 'Ela foi paga em ' + pagos.length + (pagos.length > 1 ? ' meses' : ' mês') + '. Encerrando, esses meses continuam com a saída e a conta para de aparecer daqui para frente.', [
+    { v: 'encerrar', t: pagoNoMes ? 'Encerrar depois de ' + nomeM : 'Encerrar: ' + nomeM + ' já não tem', cor: '#2ee6ad' },
+    { v: 'apagar', t: 'Apagar de tudo, até do passado' }, { v: null, t: 'Cancelar' } ]);
+  if(r === 'encerrar'){
+    f.ate = pagoNoMes ? mes : somarMes(mes, -1);
+    saveSettings(); saveFixedToFirestore(); render();
+    mostrarAviso((f.name || 'Conta') + ' encerrada', '#00e09e', 2500);
+  } else if(r === 'apagar'){
+    if(!confirm('Apagar ' + (f.name || 'a conta') + ' de tudo? Os meses em que ela foi paga vão perder essa saída, e o saldo deles muda.')) return;
+    tirar();
+  }
 }
 
 function editFixed(idx){
