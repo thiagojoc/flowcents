@@ -696,13 +696,28 @@ function nowTimeStr(){
 function valoresOcultos(){ try{ return localStorage.getItem('ff_ocultar') === '1'; }catch(e){ return false; } }
 function alternarOcultar(){ try{ localStorage.setItem('ff_ocultar', valoresOcultos() ? '0' : '1'); }catch(e){} render(); }
 function BRLo(n){ return valoresOcultos() ? 'R$ ••••' : BRL(n); }
+// O olhinho em cada lugar: a chave é a mesma do Início, mas quem escondeu
+// lá não precisa voltar ao Início para ver um valor em outra tela.
+function olhoBtn(){
+  return `<button class="ff-olho" onclick="event.stopPropagation();alternarOcultar()" aria-label="${valoresOcultos() ? 'Mostrar valores' : 'Ocultar valores'}" style="background:none;border:0;padding:8px;margin:-8px;cursor:pointer;color:#8892a4;display:flex;flex-shrink:0;">${valoresOcultos() ? SVG_OLHO_FECHADO : SVG_OLHO_ABERTO}</button>`;
+}
+// Tela sem olho próprio, com valor escondido: aparece um "Mostrar valores" no topo.
+function olhoNaTela(){
+  const c = document.getElementById('content'); if(!c) return;
+  if(!valoresOcultos() || c.querySelector('.ff-olho')) return;
+  if(!/R\$ ••••/.test(c.textContent)) return;
+  const b = document.createElement('div');
+  b.style.cssText = 'display:flex;justify-content:flex-end;margin:-2px 0 8px;';
+  b.innerHTML = `<button class="ff-olho" onclick="alternarOcultar()" style="display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#c8d4e8;border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer;">${SVG_OLHO_FECHADO.replace(/22/g, '17')} Mostrar valores</button>`;
+  c.insertBefore(b, c.firstChild);
+}
 // As metas têm o próprio olhinho, separado do saldo do início.
 function metasOcultas(){ try{ return localStorage.getItem('ff_ocultar_metas') === '1'; }catch(e){ return false; } }
 function alternarOcultarMetas(){ try{ localStorage.setItem('ff_ocultar_metas', metasOcultas() ? '0' : '1'); }catch(e){} render(); }
 function BRLm(n){ return metasOcultas() ? 'R$ ••••' : BRL(n); }
 const SVG_OLHO_ABERTO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12C3.5 9.2 7 5 12 5s8.5 4.2 9.5 7c-1 2.8-4.5 7-9.5 7s-8.5-4.2-9.5-7z"/><circle cx="12" cy="12" r="3"/></svg>';
 const SVG_OLHO_FECHADO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A9.5 9.5 0 0112 5c5 0 8.5 4.2 9.5 7-.4 1.1-1.2 2.5-2.4 3.8M6.2 6.6C4.4 7.9 3.1 9.8 2.5 12c1 2.8 4.5 7 9.5 7 1.6 0 3-.4 4.3-1"/></svg>';
-function botaoOlhoMetas(){ const o = metasOcultas(); return `<button onclick="event.stopPropagation();alternarOcultarMetas()" aria-label="${o ? 'Mostrar valores' : 'Ocultar valores'}" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:12px;width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#8892a4;">${o ? SVG_OLHO_FECHADO : SVG_OLHO_ABERTO}</button>`; }
+function botaoOlhoMetas(){ const o = metasOcultas(); return `<button class="ff-olho" onclick="event.stopPropagation();alternarOcultarMetas()" aria-label="${o ? 'Mostrar valores' : 'Ocultar valores'}" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:12px;width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#8892a4;">${o ? SVG_OLHO_FECHADO : SVG_OLHO_ABERTO}</button>`; }
 function BRL(n){
   const v = parseFloat(n)||0;
   const parts = v.toFixed(2).split('.');
@@ -1543,6 +1558,7 @@ function render(){
   posicionarIndicador();
   try{ botaoMascote(); }catch(e){}
   try{ aplicarMinimizar(); }catch(e){}
+  try{ olhoNaTela(); }catch(e){}
   if(state.view==='charts') setTimeout(initCharts,50);
   if(state.view==='settings') carregarCodigosTeste();
 }
@@ -2460,7 +2476,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217031111';
+const VERSAO_APP = '20261217072731';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4528,9 +4544,7 @@ function renderDashboard(){
   html+=`<div class="card-hero">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
       <div style="font-size:11px;color:#6b7a92;font-weight:700;letter-spacing:.5px;">SALDO DO MÊS</div>
-      <button onclick="alternarOcultar()" aria-label="${valoresOcultos()?'Mostrar valores':'Ocultar valores'}" style="background:none;border:0;padding:4px;margin:-4px;cursor:pointer;color:#8892a4;display:flex;">${valoresOcultos()
-        ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A9.5 9.5 0 0112 5c5 0 8.5 4.2 9.5 7-.4 1.1-1.2 2.5-2.4 3.8M6.2 6.6C4.4 7.9 3.1 9.8 2.5 12c1 2.8 4.5 7 9.5 7 1.6 0 3-.4 4.3-1"/></svg>'
-        : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12C3.5 9.2 7 5 12 5s8.5 4.2 9.5 7c-1 2.8-4.5 7-9.5 7s-8.5-4.2-9.5-7z"/><circle cx="12" cy="12" r="3"/></svg>'}</button>
+      ${olhoBtn()}
     </div>
     <div class="big-num ${balance>=0?'green':''}" ${balance>=0?'':'style="color:#f59e0b;"'}>${BRLo(balance)}</div>
     ${savRate!==null?`<div style="margin-top:14px;"><div style="display:flex;justify-content:space-between;font-size:12px;color:#6b7a92;margin-bottom:5px;"><span>Taxa de poupança</span><span style="color:${savRate>=20?'#00e09e':'#ff4d6d'};font-weight:600;">${savRate}%</span></div><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,Math.max(0,savRate))}%;background:${savRate>=20?'#00e09e':'#ff4d6d'};"></div></div></div>`:''}
@@ -8054,7 +8068,7 @@ function renderPlanning(){
     let sub = ''; try{ sub = d.s(); }catch(e){}
     return `<div class="fin-aberta">
   <button class="fin-voltar" onclick="state.financa=null;state.orcCat=null;state.cartaoAberto=null;render();window.scrollTo(0,0)"><span>‹</span> Finanças</button>
-  <div class="fin-topo"><div class="fin-ic">${d.i}</div><div><div class="fin-tit">${d.t}</div><div class="fin-sub">${sub}</div></div></div>
+  <div class="fin-topo"><div class="fin-ic">${d.i}</div><div style="flex:1;min-width:0;"><div class="fin-tit">${d.t}</div><div class="fin-sub">${sub}</div></div>${state.cartaoAberto || state.financa === 'devendo' ? olhoBtn() : ''}</div>
   ${aberta === 'contas' ? cartaoVenceHoje() : ''}
 ${SEC[aberta]().replace('<div class="card">', '<div class="card fin-sec">')}
   <button class="fin-voltar" style="margin:4px 0 90px;" onclick="state.financa=null;state.orcCat=null;state.cartaoAberto=null;render();window.scrollTo(0,0)"><span>‹</span> Voltar para Finanças</button>
