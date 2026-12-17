@@ -203,6 +203,13 @@ async def maria(p):
     vistos = await p.js("document.querySelectorAll('.st-bola').length && storiesVistos().length")
     if vistos != n:
         p.falha('stories', f'vistos {vistos} de {n}')
+    # Escolher crédito no Lançar: os campos do cartão aparecem acima do botão fixo.
+    await p.js("navigate('launch')")
+    await p.js("selectQPaySel('crédito')")
+    await p.pg.wait_for_timeout(900)
+    r = await p.js("() => { const c = document.getElementById('qCreditFields').getBoundingClientRect(); const b = document.querySelector('.btn-registrar').getBoundingClientRect(); return [Math.round(c.bottom), Math.round(b.top), Math.round(c.top)]; }")
+    if r[0] > r[1] or r[2] < 0: p.falha('lançar no crédito', f'campos do cartão escondidos (fim {r[0]}, botão em {r[1]}, topo {r[2]})')
+    await p.js("navigate('dashboard')")
     # desafio do casal: começa, marca, desmarca, troca
     await p.js("comecarDesafio('delivery')")
     await p.js('marcarDesafio()')

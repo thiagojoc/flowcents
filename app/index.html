@@ -62,7 +62,8 @@
     .btn-fechar{min-width:42px;min-height:42px;display:inline-flex !important;align-items:center;justify-content:center;font-size:24px !important;line-height:1 !important;border-radius:12px !important;background:rgba(255,255,255,0.07) !important;color:#c8d4e8 !important;padding:0 !important;flex-shrink:0;}
     .btn-registrar{position:fixed!important;left:50%;transform:translateX(-50%);width:calc(100% - 40px)!important;max-width:440px;bottom:calc(max(10px, env(safe-area-inset-bottom)) + 82px);z-index:40;margin:0;box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 6px rgba(8,13,22,.92);}
     .btn-registrar-espaco{height:84px;}
-    body:has(.btn-registrar) #nicoBotao{bottom:calc(max(10px, env(safe-area-inset-bottom)) + 152px);}
+    /* No Lançar o Nick cobria os campos do formulário; lá ele sai de cena. */
+    body:has(.btn-registrar) #nicoBotao{display:none!important;}
     .nav{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:460px;background:linear-gradient(180deg,rgba(255,255,255,0.038),rgba(255,255,255,0.010)),rgba(8,13,22,0.82);backdrop-filter:blur(38px) saturate(210%);-webkit-backdrop-filter:blur(38px) saturate(210%);border:1px solid rgba(255,255,255,0.07);border-radius:26px;box-shadow:0 10px 34px rgba(0,0,0,0.42);display:flex;padding:7px 6px;z-index:100;}
     .nav-ind{position:absolute;top:7px;bottom:7px;left:0;width:0;border-radius:18px;background:linear-gradient(160deg,rgba(0,224,158,0.17),rgba(79,158,255,0.11));border:1px solid rgba(255,255,255,0.09);box-shadow:0 2px 10px rgba(0,224,158,0.13), inset 0 1px 0 rgba(255,255,255,0.11);transition:transform .38s cubic-bezier(.22,.9,.3,1.1),width .38s cubic-bezier(.22,.9,.3,1.1);pointer-events:none;z-index:0;}
     .nav-btn{position:relative;z-index:1;flex:1 1 0;min-width:0;background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;transition:all .15s;}
@@ -2542,7 +2543,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217211033';
+const VERSAO_APP = '20261217223200';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4776,6 +4777,20 @@ function selectQPaySel(v){
   _qPay = v;
   const campos = document.getElementById('qCreditFields');
   if(campos) campos.style.display = (v === 'crédito') ? 'block' : 'none';
+  if(campos && v === 'crédito') mostrarNaTela(campos);
+}
+// Quando uma escolha abre campos novos, rola só o bastante para eles
+// aparecerem acima dos botões fixos de baixo.
+function mostrarNaTela(el){
+  setTimeout(() => {
+    try{
+      const r = el.getBoundingClientRect();
+      const fixos = [...document.querySelectorAll('.btn-registrar,.nav')].map(x => x.getBoundingClientRect().top).filter(t => t > 0);
+      const limite = (fixos.length ? Math.min(...fixos) : window.innerHeight) - 12;
+      if(r.bottom > limite) window.scrollBy({ top: r.bottom - limite, behavior: 'smooth' });
+      else if(r.top < 70) window.scrollBy({ top: r.top - 70, behavior: 'smooth' });
+    }catch(e){}
+  }, 60);
 }
 
 // Cada local já sabe em que grupo do orçamento cai.
@@ -4891,6 +4906,7 @@ function selectQPay(id){
   // Crédito: exibir campos de cartão
   const cardBlock = document.getElementById('qCreditFields');
   if(cardBlock) cardBlock.style.display = (_qPay==='crédito') ? 'block' : 'none';
+  if(cardBlock && _qPay === 'crédito') mostrarNaTela(cardBlock);
 }
 function switchLaunchTab(tab){
   _launchTab = tab;
@@ -4940,7 +4956,7 @@ function renderLaunch(){
         <button onclick="selectQTipo('income')" style="flex:1;background:${ehReceita?'rgba(0,224,158,0.14)':'rgba(255,255,255,0.04)'};color:${ehReceita?'#00e09e':'#6b7a92'};border:1px solid ${ehReceita?'rgba(0,224,158,0.32)':'rgba(255,255,255,0.08)'};border-radius:11px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">Recebi</button>
       </div>
 
-      <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:20px;">
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px;">
         <span style="font-size:22px;font-weight:700;color:#4a5a6e;padding-top:4px;">R$</span>
         <input id="qAmount" type="text" inputmode="numeric" class="amount-big" placeholder="0,00" autocomplete="off" style="width:220px;" oninput="maskMoney(this)">
       </div>
@@ -4962,18 +4978,18 @@ function renderLaunch(){
         </select>
         ${gradeAtalhos('qSelPay', Q_PAYS, _qPay)}
       </div>`}
+      <div id="qCreditFields" style="display:${(!ehReceita && _qPay==='crédito')?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-bottom:14px;border:1px solid rgba(79,158,255,0.2);">
+        <div class="grid2">
+          <div><div class="input-label">CARTÃO</div><select id="qCard" class="input">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
+          <div><div class="input-label">PARCELAS</div><select id="qInst" class="input"><option value="1">À vista</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
+        </div>
+      </div>
 
       <div class="input-group">
         <div class="input-label">OBSERVAÇÃO · opcional</div>
         <input id="qObs" class="input" placeholder="Ex: presente da Ana" maxlength="120" autocomplete="off">
       </div>
 
-      <div id="qCreditFields" style="display:${(!ehReceita && _qPay==='crédito')?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-bottom:4px;border:1px solid rgba(79,158,255,0.2);">
-        <div class="grid2">
-          <div><div class="input-label">CARTÃO</div><select id="qCard" class="input">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
-          <div><div class="input-label">PARCELAS</div><select id="qInst" class="input"><option value="1">À vista</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
-        </div>
-      </div>
 
       <button class="btn btn-primary btn-registrar" onclick="handleQuickSubmit()">${ehReceita?'Registrar receita':'Registrar gasto'}</button><div class="btn-registrar-espaco"></div>`;
     }
@@ -4987,7 +5003,7 @@ function renderLaunch(){
         <div id="quickCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
           <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO · confirme:</div>
           <div class="grid2">
-            <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option>'}</select></div>
+            <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
             <div><div class="input-label">PARCELAS</div><select id="quickInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
           </div>
         </div>
@@ -5156,7 +5172,7 @@ function renderManualForm(){
     <div id="mCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin-bottom:10px;border:1px solid rgba(79,158,255,0.2);">
       <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO</div>
       <div class="grid2">
-        <div><div class="input-label">CARTÃO</div><select id="mCard" class="input">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option>'}</select></div>
+        <div><div class="input-label">CARTÃO</div><select id="mCard" class="input">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
         <div><div class="input-label">PARCELAS</div><select id="mInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
       </div>
     </div>
@@ -8210,8 +8226,8 @@ function renderPlanning(){
     <div class="section-title">💳 CARTÕES DE CRÉDITO</div>
     <p class="muted small" style="margin-bottom:12px;">A compra no crédito soma na fatura do cartão, no mês em que ela vence. Ela só sai do saldo quando você marca a fatura como paga, em Finanças > Contas a pagar.</p>
     <div id="listaCartoes">${renderListaCartoes()}</div>
-    <div style="height:1px;background:rgba(255,255,255,0.06);margin:14px 0;"></div>
-    <div style="display:flex;flex-direction:column;gap:10px;">
+    ${(state.settings.cards || []).length ? `<button id="btnNovoCartao" class="btn btn-secondary" style="width:100%;margin-top:14px;" onclick="this.style.display='none';const f=document.getElementById('novoCartaoForm');f.style.display='flex';mostrarNaTela(f);document.getElementById('cdNome').focus()">+ Novo cartão</button>` : ''}
+    <div id="novoCartaoForm" style="display:${(state.settings.cards || []).length ? 'none' : 'flex'};flex-direction:column;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
       <input id="cdNome" class="input" placeholder="Nome do cartão">
       <div class="grid2">
         <div><div class="input-label">FECHA DIA</div>${seletorDia('cdFecha', '', 'Escolha')}</div>
@@ -10177,7 +10193,7 @@ function posicionarIndicador(){
 // Rotação de tela muda as larguras
 window.addEventListener('resize', posicionarIndicador);
 
-function navigate(view){if(view!=='metas')state.metaAberta=null;state.view=view;state.lastResult=null;state.listening=false;render();salvarTela();}
+function navigate(view){document.getElementById('ffNicoBalao')?.remove();if(view!=='metas')state.metaAberta=null;state.view=view;state.lastResult=null;state.listening=false;render();salvarTela();}
 function navMonth(dir){const[y,m]=state.month.split('-').map(Number),dt=new Date(y,m-1+dir,1);state.month=getYM(dt);render();}
 function setMonthRef(val){state.month=val;render();}
 // Toque no nome do mês: abre o seletor de mês do próprio aparelho.
@@ -11112,6 +11128,7 @@ function toggleCardFields(prefix){
   const pay = document.getElementById(prefix+'Payment')?.value || document.getElementById(prefix+'mPayment')?.value;
   const fields = document.getElementById(prefix+'CardFields');
   if(fields) fields.style.display = pay==='crédito' ? 'block' : 'none';
+  if(fields && pay === 'crédito') mostrarNaTela(fields);
 }
 function toggleManual(){
   const form=document.getElementById('manualForm'),btn=document.getElementById('manualToggle');
