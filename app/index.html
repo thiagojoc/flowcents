@@ -2455,7 +2455,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217030309';
+const VERSAO_APP = '20261217030420';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4309,6 +4309,87 @@ function cartaoCalendarioContas(){
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${cel}</div>
     ${lista}
   </div>`;
+}
+
+// ── ME DEVEM E DEVO ────────────────────────────────
+// Empréstimo entre pessoas: quem, quanto, para que lado. O pagamento pode
+// vir em partes. Na hora de emprestar ou receber, o app pergunta se o
+// dinheiro passou pelo saldo, e lança o gasto ou a receita.
+function dividas(){ return state.settings.dividas || (state.settings.dividas = []); }
+function restaDivida(d){ return Math.max(0, (Number(d.valor) || 0) - (d.pagos || []).reduce((a, p) => a + (Number(p.valor) || 0), 0)); }
+function resumoDividas(){
+  const ab = dividas().filter(d => restaDivida(d) > 0.004);
+  return { n: ab.length, receber: ab.filter(d => d.dir === 'me_deve').reduce((a, d) => a + restaDivida(d), 0), pagar: ab.filter(d => d.dir === 'devo').reduce((a, d) => a + restaDivida(d), 0) };
+}
+let _divDir = 'me_deve';
+function renderDividas(){
+  const r = resumoDividas(), l = dividas().slice().sort((a, b) => (restaDivida(b) > 0) - (restaDivida(a) > 0) || String(b.data).localeCompare(String(a.data)));
+  const linha = d => { const resta = restaDivida(d), ok = resta <= 0.004, me = d.dir === 'me_deve';
+    return `<div style="padding:12px 0;border-top:1px solid rgba(255,255,255,.06);${ok ? 'opacity:.5;' : ''}">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;">
+        <div style="min-width:0;"><div style="font-size:14px;font-weight:700;">${escCli(d.quem)}</div><div style="font-size:11px;color:#6b7a92;margin-top:2px;">${me ? 'Te deve' : 'Você deve'} · desde ${String(d.data).split('-').reverse().join('/')}${d.obs ? ' · ' + escCli(d.obs) : ''}</div></div>
+        <div style="text-align:right;flex-shrink:0;"><div style="font-size:15px;font-weight:800;color:${ok ? '#6b7a92' : me ? '#2ee6ad' : '#ff4d6d'};">${ok ? 'Quitado' : BRLo(resta)}</div>${!ok && resta < d.valor ? `<div style="font-size:10.5px;color:#6b7a92;">de ${BRLo(d.valor)}</div>` : ''}</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        ${ok ? '' : `<button onclick="pagamentoDivida('${d.id}')" style="background:rgba(0,224,158,.12);color:#00e09e;border:1px solid rgba(0,224,158,.3);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;">${me ? 'Recebi' : 'Paguei'}</button>`}
+        ${ok ? '' : `<button onclick="cobrarDivida('${d.id}')" style="background:rgba(255,255,255,.05);color:#c8d4e8;border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;">${me ? 'Lembrar no WhatsApp' : 'Mensagem'}</button>`}
+        <button onclick="apagarDivida('${d.id}')" style="margin-left:auto;background:none;border:none;color:#6b7a92;font-size:12px;font-family:inherit;cursor:pointer;">Excluir</button>
+      </div>
+    </div>`; };
+  return `<div class="card">
+    <div class="section-title">ME DEVEM E DEVO</div>
+    <div class="grid2" style="margin-bottom:6px;">
+      <div style="background:rgba(46,230,173,.07);border-radius:12px;padding:12px;"><div style="font-size:11px;color:#2ee6ad;font-weight:700;">A RECEBER</div><div style="font-size:17px;font-weight:800;margin-top:3px;">${BRLo(r.receber)}</div></div>
+      <div style="background:rgba(255,77,109,.07);border-radius:12px;padding:12px;"><div style="font-size:11px;color:#ff4d6d;font-weight:700;">A PAGAR</div><div style="font-size:17px;font-weight:800;margin-top:3px;">${BRLo(r.pagar)}</div></div>
+    </div>
+    ${l.length ? l.map(linha).join('') : '<div class="mostrar" style="font-size:13px;color:#8892a4;padding:10px 0;line-height:1.5;">Emprestou para alguém ou pegou emprestado? Anote aqui para ninguém esquecer, nem você.</div>'}
+    <div style="height:1px;background:rgba(255,255,255,0.06);margin:14px 0;"></div>
+    <div class="section-title" style="margin-bottom:10px;">+ NOVO</div>
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      ${[['me_deve', 'Alguém me deve'], ['devo', 'Eu devo']].map(([v, t]) => `<button onclick="_divDir='${v}';render()" style="flex:1;padding:10px;border-radius:11px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;background:${_divDir === v ? 'rgba(79,158,255,.16)' : 'rgba(255,255,255,.04)'};color:${_divDir === v ? '#4f9eff' : '#8892a4'};border:1px solid ${_divDir === v ? 'rgba(79,158,255,.4)' : 'rgba(255,255,255,.08)'};">${t}</button>`).join('')}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <input id="divQuem" class="input" placeholder="${_divDir === 'me_deve' ? 'Quem te deve? Ex: João' : 'Para quem você deve? Ex: Tia Rosa'}" maxlength="40">
+      <div class="grid2"><input id="divValor" type="text" inputmode="numeric" class="input" placeholder="0,00" oninput="maskMoney(this)"><input id="divObs" class="input" placeholder="Motivo (opcional)" maxlength="60"></div>
+      <button class="btn btn-primary" onclick="addDivida()">+ Anotar</button>
+    </div>
+  </div>`;
+}
+async function addDivida(){
+  const quem = (document.getElementById('divQuem')?.value || '').trim(), valor = lerValor(document.getElementById('divValor')?.value || ''), obs = (document.getElementById('divObs')?.value || '').trim();
+  if(!quem){ alert('Escreva o nome da pessoa.'); return; }
+  if(!(valor > 0) || valor > 99999999){ alert('Informe o valor.'); return; }
+  const d = { id: 'd' + Date.now().toString(36), quem, valor, dir: _divDir, data: todayStr(), obs: obs || null, pagos: [] };
+  dividas().push(d); saveSettings(); saveFixedToFirestore(); render();
+  const me = d.dir === 'me_deve';
+  const r = await escolherNaFolha(me ? 'O dinheiro saiu do seu saldo agora?' : 'O dinheiro entrou no seu saldo?', me ? 'Se você emprestou agora, o app lança a saída. Quando a pessoa pagar, lança a volta.' : 'Se você recebeu o empréstimo agora, o app lança a entrada. Quando pagar, lança a saída.',
+    [{ v: 'sim', t: me ? 'Sim, saiu agora' : 'Sim, entrou agora', cor: '#2ee6ad' }, { v: null, t: 'Não, foi antes' }]);
+  if(r === 'sim') await saveTx({ type: me ? 'expense' : 'income', value: valor, description: (me ? 'Empréstimo para ' : 'Empréstimo de ') + quem, category: 'outros', paymentMethod: me ? 'pix' : null, installments: 1, date: todayStr(), time: nowTimeStr(), obs: obs || null, valid: true });
+  mostrarAviso(me ? quem + ' te deve ' + BRL(valor) : 'Você deve ' + BRL(valor) + ' para ' + quem, '#00e09e', 2600);
+  render();
+}
+async function pagamentoDivida(id){
+  const d = dividas().find(x => x.id === id); if(!d) return;
+  const me = d.dir === 'me_deve', resta = restaDivida(d);
+  const txt = await pedirValor(me ? 'Quanto ' + d.quem + ' pagou?' : 'Quanto você pagou para ' + d.quem + '?', campoDinheiro(resta));
+  if(txt === null) return;
+  const v = Math.min(resta, lerValor(txt)); if(!(v > 0)) return;
+  (d.pagos = d.pagos || []).push({ data: todayStr(), valor: v });
+  saveSettings(); saveFixedToFirestore();
+  await saveTx({ type: me ? 'income' : 'expense', value: v, description: me ? d.quem + ' pagou' : 'Pagamento para ' + d.quem, category: 'outros', paymentMethod: me ? null : 'pix', installments: 1, date: todayStr(), time: nowTimeStr(), obs: 'Me devem e devo', valid: true });
+  mostrarAviso(restaDivida(d) <= 0.004 ? 'Quitado' : 'Falta ' + BRL(restaDivida(d)), '#00e09e', 2600);
+  render();
+}
+function cobrarDivida(id){
+  const d = dividas().find(x => x.id === id); if(!d) return;
+  const t = d.dir === 'me_deve'
+    ? `Oi, ${d.quem}! Tudo bem? Passando para lembrar daquele valor de ${BRL(restaDivida(d))}${d.obs ? ' (' + d.obs + ')' : ''}. Quando der, me avisa. Obrigado!`
+    : `Oi, ${d.quem}! Tudo bem? Ainda devo ${BRL(restaDivida(d))}${d.obs ? ' (' + d.obs + ')' : ''}. Não esqueci, logo te pago.`;
+  window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
+}
+function apagarDivida(id){
+  if(!confirm('Excluir esta anotação? Os lançamentos que ela gerou continuam no histórico.')) return;
+  state.settings.dividas = dividas().filter(x => x.id !== id); saveSettings(); saveFixedToFirestore(); render();
 }
 
 // ── RITMO DO MÊS E MÊS QUE VEM ─────────────────────
@@ -7850,12 +7931,14 @@ const SECOES_FIN = [
   { k:'orcamento',     i:'📊', t:'Orçamento',      s:() => 'Limite por categoria' },
   { k:'investimentos', i:'📈', t:'Investimentos',  s:() => 'O que você já tem guardado' },
   { k:'rende',         i:'🧮', t:'Quanto rende',   s:() => 'Compare as aplicações' },
-  { k:'guardar',       i:'💚', t:'Guardar',  s:() => 'Quanto guardar no mês e no ano' }
+  { k:'guardar',       i:'💚', t:'Guardar',  s:() => 'Quanto guardar no mês e no ano' },
+  { k:'devendo',       i:'🤝', t:'Me devem e devo', s:() => { const r = resumoDividas(); return r.n ? (r.receber > 0 ? 'A receber ' + BRLo(r.receber) : 'A pagar ' + BRLo(r.pagar)) : 'Empréstimos entre pessoas'; } }
 ];
 function abrirFinancas(k){ state.financa = k || null; state.orcCat = null; state.cartaoAberto = null; navigate('planning'); window.scrollTo(0, 0); }
 function renderPlanning(){
   const s = state.settings;
   const SEC = {
+    devendo: () => renderDividas(),
     contas: () => cartaoRecorrentes() + cartaoCalendarioContas() + `
   <div class="card">
     <div class="section-title">🧾 CONTAS A PAGAR · ${MONTHS[parseInt(state.month.split('-')[1])-1]}</div>
@@ -10174,7 +10257,7 @@ async function setupPushNotifications(){
 // compara três versões: a última que este aparelho viu na nuvem (base), a
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
-const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed','paidPor','paidDesconto'];
+const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed','paidPor','paidDesconto','dividas'];
 function _J(v){ return JSON.stringify(v === undefined ? null : v); }
 function _ehObj(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
 function _chaveItem(x){ if(!_ehObj(x)) return undefined; const k = x.id != null ? x.id : (x.nome != null ? x.nome : x.name); return k == null ? undefined : String(k); }
@@ -10233,7 +10316,7 @@ function mesclar3(base, local, nuvem){
   return local;   // valor simples mudou dos dois lados: vale o deste aparelho
 }
 
-const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidDesconto:{} };
+const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidDesconto:{}, dividas:[] };
 function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
