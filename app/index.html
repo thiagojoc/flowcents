@@ -942,6 +942,17 @@ function callAI(text){
     }
     description = description.replace(/\b(pix|pagamento)\s+(?:de|do|da)\s+(?:pra|pro|para)\s+/i, '$1 para ').replace(/^pra\s+|^pro\s+/i, '');
     description = description.replace(/qqordqq([a-j])/g, (m, k) => ordinais['abcdefghij'.indexOf(k)] || '').replace(/\s+/g, ' ').trim();
+    // "televisão em 12x no nubank": o banco do cartão não faz parte do título.
+    if(/cart[aã]o|cr[eé]dito|\d+\s*x\b|vezes|parcel/i.test(text)){
+      const nomesCartao = (typeof BANCOS_CONHECIDOS !== 'undefined' ? BANCOS_CONHECIDOS.map(b => b[1]) : []).concat((state.settings.cards || []).map(c => c.nome));
+      const semAcento = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      nomesCartao.forEach(n => {
+        const re = new RegExp('\\s+(?:no|na|do|da|pelo|pela|com\\s+o)\\s+(?:cart[aã]o\\s+(?:do|da)\\s+)?' + semAcento(n) + '\\b', 'i');
+        const d2 = description.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const m = d2.match(re);
+        if(m && description.length === d2.length) description = (description.slice(0, m.index) + description.slice(m.index + m[0].length)).trim();
+      });
+    }
 
     // Se a descrição é só "no/na X" (sem item antes), remove a preposição: "no shopping" → "shopping"
     // O nome do cartão não é o que foi comprado: "cartão nubank no mercado" vira "Mercado".
@@ -2443,7 +2454,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217023553';
+const VERSAO_APP = '20261217025019';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4668,8 +4679,10 @@ function parseMaskedMoney(str){
 // Handler do modo rápido "Gastei"
 async function handleQuickSubmit(){
   const amountEl = document.getElementById('qAmount');
+  if(state.processing) return;
   const value = parseMaskedMoney(amountEl?.value);
   if(!value || value <= 0){ amountEl?.focus(); return; }
+  if(value > 99999999){ alert('Esse valor é alto demais. Confira os números.'); amountEl?.focus(); return; }
   const obs = (document.getElementById('qObs')?.value || '').trim() || null;
 
   // Receita tem caminho próprio: origem em vez de local, sem forma de pagamento
@@ -9436,7 +9449,7 @@ async function cartaoDaFrase(texto){
 async function handleTextSubmit(){
   const input=document.getElementById('cmdInput');
   const text=input?.value?.trim();
-  if(!text) return;
+  if(!text || state.processing) return;
   state.processing=true;state.lastResult=null;render();
   try{
     const parsed=await callAI(text);
@@ -9473,7 +9486,8 @@ async function handleTextSubmit(){
       }
       if(perguntou) setTimeout(() => mostrarAviso('Dica: da próxima vez, fale o cartão e as parcelas. Ex: "Gastei 300 no ' + qual + ' em 3x"', '#4f9eff', 6000), 400);
     }
-    if(!parsed.valid){state.lastResult={ok:false,msg:'Não reconheci o valor. Tente: "Gastei 89 reais no mercado"'};}
+    if(parsed.valid && parsed.value > 99999999){state.lastResult={ok:false,msg:'Esse valor é alto demais. Confira os números e fale de novo.'};}
+    else if(!parsed.valid){state.lastResult={ok:false,msg:'Não reconheci o valor. Tente: "Gastei 89 reais no mercado"'};}
     else if(!(await confirmarRepetido(parsed))){ state.processing=false; render(); return; }
     else{const savedTx=await saveTx(parsed);state.lastResult={ok:true,tx:savedTx};}
   }catch(e){state.lastResult={ok:false,msg:'Erro: '+e.message};}
