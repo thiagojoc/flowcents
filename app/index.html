@@ -1319,6 +1319,17 @@ function faturaDoCartao(nomeCartao, mes){
 // Contas antigas, sem a marca, continuam valendo em todos os meses.
 function contaNoMes(f, mes){ mes = mes || state.month; return f.active !== false && (!f.desde || mes >= f.desde) && (!f.ate || mes <= f.ate); }
 function mesDeEntradaConta(){ const r = mesAtualReal(); return state.month && state.month < r ? state.month : r; }
+// Valor da conta em cada mês. Mudar o valor vale do mês da mudança em diante:
+// os meses anteriores continuam com o valor que tinham (f.mudancas guarda
+// cada mudança com o mês em que começou; f.valorAntes, o valor de antes da primeira).
+function valorBaseConta(f, mes){
+  mes = mes || state.month;
+  const l = f.mudancas || [];
+  if(!l.length) return Number(f.amount) || 0;
+  let v = f.valorAntes !== undefined ? f.valorAntes : f.amount;
+  l.forEach(x => { if(x.desde <= mes) v = x.valor; });
+  return Number(v) || 0;
+}
 function valorConta(f, mes){
   mes = mes || state.month;
   const pago = ((state.settings.paidValores||{})[mes]||{})[f.id];
@@ -1331,7 +1342,7 @@ function valorConta(f, mes){
       if(tot > 0 || f.auto) return tot;
     }
   }
-  return Number(f.amount) || 0;
+  return valorBaseConta(f, mes);
 }
 
 function faturasPagasTotal(mes){
@@ -2476,7 +2487,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217072731';
+const VERSAO_APP = '20261217072958';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -6233,7 +6244,7 @@ function respostaMascote(pergunta){
   if(/(mes que vem|proximo mes)/.test(p)){
     const prox = somarMes(mes, 1), cs = state.settings.cards || [];
     const fat = cs.reduce((a, c) => a + faturaDoCartao(c.nome, prox).total, 0);
-    const fixas = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, prox) && !f.fatura).reduce((a, f) => a + (Number(f.amount) || 0), 0);
+    const fixas = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, prox) && !f.fatura).reduce((a, f) => a + valorBaseConta(f, prox), 0);
     return R(`Para o mês que vem já existem ${BRL(fixas)} em contas cadastradas${cs.length ? ' e ' + BRL(fat) + ' em faturas com o que foi lançado até agora' : ''}.`, 'pensando');
   }
   if(/(sobra|sobrou|saldo|quanto tenho|posso gastar)/.test(p))
@@ -9918,7 +9929,7 @@ async function saveTx(parsed){
 
 async function launchFixed(idx){
   const f=state.settings.fixedExpenses[idx];if(!f) return;
-  const tx={type:'expense',value:f.amount,description:f.name,category:f.category,person:state.settings.person==='patrão'?'eu':'esposa',paymentMethod:f.paymentMethod||null,date:todayStr(),valid:true};
+  const tx={type:'expense',value:valorConta(f),description:f.name,category:f.category,person:state.settings.person==='patrão'?'eu':'esposa',paymentMethod:f.paymentMethod||null,date:todayStr(),valid:true};
   tx.time=nowTimeStr();const savedTx=await saveTx(tx);state.lastResult={ok:true,tx:savedTx};render();
 }
 
@@ -10575,7 +10586,7 @@ function checkRemindersNow(){
       if('actions' in Notification.prototype || (typeof ServiceWorkerRegistration !== 'undefined')){
         notifOpts.actions = [{action:'paid',title:'✅ Paguei'}];
       }
-      new Notification(`🔔 Vence ${when}: ${f.name} · ${BRL(f.amount||0)}`, notifOpts);
+      new Notification(`🔔 Vence ${when}: ${f.name} · ${BRL(valorConta(f, mesAtualReal()))}`, notifOpts);
       sent++;
     }catch(e){}
   });
@@ -10668,7 +10679,7 @@ function editFixed(idx){
   const f=state.settings.fixedExpenses[idx];if(!f) return;
   document.getElementById('efIdx').value=idx;
   document.getElementById('efName').value=f.name||'';
-  document.getElementById('efAmount').value=campoDinheiro(f.amount);
+  document.getElementById('efAmount').value=campoDinheiro(valorBaseConta(f, state.month));
   document.getElementById('efDay').value=f.dueDay||'';
   document.getElementById('efPayment').value=f.paymentMethod||'pix';
   { const cb=document.getElementById('efFatura'); if(cb) cb.checked=!!f.fatura; }
@@ -10692,11 +10703,23 @@ function saveEditFixed(){
   const cat=document.getElementById('efCat').value;
   if(!name||!amount){alert('Preencha nome e valor.');return;}
   if(!(dueDay>=1&&dueDay<=31)){alert('Informe o dia do vencimento, de 1 a 31.');return;}
-  state.settings.fixedExpenses[idx]={...f,name,amount,dueDay,paymentMethod:payment,category:cat,fatura:!!document.getElementById('efFatura')?.checked};
+  const antes = valorBaseConta(f, state.month), mudou = Math.abs(amount - antes) > 0.004;
+  const nf = {...f,name,dueDay,paymentMethod:payment,category:cat,fatura:!!document.getElementById('efFatura')?.checked};
+  if(mudou){
+    // O valor novo começa no mês que está na tela; os anteriores ficam como estavam.
+    if(!(nf.mudancas || []).length) nf.valorAntes = Number(f.amount) || 0;
+    // Mês que já passou: é correção daquele mês só; o seguinte volta ao que era.
+    const prox = somarMes(state.month, 1), depois = valorBaseConta(f, prox);
+    nf.mudancas = (nf.mudancas || []).filter(x => x.desde !== state.month).concat([{ desde: state.month, valor: amount }]);
+    if(state.month < mesAtualReal() && !nf.mudancas.some(x => x.desde === prox)) nf.mudancas.push({ desde: prox, valor: depois });
+    nf.mudancas.sort((a, b) => a.desde.localeCompare(b.desde));
+    nf.amount = valorBaseConta(nf, mesAtualReal());
+  }
+  state.settings.fixedExpenses[idx]=nf;
   // Conta já paga neste mês guarda o valor pago à parte, e ele vence o valor
   // da conta na tela. Mudou o valor da conta: o pago do mês acompanha
   // (mantendo o desconto, se houve).
-  if(amount !== f.amount && fixedPago(f)){
+  if(mudou && fixedPago(f)){
     const pv = (state.settings.paidValores = state.settings.paidValores || {});
     const desc = Number(((state.settings.paidDesconto || {})[state.month] || {})[f.id]) || 0;
     (pv[state.month] = pv[state.month] || {})[f.id] = Math.max(0, Math.round((amount - desc) * 100) / 100);
@@ -10706,7 +10729,7 @@ function saveEditFixed(){
   closeEditFixed();
   render();
   saveFixedToFirestore();
-  mostrarAviso('Conta salva · ' + BRL(amount), '#00e09e', 2500);
+  mostrarAviso('Conta salva · ' + BRL(amount) + (mudou ? (state.month < mesAtualReal() ? ' só em ' + MONTHS[parseInt(state.month.split('-')[1]) - 1].toLowerCase() : ' a partir de ' + MONTHS[parseInt(state.month.split('-')[1]) - 1].toLowerCase() + '. Os meses anteriores não mudam') : ''), '#00e09e', 3500);
 }
 
 async function syncNow(){

@@ -252,6 +252,14 @@ async def carlos(p):
     if r: p.falha('virada do mês', 'contas já marcadas como pagas no mês seguinte: ' + ', '.join(r))
     await p.conferir('contas no mês seguinte')
     await p.js('state.month = mesAtualReal(); render()')
+    # Mudar o valor da conta neste mês não mexe nos meses anteriores.
+    ms = await p.js('[-2,-1,0,1].map(k => somarMes(mesAtualReal(), k))')
+    antes = await p.js("ms => ms.map(m => valorConta(state.settings.fixedExpenses.find(f => f.name === 'Luz'), m))", ms)
+    await p.js("abrirFinancas('contas'); editFixed(state.settings.fixedExpenses.findIndex(f => f.name === 'Luz'))")
+    await p.pg.fill('#efAmount', '21000'); await p.js('saveEditFixed()'); await p.conferir('mudar valor da conta')
+    depois = await p.js("ms => ms.map(m => valorConta(state.settings.fixedExpenses.find(f => f.name === 'Luz'), m))", ms)
+    if depois[:2] != antes[:2]: p.falha('mudar valor', f'meses anteriores mudaram: {antes[:2]} virou {depois[:2]}')
+    if not (perto(depois[2], 210) and perto(depois[3], 210)): p.falha('mudar valor', f'este mês e o próximo ficaram {depois[2:]}, esperado 210')
     await p.varrer('contas · ')
 
 
