@@ -2399,7 +2399,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217020949';
+const VERSAO_APP = '20261217021058';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5963,6 +5963,54 @@ function perguntarMascote(texto){
   }, 550);
 }
 
+// ── Filtros e exportação do Histórico ─────────────────
+let _histPag = '', _histCatF = '', _histQuem = '', _histListaAtual = [];
+function passaFiltroHist(t){
+  if(_histPag && (t.paymentMethod || 'sem') !== _histPag) return false;
+  if(_histCatF && normCat(t.category || 'outros') !== _histCatF) return false;
+  if(_histQuem && t.person !== _histQuem) return false;
+  return true;
+}
+function filtrosHistorico(txs){
+  const pags = [...new Set(txs.map(t => t.paymentMethod || 'sem'))];
+  const cats = [...new Set(txs.map(t => normCat(t.category || 'outros')))];
+  const rot = { pix: 'Pix', 'débito': 'Débito', 'crédito': 'Crédito', dinheiro: 'Dinheiro', boleto: 'Boleto', sem: 'Sem forma' };
+  const sel = (id, val, ops, ph, fn) => `<select onchange="${fn}(this.value)" class="input" style="flex:1;min-width:0;padding:9px 10px;font-size:13px;${val ? 'border-color:#00e09e;color:#00e09e;' : ''}"><option value="">${ph}</option>${ops.map(([v, l]) => `<option value="${escCli(v)}" ${v === val ? 'selected' : ''}>${escCli(l)}</option>`).join('')}</select>`;
+  const ativos = [_histPag, _histCatF, _histQuem].filter(Boolean).length;
+  return `<div style="display:flex;gap:8px;margin:-4px 0 12px;">
+    ${sel('hfPag', _histPag, pags.map(p => [p, rot[p] || p]), 'Pagamento', 'setHistPag')}
+    ${sel('hfCat', _histCatF, cats.map(c => [c, (CATS[c]?.icon || '📦') + ' ' + (CATS[c]?.label || c)]), 'Categoria', 'setHistCatF')}
+    ${ehSolo() ? '' : sel('hfQuem', _histQuem, [['eu', 'Patrão'], ['esposa', 'Patroa']], 'Quem', 'setHistQuem')}
+  </div>${ativos ? `<div style="margin:-6px 0 12px;"><button onclick="limparFiltrosHist()" style="background:none;border:none;color:#8892a4;font-size:12px;cursor:pointer;font-family:inherit;padding:0;">✕ Limpar ${ativos === 1 ? 'filtro' : ativos + ' filtros'}</button></div>` : ''}`;
+}
+function setHistPag(v){ _histPag = v; render(); }
+function setHistCatF(v){ _histCatF = v; render(); }
+function setHistQuem(v){ _histQuem = v; render(); }
+function limparFiltrosHist(){ _histPag = _histCatF = _histQuem = ''; render(); }
+// Exporta o que está na tela (com os filtros) para CSV, que abre no Excel e
+// no Google Planilhas. No celular, usa o compartilhar do sistema.
+async function exportarHistorico(){
+  const l = _histListaAtual || [];
+  if(!l.length) return;
+  const q = v => { const t = String(v == null ? '' : v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const linhas = [['Data', 'Hora', 'Tipo', 'Descrição', 'Categoria', 'Valor', 'Pagamento', 'Cartão', 'Parcelas', 'Quem', 'Observações'].join(';')];
+  l.forEach(t => linhas.push([
+    String(t.date || '').split('-').reverse().join('/'), t.time || '', t.type === 'income' ? 'Receita' : 'Despesa', t.description || '',
+    CATS[normCat(t.category || 'outros')]?.label || t.category || '', (Number(t.value) || 0).toFixed(2).replace('.', ','),
+    t.paymentMethod || '', t.cardName || '', t._totalParcelas ? t._parcela + '/' + t._totalParcelas : (t.installments > 1 ? t.installments + 'x' : ''),
+    ehSolo() ? '' : (t.person === 'esposa' ? 'Patroa' : 'Patrão'), t.obs || ''
+  ].map(q).join(';')));
+  const nome = 'FlowCents lancamentos ' + todayStr() + '.csv';
+  const blob = new Blob(['\ufeff' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  try{
+    const arq = new File([blob], nome, { type: 'text/csv' });
+    if(navigator.canShare && navigator.canShare({ files: [arq] })){ await navigator.share({ files: [arq], title: 'Lançamentos FlowCents' }); return; }
+  }catch(e){ if(e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  mostrarAviso('Planilha baixada: ' + l.length + ' lançamentos', '#00e09e', 3000);
+}
+
 function renderHistory(){
   const [y,m]=state.month.split('-').map(Number);
   const mt = _histBusca.trim() ? buscarNoHistorico(_histBusca) : getHistTx();
@@ -6057,15 +6105,18 @@ function renderHistory(){
     <div onclick="setHistTipo('expense')" style="cursor:pointer;background:rgba(255,77,109,${_histTipo==='expense'?'0.16':'0.06'});border-radius:12px;padding:12px 14px;border:${_histTipo==='expense'?'2px solid #ff4d6d':'1px solid rgba(255,77,109,0.1)'};opacity:${_histTipo==='income'?'.45':'1'};"><div style="font-size:11px;color:#ff4d6d;font-weight:600;margin-bottom:4px;">↓ DESPESAS${_histTipo==='expense'?' · só elas':''}</div><div style="font-weight:700;font-size:17px;">${BRL(expense)}</div><div class="small muted">${mt.filter(t=>t.type==='expense').length} lançamentos</div></div>
   </div>`;
   html+=campoBusca;
-  const base = mt;
+  html+=filtrosHistorico(mt);
+  const base = mt.filter(passaFiltroHist);
   const lista = _histTipo ? base.filter(t => t.type === _histTipo) : base;
+  _histListaAtual = lista;
+  if(lista.length) html+=`<div style="display:flex;justify-content:flex-end;margin:-6px 0 10px;"><button onclick="exportarHistorico()" style="background:none;border:none;color:#4f9eff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;padding:4px 0;">⬇ Exportar ${lista.length} ${lista.length === 1 ? 'lançamento' : 'lançamentos'} (planilha)</button></div>`;
   if(buscando) html+=`<div style="margin:-4px 0 12px;font-size:12px;color:#8892a4;">${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'} para “${escCli(_histBusca.trim())}”</div>`;
   if(_histTipo) html+=`<div style="display:flex;justify-content:space-between;align-items:center;margin:-6px 0 12px;font-size:12px;color:#8892a4;"><span>Mostrando só ${_histTipo==='income'?'receitas':'despesas'} · ${lista.length}</span><button onclick="setHistTipo('')" style="background:none;border:0;color:#4f9eff;font:600 12px Sora,sans-serif;cursor:pointer;">Ver tudo</button></div>`;
   if(lista.length===0){html+=`<div style="text-align:center;padding:52px 0;color:#6b7a92;"><div style="font-size:52px;margin-bottom:14px;">📋</div><p>${_histTipo?(_histTipo==='income'?'Nenhuma receita neste período':'Nenhuma despesa neste período'):'Sem transações neste período'}</p></div>`;}
   html+=lista.map(t=>`<div class="card" style="padding:14px;margin-bottom:10px;"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${escCli(t.description)}</div><div class="tx-meta">${String(t.date||'').split('-').reverse().slice(0,2).join('/')}${t.time?' · '+t.time:''} ${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:11px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${escCli(t.obs)}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;">${t._conta?'<span style="font-size:10px;color:#6b7a92;">conta paga</span>':`<button class="tx-delete" onclick="openEdit('${t.id}')">editar</button><button class="tx-delete" style="color:#ff4d6d;" onclick="handleDelete('${t.id}')">excluir</button>`}</div></div></div></div>`).join('');
   // Edit modal
   html+=`<div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:999;align-items:center;justify-content:center;padding:20px;">
-    <div style="background:#0d1525;border-radius:20px;padding:24px;width:100%;max-width:400px;border:1px solid rgba(255,255,255,0.1);">
+    <div style="background:#0d1525;border-radius:20px;padding:24px;width:100%;max-width:400px;border:1px solid rgba(255,255,255,0.1);max-height:90vh;max-height:90dvh;overflow-y:auto;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
         <h3 style="font-size:16px;font-weight:700;">Editar lançamento</h3>
         <button onclick="closeEdit()" style="background:none;border:none;color:#6b7a92;font-size:22px;cursor:pointer;">×</button>
@@ -6091,6 +6142,7 @@ function renderHistory(){
           <div><div class="input-label">PARCELAS</div><select id="editInstallments" class="input">${Array.from({length:24},(_,i)=>`<option value="${i+1}">${i ? (i+1)+'x' : 'À vista (1x)'}</option>`).join('')}</select></div>
         </div>
       </div>
+      <div class="input-group" style="margin-top:-4px;"><div class="input-label">OBSERVAÇÕES</div><textarea id="editObs" class="input" rows="2" maxlength="500" placeholder="Ex: presente da Ana, dividido com o João, nota no e-mail" style="resize:vertical;min-height:54px;font-family:inherit;"></textarea></div>
       <button class="btn btn-primary" onclick="saveEdit()">Salvar alterações</button>
     </div>
   </div>`;
@@ -10255,6 +10307,7 @@ function openEdit(id){
   document.getElementById('editPerson').value = tx.person || 'eu';
   document.getElementById('editPayment').value = tx.paymentMethod || 'pix';
   document.getElementById('editDate').value = tx.date || todayStr();
+  { const eo = document.getElementById('editObs'); if(eo) eo.value = tx.obs || ''; }
   const ec = document.getElementById('editCard'), ei = document.getElementById('editInstallments');
   if(ec){
     // Cartão que o lançamento já tinha, mesmo que não esteja mais na lista.
@@ -10297,6 +10350,7 @@ async function saveEdit(){
     person: document.getElementById('editPerson').value,
     paymentMethod: document.getElementById('editPayment').value,
     date: document.getElementById('editDate').value,
+    obs: (document.getElementById('editObs')?.value || '').trim() || null,
     atualizadoEm: Date.now(),
   };
   // Crédito leva cartão e parcelas; fora dele os dois são limpos, para a
