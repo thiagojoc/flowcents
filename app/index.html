@@ -59,6 +59,7 @@
     .header-badge{background:#0d1525;border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:5px 14px;color:#6b7a92;font-size:12px;cursor:pointer;border:none;}
     .content{flex:1;overflow-y:auto;padding:12px 16px 112px;}
 
+    .btn-fechar{min-width:42px;min-height:42px;display:inline-flex !important;align-items:center;justify-content:center;font-size:24px !important;line-height:1 !important;border-radius:12px !important;background:rgba(255,255,255,0.07) !important;color:#c8d4e8 !important;padding:0 !important;flex-shrink:0;}
     .nav{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:460px;background:linear-gradient(180deg,rgba(255,255,255,0.038),rgba(255,255,255,0.010)),rgba(8,13,22,0.82);backdrop-filter:blur(38px) saturate(210%);-webkit-backdrop-filter:blur(38px) saturate(210%);border:1px solid rgba(255,255,255,0.07);border-radius:26px;box-shadow:0 10px 34px rgba(0,0,0,0.42);display:flex;padding:7px 6px;z-index:100;}
     .nav-ind{position:absolute;top:7px;bottom:7px;left:0;width:0;border-radius:18px;background:linear-gradient(160deg,rgba(0,224,158,0.17),rgba(79,158,255,0.11));border:1px solid rgba(255,255,255,0.09);box-shadow:0 2px 10px rgba(0,224,158,0.13), inset 0 1px 0 rgba(255,255,255,0.11);transition:transform .38s cubic-bezier(.22,.9,.3,1.1),width .38s cubic-bezier(.22,.9,.3,1.1);pointer-events:none;z-index:0;}
     .nav-btn{position:relative;z-index:1;flex:1 1 0;min-width:0;background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;transition:all .15s;}
@@ -502,6 +503,14 @@ button:active, .btn:active, label.btn:active { transform: scale(.96); filter: br
         <div class="prf-row-text">
           <div class="prf-row-label">Nome</div>
           <div class="prf-row-value" id="prfNameVal">-</div>
+        </div>
+        <span class="prf-row-arrow">›</span>
+      </div>
+      <div class="prf-row" onclick="definirApelido().then(()=>{const e=document.getElementById('prfApelidoVal'); if(e) e.textContent=apelidoUsuario()||'Escolher';})">
+        <span class="prf-row-icon">👋</span>
+        <div class="prf-row-text">
+          <div class="prf-row-label">Como quer ser chamado(a)</div>
+          <div class="prf-row-value" id="prfApelidoVal">Escolher</div>
         </div>
         <span class="prf-row-arrow">›</span>
       </div>
@@ -2310,7 +2319,35 @@ async function tocarArquivo(arquivo, vol){
 // Toca o estilo escolhido para o evento, caindo na síntese quando a
 // Toca o arquivo do evento. A síntese fica como rede de segurança para o
 // caso de o arquivo não carregar, por exemplo offline na primeira vez.
+// ── Vibração ─────────────────────────────────────────
+// Android: navigator.vibrate. iPhone não tem essa função; no iOS 18 ou mais
+// novo, marcar um interruptor nativo escondido dá um toque leve (o Safari
+// faz o "tique" do sistema). Sem suporte, não faz nada.
+function vibracaoLigada(){ try{ return localStorage.getItem('ff_vibra') !== 'off'; }catch(e){ return true; } }
+let _ffSwitch = null;
+function vibrar(padrao){
+  if(!vibracaoLigada()) return;
+  try{
+    if(navigator.vibrate){ navigator.vibrate(padrao); return; }
+    if(!_ffSwitch){
+      const l = document.createElement('label'); l.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none;';
+      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i);
+      document.body.appendChild(l); _ffSwitch = l;
+    }
+    const vezes = Array.isArray(padrao) ? Math.ceil(padrao.length / 2) : 1;
+    for(let k = 0; k < vezes; k++) setTimeout(() => { try{ _ffSwitch.click(); }catch(e){} }, k * 90);
+  }catch(e){}
+}
+function alternarVibracao(){
+  const liga = !vibracaoLigada();
+  try{ localStorage.setItem('ff_vibra', liga ? 'on' : 'off'); }catch(e){}
+  if(liga) vibrar([15, 60, 15]);
+  render();
+}
+// Cada evento com som também vibra: lançou, recebeu, pagou, mês quitado.
+const VIBRA_EVENTO = { gasto: 18, receita: [15, 50, 25], pago: [15, 50, 15], tudoPago: [20, 60, 20, 60, 40] };
 function tocarEvento(evento, fallbackSintetizado){
+  if(VIBRA_EVENTO[evento]) vibrar(VIBRA_EVENTO[evento]);
   if(!somLigado() || somDesligado(evento)) return;
   _carregarSom(SONS[evento])
     .then(() => tocarArquivo(SONS[evento]))
@@ -2399,7 +2436,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217021058';
+const VERSAO_APP = '20261217021310';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3194,7 +3231,7 @@ async function desenharVisor(){
         <div style="font-size:14px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${nome}</div>
         <div style="font-size:11px;color:#8892a4;">${mes} · ${formatarBytes(meta.bytes||tamanhoDataUrl(doc.data))}${varios?` · ${i+1} de ${lista.length}`:''}</div>
       </div>
-      <button onclick="fecharComprovante()" style="background:none;border:none;color:#fff;font-size:26px;cursor:pointer;line-height:1;padding:0 4px;flex-shrink:0;">×</button>
+      <button class="btn-fechar" onclick="fecharComprovante()" style="background:none;border:none;color:#fff;font-size:26px;cursor:pointer;line-height:1;padding:0 4px;flex-shrink:0;" aria-label="Fechar">×</button>
     </div>
 
     <div style="flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;">
@@ -3477,7 +3514,7 @@ function abrirNotificacoes(){
       <span style="font-size:13px;font-weight:700;letter-spacing:.4px;color:#c8d4e8;flex-shrink:0;">🔔 NOTIFICAÇÕES</span>
       <div style="display:flex;align-items:center;gap:12px;">
         ${naoLidas>0?`<button onclick="marcarTodasLidas()" style="background:none;border:none;color:#4f9eff;font-size:11px;font-weight:700;cursor:pointer;padding:0;white-space:nowrap;">Marcar todas como lidas</button>`:''}
-        <button onclick="fecharNotificacoes()" style="background:none;border:none;color:#6b7a92;font-size:19px;cursor:pointer;line-height:1;padding:0 2px;flex-shrink:0;">×</button>
+        <button class="btn-fechar" onclick="fecharNotificacoes()" style="background:none;border:none;color:#6b7a92;font-size:19px;cursor:pointer;line-height:1;padding:0 2px;flex-shrink:0;" aria-label="Fechar">×</button>
       </div>
     </div>
     <div style="overflow-y:auto;padding:2px 15px 12px;">${corpo}</div>
@@ -3935,7 +3972,7 @@ function pendenciasCasa(){
   if(MODO_DEMO) return [];
   const out = [], mesReal = mesAtualReal();
   let adiadas = {}; try{ adiadas = JSON.parse(localStorage.getItem('ff_pend_adiadas') || '{}'); }catch(e){}
-  const hoje = todayStr(), vale = k => adiadas[k] !== hoje;
+  const hoje = todayStr(), vale = k => adiadas[k] !== hoje && adiadas[k] !== 'sempre';
   (state.settings.cards || []).forEach((c, i) => {
     const temDatas = parseInt(c.fechamento) >= 1 && parseInt(c.vencimento) >= 1;
     if(!temDatas || c.estimado){
@@ -3947,13 +3984,14 @@ function pendenciasCasa(){
       if(vale(k)) out.push({ k, icone: '🗓️', titulo: 'A fatura do ' + c.nome + ' fecha dia ' + c.fechamento + ' este mês?', texto: 'O banco às vezes muda o fechamento. Confira no app do cartão.', bot: 'Sim, dia ' + c.fechamento, acao: `confirmarFechamento(${i})`, bot2: 'Mudou', acao2: `conferirDatasCartao(${i})` });
     }
   });
+  if(!apelidoUsuario() && vale('apelido') && (state.transactions || []).length) out.push({ k: 'apelido', icone: '👋', titulo: 'Como você quer ser chamado(a)?', texto: 'Os lembretes e o Nick passam a te chamar pelo nome ou apelido que você escolher.', bot: 'Escolher', acao: 'definirApelido()' });
   const contas = (state.settings.fixedExpenses || []).filter(f => !f.fatura);
   if(!contas.length && vale('sem_contas')) out.push({ k: 'sem_contas', icone: '🧾', titulo: 'Você ainda não cadastrou as contas a pagar', texto: 'Aluguel, luz, internet, escola. O app avisa antes de vencer e mostra o que falta pagar.', bot: 'Cadastrar contas', acao: 'configurarCasa()' });
   return out.slice(0, 3);
 }
 function adiarPendencia(k){
   let a = {}; try{ a = JSON.parse(localStorage.getItem('ff_pend_adiadas') || '{}'); }catch(e){}
-  a[k] = todayStr(); try{ localStorage.setItem('ff_pend_adiadas', JSON.stringify(a)); }catch(e){}
+  a[k] = k === 'apelido' ? 'sempre' : todayStr(); try{ localStorage.setItem('ff_pend_adiadas', JSON.stringify(a)); }catch(e){}
   render();
 }
 function renderPendenciasCasa(){
@@ -4910,6 +4948,21 @@ async function clientePagouDeFato(id){
 
 // ── Mensagens prontas ───────────────────────────────
 function primeiroNome(n){ return String(n || '').trim().split(/\s+/)[0] || ''; }
+// Como a pessoa quer ser chamada: usado no Nick, nos lembretes do app e nas
+// notificações (o servidor lê users/{uid}.apelido).
+function apelidoUsuario(){ return String(state.settings.apelido || '').trim(); }
+function comApelido(txt){ const a = apelidoUsuario(); if(!a || !txt) return txt; return a + ', ' + txt.charAt(0).toLowerCase() + txt.slice(1); }
+async function definirApelido(){
+  const sug = apelidoUsuario() || primeiroNome(state.settings.nome || (_currentUser && _currentUser.displayName) || '');
+  const r = await pedirValor('Como você quer ser chamado(a)?\nVale apelido. Os lembretes e o Nick vão te chamar assim.', sug, 'texto');
+  if(r === null) return;
+  const a = String(r).trim().slice(0, 30);
+  state.settings.apelido = a; saveSettings();
+  const uid = _currentUser?.uid;
+  if(uid && !MODO_DEMO) _fbInit().then(fb => fb.setDoc(fb.doc(fb.db, 'users', uid), { apelido: a }, { merge: true })).catch(e => registrarErro('apelido: salvar', e));
+  mostrarAviso(a ? 'Combinado, ' + a + '!' : 'Apelido removido', '#00e09e', 2500);
+  render();
+}
 function textoCobranca(c, mes){
   const st = statusCliente(c, mes), nome = primeiroNome(c.nome), v = BRL(c.valor), dia = String(diaVencimento(c, mes)).padStart(2,'0') + '/' + mes.slice(5,7);
   if(st === 'atrasado') return `Oi, ${nome}, tudo bem?\n\nPassando para lembrar da mensalidade de ${v}, que venceu dia ${dia}.\n\nConsegue acertar hoje? Se já pagou, me avisa que eu dou baixa aqui.`;
@@ -5120,7 +5173,7 @@ function formCliente(){
   return `<div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <div class="section-title" style="margin:0;">${_cliForm === 'novo' ? 'NOVO CLIENTE' : 'EDITAR CLIENTE'}</div>
-      <button onclick="fecharCliente()" style="background:none;border:0;color:#6b7a92;font-size:22px;cursor:pointer;">×</button>
+      <button class="btn-fechar" onclick="fecharCliente()" style="background:none;border:0;color:#6b7a92;font-size:22px;cursor:pointer;" aria-label="Fechar">×</button>
     </div>
     <div class="input-group"><div class="input-label">NOME</div><input id="cliNome" class="input" maxlength="60" value="${escCli(c.nome)}"></div>
     <div class="grid2" style="margin-bottom:14px;">
@@ -5408,7 +5461,7 @@ function formHorario(){
   return `<div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <div class="section-title" style="margin:0;">${_agForm === 'novo' ? 'NOVO HORÁRIO' : 'EDITAR HORÁRIO'}</div>
-      <button onclick="fecharHorario()" style="background:none;border:0;color:#6b7a92;font-size:22px;cursor:pointer;">×</button>
+      <button class="btn-fechar" onclick="fecharHorario()" style="background:none;border:0;color:#6b7a92;font-size:22px;cursor:pointer;" aria-label="Fechar">×</button>
     </div>
     <div class="input-group"><div class="input-label">CLIENTE</div>
       <select id="agCliente" class="input"><option value="">Outro (escreva abaixo)</option>${cs.map(c => `<option value="${c.id}" ${a.clienteId === c.id ? 'selected' : ''}>${escCli(c.nome)}</option>`).join('')}</select></div>
@@ -5850,7 +5903,7 @@ function respostaMascote(pergunta){
   if(/(gastei|gasto total|saiu|despesa)/.test(p)) return R(`Neste mês já saiu ${BRL(saiu)} do seu bolso, contando contas e faturas pagas.`, 'pensando');
   if(/(investi|guardad|patrimonio)/.test(p)) return R(totalInvestido() > 0 ? `Você tem ${BRL(totalInvestido())} anotados em investimentos.` : 'Você ainda não anotou investimentos. Dá para cadastrar em Finanças > Investimentos.', 'pensando');
   if(/(lancar|lanco|como uso|anotar|como faco (pra|para) (lancar|anotar|registrar))/.test(p)) return R('Toque em Lançar, digite o valor, escolha onde foi e como pagou. Se preferir, fale: "mercado 150 no pix".', 'acenando');
-  if(/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/.test(p)) return R(`Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.`, 'acenando');
+  if(/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/.test(p)) return R(`Oi${apelidoUsuario() ? ', ' + apelidoUsuario() : ''}! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.`, 'acenando');
   const a = ajudaDoNick(p);
   if(a) return R(a.t, 'explicando', a.ir);
   try{
@@ -5911,7 +5964,7 @@ function abrirMascote(){
   t.innerHTML = `<div style="background:#0d1525;border-radius:24px 24px 0 0;border:1px solid rgba(255,255,255,.08);width:100%;max-width:520px;padding:18px 18px 22px;font-family:Sora,sans-serif;color:#fff;max-height:88vh;overflow-y:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
       <span></span>
-      <button onclick="fecharMascote()" style="background:none;border:0;color:#6b7a92;font-size:24px;cursor:pointer;">×</button>
+      <button class="btn-fechar" onclick="fecharMascote()" style="background:none;border:0;color:#6b7a92;font-size:24px;cursor:pointer;" aria-label="Fechar">×</button>
     </div>
     <div style="display:flex;gap:12px;align-items:flex-end;margin:4px 0 14px;">
       <div style="flex-shrink:0;position:relative;">
@@ -6119,7 +6172,7 @@ function renderHistory(){
     <div style="background:#0d1525;border-radius:20px;padding:24px;width:100%;max-width:400px;border:1px solid rgba(255,255,255,0.1);max-height:90vh;max-height:90dvh;overflow-y:auto;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
         <h3 style="font-size:16px;font-weight:700;">Editar lançamento</h3>
-        <button onclick="closeEdit()" style="background:none;border:none;color:#6b7a92;font-size:22px;cursor:pointer;">×</button>
+        <button class="btn-fechar" onclick="closeEdit()" style="background:none;border:none;color:#6b7a92;font-size:22px;cursor:pointer;" aria-label="Fechar">×</button>
       </div>
       <input type="hidden" id="editId">
       <div class="input-group"><div class="input-label">DESCRIÇÃO</div><input id="editDesc" class="input"></div>
@@ -7198,7 +7251,7 @@ function renderMetaDetalhe(g){
   </div>
   ${dicas.length ? `<div class="card"><div class="section-title">💡 PARA CHEGAR MAIS RÁPIDO</div>${dicas.map(t => `<div style="font-size:13px;line-height:1.5;color:#c8d4e8;padding:8px 0;border-top:1px solid rgba(255,255,255,.05);">${t}</div>`).join('')}</div>` : ''}
   <div class="card"><div class="section-title">HISTÓRICO</div>
-    ${ap.length ? ap.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.05);font-size:13px;"><span class="muted">${x.data.split('-').reverse().join('/')}</span><span style="display:flex;gap:10px;align-items:center;"><b style="color:${x.valor < 0 ? '#ff4d6d' : '#2ee6ad'};">${x.valor < 0 ? '− ' : '+ '}${BRLm(Math.abs(x.valor))}</b><button onclick="apagarAporteMeta('${g.id}','${x.id}')" style="background:none;border:0;color:#6b7a92;font-size:15px;cursor:pointer;" aria-label="Apagar">✕</button></span></div>`).join('') : '<div class="muted small">Nenhum depósito ainda.</div>'}
+    ${ap.length ? ap.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.05);font-size:13px;"><span class="muted">${x.data.split('-').reverse().join('/')}</span><span style="display:flex;gap:10px;align-items:center;"><b style="color:${x.valor < 0 ? '#ff4d6d' : '#2ee6ad'};">${x.valor < 0 ? '− ' : '+ '}${BRLm(Math.abs(x.valor))}</b><button class="btn-fechar" onclick="apagarAporteMeta('${g.id}','${x.id}')" style="background:none;border:0;color:#6b7a92;font-size:15px;cursor:pointer;" aria-label="Apagar">×</button></span></div>`).join('') : '<div class="muted small">Nenhum depósito ainda.</div>'}
     ${g.inicial > 0 ? `<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(255,255,255,.05);font-size:13px;"><span class="muted">Já tinha ao criar</span><b>${BRLm(g.inicial)}</b></div>` : ''}
   </div>
   <div style="display:flex;gap:8px;margin-bottom:90px;">
@@ -7784,6 +7837,7 @@ function renderSettings(){
     <p class="muted small" style="margin-bottom:14px;">Toca um aviso curto a cada lançamento e quando uma conta é paga.</p>
     <button id="btnSom" class="btn btn-secondary btn-sm" style="width:100%;" onclick="toggleSom()">${somLigado()?'🔊 Som ligado':'🔇 Som desligado'}</button>
     <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="testarSom()">🧪 Testar som</button>
+    ${chaveLiga(vibracaoLigada(), 'alternarVibracao()', 'Vibrar ao tocar, lançar e pagar')}
     <p id="somDiag" class="muted small" style="margin:10px 0 0;min-height:14px;"></p>
     ${somLigado() ? `<div style="margin-top:6px;font-size:12px;font-weight:700;color:#8892a4;letter-spacing:.5px;">CADA SOM</div>
     ${Object.keys(SONS_ROTULO).map(ev => chaveLiga(!somDesligado(ev), `alternarSomEvento('${ev}')`, SONS_ROTULO[ev])).join('')}` : ''}
@@ -8199,7 +8253,7 @@ function abrirConta(fid){
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
       <div><div style="font-weight:800;font-size:18px;color:#fff;">${escCli(f.name)}</div>
       <div style="font-size:13px;color:#8892a4;margin-top:3px;">Vence dia ${f.dueDay || '-'} · ${BRL(valorConta(f))}</div></div>
-      <button onclick="fecharConta()" aria-label="Fechar" style="background:none;border:none;color:#8892a4;font-size:24px;cursor:pointer;line-height:1;">×</button>
+      <button class="btn-fechar" onclick="fecharConta()" aria-label="Fechar" style="background:none;border:none;color:#8892a4;font-size:24px;cursor:pointer;line-height:1;">×</button>
     </div>
     <div style="margin:14px 0;padding:12px 14px;border-radius:12px;background:${pago ? 'rgba(46,230,173,.08)' : 'rgba(245,158,11,.08)'};font-size:14px;color:${pago ? '#2ee6ad' : '#f59e0b'};font-weight:700;">
       ${pago ? '✓ Paga' + (em ? ' em ' + em.split('-').reverse().join('/') : '') + (por && !solo ? ' por ' + (por === 'eu' ? 'Patrão' : 'Patroa') : '') : 'Ainda não paga neste mês'}
@@ -8370,7 +8424,7 @@ function conviteInstalar(){
     <div style="font-size:26px;line-height:1;">📲</div>
     <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;">Instale o app</div><div style="font-size:12px;color:#8892a4;line-height:1.4;">Fica na tela do celular e avisa antes de cada conta vencer.</div></div>
     <button onclick="instalarApp()" style="flex-shrink:0;background:#2BC598;color:#070b12;border:none;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:800;font-family:inherit;cursor:pointer;">Instalar</button>
-    <button onclick="dispensarConviteInstalar()" aria-label="Agora não" style="flex-shrink:0;background:none;border:none;color:#8892a4;font-size:18px;cursor:pointer;padding:4px;">✕</button>
+    <button class="btn-fechar" onclick="dispensarConviteInstalar()" aria-label="Agora não" style="flex-shrink:0;background:none;border:none;color:#8892a4;font-size:18px;cursor:pointer;padding:4px;">×</button>
   </div>`;
 }
 
@@ -8964,7 +9018,7 @@ function abrirLeitorNota(){
     t.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top)) 16px 10px;">
         <div style="font-weight:700;font-size:16px;">Aponte para o QR da nota</div>
-        <button id="lnFechar" style="background:none;border:0;color:#8892a4;font-size:26px;cursor:pointer;">×</button>
+        <button class="btn-fechar" id="lnFechar" style="background:none;border:0;color:#8892a4;font-size:26px;cursor:pointer;" aria-label="Fechar">×</button>
       </div>
       <div style="position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;">
         <video id="lnVideo" playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
@@ -10061,7 +10115,7 @@ function scheduleFixedReminders(){
     const valor = vc ? BRL(vc) : '';
     try{
       const notifOpts = {
-        body: getFunnyReminder(diff === 0 ? 'hoje' : 'amanha'),
+        body: comApelido(getFunnyReminder(diff === 0 ? 'hoje' : 'amanha')),
         icon: 'icon-192.png',
         tag: storageKey,
         data: { fixedId: f.id, month: state.month }
@@ -10126,7 +10180,7 @@ function checkRemindersNow(){
     const when = diff===0?'HOJE':'AMANHÃ';
     try{
       const notifOpts = {
-        body:getFunnyReminder(diff===0?'hoje':'amanha'),
+        body:comApelido(getFunnyReminder(diff===0?'hoje':'amanha')),
         icon:'icon-192.png',
         tag:`test_${f.name}`,
         data:{ fixedId: f.id, month: state.month }
@@ -11040,6 +11094,7 @@ function handleLogout(){
 // ── PERFIL UI ──
 function openProfile(){
   if(_currentUser) _populateProfileUI(_currentUser);
+  { const e = document.getElementById('prfApelidoVal'); if(e) e.textContent = apelidoUsuario() || 'Escolher'; }
   document.getElementById('profile-screen').classList.remove('hidden');
   document.getElementById('prf-back-btn').style.display = '';
 }
@@ -11422,7 +11477,7 @@ if(MODO_DEMO){
   <div class="fixed-modal-box">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
       <div class="fixed-modal-title">✏️ Editar conta</div>
-      <button onclick="closeEditFixed()" style="background:none;border:none;color:#6b7a92;font-size:22px;cursor:pointer;line-height:1;">×</button>
+      <button class="btn-fechar" onclick="closeEditFixed()" style="background:none;border:none;color:#6b7a92;font-size:22px;cursor:pointer;line-height:1;" aria-label="Fechar">×</button>
     </div>
     <input type="hidden" id="efIdx">
     <div style="display:flex;flex-direction:column;gap:10px;">
@@ -11480,6 +11535,7 @@ if(MODO_DEMO){
   document.addEventListener('pointerdown', e => {
     const el = e.target.closest && e.target.closest(ALVO);
     if(!el || el.disabled) return;
+    try{ if(typeof vibrar === 'function' && navigator.vibrate) vibrar(8); }catch(e){}
     const cls = semMoldura(el) ? 'ff-toque-brilho' : 'ff-toque';
     el.classList.remove('ff-toque', 'ff-toque-brilho'); void el.offsetWidth; el.classList.add(cls);
     setTimeout(() => el.classList.remove(cls), 500);

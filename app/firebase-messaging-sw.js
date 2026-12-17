@@ -66,7 +66,9 @@ function getFunnyReminder(estado){
 messaging.onBackgroundMessage((payload) => {
   const d = payload.data || {};
   const titulo = d.titulo || 'FlowCents';
-  const corpo = d.engracado === '1' ? getFunnyReminder(d.estado) : (d.corpo || '');
+  let corpo = d.engracado === '1' ? getFunnyReminder(d.estado) : (d.corpo || '');
+  // Chama a pessoa pelo nome ou apelido que ela escolheu no app.
+  if(d.apelido && corpo) corpo = d.apelido + ', ' + corpo.charAt(0).toLowerCase() + corpo.slice(1);
 
   const opcoes = {
     body: corpo,

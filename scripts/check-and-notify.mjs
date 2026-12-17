@@ -68,8 +68,12 @@ function formatBRL(value){
 // onBackgroundMessage do service worker exibe outra, resultando em duas
 // notificações idênticas no aparelho. Mandando só dados, quem monta e exibe
 // é o service worker, uma vez só e com o texto que a gente escolhe.
+// Apelido de quem está sendo avisado agora (users/{uid}.apelido). O service
+// worker usa para chamar a pessoa pelo nome no lembrete.
+let _apelidoAtual = '';
 async function sendPush(tokens, dados, label){
   if(!tokens.length) return new Set();
+  if(_apelidoAtual && !dados.apelido && dados.engracado === '1') dados = { ...dados, apelido: _apelidoAtual };
   const res = await admin.messaging().sendEachForMulticast({
     tokens,
     data: dados,
@@ -140,6 +144,7 @@ async function lerCasa(casaId){
 }
 
 async function processUser(uid, data, now){
+  _apelidoAtual = String(data.apelido || '').trim().slice(0, 30);
   const tokens = Array.isArray(data.fcmTokens) ? data.fcmTokens : [];
   if(!tokens.length) return;
 
