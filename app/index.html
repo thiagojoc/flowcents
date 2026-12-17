@@ -2196,6 +2196,7 @@ const AVISOS_ROTULO = [
   { k:'estudo', t:'Lembrete para continuar as aulas do Aprender' },
   { k:'semUso', t:'Lembrete quando eu ficar dias sem abrir o app' },
   { k:'metas', t:'E-mail com o resumo das minhas metas' },
+  { k:'metaLembrete', t:'Lembrete das metas no dia que eu escolhi' },
   { k:'aulas', t:'15 minutos antes de cada horário', pro:true }
 ];
 function avisosDesligados(){ return Array.isArray(state.settings.avisosOff) ? state.settings.avisosOff : []; }
@@ -2514,7 +2515,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217080350';
+const VERSAO_APP = '20261217081007';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4613,6 +4614,7 @@ function renderDashboard(){
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;"><span style="font-size:11px;color:#8892a4;font-weight:700;letter-spacing:.4px;">NO RITMO DE HOJE</span><span style="font-weight:800;font-size:16px;color:${cor};">${ok ? '' : '− '}${BRLo(Math.abs(rt.fim))}</span></div>
         <div style="font-size:11.5px;color:#6b7a92;margin-top:4px;line-height:1.45;">Saem ${BRLo(rt.porDia)} por dia no pix, débito e dinheiro. Faltam ${rt.faltam} dias: é assim que o mês fecha${ok ? '.' : ', no vermelho.'}</div>
       </div></div>`; } }
+  html += cartaoLembreteMeta();
   html += cartaoMesQueVem();
   html += cartaoRetroInicio();
   html += cartaoSemComprovante(allFixed, paidIdx);
@@ -7657,6 +7659,7 @@ function renderMetaDetalhe(g){
   if(a.precisa != null && a.falta > 0) linhas.push(['Guardar por mês', BRLm(a.precisa) + (g.rende && a.r > 0 ? ' (já com rendimento)' : '')]);
   linhas.push(['Seu ritmo', a.ritmo > 0 ? BRLm(a.ritmo) + ' por mês' : 'ainda sem depósitos']);
   if(a.falta > 0) linhas.push(['Previsão', a.eta != null ? nomeMesAno(somarMes(mesAtualReal(), a.eta)) : 'sem previsão ainda']);
+  if(!g.concluido) linhas.push(['Lembrete', `<button onclick="perguntarLembreteMeta('${g.id}')" style="background:none;border:none;color:#4f9eff;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;padding:0;">${textoLembreteMeta(g.lembrete)} ›</button>`]);
   const dicas = dicasMeta(g, a);
   return `<div style="display:flex;justify-content:space-between;align-items:flex-start;"><button class="fin-voltar" onclick="state.metaAberta=null;render();window.scrollTo(0,0)"><span>‹</span> Metas</button>${botaoOlhoMetas()}</div>
   <div class="card">
@@ -7755,6 +7758,64 @@ function salvarFormMeta(id){
   state.view = 'metas';
   salvarObjetivos();
   mostrarAviso(id ? 'Meta atualizada' : 'Meta criada. Agora é guardar', '#00e09e');
+  if(!id) setTimeout(() => perguntarLembreteMeta(state.metaAberta), 700);
+}
+// ── LEMBRETE DA META ───────────────────────────────
+// A pessoa escolhe se quer ser lembrada, toda semana (num dia da semana) ou
+// todo mês (num dia do mês). O lembrete chega como notificação no celular,
+// pelo mesmo servidor das contas, e como aviso no Início no dia.
+const DIAS_SEMANA_LONGO = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function textoLembreteMeta(l){
+  if(!l || !l.freq) return 'Desligado';
+  return l.freq === 'semana' ? (l.dia === 0 || l.dia === 6 ? 'Todo ' : 'Toda ') + DIAS_SEMANA_LONGO[l.dia] : 'Todo dia ' + l.dia + ' do mês';
+}
+async function perguntarLembreteMeta(id){
+  const g = objetivos().find(x => x.id === id); if(!g) return;
+  const r = await escolherNaFolha('Quer que o app te lembre desta meta?', 'No dia escolhido chega um aviso no celular com quanto falta e quanto guardar.', [
+    { v: 'semana', t: 'Sim, toda semana', cor: '#2ee6ad' }, { v: 'mes', t: 'Sim, todo mês', cor: '#2ee6ad' }, { v: 'nao', t: g.lembrete ? 'Desligar o lembrete' : 'Não precisa' } ]);
+  if(!r) return;
+  if(r === 'nao'){ delete g.lembrete; salvarObjetivos(); return; }
+  let dia;
+  if(r === 'semana'){
+    const d = await escolherNaFolha('Em que dia da semana?', '', DIAS_SEMANA_LONGO.map((n, i) => ({ v: String(i), t: n.charAt(0).toUpperCase() + n.slice(1) })));
+    if(d === null || d === undefined) return; dia = parseInt(d);
+  } else {
+    const d = await pedirValor('Em que dia do mês? Dica: o dia em que você recebe', '', 'dia');
+    if(d === null) return; dia = Math.min(28, Math.max(1, parseInt(d) || 0)); if(!(dia >= 1)) return;
+  }
+  g.lembrete = { freq: r, dia };
+  salvarObjetivos();
+  mostrarAviso('Combinado: ' + textoLembreteMeta(g.lembrete).toLowerCase() + ' eu te lembro', '#00e09e', 3000);
+  if(typeof Notification !== 'undefined' && Notification.permission === 'default') try{ await requestNotifPermission(); }catch(e){}
+}
+function metaLembraHoje(g, d){
+  d = d || new Date(); const l = g.lembrete;
+  if(!l || g.concluido || guardadoMeta(g) >= (Number(g.alvo) || 0)) return false;
+  return l.freq === 'semana' ? d.getDay() === l.dia : d.getDate() === l.dia;
+}
+function frasesLembreteMeta(g){
+  const a = analisarMeta(g);
+  const quanto = a.precisa != null && a.precisa > 0 ? 'Guardando ' + BRL(a.precisa) + ' este mês, você fica no ritmo.' : 'Qualquer valor guardado hoje já encurta o caminho.';
+  return 'Faltam ' + BRL(a.falta) + ' para "' + g.nome + '". ' + quanto;
+}
+function cartaoLembreteMeta(){
+  if(MODO_DEMO && !window.__simulador) return '';
+  const hoje = todayStr();
+  let vistos = {}; try{ vistos = JSON.parse(localStorage.getItem('ff_meta_lembrada') || '{}'); }catch(e){}
+  const g = objetivos().find(x => metaLembraHoje(x) && vistos[x.id] !== hoje);
+  if(!g) return '';
+  return `<div class="card" data-fixo="1" style="border-color:rgba(46,230,173,.35)!important;">
+    <div style="display:flex;gap:12px;align-items:center;"><div data-emoji style="font-size:30px;">${g.icone || '🎯'}</div>
+    <div style="flex:1;min-width:0;"><div style="font-size:10.5px;color:#2ee6ad;font-weight:700;letter-spacing:.5px;">LEMBRETE DA META</div><div style="font-size:13.5px;line-height:1.45;margin-top:3px;">${escCli(frasesLembreteMeta(g))}</div></div></div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="btn btn-primary btn-sm" style="flex:2;" onclick="lembreteMetaVisto('${g.id}');guardarNaMeta('${g.id}')">+ Guardar agora</button>
+      <button class="btn btn-secondary btn-sm" style="flex:1;color:#c8d4e8;" onclick="lembreteMetaVisto('${g.id}');render()">Hoje não</button>
+    </div>
+  </div>`;
+}
+function lembreteMetaVisto(id){
+  let v = {}; try{ v = JSON.parse(localStorage.getItem('ff_meta_lembrada') || '{}'); }catch(e){}
+  v[id] = todayStr(); try{ localStorage.setItem('ff_meta_lembrada', JSON.stringify(v)); }catch(e){}
 }
 async function guardarNaMeta(id){
   const g = objetivos().find(x => x.id === id); if(!g) return;

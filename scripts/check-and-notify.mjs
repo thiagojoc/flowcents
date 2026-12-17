@@ -273,6 +273,32 @@ async function processUser(uid, data, now){
       (await sendPush(tokens, { titulo: `Agenda de hoje: ${doDia.length} horário${doDia.length > 1 ? 's' : ''}`, corpo: lista }, label)).forEach(t => extras.add(t));
     }
   }
+  // Lembrete das metas: a pessoa escolheu no app um dia da semana ou do mês.
+  // Um aviso por meta por dia, guardado em users/{uid}.metasLembradas.
+  if(!off.has('metaLembrete') && Array.isArray(fonte.objetivos) && fonte.objetivos.length){
+    const hojeIso = `${anoBR}-${mesBR}-${diaBR}`;
+    const dSem = new Date(Number(anoBR), Number(mesBR) - 1, Number(diaBR)).getDay(), dMes = Number(diaBR);
+    const ja = (data.metasLembradas && typeof data.metasLembradas === 'object') ? { ...data.metasLembradas } : {};
+    const fmt = v => 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    let mudou = false;
+    for(const g of fonte.objetivos){
+      const l = g && g.lembrete;
+      if(!l || !l.freq || g.concluido || ja[g.id] === hojeIso) continue;
+      if(!(l.freq === 'semana' ? dSem === Number(l.dia) : dMes === Number(l.dia))) continue;
+      const tem = (Number(g.inicial) || 0) + (Array.isArray(g.aportes) ? g.aportes : []).reduce((s, a) => s + (Number(a && a.valor) || 0), 0);
+      const falta = Math.max(0, (Number(g.alvo) || 0) - tem);
+      if(!(falta > 0)) continue;
+      let porMes = '';
+      if(g.prazo){
+        const [py, pm] = String(g.prazo).split('-').map(Number);
+        const meses = Math.max(1, (py - Number(anoBR)) * 12 + (pm - Number(mesBR)));
+        porMes = ` Guardando ${fmt(falta / meses)} por mês, chega no prazo.`;
+      }
+      (await sendPush(tokens, { titulo: `${g.icone || '🎯'} Lembrete da meta: ${String(g.nome || '').slice(0, 40)}`, corpo: `Faltam ${fmt(falta)}.${porMes || ' Qualquer valor guardado hoje já encurta o caminho.'}`, tag: 'meta-' + g.id }, label)).forEach(t => extras.add(t));
+      ja[g.id] = hojeIso; mudou = true;
+    }
+    if(mudou) await db.doc(`users/${uid}`).set({ metasLembradas: ja }, { merge: true });
+  }
   if(extras.size) await removeInvalidTokens(uid, extras);
 
   if(off.has('contas')){ console.log(`  [${label}] lembretes de contas desligados.`); return; }
