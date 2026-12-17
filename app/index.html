@@ -1149,8 +1149,11 @@ function somarMes(mes, n){
 }
 
 // Acha, num texto já sem acento e minúsculo, o cartão cadastrado que foi citado.
+// Cartão encerrado continua guardado (as compras e faturas antigas dependem
+// dele), mas não recebe compra nova nem aparece para escolher.
+function cartoesAtivos(){ const m = mesAtualReal(); return (state.settings.cards || []).filter(c => !c.ate || c.ate >= m); }
 function cartaoCitado(t){
-  const cs = (state.settings && state.settings.cards) || [];
+  const cs = (state.settings && state.settings.cards) ? cartoesAtivos() : [];
   const achou = cs.find(c => { const n = normCat(c.nome); return n.length >= 2 && new RegExp('(^|[^a-z0-9])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(t); });
   return achou ? achou.nome : null;
 }
@@ -1252,7 +1255,9 @@ function marcarFaturasProvaveis(){
 function cartaoDaCompra(t){
   const cs = state.settings.cards || [];
   if(!cs.length) return null;
-  return cartaoPorNome(t.cardName) || cs[0];
+  // Lançamento antigo, sem nome de cartão, vai para o primeiro. Com nome, só
+  // para o cartão certo: nunca pula para a fatura de outro cartão.
+  return t.cardName ? (cartaoPorNome(t.cardName) || null) : cs[0];
 }
 
 function comprasDoMes(alvo){
@@ -2455,7 +2460,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217030607';
+const VERSAO_APP = '20261217030709';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3993,6 +3998,7 @@ function pendenciasCasa(){
   let adiadas = {}; try{ adiadas = JSON.parse(localStorage.getItem('ff_pend_adiadas') || '{}'); }catch(e){}
   const hoje = todayStr(), vale = k => adiadas[k] !== hoje && adiadas[k] !== 'sempre';
   (state.settings.cards || []).forEach((c, i) => {
+    if(c.ate && c.ate < mesAtualReal()) return;
     const temDatas = parseInt(c.fechamento) >= 1 && parseInt(c.vencimento) >= 1;
     if(!temDatas || c.estimado){
       const k = 'datas_' + c.nome;
@@ -4876,7 +4882,7 @@ function renderLaunch(){
 
       <div id="qCreditFields" style="display:${(!ehReceita && _qPay==='crédito')?'block':'none'};background:#0d1525;border-radius:12px;padding:14px;margin-bottom:4px;border:1px solid rgba(79,158,255,0.2);">
         <div class="grid2">
-          <div><div class="input-label">CARTÃO</div><select id="qCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
+          <div><div class="input-label">CARTÃO</div><select id="qCard" class="input">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
           <div><div class="input-label">PARCELAS</div><select id="qInst" class="input"><option value="1">À vista</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
         </div>
       </div>
@@ -4893,7 +4899,7 @@ function renderLaunch(){
         <div id="quickCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
           <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO · confirme:</div>
           <div class="grid2">
-            <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option>'}</select></div>
+            <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option>'}</select></div>
             <div><div class="input-label">PARCELAS</div><select id="quickInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
           </div>
         </div>
@@ -5062,7 +5068,7 @@ function renderManualForm(){
     <div id="mCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin-bottom:10px;border:1px solid rgba(79,158,255,0.2);">
       <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO</div>
       <div class="grid2">
-        <div><div class="input-label">CARTÃO</div><select id="mCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option>'}</select></div>
+        <div><div class="input-label">CARTÃO</div><select id="mCard" class="input">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="Nubank">Nubank</option><option value="Inter">Inter</option><option value="BB">BB</option>'}</select></div>
         <div><div class="input-label">PARCELAS</div><select id="mInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
       </div>
     </div>
@@ -6522,7 +6528,7 @@ function renderHistory(){
       <div id="editCardFields" style="display:none;background:#0d1525;border-radius:12px;padding:14px;margin:-4px 0 18px;border:1px solid rgba(79,158,255,0.2);">
         <div style="font-size:11px;color:#4f9eff;font-weight:700;margin-bottom:10px;">COMPRA NO CRÉDITO</div>
         <div class="grid2">
-          <div><div class="input-label">CARTÃO</div><select id="editCard" class="input">${(state.settings.cards||[]).length ? (state.settings.cards||[]).map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
+          <div><div class="input-label">CARTÃO</div><select id="editCard" class="input">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
           <div><div class="input-label">PARCELAS</div><select id="editInstallments" class="input">${Array.from({length:24},(_,i)=>`<option value="${i+1}">${i ? (i+1)+'x' : 'À vista (1x)'}</option>`).join('')}</select></div>
         </div>
       </div>
@@ -6819,6 +6825,9 @@ function renderListaCartoes(){
   const cs = state.settings.cards || [];
   if(!cs.length) return '<div style="padding:12px 0;color:#6b7a92;font-size:12px;">Nenhum cartão cadastrado. Sem fechamento e vencimento, a compra fica no mês em que foi feita.</div>';
   return cs.map((c,i)=>{
+    if(c.ate && c.ate < mesAtualReal()) return `<div onclick="abrirCartao(${i})" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;opacity:.55;">
+      <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;">${escCli(c.nome)} <span style="color:#6b7a92;font-weight:400;">›</span></div><div style="font-size:10px;color:#6b7a92;margin-top:2px;">encerrado · o histórico continua</div></div>
+    </div>`;
     const mesAb = mesFaturaAberta(c), f = faturaDoCartao(c.nome, mesAb);
     return `<div onclick="abrirCartao(${i})" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;">
       <div style="flex:1;min-width:0;">
@@ -6912,10 +6921,28 @@ async function corrigirFechamento(i){
   render();
 }
 
-function removerCartao(i){
+async function removerCartao(i){
   const c = (state.settings.cards||[])[i];
   if(!c) return;
-  if(!confirm('Remover ' + c.nome + '? As compras continuam lançadas, e a conta de fatura dele sai da lista.')) return;
+  const temCompra = (state.transactions || []).some(t => t.paymentMethod === 'crédito' && t.cardName && cartaoPorNome(t.cardName) === c);
+  const fat = (state.settings.fixedExpenses || []).find(f => f.fatura && f.cartao === c.nome);
+  const fatPaga = fat && fat.id ? mesesPagosDaConta(fat.id).length > 0 : false;
+  if(temCompra || fatPaga){
+    const r = await escolherNaFolha('Encerrar o ' + c.nome + '?', 'Ele tem compras lançadas' + (fatPaga ? ' e faturas pagas' : '') + '. Encerrando, o histórico fica como está, as parcelas que faltam continuam nas faturas e o cartão some da escolha de pagamento.', [
+      { v: 'encerrar', t: 'Encerrar o cartão', cor: '#2ee6ad' }, { v: 'apagar', t: 'Apagar de tudo' }, { v: null, t: 'Cancelar' } ]);
+    if(!r) return;
+    if(r === 'encerrar'){
+      // As parcelas já lançadas ainda caem nas faturas seguintes: a conta de fatura vai até a última.
+      let ult = mesAtualReal();
+      (state.transactions || []).forEach(t => { if(t.cardName && cartaoPorNome(t.cardName) === c) impactosDaTransacao(t).forEach(x => { if(x.mes > ult) ult = x.mes; }); });
+      c.ate = somarMes(mesAtualReal(), -1);
+      if(fat) fat.ate = ult;
+      saveSettings(); salvarCartoesNaNuvem(); saveFixedToFirestore(); render();
+      mostrarAviso(c.nome + ' encerrado', '#00e09e', 2500);
+      return;
+    }
+    if(!confirm('Apagar o ' + c.nome + ' de tudo? As compras dele deixam de ir para a fatura e entram direto no mês da compra, e as faturas pagas somem do saldo dos meses antigos.')) return;
+  } else if(!confirm('Remover ' + c.nome + '?')) return;
   state.settings.cards.splice(i,1);
   state.settings.fixedExpenses = (state.settings.fixedExpenses||[]).filter(f => !(f.auto && f.cartao === c.nome));
   (state.settings.fixedExpenses||[]).forEach(f => { if(f.cartao === c.nome) delete f.cartao; });
@@ -9721,7 +9748,7 @@ async function cadastrarCartaoRapido(nomeSugerido){
   return (cartaoPorNome(nome) || {}).nome || nome;
 }
 async function cartaoDaFrase(texto){
-  const cs = state.settings.cards || [];
+  const cs = cartoesAtivos();
   const t = String(texto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const citado = cartaoCitado(t);
   if(citado) return citado;
