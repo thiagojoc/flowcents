@@ -2460,7 +2460,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217031054';
+const VERSAO_APP = '20261217031111';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5959,7 +5959,7 @@ const AJUDA_NICK = [
     t:'Quando o mesmo gasto aparece todo mês com o mesmo valor, Contas a pagar mostra PARECE CONTA DE TODO MÊS, com quanto isso soma no ano. Toque em Virar conta para o app avisar antes de vencer.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'retro', re:/(retrospectiva|meu ano|resumo do ano)/,
     t:'Mais > Retrospectiva: o seu ano em números, com o que entrou, o que sobrou, para onde o dinheiro foi, o melhor e o pior mês e as contas pagas em dia.', ir:['Abrir Retrospectiva', () => irDoMais('retro')] },
-  { k:'ritmo', re:/(ritmo|como (o m[eê]s )?vai fechar|fechar o m[eê]s|m[eê]s que vem)/,
+  { k:'ritmo', re:/(no ritmo|ritmo de hoje|como (o m[eê]s )?vai fechar|j[aá] come[cç]a com)/,
     t:'No Início, NO RITMO DE HOJE mostra como o mês fecha se os gastos do dia a dia continuarem iguais. Logo abaixo, o próximo mês aparece com o que já está comprometido em contas, faturas e parcelas.', ir:['Abrir Início', () => navigate('dashboard')] },
   { k:'conta-cadastrar', re:/(cadastr|adicion|cri(ar|o)|nova|inclu|coloc).*(conta|boleto|despesa fixa|gasto fixo|aluguel|assinatura|mensalidade da)/,
     t:'Finanças > Contas a pagar. Em NOVA CONTA A PAGAR, preencha nome, categoria, valor e o dia do vencimento, e toque em + Adicionar conta.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
