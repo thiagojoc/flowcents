@@ -1268,6 +1268,13 @@ function getMonthTx(m){
 }
 
 // Fatura de um cartão num mês: a soma das compras que caem nela
+// A fatura em que cai uma compra feita hoje (a "aberta") e o dia em que ela vence.
+function mesFaturaAberta(c){ return mesDaFatura({ date: todayStr(), cardName: c.nome }); }
+function vencimentoDaFatura(c, mes){
+  const [a, m] = mes.split('-').map(Number), ult = new Date(a, m, 0).getDate();
+  const d = Math.min(parseInt(c.vencimento) || 1, ult);
+  return String(d).padStart(2, '0') + '/' + String(m).padStart(2, '0');
+}
 function faturaDoCartao(nomeCartao, mes){
   const itens = comprasDoMes(mes).filter(t => t._naFatura && (cartaoDaCompra(t)||{}).nome === nomeCartao);
   return { itens, total: itens.reduce((s,t)=>s+t.value,0) };
@@ -2436,7 +2443,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217022740';
+const VERSAO_APP = '20261217023553';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4496,6 +4503,21 @@ function switchLaunchTab(tab){
   render();
 }
 
+// Depois de uma compra no crédito: em qual fatura ela entrou e quando vence.
+// Sem isso parecia que o valor não tinha somado, porque a compra feita depois
+// do fechamento vai para a fatura do mês seguinte.
+function avisoFaturaDoLancamento(tx){
+  if(!tx || tx.type !== 'expense' || tx.paymentMethod !== 'crédito') return '';
+  const c = cartaoDaCompra(tx); if(!c || !c.fechamento) return '';
+  const mes = mesDaFatura(tx), i = (state.settings.cards || []).indexOf(c);
+  const nomeMes = MONTHS[parseInt(mes.split('-')[1]) - 1];
+  const parc = (parseInt(tx.installments) || 1) > 1 ? 'A 1ª parcela entrou' : 'Entrou';
+  return `<div style="margin-top:12px;padding:12px 14px;background:rgba(79,158,255,0.08);border:1px solid rgba(79,158,255,0.25);border-radius:12px;font-size:13px;line-height:1.45;color:#dfe7f5;">
+    💳 ${parc} na fatura de <b>${nomeMes}</b> do ${escCli(c.nome)}, que vence dia <b>${vencimentoDaFatura(c, mes)}</b>.
+    ${parseInt(c.fechamento) < parseInt(String(tx.date).slice(8, 10)) ? `<div style="font-size:11.5px;color:#8892a4;margin-top:4px;">O ${escCli(c.nome)} fechou dia ${c.fechamento}, então a compra foi para a próxima fatura.</div>` : ''}
+    <button onclick="abrirCartao(${i})" style="margin-top:8px;background:none;border:none;color:#4f9eff;font:700 12.5px inherit;font-family:inherit;padding:0;cursor:pointer;">Ver a fatura ›</button>
+  </div>`;
+}
 function renderLaunch(){
   const r=state.lastResult;
   let html=`<div style="display:flex;flex-direction:column;gap:4px;padding-top:4px;">`;
@@ -4594,6 +4616,7 @@ function renderLaunch(){
         <div><div style="font-size:11px;color:#00e09e;font-weight:600;margin-bottom:3px;">${tx.type==='income'?'Receita':'Despesa'} registrada</div><div style="font-size:26px;font-weight:800;">${BRL(tx.value)}</div></div>
       </div>
       <div class="grid2">${[['Descrição',tx.description],['Categoria',CATS[tx.category]?.label||tx.category],['Quem',ehSolo()?'Você':(tx.person==='eu'?'👑 Patrão':'👸 Patroa')],...(tx.type==='income'?[]:[['Pagamento',tx.paymentMethod||'Não informado']]),...(tx.paymentMethod==='crédito'?[['Cartão',tx.cardName||'Não informado'],['Parcelas',tx.installments>1?tx.installments+'x':'À vista']]:[]),['Data',String(tx.date||'').split('-').reverse().join('/')+(tx.time?' · '+tx.time:'')],...(state.settings.scriptUrl&&!state.settings.scriptUrl.includes('SEU_SCRIPT')?[['Planilha','✓ Enviado']]:[])].map(([l,v])=>`<div class="stat-box"><div style="font-size:10px;color:#6b7a92;margin-bottom:2px;">${l}</div><div style="font-size:13px;font-weight:600;text-transform:capitalize;">${v}</div></div>`).join('')}</div>
+      ${avisoFaturaDoLancamento(tx)}
       ${tx.obs?`<div style="margin-top:12px;font-size:12px;color:#8892a4;font-style:italic;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${escCli(tx.obs)}</div>`:''}
       <div style="display:flex;gap:10px;margin-top:16px;">
         <button class="btn btn-secondary" style="flex:1;" onclick="openEditFromResult()">✏️ Editar</button>
@@ -6493,7 +6516,7 @@ function renderListaCartoes(){
   const cs = state.settings.cards || [];
   if(!cs.length) return '<div style="padding:12px 0;color:#6b7a92;font-size:12px;">Nenhum cartão cadastrado. Sem fechamento e vencimento, a compra fica no mês em que foi feita.</div>';
   return cs.map((c,i)=>{
-    const f = faturaDoCartao(c.nome, state.month);
+    const mesAb = mesFaturaAberta(c), f = faturaDoCartao(c.nome, mesAb);
     return `<div onclick="abrirCartao(${i})" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;">
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:600;">${escCli(c.nome)} <span style="color:#6b7a92;font-weight:400;">›</span></div>
@@ -6501,7 +6524,7 @@ function renderListaCartoes(){
       </div>
       <div style="text-align:right;flex-shrink:0;">
         <div style="font-size:13px;font-weight:700;">${BRL(f.total)}</div>
-        <div style="font-size:9px;color:#6b7a92;">fatura deste mês</div>
+        <div style="font-size:9px;color:#6b7a92;">fatura aberta · vence ${vencimentoDaFatura(c, mesAb)}</div>
       </div>
       <button class="fixed-btn fixed-btn-del" onclick="event.stopPropagation();removerCartao(${i})">🗑️</button>
     </div>`;
