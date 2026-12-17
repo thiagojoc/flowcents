@@ -30,7 +30,7 @@ window.__soma = (mes) => { const l = getMonthTx(mes || state.month); const e = l
 window.__zerar = () => { state.transactions = []; state.settings.fixedExpenses = []; state.settings.cards = []; state.settings.paidValores = {}; state.settings.paidFixed = {}; state.settings.objetivos = []; state.settings.budgets = {...DEFAULT_BUDGETS}; try{ localStorage.removeItem('ff_paid_fixed'); }catch(e){} saveTxLocally(); saveSettings(); render(); };
 window.__textoRuim = () => { const t = (document.getElementById('content') || document.body).innerText; const m = t.match(/.{0,30}(NaN|undefined|\[object|Infinity)(?![a-z]).{0,30}/); return m ? m[0].replace(/\n/g, ' ') : ''; };
 window.__escondido = () => { const out = []; document.querySelectorAll('#content .card').forEach(c => { const t = c.querySelector('.section-title'); if(!t) return; const vis = [...c.children].filter(x => x !== t && !x.classList.contains('btn-min') && x.getBoundingClientRect().height > 0); if(!vis.length && !c.classList.contains('minimizado')) out.push(t.textContent.trim()); }); return out; };
-window.__fecharTudo = () => { ['caixaValor','convConvite','painelNotif','nicoPainel','folhaEscolha'].forEach(i => document.getElementById(i)?.remove()); document.querySelectorAll('.fixed-modal, #editModal').forEach(m => m.style.display = 'none'); };
+window.__fecharTudo = () => { ['caixaValor','convConvite','painelNotif','nicoPainel','folhaEscolha'].forEach(i => document.getElementById(i)?.remove()); try{ closeEditFixed(); }catch(e){} try{ fecharConta(); }catch(e){} try{ closeEdit(); }catch(e){} };
 """
 
 def porta_livre(p):
