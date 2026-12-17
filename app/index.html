@@ -1135,7 +1135,9 @@ function cartaoCitado(t){
   return achou ? achou.nome : null;
 }
 function cartaoPorNome(nome){
-  return (state.settings.cards||[]).find(c => c.nome === nome);
+  const cs = state.settings.cards || [];
+  if(!nome) return undefined;
+  return cs.find(c => c.nome === nome) || cs.find(c => normCat(c.nome) === normCat(nome));
 }
 
 // Em que mês a fatura desta compra é efetivamente paga
@@ -2397,7 +2399,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261216003058';
+const VERSAO_APP = '20261217020949';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3925,6 +3927,78 @@ async function concluirConfig(){
   mostrarAviso('Casa montada. Agora é só lançar os gastos do dia a dia.', '#00e09e', 4500);
 }
 
+// ── Pendências que travam a conta certa ─────────────────
+// Cartão sem fechamento confirmado, fechamento que pode ter mudado no mês e
+// casa sem contas a pagar. Fica no Início até ser resolvido; "Depois" some
+// só até o dia seguinte.
+function pendenciasCasa(){
+  if(MODO_DEMO) return [];
+  const out = [], mesReal = mesAtualReal();
+  let adiadas = {}; try{ adiadas = JSON.parse(localStorage.getItem('ff_pend_adiadas') || '{}'); }catch(e){}
+  const hoje = todayStr(), vale = k => adiadas[k] !== hoje;
+  (state.settings.cards || []).forEach((c, i) => {
+    const temDatas = parseInt(c.fechamento) >= 1 && parseInt(c.vencimento) >= 1;
+    if(!temDatas || c.estimado){
+      const k = 'datas_' + c.nome;
+      if(vale(k)) out.push({ k, icone: '💳', titulo: 'Confira as datas do ' + c.nome, texto: 'Sem o dia certo de fechamento e vencimento, a compra pode cair na fatura errada.', bot: 'Informar datas', acao: `conferirDatasCartao(${i})` });
+    } else if(c.fechamentoConferido !== mesReal){
+      // O fechamento costuma mudar um ou dois dias de um mês para o outro.
+      const k = 'fecha_' + c.nome + '_' + mesReal;
+      if(vale(k)) out.push({ k, icone: '🗓️', titulo: 'A fatura do ' + c.nome + ' fecha dia ' + c.fechamento + ' este mês?', texto: 'O banco às vezes muda o fechamento. Confira no app do cartão.', bot: 'Sim, dia ' + c.fechamento, acao: `confirmarFechamento(${i})`, bot2: 'Mudou', acao2: `conferirDatasCartao(${i})` });
+    }
+  });
+  const contas = (state.settings.fixedExpenses || []).filter(f => !f.fatura);
+  if(!contas.length && vale('sem_contas')) out.push({ k: 'sem_contas', icone: '🧾', titulo: 'Você ainda não cadastrou as contas a pagar', texto: 'Aluguel, luz, internet, escola. O app avisa antes de vencer e mostra o que falta pagar.', bot: 'Cadastrar contas', acao: 'configurarCasa()' });
+  return out.slice(0, 3);
+}
+function adiarPendencia(k){
+  let a = {}; try{ a = JSON.parse(localStorage.getItem('ff_pend_adiadas') || '{}'); }catch(e){}
+  a[k] = todayStr(); try{ localStorage.setItem('ff_pend_adiadas', JSON.stringify(a)); }catch(e){}
+  render();
+}
+function renderPendenciasCasa(){
+  const ps = pendenciasCasa();
+  if(!ps.length) return '';
+  return ps.map(p => `<div class="card" style="border-color:rgba(245,158,11,0.3);margin-bottom:12px;padding:14px 16px;">
+    <div style="display:flex;gap:12px;align-items:flex-start;">
+      <div style="font-size:22px;line-height:1;">${p.icone}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:700;font-size:14px;color:#e8eef9;">${escCli(p.titulo)}</div>
+        <div style="font-size:12px;color:#8892a4;margin:3px 0 10px;line-height:1.4;">${escCli(p.texto)}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button onclick="${p.acao}" style="background:rgba(0,224,158,0.15);color:#00e09e;border:1px solid rgba(0,224,158,0.35);border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">${escCli(p.bot)}</button>
+          ${p.bot2 ? `<button onclick="${p.acao2}" style="background:rgba(255,255,255,0.05);color:#c8d4e8;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">${escCli(p.bot2)}</button>` : ''}
+          <button onclick="adiarPendencia('${p.k.replace(/'/g, '')}')" style="background:none;color:#6b7a92;border:none;padding:8px 4px;font-size:12px;cursor:pointer;font-family:inherit;">Depois</button>
+        </div>
+      </div>
+    </div>
+  </div>`).join('');
+}
+function confirmarFechamento(i){
+  const c = (state.settings.cards || [])[i]; if(!c) return;
+  c.fechamentoConferido = mesAtualReal();
+  saveSettings(); salvarCartoesNaNuvem();
+  mostrarAviso('Fechamento do ' + c.nome + ' confirmado', '#00e09e', 2000);
+  render();
+}
+async function conferirDatasCartao(i){
+  const c = (state.settings.cards || [])[i]; if(!c) return;
+  const f = await pedirValor('Em que dia a fatura do ' + c.nome + ' fecha este mês?', c.estimado ? '' : c.fechamento, 'dia');
+  if(f === null) return;
+  const fecha = parseInt(f);
+  if(!(fecha >= 1 && fecha <= 31)){ alert('Informe um dia entre 1 e 31.'); return; }
+  const v = await pedirValor('E em que dia ela vence?', c.vencimento || '', 'dia');
+  if(v === null) return;
+  const vence = parseInt(v);
+  if(!(vence >= 1 && vence <= 31)){ alert('Informe um dia entre 1 e 31.'); return; }
+  c.fechamento = fecha; c.vencimento = vence; delete c.estimado; c.fechamentoConferido = mesAtualReal();
+  const fat = (state.settings.fixedExpenses || []).find(x => x.fatura && x.cartao === c.nome);
+  if(fat) fat.dueDay = vence;
+  saveSettings(); salvarCartoesNaNuvem(); saveFixedToFirestore();
+  mostrarAviso(c.nome + ': fecha dia ' + fecha + ', vence dia ' + vence, '#00e09e', 3000);
+  render();
+}
+
 function renderPrimeirosPassos(){
   if(MODO_DEMO) return '';
   try{ if(localStorage.getItem('ff_passos_fechado') === '1') return ''; }catch(e){}
@@ -4085,6 +4159,7 @@ function renderDashboard(){
   }
 
   html += conviteInstalar();
+  html += renderPendenciasCasa();
   html += renderPrimeirosPassos();
   // o cartão de Entrou e Saiu saiu do topo: os mesmos números estão em "Saldo do mês"
   // Na demonstração limpa (site e capturas) saem o Aprender e a Frase do dia:
@@ -6309,18 +6384,69 @@ function renderListaCartoes(){
   if(!cs.length) return '<div style="padding:12px 0;color:#6b7a92;font-size:12px;">Nenhum cartão cadastrado. Sem fechamento e vencimento, a compra fica no mês em que foi feita.</div>';
   return cs.map((c,i)=>{
     const f = faturaDoCartao(c.nome, state.month);
-    return `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
+    return `<div onclick="abrirCartao(${i})" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;">
       <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;font-weight:600;">${escCli(c.nome)}</div>
-        <div style="font-size:10px;color:#6b7a92;margin-top:2px;">fecha dia ${c.fechamento} · vence dia ${c.vencimento}${c.estimado?' · <span style="color:#f59e0b;cursor:pointer;" onclick="corrigirFechamento('+i+')">confira o fechamento</span>':''}</div>
+        <div style="font-size:13px;font-weight:600;">${escCli(c.nome)} <span style="color:#6b7a92;font-weight:400;">›</span></div>
+        <div style="font-size:10px;color:#6b7a92;margin-top:2px;">fecha dia ${c.fechamento} · vence dia ${c.vencimento}${c.estimado?' · <span style="color:#f59e0b;cursor:pointer;" onclick="event.stopPropagation();corrigirFechamento('+i+')">confira o fechamento</span>':''}</div>
       </div>
       <div style="text-align:right;flex-shrink:0;">
         <div style="font-size:13px;font-weight:700;">${BRL(f.total)}</div>
         <div style="font-size:9px;color:#6b7a92;">fatura deste mês</div>
       </div>
-      <button class="fixed-btn fixed-btn-del" onclick="removerCartao(${i})">🗑️</button>
+      <button class="fixed-btn fixed-btn-del" onclick="event.stopPropagation();removerCartao(${i})">🗑️</button>
     </div>`;
   }).join('');
+}
+
+// Tela do cartão: as faturas que vêm pela frente, com a data em que cada uma
+// vence, quanto vai pagar e o que entrou em cada uma.
+function abrirCartao(i){ const c = (state.settings.cards || [])[i]; if(!c) return; state.cartaoAberto = c.nome; state.financa = 'cartoes'; if(state.view !== 'planning') navigate('planning'); else render(); window.scrollTo(0, 0); }
+function fecharCartao(){ state.cartaoAberto = null; render(); window.scrollTo(0, 0); }
+function renderCartaoDetalhe(nome){
+  const c = cartaoPorNome(nome);
+  if(!c){ state.cartaoAberto = null; return ''; }
+  const i = state.settings.cards.indexOf(c);
+  const fat = (state.settings.fixedExpenses || []).find(x => x.fatura && x.cartao === c.nome);
+  const mesReal = mesAtualReal();
+  // Começa no mês aberto (ou no atual) e mostra até 12 meses de faturas com valor.
+  const inicio = state.month < mesReal ? state.month : mesReal;
+  const meses = [];
+  for(let k = 0; k < 13; k++){
+    const m = somarMes(inicio, k);
+    const f = faturaDoCartao(c.nome, m);
+    const pago = fat ? pagosDoMes(m).includes(fat.id) : false;
+    const total = fat ? valorConta(fat, m) : f.total;
+    if(k === 0 || f.itens.length || total > 0) meses.push({ m, itens: f.itens, total, pago, ajuste: fat && ((state.settings.faturaAjuste || {})[m] || {})[fat.id] !== undefined });
+  }
+  const futuro = meses.filter(x => !x.pago).reduce((a, x) => a + x.total, 0);
+  const dataVence = m => { const [y, mm] = m.split('-').map(Number); const d = Math.min(parseInt(c.vencimento) || 1, new Date(y, mm, 0).getDate()); return String(d).padStart(2, '0') + '/' + String(mm).padStart(2, '0') + '/' + y; };
+  const item = t => `<div onclick="verLancamento('${String(t.id).replace(/'/g, '')}')" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);cursor:pointer;">
+      <div style="min-width:0;"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(t.description || 'Compra')}</div>
+      <div style="font-size:11px;color:#6b7a92;">${t.date ? t.date.slice(8, 10) + '/' + t.date.slice(5, 7) : ''}${t._totalParcelas ? ' · parcela ' + t._parcela + ' de ' + t._totalParcelas : ''}</div></div>
+      <div style="font-size:13px;font-weight:700;white-space:nowrap;">${BRLo(t.value)}</div></div>`;
+  const bloco = (x, aberto) => `<details ${aberto ? 'open' : ''} style="border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:rgba(255,255,255,0.02);">
+      <summary style="list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div><div style="font-size:12px;color:#8892a4;">Vence ${dataVence(x.m)}</div>
+        <div style="font-size:15px;font-weight:700;margin-top:2px;">${MONTHS[parseInt(x.m.slice(5)) - 1]} ${x.m.slice(0, 4)}</div></div>
+        <div style="text-align:right;"><div style="font-size:17px;font-weight:800;color:${x.pago ? '#00e09e' : '#e8eef9'};">${BRLo(x.total)}</div>
+        <div style="font-size:11px;color:${x.pago ? '#00e09e' : '#6b7a92'};">${x.pago ? 'Paga' : x.ajuste ? 'valor que você informou' : x.itens.length + (x.itens.length === 1 ? ' compra' : ' compras')}</div></div>
+      </summary>
+      <div style="margin-top:8px;">${x.itens.length ? x.itens.map(item).join('') : '<div style="font-size:12px;color:#6b7a92;padding:6px 0;">Nenhuma compra lançada nesta fatura.</div>'}</div>
+    </details>`;
+  return `<div class="card">
+    <button onclick="fecharCartao()" style="background:none;border:none;color:#00e09e;font:600 13px inherit;font-family:inherit;padding:0;margin-bottom:12px;cursor:pointer;">‹ Cartões</button>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px;">
+      <div><div style="font-size:19px;font-weight:800;">💳 ${escCli(c.nome)}</div>
+      <div style="font-size:12px;color:#8892a4;margin-top:3px;">Fecha dia ${c.fechamento} · vence dia ${c.vencimento}</div></div>
+      <button onclick="conferirDatasCartao(${i})" style="background:rgba(255,255,255,0.05);color:#c8d4e8;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Editar datas</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;padding:12px 14px;border-radius:12px;background:rgba(245,158,11,0.08);margin-bottom:14px;">
+      <span style="font-size:13px;color:#f5c26b;">Ainda a pagar neste cartão</span><span style="font-size:15px;font-weight:800;color:#f59e0b;">${BRLo(futuro)}</span>
+    </div>
+    <div class="input-label" style="margin-bottom:8px;">FATURAS</div>
+    ${meses.map((x, k) => bloco(x, k === 0)).join('')}
+    <p class="muted small" style="margin-top:6px;">A compra entra na fatura do mês em que ela vence: comprou depois do fechamento, cai na fatura seguinte.</p>
+  </div>`;
 }
 
 function addCartao(){
@@ -6331,7 +6457,7 @@ function addCartao(){
   if(!fecha || fecha<1 || fecha>31 || !vence || vence<1 || vence>31){ alert('Informe os dias de fechamento e vencimento.'); return; }
   if(!state.settings.cards) state.settings.cards = [];
   if(state.settings.cards.some(c=>c.nome.toLowerCase()===nome.toLowerCase())){ alert('Já existe cartão com esse nome.'); return; }
-  state.settings.cards.push({nome, fechamento:fecha, vencimento:vence});
+  state.settings.cards.push({nome, fechamento:fecha, vencimento:vence, fechamentoConferido: mesAtualReal()});
   prepararFaturas();
   saveSettings(); salvarCartoesNaNuvem(); saveFixedToFirestore();
   mostrarAviso(nome + ' cadastrado', '#00e09e');
@@ -6345,7 +6471,7 @@ async function corrigirFechamento(i){
   if(txt === null) return;
   const d = parseInt(txt);
   if(!(d >= 1 && d <= 31)){ alert('Informe um dia entre 1 e 31.'); return; }
-  c.fechamento = d; delete c.estimado;
+  c.fechamento = d; delete c.estimado; c.fechamentoConferido = mesAtualReal();
   saveSettings(); salvarCartoesNaNuvem();
   render();
 }
@@ -7371,7 +7497,7 @@ const SECOES_FIN = [
   { k:'rende',         i:'🧮', t:'Quanto rende',   s:() => 'Compare as aplicações' },
   { k:'guardar',       i:'💚', t:'Guardar',  s:() => 'Quanto guardar no mês e no ano' }
 ];
-function abrirFinancas(k){ state.financa = k || null; state.orcCat = null; navigate('planning'); window.scrollTo(0, 0); }
+function abrirFinancas(k){ state.financa = k || null; state.orcCat = null; state.cartaoAberto = null; navigate('planning'); window.scrollTo(0, 0); }
 function renderPlanning(){
   const s = state.settings;
   const SEC = {
@@ -7399,7 +7525,7 @@ function renderPlanning(){
       <button class="btn btn-primary" style="margin-top:2px;" onclick="addFixed()">+ Adicionar conta</button>
     </div>
   </div>`,
-    cartoes: () => `
+    cartoes: () => state.cartaoAberto ? renderCartaoDetalhe(state.cartaoAberto) : `
   <div class="card">
     <div class="section-title">💳 CARTÕES DE CRÉDITO</div>
     <p class="muted small" style="margin-bottom:12px;">A compra no crédito soma na fatura do cartão, no mês em que ela vence. Ela só sai do saldo quando você marca a fatura como paga, em Finanças > Contas a pagar.</p>
@@ -7451,11 +7577,11 @@ function renderPlanning(){
     const d = SECOES_FIN.find(x => x.k === aberta);
     let sub = ''; try{ sub = d.s(); }catch(e){}
     return `<div class="fin-aberta">
-  <button class="fin-voltar" onclick="state.financa=null;state.orcCat=null;render();window.scrollTo(0,0)"><span>‹</span> Finanças</button>
+  <button class="fin-voltar" onclick="state.financa=null;state.orcCat=null;state.cartaoAberto=null;render();window.scrollTo(0,0)"><span>‹</span> Finanças</button>
   <div class="fin-topo"><div class="fin-ic">${d.i}</div><div><div class="fin-tit">${d.t}</div><div class="fin-sub">${sub}</div></div></div>
   ${aberta === 'contas' ? cartaoVenceHoje() : ''}
 ${SEC[aberta]().replace('<div class="card">', '<div class="card fin-sec">')}
-  <button class="fin-voltar" style="margin:4px 0 90px;" onclick="state.financa=null;state.orcCat=null;render();window.scrollTo(0,0)"><span>‹</span> Voltar para Finanças</button>
+  <button class="fin-voltar" style="margin:4px 0 90px;" onclick="state.financa=null;state.orcCat=null;state.cartaoAberto=null;render();window.scrollTo(0,0)"><span>‹</span> Voltar para Finanças</button>
   </div>`;
   }
   return `
@@ -9122,11 +9248,52 @@ async function confirmarRepetido(p){
   return v === 'sim';
 }
 // Crédito sem cartão dito na frase: pergunta qual, quando há mais de um.
+// Bancos e cartões comuns, para reconhecer um cartão citado que ainda não
+// foi cadastrado. Antes a compra caía calada no primeiro cartão da lista.
+const BANCOS_CONHECIDOS = [['nubank','Nubank'],['inter','Inter'],['banco do brasil','Banco do Brasil'],['bb','Banco do Brasil'],['ourocard','Ourocard'],['itau','Itaú'],['bradesco','Bradesco'],['santander','Santander'],['caixa','Caixa'],['c6','C6'],['picpay','PicPay'],['mercado pago','Mercado Pago'],['neon','Neon'],['xp','XP'],['btg','BTG'],['sicredi','Sicredi'],['sicoob','Sicoob'],['credicard','Credicard'],['digio','Digio'],['agibank','Agibank'],['banrisul','Banrisul'],['bmg','BMG'],['nomad','Nomad'],['wise','Wise'],['cartao renner','Renner'],['cartao riachuelo','Riachuelo'],['cartao magalu','Magalu'],['cartao carrefour','Carrefour'],['cartao havan','Havan'],['cartao americanas','Americanas'],['cartao amazon','Amazon'],['cartao porto','Porto'],['cartao will','Will'],['cartao pan','Pan'],['cartao next','Next']];
+function bancoCitado(t){
+  const achou = BANCOS_CONHECIDOS.find(([k]) => new RegExp('(^|[^a-z0-9])' + k + '([^a-z0-9]|$)').test(t));
+  return achou ? achou[1] : null;
+}
+// Cadastro rápido de cartão no meio do lançamento: nome, fechamento e vencimento.
+async function cadastrarCartaoRapido(nomeSugerido){
+  let nome = nomeSugerido;
+  if(!nome){
+    const n = await pedirValor('Qual o nome do cartão?\nEx: Nubank, Inter, Itaú.', '', 'texto');
+    nome = String(n || '').trim();
+    if(!nome) return null;
+  }
+  const f = await pedirValor('Em que dia a fatura do ' + nome + ' fecha?\nEstá no app do banco, como "melhor dia de compra" ou "fechamento".', '', 'dia');
+  if(f === null) return null;
+  const fecha = parseInt(f);
+  if(!(fecha >= 1 && fecha <= 31)){ alert('Informe um dia entre 1 e 31.'); return null; }
+  const v = await pedirValor('E em que dia a fatura do ' + nome + ' vence?', '', 'dia');
+  if(v === null) return null;
+  const vence = parseInt(v);
+  if(!(vence >= 1 && vence <= 31)){ alert('Informe um dia entre 1 e 31.'); return null; }
+  state.settings.cards = state.settings.cards || [];
+  const ja = cartaoPorNome(nome);
+  if(ja){ ja.fechamento = fecha; ja.vencimento = vence; delete ja.estimado; }
+  else state.settings.cards.push({ nome, fechamento: fecha, vencimento: vence, fechamentoConferido: mesAtualReal() });
+  prepararFaturas();
+  saveSettings(); salvarCartoesNaNuvem(); saveFixedToFirestore();
+  mostrarAviso(nome + ' cadastrado', '#00e09e');
+  return (cartaoPorNome(nome) || {}).nome || nome;
+}
 async function cartaoDaFrase(texto){
   const cs = state.settings.cards || [];
   const t = String(texto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const citado = cartaoCitado(t);
   if(citado) return citado;
+  // Falou um banco que não está cadastrado: pergunta antes de lançar.
+  const banco = bancoCitado(t);
+  if(banco){
+    const ops = [{ v: '__novo', t: 'Cadastrar o ' + banco + ' agora', cor: '#2ee6ad' }].concat(cs.map(c => ({ v: c.nome, t: 'Na verdade foi no ' + c.nome })));
+    const r = await escolherNaFolha('O ' + banco + ' não está cadastrado', 'Para a compra cair na fatura certa, o app precisa saber quando a fatura dele fecha e vence.', ops);
+    if(!r) return '';
+    if(r === '__novo') return (await cadastrarCartaoRapido(banco)) || '';
+    return r;
+  }
   if(cs.length === 1) return cs[0].nome;
   if(!cs.length) return '';
   return await escolherNaFolha('Em qual cartão?', 'Você disse crédito, mas não falou o cartão.', cs.map(c => ({ v: c.nome, t: c.nome })));
@@ -9148,9 +9315,12 @@ async function handleTextSubmit(){
     }
     if(parsed.valid && parsed.paymentMethod==='crédito'){
       if(!(state.settings.cards||[]).length){
-        state.processing=false; render();
-        alert('Cadastre o cartão primeiro, em Finanças > Cartões, com o dia de fechamento e o de vencimento. Assim a compra entra na fatura certa.');
-        return;
+        // Nenhum cartão ainda: cadastra ali mesmo, sem largar o lançamento.
+        const tn0 = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const ok = await escolherNaFolha('Você ainda não tem cartão cadastrado', 'Cadastre agora para a compra cair na fatura certa. Leva 10 segundos.', [
+          { v: 'sim', t: bancoCitado(tn0) ? 'Cadastrar o ' + bancoCitado(tn0) : 'Cadastrar cartão', cor: '#2ee6ad' }, { v: 'nao', t: 'Agora não' } ]);
+        const nome = ok === 'sim' ? await cadastrarCartaoRapido(bancoCitado(tn0)) : null;
+        if(!nome){ state.processing=false; render(); return; }
       }
       const tn = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       const disseCartao = !!cartaoCitado(tn) || (state.settings.cards||[]).length === 1;
@@ -9727,8 +9897,9 @@ function atualizarBaseCasa(campos){
   }catch(e){}
 }
 // Uma gravação por vez, cada uma lendo a nuvem na hora, numa transação.
-let _filaCasa = Promise.resolve();
+let _filaCasa = Promise.resolve(), _gravacoesCasa = 0;
 function salvarCasa(rotulo){
+  _gravacoesCasa++;
   const p = _filaCasa.then(() => _salvarCasaAgora(rotulo));
   _filaCasa = p.catch(() => {});
   return p;
@@ -10297,11 +10468,19 @@ async function loadFixedFromFirestore(){
   try{
     const uid = _currentUser?.uid;
     if(!uid) return;
+    // Espera as gravações que já estão na fila: ler a nuvem antes delas
+    // terminarem trazia a lista velha e apagava da tela, por exemplo, o
+    // cartão que a pessoa tinha acabado de cadastrar.
+    await _filaCasa.catch(() => {});
+    const gravAntes = _gravacoesCasa;
     const fb = await _fbInit();
     const ref = refCompartilhado(fb);
     if(!ref) return;
     // Lê da casa: os dois logins do casal veem a mesma lista.
     const snap = await fb.getDoc(ref);
+    // Alguém mexeu aqui enquanto a nuvem respondia: a gravação nova já
+    // vai juntar as duas versões; aplicar esta leitura agora voltaria atrás.
+    if(_gravacoesCasa !== gravAntes) return;
     _ultimaLeituraCasa = Date.now();
     carregarNotifLidas();
     if(snap.exists()){
@@ -10309,14 +10488,15 @@ async function loadFixedFromFirestore(){
       const d = Object.assign({}, cru);
       const baseL = baseCasa();
       let pendenteL = false;
-      if(baseL){
-        CAMPOS_CASA.forEach(f => {
-          if(f === 'paidFixed' || cru[f] === undefined) return;
-          const m = mesclar3(baseL[f], valorLocalCasa(f), cru[f]);
-          if(_J(m) !== _J(cru[f])) pendenteL = true;
-          d[f] = m;
-        });
-      }
+      // Sem base (primeira leitura neste aparelho ou casa trocada), junta as
+      // duas listas em vez de deixar a da nuvem apagar o que só existe aqui.
+      CAMPOS_CASA.forEach(f => {
+        if(f === 'paidFixed' || cru[f] === undefined) return;
+        if(!baseL && (cru[f] === null || typeof cru[f] !== 'object')){ d[f] = cru[f]; return; }
+        const m = mesclar3(baseL ? baseL[f] : undefined, valorLocalCasa(f), cru[f]);
+        if(_J(m) !== _J(cru[f])) pendenteL = true;
+        d[f] = m;
+      });
       { const sem = Object.assign({}, cru); delete sem.paidFixed; atualizarBaseCasa(sem); }
       if(pendenteL) setTimeout(() => saveFixedToFirestore(), 400);
       if(d.fixedExpenses && Array.isArray(d.fixedExpenses)){
