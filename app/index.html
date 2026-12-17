@@ -328,7 +328,7 @@
 .card-hero{border-color:rgba(255,255,255,.08)!important}
 #content > div[style*="gradient"]:not(.btn):not(.progress-fill){background:#0e1420!important;border-color:rgba(255,255,255,.06)!important}
 .section-title{color:#8892a4!important}
-#content .section-title + p.muted.small,#content h2 + p.muted.small{display:none}
+#content .section-title + p.muted.small:not(.mostrar),#content h2 + p.muted.small:not(.mostrar){display:none}
 .nav-btn span:first-child{opacity:1!important;color:#8892a4;display:flex;justify-content:center;align-items:center;height:22px;filter:none!important}
 .nav-btn.active span:first-child{color:#2ee6ad}
 .ic-traco{display:inline-flex;align-items:center;justify-content:center}
@@ -2454,7 +2454,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217025019';
+const VERSAO_APP = '20261217025739';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7618,8 +7618,8 @@ function cartaoVenceHoje(){
   return `<div class="card" style="border-left:3px solid ${aberto.length ? '#ff4d6d' : '#00e09e'};">
     <div class="section-title">📅 VENCE HOJE</div>
     ${lista.length
-      ? `<p class="muted small" style="margin-bottom:6px;">${aberto.length ? `${aberto.length} conta${aberto.length > 1 ? 's' : ''} em aberto, somando <b style="color:#fff;">${BRL(total)}</b>.` : 'Tudo que vencia hoje já está pago.'}</p>${aberto.map(linha).join('')}`
-      : `<p class="muted small" style="margin:0;">Nenhuma conta vence hoje.</p>`}
+      ? `<p class="muted small mostrar" style="margin-bottom:6px;">${aberto.length ? `${aberto.length} conta${aberto.length > 1 ? 's' : ''} em aberto, somando <b style="color:#fff;">${BRL(total)}</b>.` : 'Tudo que vencia hoje já está pago.'}</p>${aberto.map(linha).join('')}`
+      : `<p class="muted small mostrar" style="margin:0;">Nenhuma conta vence hoje.</p>`}
   </div>`;
 }
 
@@ -7919,7 +7919,7 @@ function renderSettings(){
 
   <div class="card" style="${ehSolo()?'display:none;':''}">
     <div class="section-title">👤 IDENTIFICAÇÃO</div>
-    <p class="muted small" style="margin-bottom:14px;">Você está como: <strong style="color:#fff;">${s.person==='patrão'?'👑 Patrão':'👸 Patroa'}</strong></p>
+    <p class="muted small mostrar" style="margin-bottom:14px;">Você está como: <strong style="color:#fff;">${s.person==='patrão'?'👑 Patrão':'👸 Patroa'}</strong></p>
     <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="trocarIdentificacao()">Trocar identificação</button>
   </div>`;
 }
@@ -8142,7 +8142,7 @@ function renderCasa(){
   const codigo  = _casaDoc?.codigo || '· · · · · ·';
   const sozinho = membros < 2;
   return `
-  <p class="muted small" style="margin-bottom:12px;">
+  <p class="muted small mostrar" style="margin-bottom:12px;">
     Contas a pagar, cartões, comprovantes e marcações de pago são da casa.
     ${sozinho
       ? 'Passe o código abaixo para a outra pessoa e vocês passam a ver a mesma coisa.'
@@ -8892,7 +8892,7 @@ function renderAprender(){
           <div style="font-size:12px;font-weight:700;color:#00e09e;margin-bottom:4px;">${escCli(a.t)}</div>
           <div style="font-size:13px;color:#dfe7f5;line-height:1.5;white-space:pre-wrap;">${escCli(d.notas[a.id])}</div>
         </div>`).join('') + '<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;" onclick="copiarCaderno()">Copiar tudo</button>'
-      : '<p class="muted small" style="margin:0;">Suas anotações de cada aula aparecem aqui, juntas.</p>'}
+      : '<p class="muted small mostrar" style="margin:0;">Suas anotações de cada aula aparecem aqui, juntas.</p>'}
   </div>
   <p class="muted small" style="text-align:center;margin:4px 0 20px;">Os vídeos são dos canais indicados e tocam pelo YouTube. Conteúdo educativo, não é recomendação de investimento.</p>
   `;

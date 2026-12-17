@@ -29,6 +29,7 @@ window.confirm = () => true; window.alert = m => { (window.__alertas = window.__
 window.__soma = (mes) => { const l = getMonthTx(mes || state.month); const e = l.filter(t => t.type === 'expense').reduce((a, t) => a + (+t.value || 0), 0); const r = l.filter(t => t.type === 'income').reduce((a, t) => a + (+t.value || 0), 0); return { e: Math.round(e * 100) / 100, r: Math.round(r * 100) / 100 }; };
 window.__zerar = () => { state.transactions = []; state.settings.fixedExpenses = []; state.settings.cards = []; state.settings.paidValores = {}; state.settings.paidFixed = {}; state.settings.objetivos = []; state.settings.budgets = {...DEFAULT_BUDGETS}; try{ localStorage.removeItem('ff_paid_fixed'); }catch(e){} saveTxLocally(); saveSettings(); render(); };
 window.__textoRuim = () => { const t = (document.getElementById('content') || document.body).innerText; const m = t.match(/.{0,30}(NaN|undefined|\[object|Infinity)(?![a-z]).{0,30}/); return m ? m[0].replace(/\n/g, ' ') : ''; };
+window.__escondido = () => { const out = []; document.querySelectorAll('#content .card').forEach(c => { const t = c.querySelector('.section-title'); if(!t) return; const vis = [...c.children].filter(x => x !== t && !x.classList.contains('btn-min') && x.getBoundingClientRect().height > 0); if(!vis.length && !c.classList.contains('minimizado')) out.push(t.textContent.trim()); }); return out; };
 window.__fecharTudo = () => { ['caixaValor','convConvite','painelNotif','nicoPainel','folhaEscolha'].forEach(i => document.getElementById(i)?.remove()); document.querySelectorAll('.fixed-modal, #editModal').forEach(m => m.style.display = 'none'); };
 """
 
@@ -70,6 +71,8 @@ class Pessoa:
         ruim = await self.js('__textoRuim()')
         if ruim:
             self.falha(onde, 'texto quebrado na tela: "' + ruim + '"')
+        for t in await self.js('__escondido()'):
+            self.falha(onde, f'bloco "{t}" aparece só com o título, o conteúdo está escondido')
 
     async def responder(self, *r):
         await self.js('a => { window.__resp = a; }', list(r))
