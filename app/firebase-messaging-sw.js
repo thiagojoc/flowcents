@@ -93,6 +93,7 @@ self.addEventListener('notificationclick', (event) => {
   const notifData = event.notification.data || {};
 
   let targetUrl = './';
+  if (notifData.abrir && /^[a-z]+$/.test(notifData.abrir)) targetUrl = './?abrir=' + notifData.abrir;
   if (action === 'paid' && notifData.fixedId) {
     // Passa o id do gasto fixo (não a posição na lista, que muda ao excluir)
     targetUrl = `./?markFixedPaid=${encodeURIComponent(notifData.fixedId)}&month=${notifData.month || ''}`;

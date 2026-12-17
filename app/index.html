@@ -2197,6 +2197,7 @@ const AVISOS_ROTULO = [
   { k:'semUso', t:'Lembrete quando eu ficar dias sem abrir o app' },
   { k:'metas', t:'E-mail com o resumo das minhas metas' },
   { k:'metaLembrete', t:'Lembrete das metas no dia que eu escolhi' },
+  { k:'fechamento', t:'Às 21h, se eu não tiver anotado nada no dia' },
   { k:'aulas', t:'15 minutos antes de cada horário', pro:true }
 ];
 function avisosDesligados(){ return Array.isArray(state.settings.avisosOff) ? state.settings.avisosOff : []; }
@@ -2515,7 +2516,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217081205';
+const VERSAO_APP = '20261217100135';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3945,11 +3946,11 @@ function cfgOutraConta(){
 }
 function cfgIr(d){
   cfgLerCampos();
-  if(d > 0 && _cfg.passo === 1){
+  if(d > 0 && _cfg.passo === 2){
     const falta = Object.entries(_cfg.contas).find(([n, c]) => !_cfgNum(c.valor) || !_cfgDia(c.dia));
     if(falta){ mostrarAviso('Falta o valor ou o dia de vencimento de ' + falta[0], '#f59e0b', 4000); return; }
   }
-  if(d > 0 && _cfg.passo === 2){
+  if(d > 0 && _cfg.passo === 3){
     const falta = Object.entries(_cfg.cartoes).find(([n, c]) => !_cfgDia(c.fecha) || !_cfgDia(c.vence));
     if(falta){ mostrarAviso('Falta o dia de fechamento ou de vencimento do ' + falta[0], '#f59e0b', 4000); return; }
   }
@@ -3966,44 +3967,44 @@ function desenharConfig(){
   if(p === 0){
     corpo = `<div style="font-size:44px;margin-bottom:10px;">🏡</div>
       <h2 style="font-size:26px;line-height:1.2;margin:0 0 12px;">Vamos montar a sua casa no FlowCents</h2>
-      <p style="color:#8892a4;font-size:15px;line-height:1.55;margin:0 0 18px;">Leva uns 2 minutos. Você conta quais contas chegam todo mês, quais cartões usa e quanto entrou. No fim, o app já mostra quanto sobra depois de pagar tudo.</p>
+      <p style="color:#8892a4;font-size:15px;line-height:1.55;margin:0 0 18px;">Leva menos de 1 minuto. São três perguntas, e no fim o app já mostra quanto sobra depois de pagar tudo.</p>
       <div style="display:flex;flex-direction:column;gap:10px;color:#cfd6e2;font-size:14px;">
-        <div>1. Contas que chegam todo mês</div><div>2. Cartões de crédito</div><div>3. O que entrou este mês</div><div>4. Lembretes no celular</div>
+        <div>1. Quanto entra</div><div>2. As 3 maiores contas</div><div>3. O cartão de crédito</div>
       </div>`;
-  } else if(p === 1){
+  } else if(p === 2){
     const nomes = CFG_CONTAS.map(c => c[0]).concat(_cfg.outras);
-    corpo = `<div style="font-size:12px;color:#00e09e;font-weight:700;letter-spacing:1px;">PASSO 1 DE 4</div>
-      <h2 style="font-size:22px;margin:6px 0 6px;">Quais contas chegam todo mês?</h2>
-      <p style="color:#8892a4;font-size:14px;margin:0 0 14px;">Toque nas suas e diga o valor e o dia em que vence. Não sabe o valor exato? Coloque o de costume.</p>
+    corpo = `<div style="font-size:12px;color:#00e09e;font-weight:700;letter-spacing:1px;">PASSO 2 DE 3</div>
+      <h2 style="font-size:22px;margin:6px 0 6px;">Quais são as 3 maiores contas do mês?</h2>
+      <p style="color:#8892a4;font-size:14px;margin:0 0 14px;">Toque nelas e diga o valor e o dia em que vence. Não sabe o valor exato? Coloque o de costume. As outras você põe depois, em Finanças.</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">${nomes.map(n => { const c = CFG_CONTAS.find(x => x[0] === n); return chip(!!_cfg.contas[n], `cfgAlterna('conta','${n.replace(/'/g, "\\'")}')`, (c ? c[2] + ' ' : '') + escCli(n)); }).join('')}</div>
       ${Object.keys(_cfg.contas).map(n => `<div style="background:#0d1525;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px;margin-bottom:8px;">
         <div style="font-weight:700;font-size:14px;margin-bottom:8px;">${escCli(n)}</div>
         <div style="display:flex;gap:8px;">${campo(`data-c="${escCli(n)}|valor"`, 'Valor R$', _cfg.contas[n].valor, 'decimal')}${campo(`data-c="${escCli(n)}|dia"`, 'Vence dia', _cfg.contas[n].dia, 'numeric')}</div></div>`).join('')}
       <div style="display:flex;gap:8px;margin-top:6px;"><input id="cfgOutra" class="input" placeholder="Outra conta (ex.: mensalidade)" maxlength="40" style="flex:1;" onkeydown="if(event.key==='Enter')cfgOutraConta()"><button class="btn btn-secondary" style="width:auto;padding:0 16px;" onclick="cfgOutraConta()">+</button></div>
       ${total ? `<p style="margin:14px 0 0;color:#cfd6e2;font-size:14px;">Total das contas: <b>${BRL(total)}</b> por mês</p>` : ''}`;
-  } else if(p === 2){
-    corpo = `<div style="font-size:12px;color:#00e09e;font-weight:700;letter-spacing:1px;">PASSO 2 DE 4</div>
+  } else if(p === 3){
+    corpo = `<div style="font-size:12px;color:#00e09e;font-weight:700;letter-spacing:1px;">PASSO 3 DE 3</div>
       <h2 style="font-size:22px;margin:6px 0 6px;">Usa cartão de crédito?</h2>
       <p style="color:#8892a4;font-size:14px;margin:0 0 14px;">Marque os seus. O app soma cada compra na fatura certa e lembra antes de vencer. Não usa? Pode pular.</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">${CFG_CARTOES.map(n => chip(!!_cfg.cartoes[n], `cfgAlterna('cartao','${n}')`, '💳 ' + n)).join('')}</div>
       ${Object.keys(_cfg.cartoes).map(n => `<div style="background:#0d1525;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px;margin-bottom:8px;">
         <div style="font-weight:700;font-size:14px;margin-bottom:8px;">${escCli(n)}</div>
         <div style="display:flex;gap:8px;">${campo(`data-k="${n}|fecha"`, 'Fecha dia', _cfg.cartoes[n].fecha, 'numeric')}${campo(`data-k="${n}|vence"`, 'Vence dia', _cfg.cartoes[n].vence, 'numeric')}</div></div>`).join('')}`;
-  } else if(p === 3){
-    corpo = `<div style="font-size:12px;color:#00e09e;font-weight:700;letter-spacing:1px;">PASSO 3 DE 4</div>
-      <h2 style="font-size:22px;margin:6px 0 6px;">Quanto entrou na casa este mês?</h2>
-      <p style="color:#8892a4;font-size:14px;margin:0 0 14px;">Salário, renda, o que for. Com isso o app calcula o que sobra depois de pagar as contas. Dá para pular e lançar depois.</p>
+  } else if(p === 1){
+    corpo = `<div style="font-size:12px;color:#00e09e;font-weight:700;letter-spacing:1px;">PASSO 1 DE 3</div>
+      <h2 style="font-size:22px;margin:6px 0 6px;">Quanto entra na casa por mês?</h2>
+      <p style="color:#8892a4;font-size:14px;margin:0 0 14px;">Salário, renda, o que for, somando todo mundo da casa. Com isso o app calcula o que sobra depois das contas. Dá para pular e lançar depois.</p>
       <div style="display:flex;align-items:center;gap:8px;background:#141f30;border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:6px 14px;">
         <span style="color:#6b7a92;font-weight:700;">R$</span><input id="cfgEntrada" inputmode="numeric" placeholder="0,00" value="${campoDinheiro(_cfgNum(_cfg.entrada))}" oninput="maskMoney(this)" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 24px Sora,sans-serif;padding:8px 0;">
       </div>
       ${total ? `<p style="margin:14px 0 0;color:#8892a4;font-size:14px;">Suas contas do mês somam ${BRL(total)}.</p>` : ''}`;
   } else {
     const ent = _cfgNum(_cfg.entrada), sobra = ent - total;
-    corpo = `<div style="font-size:12px;color:#00e09e;font-weight:700;letter-spacing:1px;">PASSO 4 DE 4</div>
-      <h2 style="font-size:22px;margin:6px 0 6px;">Pronto. Falta só o lembrete.</h2>
+    corpo = `<div style="font-size:12px;color:#00e09e;font-weight:700;letter-spacing:1px;">PRONTO</div>
+      <h2 style="font-size:22px;margin:6px 0 6px;">Sua casa está montada.</h2>
       ${ent ? `<div style="background:#0d1525;border:1px solid rgba(0,224,158,.25);border-radius:16px;padding:16px;margin:12px 0 16px;">
         <div style="font-size:12px;color:#8892a4;">Entrou ${BRL(ent)} · contas ${BRL(total)}</div>
-        <div style="font-size:13px;color:#cfd6e2;margin-top:8px;">Sobra depois de tudo</div>
+        <div style="font-size:13px;color:#cfd6e2;margin-top:8px;">Depois das contas</div>
         <div style="font-size:30px;font-weight:800;color:${sobra >= 0 ? '#00e09e' : '#ff4d6d'};">${BRL(sobra)}</div>
         <div style="font-size:12px;color:#8892a4;margin-top:6px;">${sobra >= 0 ? 'Cada gasto que você lançar sai daqui.' : 'As contas passam do que entrou. Vale olhar o que dá para cortar.'}</div></div>` : ''}
       <p style="color:#8892a4;font-size:14px;margin:0 0 14px;">Ligue os lembretes para o celular avisar antes de cada conta vencer, mesmo com o app fechado.</p>
@@ -4012,7 +4013,7 @@ function desenharConfig(){
   const botoes = p === 0
     ? `<button class="btn btn-secondary" style="flex:1;" onclick="fecharConfig(false)">Depois</button><button class="btn btn-primary" style="flex:2;" onclick="cfgIr(1)">Começar</button>`
     : `<button class="btn btn-secondary" style="flex:1;" onclick="cfgIr(-1)">Voltar</button>` + (p < 4
-      ? `<button class="btn btn-primary" style="flex:2;" onclick="cfgIr(1)">${(p === 2 && !Object.keys(_cfg.cartoes).length) || (p === 1 && !Object.keys(_cfg.contas).length) ? 'Pular' : 'Continuar'}</button>`
+      ? `<button class="btn btn-primary" style="flex:2;" onclick="cfgIr(1)">${(p === 3 && !Object.keys(_cfg.cartoes).length) || (p === 2 && !Object.keys(_cfg.contas).length) ? 'Pular' : 'Continuar'}</button>`
       : `<button class="btn btn-primary" style="flex:2;" onclick="concluirConfig()">Ver minha casa</button>`);
   t.innerHTML = `<div style="height:4px;background:#111a29;"><div style="height:4px;width:${p * 25}%;background:linear-gradient(90deg,#00e09e,#4f9eff);transition:width .3s;"></div></div>
     <div style="flex:1;overflow:auto;padding:calc(26px + env(safe-area-inset-top)) 20px 20px;max-width:560px;width:100%;margin:0 auto;box-sizing:border-box;">${corpo}</div>
@@ -4523,7 +4524,8 @@ function renderDashboard(){
   const syncOk=state.settings.scriptUrl&&!state.settings.scriptUrl.includes("SEU_SCRIPT");
 
   const dq=getDailyQuote();
-  let html=`<div class="month-nav">
+  nicoPuxaConversa();
+  let html=renderStories() + `<div class="month-nav">
     <button onclick="navMonth(-1)">‹</button>
     <h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:11px;color:#6b7a92;">▾</span></h2>
     <button onclick="navMonth(1)">›</button>
@@ -4615,6 +4617,7 @@ function renderDashboard(){
         <div style="font-size:11.5px;color:#6b7a92;margin-top:4px;line-height:1.45;">Saem ${BRLo(rt.porDia)} por dia no pix, débito e dinheiro. Faltam ${rt.faltam} dias: é assim que o mês fecha${ok ? '.' : ', no vermelho.'}</div>
       </div></div>`; } }
   html += cartaoLembreteMeta();
+  html += cartaoDesafioCasal();
   html += cartaoMesQueVem();
   html += cartaoRetroInicio();
   html += cartaoSemComprovante(allFixed, paidIdx);
@@ -6014,6 +6017,12 @@ const AJUDA_NICK = [
     t:'Finanças > Contas a pagar mostra o CALENDÁRIO DO MÊS: cada dia com conta tem uma bolinha (laranja a pagar, vermelha atrasada, verde paga). Toque no dia para ver as contas.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'assinaturas', re:/(assinatura|recorrent|todo m[eê]s igual|se repete)/,
     t:'Quando o mesmo gasto aparece todo mês com o mesmo valor, Contas a pagar mostra PARECE CONTA DE TODO MÊS, com quanto isso soma no ano. Toque em Virar conta para o app avisar antes de vencer.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'stories', re:/(stories|story|bolinhas? (do|no) topo|resumo de ontem|aula de hoje)/,
+    t:'As bolinhas no topo do Início são os stories do dia: o resumo de ontem (no domingo, a sua semana, que só você vê), a aula de hoje, a frase do dia, as contas da semana e a sua meta. Toque do lado para passar. Na frase do dia, o botão Postar no meu story manda a imagem para o Instagram.', ir:['Abrir Início', () => navigate('dashboard')] },
+  { k:'desafio', re:/(desafio)/,
+    t:'O DESAFIO DO CASAL aparece no Início quando a casa tem duas pessoas. Escolha um desafio de 7 dias e cada um toca em Cumpri hoje no dia que conseguiu. Os dois veem as marcas.', ir:['Abrir Início', () => navigate('dashboard')] },
+  { k:'fechamento', re:/(21 ?h|fechamento do dia|aviso (da|de) noite)/,
+    t:'Às 21h, se ninguém anotou nada no dia, chega o aviso Fechamento do dia. Dá para desligar em Mais > Ajustes > O QUE O CELULAR AVISA.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
   { k:'retro', re:/(retrospectiva|meu ano|resumo do ano)/,
     t:'Mais > Retrospectiva: o seu ano em números, com o que entrou, o que sobrou, para onde o dinheiro foi, o melhor e o pior mês e as contas pagas em dia.', ir:['Abrir Retrospectiva', () => irDoMais('retro')] },
   { k:'ritmo', re:/(no ritmo|ritmo de hoje|como (o m[eê]s )?vai fechar|j[aá] come[cç]a com)/,
@@ -8765,7 +8774,7 @@ function abrirConta(fid){
 function renderFixedList(){
   const grupoConta=f=>f.active===false?2:(fixedPago(f,paidIdx)?1:0);
   const list=state.settings.fixedExpenses;
-  if(list.length===0) return'<p class="muted small" style="padding:8px 0;">Nenhuma conta cadastrada.</p><button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="configurarCasa()">Montar minha casa em 2 minutos</button>';
+  if(list.length===0) return'<p class="muted small" style="padding:8px 0;">Nenhuma conta cadastrada.</p><button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="configurarCasa()">Montar minha casa em 1 minuto</button>';
   const paidIdx=getPaidFixed();
   const ativos=list.filter(f=>contaNoMes(f));
   const paidTotal=ativos.filter(f=>fixedPago(f,paidIdx)).reduce((s,f)=>s+valorConta(f),0);
@@ -9445,6 +9454,216 @@ function renderAprender(){
   `;
 }
 // Chamada na tela inicial: a próxima aula, em uma linha.
+// ═══════════════════════════════════════════════════
+// STORIES DO INÍCIO
+// ═══════════════════════════════════════════════════
+// Uma fileira de bolinhas no topo, como no Instagram: o dia em poucos
+// segundos. Ontem (no domingo vira "Sua semana", só para a pessoa),
+// a aula do dia, a frase do dia (com botão para postar), as contas da
+// semana e a meta. A bolinha vista fica cinza até o dia seguinte.
+const ICONE_STORY = {
+  ontem: '<path d="M4 19V9m6 10V5m6 14v-7m4 7H2"/>',
+  semana: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4m8-4v4"/>',
+  aula: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/>',
+  frase: '<path d="M7 7h4v6c0 2-1 4-4 4m8-10h4v6c0 2-1 4-4 4"/>',
+  contas: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h3"/>',
+  meta: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>'
+};
+const svgStory = (k, t) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONE_STORY[k] || ''}</svg>`;
+function storiesVistos(){
+  try{ const v = JSON.parse(localStorage.getItem('ff_story_vistos') || '{}'); return v.dia === todayStr() ? (v.ids || []) : []; }catch(e){ return []; }
+}
+function marcarStoryVisto(id){
+  try{ const ids = storiesVistos(); if(!ids.includes(id)) ids.push(id); localStorage.setItem('ff_story_vistos', JSON.stringify({ dia: todayStr(), ids })); }catch(e){}
+}
+function _txDoDia(iso){ return (state.transactions || []).filter(t => String(t.date || '').slice(0, 10) === iso); }
+function storySlideOntem(){
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  const gastos = _txDoDia(isoDia(d)).filter(t => t.type === 'expense');
+  const dia = DIAS_SEMANA_LONGO[d.getDay()].replace(/^./, c => c.toUpperCase()) + ', ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+  if(!gastos.length) return { sub: dia, corpo: `<div class="st-num">Nenhum gasto<br><span style="color:#8892a4;">anotado ontem.</span></div><div class="st-txt">Se teve e passou batido, ainda dá tempo: lança agora e troca a data para ontem.</div>`, botao: ['Lançar agora', "fecharStories();navigate('launch')"] };
+  const total = gastos.reduce((s, t) => s + (Number(t.value) || 0), 0);
+  const noCartao = gastos.filter(t => t.paymentMethod === 'crédito').length;
+  const maior = gastos.slice().sort((a, b) => b.value - a.value)[0];
+  return { sub: dia, corpo: `<div class="st-num">${gastos.length} ${gastos.length > 1 ? 'gastos' : 'gasto'},<br><span style="white-space:nowrap;">${BRL(total)}.</span><br><span style="color:${noCartao ? '#4f9eff' : '#2ee6ad'};">${noCartao ? noCartao + ' no cartão.' : 'Nenhum no cartão.'}</span></div><div class="st-txt">O maior foi ${escCli(maior.description || nomeCat(maior.category))}, ${BRL(maior.value)}.</div>` };
+}
+function storySlideSemana(){
+  const fim = new Date(), soma = (de, ate) => { let s = 0, dias = 0; for(let i = de; i <= ate; i++){ const d = new Date(fim); d.setDate(d.getDate() - i); const g = _txDoDia(isoDia(d)).filter(t => t.type === 'expense'); if(g.length) dias++; s += g.reduce((x, t) => x + (Number(t.value) || 0), 0); } return { s, dias }; };
+  const esta = soma(0, 6), antes = soma(7, 13);
+  const cats = {}; for(let i = 0; i <= 6; i++){ const d = new Date(fim); d.setDate(d.getDate() - i); _txDoDia(isoDia(d)).filter(t => t.type === 'expense').forEach(t => { cats[t.category] = (cats[t.category] || 0) + (Number(t.value) || 0); }); }
+  const top = Object.entries(cats).sort((a, b) => b[1] - a[1])[0];
+  let comp = '';
+  if(antes.s > 0){ const p = Math.round((esta.s - antes.s) / antes.s * 100); comp = p === 0 ? 'Igual à semana passada.' : `${Math.abs(p)}% ${p < 0 ? 'abaixo' : 'acima'} da semana passada.`; }
+  return { sub: 'Últimos 7 dias · só você vê', corpo: `<div class="st-num">${BRL(esta.s)}<br><span style="color:#8892a4;font-size:.6em;">saíram na semana.</span></div><div class="st-txt">${comp ? comp + '<br>' : ''}${top ? 'Onde mais foi: ' + escCli(nomeCat(top[0])) + ', ' + BRL(top[1]) + '.<br>' : ''}Você anotou em ${esta.dias} de 7 dias.</div>` };
+}
+function storiesDoDia(){
+  if(state.month !== mesAtualReal()) return [];
+  const lista = [], hoje = new Date();
+  if(hoje.getDay() === 0) lista.push({ id: 'semana', rot: 'Sua semana', ic: 'semana', titulo: 'Sua semana', slide: storySlideSemana });
+  else lista.push({ id: 'ontem', rot: 'Ontem', ic: 'ontem', titulo: 'Resumo de ontem', slide: storySlideOntem });
+  if(!DEMO_LIMPO){
+    const p = progressoAprender();
+    if(p.proxima) lista.push({ id: 'aula', rot: 'Aula de hoje', ic: 'aula', titulo: 'Aula de hoje', slide: () => ({ sub: (p.feitas ? 'Aula ' + (p.feitas + 1) + ' de ' + p.total : 'Comece pela primeira'), corpo: `<div style="width:100%;aspect-ratio:16/9;border-radius:16px;background:#141f30 url('${miniatura(p.proxima.id)}') center/cover;"></div><div class="st-num" style="font-size:26px;">${escCli(p.proxima.t)}</div><div class="st-txt">Poucos minutos, com resumo e uma tarefa para fazer no app.</div>`, botao: ['Assistir agora', `fecharStories();abrirAula('${p.proxima.id}')`] }) });
+    const dq = getDailyQuote();
+    lista.push({ id: 'frase', rot: 'Frase do dia', ic: 'frase', titulo: 'Frase do dia', slide: () => ({ sub: '', corpo: `<div style="font-size:64px;color:#2ee6ad;line-height:.5;font-family:Georgia,serif;">“</div><div class="st-num" style="font-size:25px;line-height:1.3;">${escCli(dq.q)}</div>${dq.a ? `<div class="st-txt" style="margin-top:0;">${escCli(dq.a)}</div>` : ''}`, botao: ['Postar no meu story', 'postarFraseDoDia()'], nota: 'Começa o dia de alguém com isso também.' }) });
+  }
+  { const pagos = getPaidFixed(), dHoje = hoje.getDate(), ult = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+    const cs = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f) && !fixedPago(f, pagos))
+      .map(f => ({ f, falta: Math.min(parseInt(f.dueDay) || 1, ult) - dHoje })).filter(x => x.falta <= 7).sort((a, b) => a.falta - b.falta);
+    if(cs.length) lista.push({ id: 'contas', rot: 'Contas', ic: 'contas', titulo: 'Contas da semana', slide: () => {
+      const total = cs.reduce((s, x) => s + valorConta(x.f), 0);
+      const quando = n => n < 0 ? '<span style="color:#ff4d6d;">atrasada</span>' : n === 0 ? '<span style="color:#ff4d6d;">vence hoje</span>' : n === 1 ? 'vence amanhã' : 'em ' + n + ' dias';
+      return { sub: cs.length + (cs.length > 1 ? ' contas' : ' conta') + ' até ' + (dHoje + 7 > ult ? 'o fim do mês' : 'dia ' + (dHoje + 7)), corpo: `<div class="st-num">${BRL(total)}</div><div style="display:flex;flex-direction:column;gap:10px;margin-top:6px;">${cs.slice(0, 5).map(x => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:15px;"><span style="color:#dfe7f5;">${escCli(x.f.name)} <span style="color:#8892a4;font-size:12.5px;">· ${quando(x.falta)}</span></span><b>${BRL(valorConta(x.f))}</b></div>`).join('')}${cs.length > 5 ? `<div class="st-txt" style="margin:0;">e mais ${cs.length - 5}</div>` : ''}</div>`, botao: ['Ver contas', "fecharStories();abrirFinancas('contas')"] };
+    } });
+  }
+  { const at = objetivos().filter(g => !g.concluido);
+    if(at.length){ const [g, a] = at.map(g => [g, analisarMeta(g)]).sort((x, y) => y[1].pct - x[1].pct)[0];
+      lista.push({ id: 'meta', rot: 'Sua meta', ic: 'meta', titulo: 'Sua meta', slide: () => ({ sub: escCli(g.nome), corpo: `<div class="st-num">${Math.floor(a.pct)}%<br><span style="color:#8892a4;font-size:.55em;">${BRL(a.tem)} de ${BRL(a.alvo)}</span></div><div class="progress-track" style="height:10px;"><div class="progress-fill" style="width:${a.pct}%;background:#2ee6ad;"></div></div><div class="st-txt">${a.falta > 0 ? 'Faltam ' + BRL(a.falta) + '.' + (a.precisa ? ' No prazo, são ' + BRL(a.precisa) + ' por mês.' : '') : 'Meta batida. Agora é escolher a próxima.'}</div>`, botao: a.falta > 0 ? ['Guardar agora', `fecharStories();state.metaAberta='${g.id}';navigate('metas')`] : null }) }); }
+  }
+  return lista;
+}
+function renderStories(){
+  const lista = storiesDoDia(); if(!lista.length) return '';
+  const vistos = storiesVistos();
+  return `<div id="ffStories" style="display:flex;justify-content:${lista.length >= 4 ? 'space-between' : 'flex-start'};gap:${lista.length >= 4 ? '4px' : '14px'};padding:2px 2px 14px;">${lista.map((s, i) => { const v = vistos.includes(s.id);
+    return `<button class="st-bola" onclick="abrirStories(${i})" aria-label="${s.rot}" style="background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px;width:64px;cursor:pointer;font-family:inherit;">
+      <span style="width:56px;height:56px;border-radius:50%;padding:2.5px;box-sizing:border-box;background:${v ? 'rgba(255,255,255,.15)' : 'conic-gradient(#2ee6ad,#4f9eff,#2ee6ad)'};"><span style="width:100%;height:100%;border-radius:50%;background:#0e1420;border:2.5px solid #070b12;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:${v ? '#6b7a92' : '#dfe7f5'};">${svgStory(s.ic, 22)}</span></span>
+      <span style="font-size:10.5px;color:${v ? '#6b7a92' : '#c8d4e8'};font-weight:600;white-space:nowrap;">${s.rot}</span></button>`; }).join('')}</div>`;
+}
+let _st = null;
+function abrirStories(i){
+  const lista = storiesDoDia(); if(!lista[i]) return;
+  fecharStories(true);
+  _st = { lista, i, t0: 0, timer: null };
+  const el = document.createElement('div'); el.id = 'ffStoryTela';
+  el.style.cssText = 'position:fixed;inset:0;z-index:99995;background:#05080e;color:#fff;font-family:Sora,sans-serif;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box;';
+  document.body.appendChild(el);
+  let y0 = null;
+  el.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener('touchend', e => { if(y0 != null && e.changedTouches[0].clientY - y0 > 90) fecharStories(); y0 = null; });
+  el.addEventListener('click', e => {
+    if(e.target.closest('button,a')) return;
+    if(e.clientX < window.innerWidth * 0.3) passarStory(-1); else passarStory(1);
+  });
+  desenharStory();
+}
+function desenharStory(){
+  const el = document.getElementById('ffStoryTela'); if(!el || !_st) return;
+  const s = _st.lista[_st.i]; let sl = {};
+  try{ sl = s.slide() || {}; }catch(e){ registrarErro('stories: ' + s.id, e); sl = { corpo: '<div class="st-txt">Não consegui montar este story.</div>' }; }
+  marcarStoryVisto(s.id);
+  el.innerHTML = `<style>#ffStoryTela .st-num{font-size:38px;font-weight:800;line-height:1.12;letter-spacing:-.5px}#ffStoryTela .st-txt{font-size:15.5px;color:#c8d4e8;line-height:1.55;margin-top:4px}@keyframes stBarra{from{width:0}to{width:100%}}</style>
+    <div style="display:flex;gap:4px;">${_st.lista.map((x, k) => `<div style="flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden;"><div style="height:100%;background:#fff;width:${k < _st.i ? '100%' : '0'};${k === _st.i ? 'animation:stBarra 7s linear forwards;' : ''}"></div></div>`).join('')}</div>
+    <div style="display:flex;align-items:center;gap:9px;margin-top:12px;color:#c8d4e8;font-size:13.5px;font-weight:700;"><span style="width:28px;height:28px;border-radius:50%;background:#0e1420;display:flex;align-items:center;justify-content:center;">${svgStory(s.ic, 16)}</span>${s.titulo}<button onclick="fecharStories()" aria-label="Fechar" style="margin-left:auto;background:none;border:0;color:#8892a4;font-size:28px;line-height:1;cursor:pointer;padding:0 4px;">×</button></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;min-height:0;overflow:auto;">
+      ${sl.sub ? `<div style="font-size:14px;color:#8892a4;font-weight:600;">${sl.sub}</div>` : ''}${sl.corpo || ''}
+    </div>
+    ${sl.botao ? `<button onclick="${sl.botao[1]}" style="background:linear-gradient(90deg,#2ee6ad,#4f9eff);color:#05080e;border:0;border-radius:16px;padding:16px;font:800 15.5px Sora,sans-serif;cursor:pointer;">${sl.botao[0]}</button>` : ''}
+    ${sl.nota ? `<div style="text-align:center;font-size:12px;color:#6b7a92;margin-top:10px;">${sl.nota}</div>` : `<div style="text-align:center;font-size:11.5px;color:#4b5668;margin-top:10px;">toque do lado para passar · arraste para baixo para fechar</div>`}`;
+  clearTimeout(_st.timer);
+  _st.timer = setTimeout(() => passarStory(1), 7000);
+}
+function passarStory(d){
+  if(!_st) return;
+  const n = _st.i + d;
+  if(n < 0){ desenharStory(); return; }
+  if(n >= _st.lista.length){ fecharStories(); return; }
+  _st.i = n; desenharStory();
+}
+function fecharStories(semRender){
+  if(_st) clearTimeout(_st.timer);
+  _st = null;
+  const el = document.getElementById('ffStoryTela'); if(el) el.remove();
+  if(!semRender && state.view === 'dashboard'){ const b = document.getElementById('ffStories'); if(b) b.outerHTML = renderStories(); }
+}
+
+// ═══════════════════════════════════════════════════
+// NICK PUXA CONVERSA
+// ═══════════════════════════════════════════════════
+// Uma vez por dia, um balão curto ao lado do Nick, com algo da casa.
+// Some sozinho; tocar abre a conversa. Nunca manda gastar.
+function fraseDoNico(){
+  const hoje = new Date(), iso = todayStr();
+  const opcoes = [];
+  const pagos = getPaidFixed(), ult = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+  const vence = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f) && !fixedPago(f, pagos)).map(f => ({ f, n: Math.min(parseInt(f.dueDay) || 1, ult) - hoje.getDate() })).filter(x => x.n === 0 || x.n === 1).sort((a, b) => a.n - b.n)[0];
+  if(vence) opcoes.push(`${vence.f.name} vence ${vence.n ? 'amanhã' : 'hoje'}. Tô só avisando, não cobrando.`);
+  if(!_txDoDia(iso).length && hoje.getHours() >= 18) opcoes.push('Hoje ainda não teve nada anotado. Dia de milagre ou de esquecimento?');
+  const at = objetivos().filter(g => !g.concluido);
+  if(at.length){ const a = analisarMeta(at[0]); if(a.falta > 0) opcoes.push(`Faltam ${BRL(a.falta)} para ${at[0].nome}. Tô de olho, no bom sentido.`); }
+  if(opcoes.length) return opcoes[0];
+  const leves = ['Fala o gasto que eu anoto. Sem julgamento. Quase.', 'Se o dinheiro sumiu, eu sei para onde foi. Pergunta aí.', 'Eu anoto, você vive. Combinado?', 'Quer saber quanto sobra este mês? É só perguntar.', 'Conta chegando? Eu lembro antes. É o meu trabalho.'];
+  return leves[(hoje.getDate() + hoje.getMonth()) % leves.length];
+}
+function nicoPuxaConversa(){
+  if(DEMO_LIMPO || state.view !== 'dashboard' || state.month !== mesAtualReal()) return;
+  try{ if(localStorage.getItem('ff_nico_dia') === todayStr()) return; }catch(e){ return; }
+  setTimeout(() => {
+    const n = document.getElementById('nicoBotao');
+    if(!n || state.view !== 'dashboard' || document.getElementById('ffNicoBalao') || document.getElementById('ffStoryTela') || document.getElementById('cfgCasa')) return;
+    let txt = ''; try{ txt = fraseDoNico(); }catch(e){ return; }
+    try{ localStorage.setItem('ff_nico_dia', todayStr()); }catch(e){}
+    const r = n.getBoundingClientRect();
+    const b = document.createElement('div'); b.id = 'ffNicoBalao';
+    b.style.cssText = `position:fixed;right:${Math.round(window.innerWidth - r.left + 10)}px;bottom:${Math.round(window.innerHeight - r.bottom + 8)}px;max-width:230px;z-index:901;background:#fff;color:#0b1220;border-radius:16px 16px 4px 16px;padding:11px 30px 11px 13px;font:600 13px/1.4 Sora,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45);cursor:pointer;animation:ffBalao .3s ease-out;`;
+    b.innerHTML = `<style>@keyframes ffBalao{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}</style>${escCli(txt)}<button aria-label="Fechar" style="position:absolute;top:4px;right:6px;background:none;border:0;color:#8892a4;font-size:18px;cursor:pointer;">×</button>`;
+    b.onclick = e => { b.remove(); if(!e.target.closest('button')) abrirMascote(); };
+    document.body.appendChild(b);
+    setTimeout(() => b.remove(), 9000);
+  }, 1800);
+}
+
+// ═══════════════════════════════════════════════════
+// DESAFIO DO CASAL
+// ═══════════════════════════════════════════════════
+// Só aparece quando a casa tem duas pessoas. Sete dias, cada um marca
+// "cumpri hoje". Fica nos dados da casa, então os dois veem as marcas.
+const DESAFIOS = [
+  { id: 'delivery', t: '7 dias sem delivery', d: 'Comida de casa a semana inteira.' },
+  { id: 'impulso', t: '7 dias sem compra por impulso', d: 'Viu, quis? Espera um dia antes de comprar.' },
+  { id: 'anotar', t: '7 dias anotando tudo', d: 'Os dois lançam cada gasto no mesmo dia.' },
+  { id: 'lista', t: 'Uma semana só com a lista', d: 'No mercado, só o que está na lista de compras.' },
+  { id: 'lanche', t: '7 dias sem lanche na rua', d: 'Leva de casa ou segura até o jantar.' }
+];
+function casalNaCasa(){ return ((_casaDoc?.membros) || []).length >= 2 && !(MODO_DEMO && !window.__simulador); }
+function _diasDesafio(ds){ const out = []; const d = new Date(ds.inicio + 'T12:00:00'); for(let i = 0; i < 7; i++){ out.push(isoDia(d)); d.setDate(d.getDate() + 1); } return out; }
+function cartaoDesafioCasal(){
+  if(!casalNaCasa() || state.month !== mesAtualReal()) return '';
+  const ds = state.settings.desafio || {}, eu = _currentUser?.uid || 'eu';
+  const outro = ((_casaDoc?.membros) || []).find(u => u !== eu) || 'outro';
+  const def = DESAFIOS.find(x => x.id === ds.id);
+  if(!def || !ds.inicio){
+    try{ if(localStorage.getItem('ff_desafio_off') === todayStr().slice(0, 7)) return ''; }catch(e){}
+    return `<div class="card" data-fixo="1"><div class="section-title">DESAFIO DO CASAL</div>
+      <p class="muted small mostrar" style="margin:0 0 10px;line-height:1.5;">Uma semana, os dois juntos. Cada um marca o dia que cumpriu.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">${DESAFIOS.map(x => `<button onclick="comecarDesafio('${x.id}')" style="text-align:left;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;color:#dfe7f5;font:600 13.5px Sora,sans-serif;cursor:pointer;">${x.t}<div style="font-size:11.5px;color:#8892a4;font-weight:500;margin-top:2px;">${x.d}</div></button>`).join('')}</div>
+      <div style="text-align:center;margin-top:8px;"><button onclick="try{localStorage.setItem('ff_desafio_off',todayStr().slice(0,7))}catch(e){};render()" style="background:none;border:0;color:#6b7a92;font-size:11.5px;cursor:pointer;padding:6px;">Agora não</button></div></div>`;
+  }
+  const dias = _diasDesafio(ds), hoje = todayStr(), m = ds.marcas || {};
+  const acabou = hoje > dias[6];
+  const linha = (uid, nome) => `<div style="display:flex;align-items:center;gap:10px;margin-top:8px;"><span style="width:64px;font-size:12px;color:#8892a4;">${nome}</span><div style="display:flex;gap:7px;">${dias.map(d => { const ok = m[d] && m[d][uid]; return `<span style="width:14px;height:14px;border-radius:50%;background:${ok ? '#2ee6ad' : 'rgba(255,255,255,.1)'};${d === hoje && !ok ? 'border:2px solid #2ee6ad;box-sizing:border-box;background:none;' : ''}"></span>`; }).join('')}</div></div>`;
+  const conta = uid => dias.filter(d => m[d] && m[d][uid]).length;
+  const n = Math.min(7, Math.max(1, dias.indexOf(hoje) + 1));
+  const marquei = !!(m[hoje] && m[hoje][eu]);
+  return `<div class="card" data-fixo="1"><div style="display:flex;justify-content:space-between;align-items:baseline;"><div class="section-title" style="margin:0;">DESAFIO DO CASAL</div><span style="font-size:11px;color:#6b7a92;">${acabou ? 'terminou' : 'dia ' + n + ' de 7'}</span></div>
+    <div style="font-size:15px;font-weight:700;margin-top:8px;">${def.t}</div>
+    ${linha(eu, 'Você')}${linha(outro, 'Seu par')}
+    ${acabou ? `<div class="muted small mostrar" style="margin-top:10px;">Vocês marcaram ${conta(eu) + conta(outro)} de 14 dias.</div><button class="btn btn-secondary" style="margin-top:10px;width:100%;" onclick="encerrarDesafio()">Escolher outro desafio</button>`
+      : `<button class="btn ${marquei ? 'btn-secondary' : 'btn-primary'}" style="margin-top:12px;width:100%;" onclick="marcarDesafio()">${marquei ? 'Marcado hoje ✓ (toque para desfazer)' : 'Cumpri hoje'}</button>
+      <div style="text-align:center;"><button onclick="encerrarDesafio()" style="background:none;border:0;color:#6b7a92;font-size:11.5px;cursor:pointer;padding:8px 6px 0;">Trocar desafio</button></div>`}
+  </div>`;
+}
+function salvarDesafio(){ saveSettings(); saveFixedToFirestore(); render(); }
+function comecarDesafio(id){ state.settings.desafio = { id, inicio: todayStr(), marcas: {} }; salvarDesafio(); mostrarAviso('Desafio começou. Sete dias, os dois.', '#00e09e'); }
+function marcarDesafio(){
+  const ds = state.settings.desafio; if(!ds) return;
+  const eu = _currentUser?.uid || 'eu', hoje = todayStr();
+  ds.marcas = ds.marcas || {}; ds.marcas[hoje] = ds.marcas[hoje] || {};
+  if(ds.marcas[hoje][eu]) delete ds.marcas[hoje][eu]; else ds.marcas[hoje][eu] = true;
+  salvarDesafio();
+}
+function encerrarDesafio(){ state.settings.desafio = {}; salvarDesafio(); }
+
 function cartaoAprender(){
   const p = progressoAprender();
   if(!p.proxima) return '';
@@ -10511,7 +10730,7 @@ async function setupPushNotifications(){
 // compara três versões: a última que este aparelho viu na nuvem (base), a
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
-const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed','paidPor','paidDesconto','dividas'];
+const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed','paidPor','paidDesconto','dividas','desafio'];
 function _J(v){ return JSON.stringify(v === undefined ? null : v); }
 function _ehObj(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
 function _chaveItem(x){ if(!_ehObj(x)) return undefined; const k = x.id != null ? x.id : (x.nome != null ? x.nome : x.name); return k == null ? undefined : String(k); }
@@ -10570,7 +10789,7 @@ function mesclar3(base, local, nuvem){
   return local;   // valor simples mudou dos dois lados: vale o deste aparelho
 }
 
-const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidDesconto:{}, dividas:[] };
+const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidDesconto:{}, dividas:[], desafio:{} };
 function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);

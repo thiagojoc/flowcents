@@ -31,7 +31,7 @@ window.__zerar = () => { state.transactions = []; state.settings.fixedExpenses =
 window.__textoRuim = () => { const t = (document.getElementById('content') || document.body).innerText; const m = t.match(/.{0,30}(NaN|undefined|\[object|Infinity)(?![a-z]).{0,30}/); return m ? m[0].replace(/\n/g, ' ') : ''; };
 window.__setaSemTitulo = () => [...document.querySelectorAll('#content .card')].filter(c => c.querySelector(':scope > .btn-min, .btn-min') && !c.querySelector('.section-title')).map(c => c.textContent.trim().replace(/\s+/g, ' ').slice(0, 40));
 window.__escondido = () => { const out = []; document.querySelectorAll('#content .card').forEach(c => { const t = c.querySelector('.section-title'); if(!t) return; const vis = [...c.children].filter(x => x !== t && !x.classList.contains('btn-min') && x.getBoundingClientRect().height > 0); if(!vis.length && !c.classList.contains('minimizado')) out.push(t.textContent.trim()); }); return out; };
-window.__fecharTudo = () => { ['caixaValor','convConvite','painelNotif','nicoPainel','folhaEscolha'].forEach(i => document.getElementById(i)?.remove()); try{ closeEditFixed(); }catch(e){} try{ fecharConta(); }catch(e){} try{ closeEdit(); }catch(e){} };
+window.__fecharTudo = () => { ['caixaValor','convConvite','painelNotif','nicoPainel','folhaEscolha','ffNicoBalao','folhaFrase'].forEach(i => document.getElementById(i)?.remove()); try{ fecharStories(); }catch(e){} try{ closeEditFixed(); }catch(e){} try{ fecharConta(); }catch(e){} try{ closeEdit(); }catch(e){} };
 """
 
 def porta_livre(p):
@@ -188,6 +188,30 @@ def perto(a, b):
 
 async def maria(p):
     """Casal que já usa o app: olha tudo, anda pelos meses, cutuca botões."""
+    await p.js("navigate('dashboard')")
+    n = await p.js("document.querySelectorAll('.st-bola').length")
+    if n < 3:
+        p.falha('stories', f'só {n} bolinhas no topo do Início')
+    for i in range(n):
+        await p.js(f'abrirStories({i})')
+        await p.pg.wait_for_timeout(200)
+        txt = await p.js("(document.getElementById('ffStoryTela')||{}).innerText || ''")
+        if len(txt.strip()) < 25:
+            p.falha('stories', f'story {i} abriu vazio')
+        await p.conferir(f'story {i}')
+        await p.js('fecharStories()')
+    vistos = await p.js("document.querySelectorAll('.st-bola').length && storiesVistos().length")
+    if vistos != n:
+        p.falha('stories', f'vistos {vistos} de {n}')
+    # desafio do casal: começa, marca, desmarca, troca
+    await p.js("comecarDesafio('delivery')")
+    await p.js('marcarDesafio()')
+    tem = await p.js("document.getElementById('content').innerText.includes('Marcado hoje')")
+    if not tem:
+        p.falha('desafio', 'marcar o dia não aparece no cartão')
+    await p.js('marcarDesafio()')
+    await p.conferir('desafio do casal')
+    await p.js('encerrarDesafio()')
     await p.varrer()
     await p.meses(14)
     for t in ['dashboard', 'planning', 'history', 'launch']:

@@ -414,6 +414,54 @@ async function criarLicencas(){
 }
 
 
+// ── Fechamento do dia, às 21h ──────────────────────────────────────────────
+// Roda à noite (.github/workflows/fechamento.yml). Só avisa quem não anotou
+// nada no dia, e só casas que usaram o app neste mês ou no anterior (quem
+// sumiu de vez recebe o lembrete de sem uso, não este). Uma vez por dia.
+const FECHAMENTO = process.env.FECHAMENTO === 'true';
+const FRASES_FECHAMENTO = [
+  'Hoje não teve nada anotado. Dia de folga do bolso ou esqueceu de mim?',
+  'Nenhum gasto hoje? Se for verdade, parabéns. Se não for, leva 10 segundos.',
+  'O dia está acabando e o app não sabe de nada. Me conta o que saiu hoje?',
+  'Fechamento do dia: zero anotado. Foi milagre ou esquecimento?',
+  'Antes de dormir: teve gasto hoje? Fala que eu anoto.'
+];
+async function fechamentoDoDia(){
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const [ano, mes, dia] = f.split('-'), mk = `${ano}-${mes}`;
+  const ant = new Date(Number(ano), Number(mes) - 2, 1), mkAnt = ant.getFullYear() + '-' + String(ant.getMonth() + 1).padStart(2, '0');
+  if(process.env.GITHUB_EVENT_NAME === 'schedule'){
+    const ref = db.doc('ff_app/fechamento'), ja = await ref.get();
+    if(ja.exists && (ja.data() || {}).dia === f){ console.log(`Fechamento de ${f} já enviado. Nada a fazer.`); return; }
+    await ref.set({ dia: f, em: new Date().toISOString() }, { merge: true });
+  }
+  const casas = await db.collection('casas').get();
+  const frase = FRASES_FECHAMENTO[Number(dia) % FRASES_FECHAMENTO.length];
+  let n = 0;
+  for(const doc of casas.docs){
+    const label = doc.id.slice(0, 6);
+    try{
+      const [m1, m0] = await Promise.all([db.doc(`casas/${doc.id}/meses/${mk}`).get(), db.doc(`casas/${doc.id}/meses/${mkAnt}`).get()]);
+      const itens = Object.values((m1.exists && (m1.data() || {}).itens) || {});
+      const usou = itens.length || Object.keys((m0.exists && (m0.data() || {}).itens) || {}).length;
+      if(!usou) continue;
+      if(itens.some(t => t && String(t.date || '').slice(0, 10) === f)) continue;
+      const pagasHoje = Object.values(((doc.data() || {}).paidEm || {})[mk] || {}).includes(f);
+      if(pagasHoje) continue;
+      const membros = await db.collection('users').where('casaId', '==', doc.id).get();
+      for(const u of membros.docs){
+        const ud = u.data() || {};
+        const tokens = Array.isArray(ud.fcmTokens) ? ud.fcmTokens : [];
+        if(!tokens.length || (ud.avisosOff || []).includes('fechamento')) continue;
+        if(!(await ehMembro(doc.id, u.id))) continue;
+        const inval = await sendPush(tokens, { titulo: '🌙 Fechamento do dia', corpo: frase, tag: 'fechamento_' + f, abrir: 'lancar' }, label);
+        await removeInvalidTokens(u.id, inval); n++;
+      }
+    }catch(err){ console.error(`  [${label}] erro:`, err && err.message || err); }
+  }
+  console.log(`Fechamento ${f}: ${n} aviso(s).`);
+}
+
 // ── Lembrete antes de cada horário da agenda ───────────────────────────────
 // Roda a cada 15 minutos (.github/workflows/aulas.yml). Olha só as casas com
 // modo profissional ligado e avisa dos horários que começam nos próximos
@@ -471,6 +519,7 @@ async function avisarAulas(){
 async function main(){
   if(CRIAR_LICENCAS > 0){ await criarLicencas(); return; }
   if(AULAS){ await avisarAulas(); return; }
+  if(FECHAMENTO){ await fechamentoDoDia(); return; }
   try{
     await migrarTokensAntigos();
   }catch(err){
