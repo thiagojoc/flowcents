@@ -2460,7 +2460,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217031035';
+const VERSAO_APP = '20261217031054';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5951,7 +5951,7 @@ const AJUDA_NICK = [
     t:'Marque a conta como paga em Finanças > Contas a pagar e toque em Anexar comprovante. Dá para escolher várias fotos de uma vez na galeria. Depois ele fica em Ver comprovante, na própria conta.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'conta-editar', re:/(edit|alter|mud|apag|exclu|remov|tir).*(conta|boleto)/,
     t:'Em Finanças > Contas a pagar, o lápis edita a conta e a lixeira encerra. Se a conta já foi paga algum mês, ela para de aparecer daqui para frente e os meses antigos continuam com a saída. Também dá para apagar de tudo.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
-  { k:'devendo', re:/(emprest|me deve|devendo|devo |divida com|dívida com|fiado)/,
+  { k:'devendo', re:/(emprestei|emprestou|pegou emprestado|peguei emprestado|me deve|me devem|devo (pra|para|a) |devendo pra|devendo para|fiado)/,
     t:'Finanças > Me devem e devo. Escolha Alguém me deve ou Eu devo, escreva o nome e o valor e toque em + Anotar. Quando pagarem, toque em Recebi (dá para receber em partes). O botão Lembrar no WhatsApp já traz a mensagem pronta.', ir:['Abrir Me devem e devo', () => abrirFinancas('devendo')] },
   { k:'calendario', re:/(calend[aá]rio|que dia vence|dias de vencimento)/,
     t:'Finanças > Contas a pagar mostra o CALENDÁRIO DO MÊS: cada dia com conta tem uma bolinha (laranja a pagar, vermelha atrasada, verde paga). Toque no dia para ver as contas.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
