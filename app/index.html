@@ -60,6 +60,9 @@
     .content{flex:1;overflow-y:auto;padding:12px 16px 112px;}
 
     .btn-fechar{min-width:42px;min-height:42px;display:inline-flex !important;align-items:center;justify-content:center;font-size:24px !important;line-height:1 !important;border-radius:12px !important;background:rgba(255,255,255,0.07) !important;color:#c8d4e8 !important;padding:0 !important;flex-shrink:0;}
+    .btn-registrar{position:fixed!important;left:50%;transform:translateX(-50%);width:calc(100% - 40px)!important;max-width:440px;bottom:calc(max(10px, env(safe-area-inset-bottom)) + 82px);z-index:40;margin:0;box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 6px rgba(8,13,22,.92);}
+    .btn-registrar-espaco{height:84px;}
+    body:has(.btn-registrar) #nicoBotao{bottom:calc(max(10px, env(safe-area-inset-bottom)) + 152px);}
     .nav{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:460px;background:linear-gradient(180deg,rgba(255,255,255,0.038),rgba(255,255,255,0.010)),rgba(8,13,22,0.82);backdrop-filter:blur(38px) saturate(210%);-webkit-backdrop-filter:blur(38px) saturate(210%);border:1px solid rgba(255,255,255,0.07);border-radius:26px;box-shadow:0 10px 34px rgba(0,0,0,0.42);display:flex;padding:7px 6px;z-index:100;}
     .nav-ind{position:absolute;top:7px;bottom:7px;left:0;width:0;border-radius:18px;background:linear-gradient(160deg,rgba(0,224,158,0.17),rgba(79,158,255,0.11));border:1px solid rgba(255,255,255,0.09);box-shadow:0 2px 10px rgba(0,224,158,0.13), inset 0 1px 0 rgba(255,255,255,0.11);transition:transform .38s cubic-bezier(.22,.9,.3,1.1),width .38s cubic-bezier(.22,.9,.3,1.1);pointer-events:none;z-index:0;}
     .nav-btn{position:relative;z-index:1;flex:1 1 0;min-width:0;background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;transition:all .15s;}
@@ -644,7 +647,16 @@ const DAILY_QUOTES = [
   {q:"Porque onde estiver o vosso tesouro, aí estará também o vosso coração.",a:"Mateus 6:21"},
   {q:"Não vos inquieteis, pois, pelo dia de amanhã, porque o dia de amanhã cuidará de si mesmo. Basta a cada dia o seu mal.",a:"Mateus 6:34"},
   {q:"Confia ao Senhor as tuas obras, e teus pensamentos serão estabelecidos.",a:"Provérbios 16:3"},
-  {q:"Não detenhas dos seus donos o bem, estando na tua mão poder fazê-lo.",a:"Provérbios 3:27"}
+  {q:"Não detenhas dos seus donos o bem, estando na tua mão poder fazê-lo.",a:"Provérbios 3:27"},
+  // Motivacionais, só com autoria conferida.
+  {q:"Comece onde você está. Use o que você tem. Faça o que você pode.",a:"Arthur Ashe"},
+  {q:"Não é que tenhamos pouco tempo, é que perdemos muito.",a:"Sêneca"},
+  {q:"Somos o que fazemos repetidamente. A excelência, então, não é um ato, mas um hábito.",a:"Will Durant"},
+  {q:"Planos não são nada. Planejar é tudo.",a:"Dwight Eisenhower"},
+  {q:"Quem tem um porquê para viver suporta quase qualquer como.",a:"Friedrich Nietzsche"},
+  {q:"A sorte favorece a mente preparada.",a:"Louis Pasteur"},
+  {q:"A melhor hora para plantar uma árvore foi há 20 anos. A segunda melhor é agora.",a:"Provérbio chinês"},
+  {q:"Caia sete vezes, levante oito.",a:"Provérbio japonês"}
 ];
 
 function getDailyQuote(){
@@ -2496,7 +2508,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217073225';
+const VERSAO_APP = '20261217074414';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -2702,17 +2714,19 @@ async function carregarCodigosTeste(){
   window.alert = function(msg){ fila.push(msg); if(document.body) proximo(); else document.addEventListener('DOMContentLoaded', proximo, { once: true }); };
 })();
 
-function mostrarAviso(texto, cor, duracao){
+function mostrarAviso(texto, cor, duracao, embaixo){
   try{
     cor = cor || '#4f9eff';
     duracao = duracao || 2600;
     const el = document.createElement('div');
-    el.style.cssText = `position:fixed;top:calc(14px + env(safe-area-inset-top, 0px));left:50%;transform:translate(-50%,-120%);z-index:10000;background:rgba(13,21,37,0.97);border:1px solid ${cor}55;border-left:3px solid ${cor};border-radius:12px;padding:11px 16px;font-size:13px;font-weight:600;color:#e8eef9;box-shadow:0 8px 28px rgba(0,0,0,0.5);transition:transform .32s cubic-bezier(.2,.9,.3,1.2);max-width:90vw;`;
+    const fora = embaixo ? 'translate(-50%,160%)' : 'translate(-50%,-120%)';
+    el.onclick = () => { el.style.transform = fora; setTimeout(() => el.remove(), 350); };
+    el.style.cssText = `position:fixed;${embaixo ? 'bottom:calc(max(10px, env(safe-area-inset-bottom)) + 84px)' : 'top:calc(14px + env(safe-area-inset-top, 0px))'};left:50%;transform:${fora};cursor:pointer;z-index:10000;background:rgba(13,21,37,0.97);border:1px solid ${cor}55;border-left:3px solid ${cor};border-radius:12px;padding:11px 16px;font-size:13px;font-weight:600;color:#e8eef9;box-shadow:0 8px 28px rgba(0,0,0,0.5);transition:transform .32s cubic-bezier(.2,.9,.3,1.2);width:max-content;max-width:90vw;text-align:center;`;
     el.textContent = texto;
     document.body.appendChild(el);
     requestAnimationFrame(()=>{ el.style.transform = 'translate(-50%,0)'; });
     setTimeout(()=>{
-      el.style.transform = 'translate(-50%,-120%)';
+      el.style.transform = fora;
       setTimeout(()=>el.remove(), 350);
     }, duracao);
   }catch(e){}
@@ -4029,7 +4043,8 @@ async function concluirConfig(){
 // casa sem contas a pagar. Fica no Início até ser resolvido; "Depois" some
 // só até o dia seguinte.
 function pendenciasCasa(){
-  if(MODO_DEMO) return [];
+  // Na demonstração só aparecem para o simulador de usuários testar os botões.
+  if(MODO_DEMO && !window.__simulador) return [];
   const out = [], mesReal = mesAtualReal();
   let adiadas = {}; try{ adiadas = JSON.parse(localStorage.getItem('ff_pend_adiadas') || '{}'); }catch(e){}
   const hoje = todayStr(), vale = k => adiadas[k] !== hoje && adiadas[k] !== 'sempre';
@@ -4922,7 +4937,7 @@ function renderLaunch(){
         </div>
       </div>
 
-      <button class="btn btn-primary" style="margin-top:14px;" onclick="handleQuickSubmit()">${ehReceita?'Registrar receita':'Registrar gasto'}</button>`;
+      <button class="btn btn-primary btn-registrar" onclick="handleQuickSubmit()">${ehReceita?'Registrar receita':'Registrar gasto'}</button><div class="btn-registrar-espaco"></div>`;
     }
 
     if(_launchTab==='import'){ html += renderImportar(); }
@@ -5111,7 +5126,7 @@ function renderManualForm(){
       <div class="input-label">OBSERVAÇÃO <span style="color:#4a5a6e;font-weight:400;">(opcional)</span></div>
       <textarea id="mObs" class="textarea" placeholder="Alguma nota sobre este lançamento..." rows="2" style="min-height:60px;"></textarea>
     </div>
-    <button class="btn btn-primary" onclick="handleManualSubmit()">Salvar transação</button>
+    <button class="btn btn-primary btn-registrar" onclick="handleManualSubmit()">Salvar transação</button><div class="btn-registrar-espaco"></div>
   </div>`;
 }
 
@@ -8919,6 +8934,20 @@ const TRILHAS = [
     { id:'jRRsiTIp7oM', t:'Como funcionam os juros rotativos', canal:'Primo Pobre', min:14,
       resumo:['O rotativo entra quando a fatura é paga em parte. O que ficou de fora passa a render juros contra você.','É um dos créditos mais caros que existem. Pouco tempo nele já pesa.','Pagar o mínimo dá sensação de alívio e adia o problema com custo alto.','A proteção é simples de dizer e difícil de fazer: só passar no cartão o que cabe pagar inteiro.'],
       pratica:{ txt:'Marque a fatura como paga pelo valor que veio, e veja o saldo real do mês.', v:'planning', btn:'Ir para Finanças' } },
+    { id:'MIE45dQnbgo', t:'Qual é o melhor dia de compra no cartão', canal:'Nubank',
+      resumo:[
+        'Todo cartão tem duas datas: o fechamento, que encerra a fatura do mês, e o vencimento, que é o dia de pagar.',
+        'A compra feita logo depois do fechamento só entra na fatura seguinte. É o chamado melhor dia de compra.',
+        'Mais prazo para pagar não é dinheiro a mais: a compra continua sendo do seu mês.',
+        'Saber as duas datas evita a surpresa de uma fatura maior do que o esperado.'],
+      pratica:{ txt:'Confira o fechamento e o vencimento dos seus cartões.', v:'planning', btn:'Ir para Finanças' } },
+    { id:'2KtaEt9c_n0', t:'Como ler a fatura do cartão', canal:'Finanças Real',
+      resumo:[
+        'A fatura junta tudo o que foi comprado entre um fechamento e outro, mais as parcelas de compras antigas.',
+        'Valor total, pagamento mínimo e opções de parcelamento aparecem juntos. Só o total evita juros.',
+        'Conferir item por item pega cobrança repetida, assinatura esquecida e compra que você não fez.',
+        'Parcelas futuras já comprometem as próximas faturas, mesmo que ainda não apareçam no valor do mês.'],
+      pratica:{ txt:'Abra a tela do seu cartão e veja as faturas dos próximos meses.', v:'planning', btn:'Ir para Finanças' } }
   ]},
   { id:'reserva', icone:'🛟', nome:'Reserva de emergência', sub:'O colchão que evita a próxima dívida', aulas:[
     { id:'fn6pyUNE0Lg', t:'Reserva de emergência com pouco dinheiro', canal:'Nath Finanças',
@@ -8967,6 +8996,57 @@ const TRILHAS = [
     { id:'YkgTahm9PTM', t:'Como definir o seu pró-labore', canal:'Regina Feitoza',
       resumo:['Pró-labore é o salário de quem trabalha no próprio negócio.','Ele parte de duas contas: quanto você precisa para viver e quanto o negócio aguenta pagar sem ficar no vermelho.','Retirada fixa em dia fixo dá previsibilidade para a casa.','Se o negócio não sustenta o valor de que você precisa, o ajuste é em preço, custo ou volume, não em tirar mais.'],
       pratica:{ txt:'Lance o pró-labore como entrada todo mês, no mesmo dia.', v:'launch', btn:'Ir para Lançar' } },
+    { id:'N3PwRyNL8OM', t:'Como abrir o MEI de graça, passo a passo', canal:'Sebrae',
+      resumo:[
+        'Abrir o MEI é gratuito e feito pela internet, com a conta gov.br.',
+        'Antes de começar, confira se a sua atividade pode ser MEI e qual o limite de faturamento do ano.',
+        'Depois de aberto, vem a guia mensal (DAS), que cobre os impostos e a contribuição para o INSS.',
+        'Desconfie de site que cobra para abrir o MEI: o caminho oficial não custa nada.'],
+      pratica:{ txt:'Cadastre o DAS como conta a pagar, com o dia de vencimento.', v:'planning', btn:'Ir para Finanças' } },
+    { id:'yrqg0zq5pkw', t:'Declaração anual do MEI', canal:'Sebrae SP',
+      resumo:[
+        'Todo ano o MEI declara quanto faturou no ano anterior, mesmo que não tenha faturado nada.',
+        'A declaração tem prazo. Deixar passar gera multa e pode atrapalhar o CNPJ.',
+        'Ter as entradas anotadas mês a mês deixa a declaração simples: é só somar.',
+        'Separar o dinheiro da empresa do dinheiro da casa é o que torna essa conta possível.'],
+      pratica:{ txt:'Lance as entradas do seu trabalho como Recebi, todo mês.', v:'launch', btn:'Ir para Lançar' } }
+  ]},
+  { id:'renda', icone:'💼', nome:'Renda extra', sub:'Ganhar um dinheiro a mais sem cair em promessa fácil', aulas:[
+    { id:'y5BJ_J94uoI', t:'Renda extra de forma sustentável', canal:'Arena Trader XP, com Primo Pobre',
+      resumo:[
+        'Renda extra boa é a que você consegue repetir todo mês, não a promessa de dinheiro rápido.',
+        'Comece pelo que você já sabe fazer e pelas pessoas que já conhece.',
+        'Desconfie de ganho fácil e de quem pede dinheiro para você começar.',
+        'Decida antes para onde vai o dinheiro extra: dívida, reserva ou meta. Sem destino, ele some no mês.'],
+      pratica:{ txt:'Crie uma meta para o dinheiro da renda extra.', v:'metas', btn:'Ir para Metas' } },
+    { id:'xrvlueooQ2k', t:'Ganhar dinheiro vendendo comida', canal:'Receitas de Minuto, com Nathalia Arcuri',
+      resumo:[
+        'Comida feita em casa é uma das rendas extras mais acessíveis: o cliente está perto e compra de novo.',
+        'Comece pequeno, com poucos produtos, e teste com quem já conhece você.',
+        'Anote o custo de cada ingrediente e embalagem. Sem isso, você pode vender muito e não ganhar nada.',
+        'Qualidade constante e entrega no horário fazem o cliente voltar.'],
+      pratica:{ txt:'Lance cada venda como Recebi para ver quanto entra de verdade.', v:'launch', btn:'Ir para Lançar' } },
+    { id:'4McVGNGz5fs', t:'Como definir o preço do que você vende', canal:'Sebrae SP',
+      resumo:[
+        'Preço não é chute: some o custo do material, do seu tempo e das despesas que o trabalho gera.',
+        'Olhar a concorrência ajuda, mas copiar o preço do outro pode esconder prejuízo.',
+        'Desconto sai do seu lucro. Saiba quanto você pode dar antes de oferecer.',
+        'Revise o preço quando os custos subirem.'],
+      pratica:{ txt:'Lance também os gastos da renda extra para saber o lucro.', v:'launch', btn:'Ir para Lançar' } },
+    { id:'jlJ5ItTCVUg', t:'Vender pelo WhatsApp Business', canal:'Sebrae Alagoas',
+      resumo:[
+        'O WhatsApp Business é gratuito e separa o atendimento do seu número pessoal.',
+        'Catálogo com foto, preço e descrição poupa perguntas repetidas.',
+        'Mensagens automáticas de ausência e de boas-vindas mantêm o cliente atendido.',
+        'Etiquetas ajudam a acompanhar quem pediu, quem pagou e quem falta entregar.'],
+      pratica:{ txt:'Anote quem ainda te deve em Me devem e devo.', v:'planning', btn:'Ir para Finanças' } },
+    { id:'plNmfyws-GI', t:'10 dicas para o pequeno negócio dar dinheiro', canal:'Sebrae',
+      resumo:[
+        'Separe o dinheiro do negócio do dinheiro da casa desde o primeiro dia.',
+        'Conheça o seu cliente antes de investir em estoque ou equipamento.',
+        'Acompanhe entradas e saídas toda semana: o problema aparece antes de virar dívida.',
+        'Cresça com o que o negócio gera, sem empréstimo para começar.'],
+      pratica:{ txt:'Veja no Início quanto a renda extra já somou no mês.', v:'dashboard', btn:'Ir para o Início' } }
   ]},
   { id:'investir', icone:'🌱', nome:'Primeiros passos para investir', sub:'Entender antes de colocar dinheiro', aulas:[
     { id:'YCgqLXlgd4U', t:'Tesouro Direto para iniciantes', canal:'Centavo a Centavo',
@@ -8978,6 +9058,20 @@ const TRILHAS = [
     { id:'NMTmXh4855c', t:'O que saber antes de começar a investir', canal:'O Primo Rico', min:8,
       resumo:['Antes de investir vêm dívida cara quitada e reserva de emergência montada.','Todo investimento se avalia por três coisas: segurança, facilidade de resgate e rendimento. Nenhum é o melhor nas três.','Objetivo e prazo vêm antes do produto. O mesmo investimento pode servir a um plano e atrapalhar outro.','Promessa de ganho alto e rápido é sinal de risco alto, ou de golpe.'],
       pratica:{ txt:'Veja quanto sobra por mês antes de decidir quanto pode investir.', v:'dashboard', btn:'Ir para o Início' } },
+    { id:'hExPH7zCeaw', t:'Renda fixa para iniciantes: CDB, Tesouro, LCI e LCA', canal:'XP',
+      resumo:[
+        'Renda fixa é emprestar dinheiro para um banco, uma empresa ou o governo e receber juros por isso.',
+        'CDB, LCI e LCA são de bancos. O Tesouro Direto é do governo.',
+        'Compare três coisas: quanto rende, quando você pode resgatar e se há imposto.',
+        'Comece pelo objetivo: dinheiro para emergência pede resgate rápido; para daqui a anos, pode esperar mais.'],
+      pratica:{ txt:'Registre o que você já tem investido em Finanças.', v:'planning', btn:'Ir para Finanças' } },
+    { id:'WHWrk0e7hgI', t:'Tesouro Selic, Prefixado e IPCA+: qual usar', canal:'Economista Sincero',
+      resumo:[
+        'O Tesouro Selic acompanha a taxa básica de juros e oscila pouco: bom para reserva.',
+        'O Prefixado tem a taxa definida no dia da compra. Vender antes do prazo pode dar perda.',
+        'O IPCA+ protege da inflação e serve para objetivos longos, como aposentadoria.',
+        'Escolha o título pelo prazo do objetivo, não pelo maior número na tela.'],
+      pratica:{ txt:'Crie uma meta com o valor e a data do seu objetivo.', v:'metas', btn:'Ir para Metas' } }
   ]},
   { id:'filhos', icone:'🧒', nome:'Filhos e dinheiro', sub:'Ensinar em casa, no dia a dia', aulas:[
     { id:'KvXhMSkbNis', t:'Como ensinar criança a lidar com dinheiro', canal:'Banco Central do Brasil',
@@ -8986,6 +9080,27 @@ const TRILHAS = [
     { id:'BcjojHO5840', t:'Como ensinar finanças na adolescência', canal:'Banco Central do Brasil',
       resumo:['Na adolescência entram planejamento, poupança e crédito, já com situações reais.','Um objetivo próprio, como um celular ou um curso, é o melhor motivo para aprender a guardar.','Explicar juros com exemplos do dia a dia prepara para o primeiro cartão.','Autonomia com limite claro: o adolescente decide dentro de um valor combinado.'],
       pratica:{ txt:'Mostre no app como a família acompanha os gastos do mês.', v:'dashboard', btn:'Ir para o Início' } },
+    { id:'w3eMqvR374M', t:'A única forma de seu filho aprender sobre dinheiro', canal:'Gustavo Cerbasi',
+      resumo:[
+        'Dar lição sobre dinheiro funciona menos do que deixar a criança participar das decisões da família.',
+        'O exemplo dos pais ensina mais do que qualquer conversa.',
+        'Mostrar o planejamento da casa, como as contas do mês, transforma números em algo concreto.',
+        'Errar com pouco dinheiro na infância evita erros caros na vida adulta.'],
+      pratica:{ txt:'Mostre ao seu filho o resumo do mês na tela inicial.', v:'dashboard', btn:'Ir para o Início' } },
+    { id:'hH-Oay1aGU8', t:'Como falar sobre dinheiro com crianças', canal:'Acordo Certo',
+      resumo:[
+        'Dinheiro não precisa ser assunto proibido em casa. Falar com naturalidade tira o medo.',
+        'Explique de onde vem o dinheiro: trabalho, tempo e esforço.',
+        'Use situações do dia a dia, como o mercado e a conta de luz, para mostrar escolhas.',
+        'Adapte a conversa à idade: o pequeno entende trocas, o maior já entende orçamento.'],
+      pratica:{ txt:'Monte a lista de compras junto com a criança.', v:'compras', btn:'Ir para a lista' } },
+    { id:'Oq7xHZ17GTc', t:'Educação financeira para crianças na prática', canal:'Meu Digio',
+      resumo:[
+        'Começar cedo ajuda: crianças pequenas já entendem guardar para conseguir algo.',
+        'Cofrinho com objetivo visível, como um brinquedo, ensina a esperar.',
+        'Mesada com regras claras ensina a planejar e a arcar com as escolhas.',
+        'Comemorar quando a meta é alcançada reforça o hábito.'],
+      pratica:{ txt:'Crie uma meta da família com um objetivo da criança.', v:'metas', btn:'Ir para Metas' } }
   ]},
 ];
 const TODAS_AULAS = TRILHAS.flatMap(t => t.aulas.map(a => ({ ...a, trilha: t.id, trilhaNome: t.nome })));
@@ -10532,7 +10647,9 @@ function scheduleFixedReminders(){
         notifOpts.actions = [{action:'paid',title:'✅ Paguei'}];
       }
       // Com o app aberto o aviso fica no app; notificação no celular é do servidor.
-      void notifOpts; mostrarAviso(`Vence ${when.toLowerCase()}: ${f.name}${valor ? ' · ' + valor : ''}`, '#f59e0b', 6000);
+      // No Início o bloco VENCENDO já mostra a conta: o aviso só repetiria e taparia o topo.
+      void notifOpts;
+      if(!(state.view === 'dashboard' && state.month === mesAtualReal())) mostrarAviso(`Vence ${when.toLowerCase()}: ${f.name}${valor ? ' · ' + valor : ''}`, '#f59e0b', 5000, true);
     }catch(e){}
   });
 }

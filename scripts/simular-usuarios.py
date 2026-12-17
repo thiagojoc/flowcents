@@ -21,7 +21,7 @@ URL = f'http://127.0.0.1:{PORTA}/app/?demo=1&limpo=1'
 # Ajudantes injetados na página. As caixas do app (pedirValor, escolher na
 # folha, confirm) respondem sozinhas com o que a pessoa da vez "digitaria".
 AJUDA = r"""
-window.__resp = [];
+window.__resp = []; window.__simulador = true; window.open = () => { window.__abriu = (window.__abriu || 0) + 1; return null; };
 window.__pv = window.pedirValor;
 window.pedirValor = async (msg, ini, tipo) => { window.__ultimaPergunta = msg; const r = window.__resp.length ? window.__resp.shift() : null; return r; };
 window.escolherNaFolha = async (t, s, ops) => { if(/já foi lançado/.test(t)) return window.__duplicado || null; const r = window.__resp.length ? window.__resp.shift() : (ops[0] && ops[0].v); return r; };
@@ -29,6 +29,7 @@ window.confirm = () => true; window.alert = m => { (window.__alertas = window.__
 window.__soma = (mes) => { const l = getMonthTx(mes || state.month); const e = l.filter(t => t.type === 'expense').reduce((a, t) => a + (+t.value || 0), 0); const r = l.filter(t => t.type === 'income').reduce((a, t) => a + (+t.value || 0), 0); return { e: Math.round(e * 100) / 100, r: Math.round(r * 100) / 100 }; };
 window.__zerar = () => { state.transactions = []; state.settings.fixedExpenses = []; state.settings.cards = []; state.settings.paidValores = {}; state.settings.paidFixed = {}; state.settings.objetivos = []; state.settings.budgets = {...DEFAULT_BUDGETS}; try{ localStorage.removeItem('ff_paid_fixed'); }catch(e){} saveTxLocally(); saveSettings(); render(); };
 window.__textoRuim = () => { const t = (document.getElementById('content') || document.body).innerText; const m = t.match(/.{0,30}(NaN|undefined|\[object|Infinity)(?![a-z]).{0,30}/); return m ? m[0].replace(/\n/g, ' ') : ''; };
+window.__setaSemTitulo = () => [...document.querySelectorAll('#content .card')].filter(c => c.querySelector(':scope > .btn-min, .btn-min') && !c.querySelector('.section-title')).map(c => c.textContent.trim().replace(/\s+/g, ' ').slice(0, 40));
 window.__escondido = () => { const out = []; document.querySelectorAll('#content .card').forEach(c => { const t = c.querySelector('.section-title'); if(!t) return; const vis = [...c.children].filter(x => x !== t && !x.classList.contains('btn-min') && x.getBoundingClientRect().height > 0); if(!vis.length && !c.classList.contains('minimizado')) out.push(t.textContent.trim()); }); return out; };
 window.__fecharTudo = () => { ['caixaValor','convConvite','painelNotif','nicoPainel','folhaEscolha'].forEach(i => document.getElementById(i)?.remove()); try{ closeEditFixed(); }catch(e){} try{ fecharConta(); }catch(e){} try{ closeEdit(); }catch(e){} };
 """
@@ -53,6 +54,7 @@ class Pessoa:
                 self.erros.append('console: ' + m.text[:160])
         self.pg.on('console', cons)
         self.pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        self.pg.on('filechooser', lambda f: asyncio.ensure_future(self.pg.evaluate('window.__arquivo = (window.__arquivo || 0) + 1')))
         await self.pg.goto(URL)
         await self.pg.wait_for_timeout(2600)
         await self.pg.evaluate(AJUDA)
@@ -71,6 +73,8 @@ class Pessoa:
         ruim = await self.js('__textoRuim()')
         if ruim:
             self.falha(onde, 'texto quebrado na tela: "' + ruim + '"')
+        for t in await self.js('__setaSemTitulo()'):
+            self.falha(onde, f'bloco sem título com seta de minimizar ("{t}"): depois de minimizado, os botões dele param de responder')
         for t in await self.js('__escondido()'):
             self.falha(onde, f'bloco "{t}" aparece só com o título, o conteúdo está escondido')
 
@@ -165,8 +169,14 @@ class Pessoa:
             alvo = (info['t'] + ' ' + info['a']).lower()
             if any(p in alvo for p in perigo):
                 continue
+            foto = "() => { const h = document.body.innerHTML; let x = 0; for(let k = 0; k < h.length; k += 7) x = (x * 31 + h.charCodeAt(k)) | 0; return [h.length, x, state.view, JSON.stringify(state.settings).length, (state.transactions||[]).length, location.href, Object.keys(localStorage).map(k => k + (localStorage.getItem(k)||'').length).join(), (window.__alertas||[]).length, window.__ultimaPergunta || '', window.__arquivo || 0, window.__abriu || 0]; }"
+            # Aba ou opção já escolhida: tocar de novo não muda nada, e está certo.
+            selecionado = await self.js('i => { const b = document.querySelectorAll("#content button")[i]; const irm = [...b.parentElement.children].filter(x => x.tagName === "BUTTON"); if(irm.length < 2) return false; const bg = e => getComputedStyle(e).backgroundColor + getComputedStyle(e).borderColor + getComputedStyle(e).color; return irm.filter(x => bg(x) === bg(b)).length === 1; }', i)
+            antes = await self.js(foto)
             await self.js('i => { const b = document.querySelectorAll("#content button")[i]; try{ b && b.click(); }catch(e){} }', i)
-            await self.pg.wait_for_timeout(150)
+            await self.pg.wait_for_timeout(250)
+            if not selecionado and await self.js(foto) == antes:
+                self.falha(tela, f'botão "{info["t"] or info["a"]}" não faz nada ao tocar')
             await self.conferir(f'{tela}: tocar em "{info["t"] or info["a"]}"')
             await self.js('__fecharTudo()')
             await self.js(f"if(state.view !== '{tela}') navigate('{tela}')")
