@@ -2547,7 +2547,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261218105716';
+const VERSAO_APP = '20261218193710';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -11085,12 +11085,16 @@ function checkBudgetAlertsPush(){
     const b = budgetProgress(c.name, c.value);
     if(!b) return;
     // Dispara ao cruzar 80% e 100% — cada threshold, uma vez por mês
+    // Um lançamento que pula de baixo de 80% para acima de 100% mostra só o aviso de estouro
     const thresholds = [80, 100];
-    thresholds.forEach(thr=>{
-      if(b.pct < thr) return;
+    const atingidos = thresholds.filter(thr=>b.pct >= thr);
+    if(!atingidos.length) return;
+    const maior = atingidos[atingidos.length-1];
+    atingidos.forEach(thr=>{
       const storKey = `ff_budgAlert_${c.name}_${state.month}_${thr}`;
       if(localStorage.getItem(storKey)) return; // já disparou
       localStorage.setItem(storKey, '1');
+      if(thr !== maior) return;
       const icon = c.icon || '📊';
       const msg = thr >= 100
         ? `${icon} ${nomeCat(c.name)} estourou o orçamento! ${BRL(c.value)} de ${BRL(b.budget)} (${b.pct}%)`
