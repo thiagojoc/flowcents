@@ -86,7 +86,7 @@ class Pessoa:
         await self.js(f"navigate('{tela}')"); await self.conferir('abrir ' + tela)
 
     async def gasto(self, valor, local='supermercado', pag='pix', cartao=None, parc=1):
-        await self.js("navigate('launch')")
+        await self.js("navigate('launch'); switchLaunchTab('quick')")
         await self.js("selectQTipo('expense')")
         await self.pg.fill('#qAmount', f'{int(round(valor * 100))}')
         await self.js(f"selectQPlace('{local}')")
@@ -102,7 +102,7 @@ class Pessoa:
         return tx
 
     async def receita(self, valor, fonte='salario'):
-        await self.js("navigate('launch')"); await self.js("selectQTipo('income')")
+        await self.js("navigate('launch'); switchLaunchTab('quick')"); await self.js("selectQTipo('income')")
         await self.pg.fill('#qAmount', f'{int(round(valor * 100))}')
         await self.js(f"_qFonte='{fonte}'")
         await self.js('handleQuickSubmit()'); await self.pg.wait_for_timeout(500)
@@ -204,7 +204,7 @@ async def maria(p):
     if vistos != n:
         p.falha('stories', f'vistos {vistos} de {n}')
     # Escolher crédito no Lançar: os campos do cartão aparecem acima do botão fixo.
-    await p.js("navigate('launch')")
+    await p.js("navigate('launch'); switchLaunchTab('quick')")
     await p.js("selectQPaySel('crédito')")
     await p.pg.wait_for_timeout(900)
     r = await p.js("() => { const c = document.getElementById('qCreditFields').getBoundingClientRect(); const b = document.querySelector('.btn-registrar').getBoundingClientRect(); return [Math.round(c.bottom), Math.round(b.top), Math.round(c.top)]; }")
@@ -354,7 +354,7 @@ async def lucia(p):
 async def pedro(p):
     """Caminho infeliz: campo vazio, zero, letras, valor gigante, toque duplo, editar e excluir."""
     await p.js('__zerar()')
-    await p.js("navigate('launch')")
+    await p.js("navigate('launch'); switchLaunchTab('quick')")
     n0 = await p.js('state.transactions.length')
     for v in ['', '0', 'abc', '99999999999']:
         await p.js("selectQTipo('expense')")
@@ -370,7 +370,7 @@ async def pedro(p):
     if await p.js('state.transactions.length') != n1: p.falha('sem local', 'lançou sem local e sem pagamento')
     await p.js('resetLaunch()')
     # Toque duplo no Registrar
-    await p.js("navigate('launch'); selectQTipo('expense')")
+    await p.js("navigate('launch'); switchLaunchTab('quick'); selectQTipo('expense')")
     await p.pg.fill('#qAmount', '3300')
     await p.js("selectQPlace('farmacia'); escolherAtalho('qSelPay','pix')")
     await p.js('handleQuickSubmit(); setTimeout(handleQuickSubmit, 60);'); await p.pg.wait_for_timeout(900)

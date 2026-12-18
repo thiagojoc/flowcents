@@ -978,6 +978,9 @@ function callAI(text){
     let dTmp = text
       .replace(/\b(\d{1,2})\s*([º°ª])/g, (m, n, o) => { ordinais.push(n + (o === 'ª' ? 'ª' : 'º')); return ' qqordqq' + 'abcdefghij'[ordinais.length - 1] + ' '; })
       .replace(/\s+e\s+(?:paguei|dividi|coloquei|parcelei|ficou|foi).*$/gi, '')
+      // Falado de uma vez, sem vírgula: "lanchonete paguei no pix" não leva o "paguei" para o título.
+      .replace(/(\S)\s+(?:e\s+)?(?:paguei|pagamos|paguemos|pago|passei|passamos)\b.*$/gi, '$1')
+      .replace(/(\S)\s+(?:e\s+)?(?:foi|via)\s+(?:(?:no|na|pelo|pela|em|com)\s+)?(?:pix|cart[aã]o|cr[eé]dito|d[eé]bito|dinheiro)\b.*$/gi, '$1')
       .replace(/\s+(?:no|do)\s+cart[aã]o(?:\s+de\s+(?:cr[eé]dito|d[eé]bito))?(?:\s+(?:do|da)\s+\S+)?|\s+(?:no|em)\s+(?:cr[eé]dito|d[eé]bito)|\s+(?:no|pelo)\s+pix|\s+em\s+dinheiro|\s+(?:à|a)\s+vista|\s+em\s+\d+\s*(?:vezes|x)|\s+parcelei|\s+parcelado|\s+em\s+vezes/gi, ' ')
       .replace(/[.!?…]+\s*$/g, '')
       .replace(/\s+com\s+(?:o\s+)?cart[aã]o(?:\s+de\s+(?:cr[eé]dito|d[eé]bito))?(?:\s+(?:do|da)\s+\S+)?/gi, ' ')
@@ -2544,7 +2547,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261218095223';
+const VERSAO_APP = '20261218105716';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4722,7 +4725,7 @@ function renderDashboard(){
 // LAUNCH VIEW
 // ═══════════════════════════════════════════════════
 // Estado da aba de lançamento (persiste enquanto na view)
-let _launchTab = 'quick'; // 'quick' | 'text'
+let _launchTab = 'text'; // 'text' (voz, a primeira) | 'quick' | 'manual' | 'import'
 // Estado do formulário rápido
 let _qPlace = '';   // local selecionado
 let _qPay   = '';   // pagamento selecionado (começa com o último usado, ver ultimoPagamento)
@@ -4948,8 +4951,8 @@ function renderLaunch(){
   else if(!r){
     // Abas
     html+=`<div class="launch-tabs">
-      <button class="launch-tab ${_launchTab==='quick'?'active':''}" onclick="switchLaunchTab('quick')">Gastei</button>
       <button class="launch-tab ${_launchTab==='text'?'active':''}" onclick="switchLaunchTab('text')">Lançar por voz</button>
+      <button class="launch-tab ${_launchTab==='quick'?'active':''}" onclick="switchLaunchTab('quick')">Gastei</button>
       <button class="launch-tab ${_launchTab==='manual'?'active':''}" onclick="switchLaunchTab('manual')">Manual</button>
       <button class="launch-tab ${_launchTab==='import'?'active':''}" onclick="switchLaunchTab('import')">Extrato</button>
     </div>`;
@@ -6088,7 +6091,7 @@ const AJUDA_NICK = [
   { k:'lancar-parcelado', re:/(lanc|anot|registr|coloc).*(parcel|credito|no cartao)|(parcel|credito).*(lanc|anot|registr)/,
     t:'Escreva ou fale com o cartão e as parcelas: "Comprei um tênis de 300 no Nubank em 3x". Ou, em Lançar > Manual, escolha Crédito, o cartão e as parcelas.', ir:['Abrir Lançar', () => navigate('launch')] },
   { k:'lancar', re:/^(?!.*\bmeta\b)(?:.*)(lanc|anot|registr|adicion|coloc).*(gasto|despesa|compra|entrada|receita|salario|dinheiro|pix)|como (eu )?(lanco|anoto|uso|comeco|registro)/,
-    t:'Em Lançar, a aba Gastei é a mais rápida: valor, onde foi e como pagou. Na aba Lançar por voz você escreve ou fala, por exemplo "mercado 150 no pix". A aba Manual deixa escolher a data.', ir:['Abrir Lançar', () => navigate('launch')] },
+    t:'Lançar abre em Lançar por voz: você fala ou escreve, por exemplo "mercado 150 no pix". Na aba Gastei você toca no valor, onde foi e como pagou. A aba Manual deixa escolher a data.', ir:['Abrir Lançar', () => navigate('launch')] },
   { k:'historico', re:/historico|ver tudo|todos os lancamentos|por periodo|filtr/,
     t:'Histórico, no menu de baixo. Dá para filtrar por Este mês, Por mês, Período ou Todos, e tocar em RECEITAS ou DESPESAS para ver só um tipo.', ir:['Abrir Histórico', () => navigate('history')] },
   { k:'parcelas-ver', re:/(ver|onde|quais|cade).*parcelas|parcelas (futuras|assumidas|dos proximos)/,

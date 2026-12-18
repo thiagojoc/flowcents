@@ -92,7 +92,7 @@ async def rodar():
                 falhas.append(f"voz '{frase}': descrição '{d}', esperado '{desc}'")
 
         # 4. Lançamento rápido: escolher local, criar local novo, registrar
-        await pg.evaluate("state.view='launch';_qPlace='';_qPay='';render()")
+        await pg.evaluate("state.view='launch';_launchTab='quick';_qPlace='';_qPay='';render()")
         await pg.wait_for_timeout(300)
         topo = await pg.evaluate("[...document.querySelectorAll('#qLocaisTop .chip-local')].map(b=>b.dataset.v)")
         for fixo in ('lanchonete', 'hortifruti', 'shopping'):
