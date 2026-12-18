@@ -2543,7 +2543,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261217223200';
+const VERSAO_APP = '20261218033505';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4406,8 +4406,8 @@ function cartaoCalendarioContas(){
 
 // ── ME DEVEM E DEVO ────────────────────────────────
 // Empréstimo entre pessoas: quem, quanto, para que lado. O pagamento pode
-// vir em partes. Na hora de emprestar ou receber, o app pergunta se o
-// dinheiro passou pelo saldo, e lança o gasto ou a receita.
+// vir em partes. Ao emprestar, o app pergunta se o dinheiro saiu do saldo
+// agora. Ao anotar que deve, nada entra no saldo: só o pagamento sai.
 function dividas(){ return state.settings.dividas || (state.settings.dividas = []); }
 function restaDivida(d){ return Math.max(0, (Number(d.valor) || 0) - (d.pagos || []).reduce((a, p) => a + (Number(p.valor) || 0), 0)); }
 function resumoDividas(){
@@ -4455,9 +4455,13 @@ async function addDivida(){
   const d = { id: 'd' + Date.now().toString(36), quem, valor, dir: _divDir, data: todayStr(), obs: obs || null, pagos: [] };
   dividas().push(d); saveSettings(); saveFixedToFirestore(); render();
   const me = d.dir === 'me_deve';
-  const r = await escolherNaFolha(me ? 'O dinheiro saiu do seu saldo agora?' : 'O dinheiro entrou no seu saldo?', me ? 'Se você emprestou agora, o app lança a saída. Quando a pessoa pagar, lança a volta.' : 'Se você recebeu o empréstimo agora, o app lança a entrada. Quando pagar, lança a saída.',
-    [{ v: 'sim', t: me ? 'Sim, saiu agora' : 'Sim, entrou agora', cor: '#2ee6ad' }, { v: null, t: 'Não, foi antes' }]);
-  if(r === 'sim') await saveTx({ type: me ? 'expense' : 'income', value: valor, description: (me ? 'Empréstimo para ' : 'Empréstimo de ') + quem, category: 'outros', paymentMethod: me ? 'pix' : null, installments: 1, date: todayStr(), time: nowTimeStr(), obs: obs || null, valid: true });
+  // Dívida anotada não é renda: quem deve nunca ganha entrada no saldo.
+  // Só quando empresta dinheiro agora é que sai algo do saldo.
+  if(me){
+    const r = await escolherNaFolha('O dinheiro saiu do seu saldo agora?', 'Se você emprestou agora, o app lança a saída. Quando a pessoa pagar, lança a volta.',
+      [{ v: 'sim', t: 'Sim, saiu agora', cor: '#2ee6ad' }, { v: null, t: 'Não, foi antes' }]);
+    if(r === 'sim') await saveTx({ type: 'expense', value: valor, description: 'Empréstimo para ' + quem, category: 'outros', paymentMethod: 'pix', installments: 1, date: todayStr(), time: nowTimeStr(), obs: obs || null, valid: true });
+  }
   mostrarAviso(me ? quem + ' te deve ' + BRL(valor) : 'Você deve ' + BRL(valor) + ' para ' + quem, '#00e09e', 2600);
   render();
 }
