@@ -1365,7 +1365,14 @@ function vencimentoDaFatura(c, mes){
 }
 function faturaDoCartao(nomeCartao, mes){
   const itens = comprasDoMes(mes).filter(t => t._naFatura && (cartaoDaCompra(t)||{}).nome === nomeCartao);
-  return { itens, total: itens.reduce((s,t)=>s+t.value,0) };
+  const comprometido = comprometidoDoCartao(nomeCartao, mes);
+  return { itens, comprometido, total: itens.reduce((s,t)=>s+t.value,0) + comprometido };
+}
+// Parcelas de antes do app: a pessoa copia do app do banco o total que já
+// está em cada fatura futura, sem lançar parcela por parcela.
+function comprometidoDoCartao(nomeCartao, mes){
+  const c = cartaoPorNome(nomeCartao);
+  return Number(((c || {}).comprometido || {})[mes]) || 0;
 }
 
 // Quanto uma conta vale num mês. Conta comum: o valor cadastrado, ou o que
@@ -1394,10 +1401,9 @@ function valorConta(f, mes){
   if(f.fatura){
     const aj = ((state.settings.faturaAjuste||{})[mes]||{})[f.id];
     if(aj !== undefined) return Number(aj) || 0;
-    if(f.cartao){
-      const tot = faturaDoCartao(f.cartao, mes).total;
-      if(tot > 0 || f.auto) return tot;
-    }
+    // Fatura de cartão é a soma do que cai nela. Nunca repete um valor fixo
+    // nos outros meses (era assim que uma fatura cadastrada à mão se replicava).
+    if(f.cartao) return faturaDoCartao(f.cartao, mes).total;
   }
   return valorBaseConta(f, mes);
 }
@@ -1434,6 +1440,19 @@ function prepararFaturas(){
       s.cards.push(card);
     }
     f.cartao = card.nome; mudou = true;
+  });
+  // Fatura que foi cadastrada como conta fixa com valor: o valor vale só para
+  // o mês atual (como ajuste) e para de se repetir nos meses seguintes.
+  s.fixedExpenses.forEach(f => {
+    if(!f.fatura || !f.cartao || f.auto) return;
+    const v = Number(f.amount) || 0;
+    if(v > 0 && f.id){
+      const mes = mesAtualReal();
+      const aj = s.faturaAjuste = s.faturaAjuste || {};
+      aj[mes] = aj[mes] || {};
+      if(aj[mes][f.id] === undefined && !faturaDoCartao(f.cartao, mes).itens.length) aj[mes][f.id] = v;
+    }
+    f.amount = 0; f.auto = true; delete f.mudancas; delete f.valorAntes; mudou = true;
   });
   s.cards.forEach(c => {
     if(s.fixedExpenses.some(f => f.fatura && f.cartao === c.nome)) return;
@@ -1564,6 +1583,10 @@ function parcelasFuturas(apartirDe){
       porMes[imp.mes] = (porMes[imp.mes]||0) + imp.valor;
     });
   });
+  (state.settings.cards || []).forEach(c => Object.entries(c.comprometido || {}).forEach(([mes, v]) => {
+    if(mes <= base || !(Number(v) > 0)) return;
+    porMes[mes] = (porMes[mes]||0) + Number(v);
+  }));
   return Object.keys(porMes).sort().map(mes => ({ mes, total: porMes[mes] }));
 }
 
@@ -2547,7 +2570,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261218193710';
+const VERSAO_APP = '20261218230319';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -6053,7 +6076,7 @@ function tocarNicks(){
 // t (resposta), ir (botão opcional: rótulo e para onde leva).
 const AJUDA_NICK = [
   { k:'cartao-compras-antigas', re:/(cartao|fatura|parcela).*(ja tenho|ja tinha|ja tem|antig|anterior|em andamento|ja exist|ja compr|ja fiz|de antes|antes de)|(ja tenho|ja tinha|antig|em andamento).*(cartao|fatura|parcela)/,
-    t:'Dá, de dois jeitos. Compra parcelada antiga: em Lançar > Manual, escolha Crédito, o cartão, o total de parcelas e, em DATA, o dia em que a compra foi feita. O app distribui as parcelas a partir dali. Mais rápido: em Finanças > Contas a pagar, toque no valor da fatura e digite o total que está no app do banco.', ir:['Abrir Lançar', () => navigate('launch')] },
+    t:'Dá, de dois jeitos. Compra parcelada antiga: em Lançar > Manual, escolha Crédito, o cartão, o total de parcelas e, em DATA, o dia em que a compra foi feita. O app distribui as parcelas a partir dali. Mais rápido: em Finanças > Cartões, abra o cartão e toque em "Informar as próximas faturas". Copie do app do banco o total de cada fatura futura e pronto, sem lançar parcela por parcela. A fatura deste mês você acerta tocando no valor dela.', ir:['Abrir Cartões', () => { state.financa = 'cartoes'; navigate('planning'); }] },
   { k:'cartao-cadastrar', re:/(cadastr|adicion|cri(ar|o)|novo|inclu|coloc).*cartao|cartao.*(cadastr|adicion|novo)/,
     t:'Finanças > Cartões. Preencha o nome do cartão, FECHA DIA e VENCE DIA e toque em + Adicionar cartão. A fatura dele passa a aparecer sozinha em Contas a pagar.', ir:['Abrir Cartões', () => abrirFinancas('cartoes')] },
   { k:'fatura-ajustar', re:/(ajust|corrig|mud|alter|acert).*fatura|fatura.*(errad|diferent|ajust|nao bate)/,
@@ -6996,6 +7019,49 @@ function blocoLimiteCartao(c, i){
     <div style="font-size:11.5px;color:#8892a4;">${BRLo(L.usado)} usados de ${BRLo(L.limite)}${L.disponivel < 0 ? ' · passou do limite' : ''}</div>
   </div>`;
 }
+// Botão para informar as parcelas que já existiam antes do app.
+function blocoComprometido(c, i){
+  const tem = Object.values(c.comprometido || {}).some(v => Number(v) > 0);
+  if(tem) return `<button onclick="informarComprometido(${i})" style="width:100%;margin-bottom:14px;background:rgba(255,255,255,0.03);color:#c8d4e8;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:11px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;">Mudar as faturas que já vêm por aí</button>`;
+  return `<div style="padding:12px 14px;border-radius:12px;background:rgba(46,230,173,0.07);border:1px dashed rgba(46,230,173,0.35);margin-bottom:14px;">
+    <div style="font-size:13px;font-weight:700;color:#2ee6ad;">Já tem parcelas rolando neste cartão?</div>
+    <div style="font-size:12px;color:#a9b4c6;margin:4px 0 10px;line-height:1.45;">Não precisa lançar uma por uma. Abra o app do banco, veja o total das próximas faturas e copie aqui.</div>
+    <button onclick="informarComprometido(${i})" class="btn btn-primary" style="width:100%;">Informar as próximas faturas</button></div>`;
+}
+function informarComprometido(i){
+  const c = (state.settings.cards || [])[i];
+  if(!c) return;
+  document.getElementById('folhaComp')?.remove();
+  const base = mesAtualReal();
+  const meses = []; for(let k = 1; k <= 12; k++) meses.push(somarMes(base, k));
+  const atual = c.comprometido || {};
+  const t = document.createElement('div'); t.id = 'folhaComp';
+  t.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;';
+  t.innerHTML = `<div style="width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:#0d1525;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));color:#e8edf5;">
+    <div style="font-size:16px;font-weight:800;">Faturas que já vêm por aí</div>
+    <div style="font-size:12.5px;color:#a9b4c6;margin:6px 0 4px;line-height:1.5;">No app do ${escCli(c.nome)}, procure as próximas faturas (ou lançamentos futuros) e copie o total de cada mês. Só o que já estava parcelado antes de você usar o FlowCents.</div>
+    <div style="font-size:12px;color:#6b7a92;margin-bottom:12px;">A fatura deste mês você acerta tocando no valor dela.</div>
+    ${meses.map(m => `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+      <div style="width:96px;font-size:13px;font-weight:600;">${MONTHS[parseInt(m.slice(5)) - 1].slice(0, 3)} ${m.slice(0, 4)}</div>
+      <div style="flex:1;display:flex;align-items:center;gap:6px;background:#141f30;border:1px solid rgba(43,197,152,.25);border-radius:12px;padding:2px 12px;"><span style="color:#6b7a92;font-weight:700;font-size:13px;">R$</span>
+      <input data-mes="${m}" type="text" inputmode="numeric" autocomplete="off" placeholder="0,00" value="${campoDinheiro(atual[m])}" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 17px Sora,sans-serif;padding:9px 0;"></div></div>`).join('')}
+    <div style="display:flex;gap:8px;margin-top:14px;"><button id="compNao" class="btn btn-secondary" style="flex:1;">Cancelar</button><button id="compOk" class="btn btn-primary" style="flex:1;">Salvar</button></div></div>`;
+  document.body.appendChild(t);
+  t.querySelectorAll('input[data-mes]').forEach(inp => inp.addEventListener('input', () => maskMoney(inp)));
+  t.querySelector('#compNao').onclick = () => t.remove();
+  t.addEventListener('click', e => { if(e.target === t) t.remove(); });
+  t.querySelector('#compOk').onclick = () => {
+    const novo = {};
+    // Meses que já passaram ficam como estavam: o que foi informado continua no histórico.
+    Object.entries(atual).forEach(([m, v]) => { if(m <= base) novo[m] = v; });
+    t.querySelectorAll('input[data-mes]').forEach(inp => { const v = lerValor(inp.value); if(v > 0) novo[inp.dataset.mes] = Math.round(v * 100) / 100; });
+    if(Object.keys(novo).length) c.comprometido = novo; else delete c.comprometido;
+    t.remove();
+    saveSettings(); salvarCartoesNaNuvem();
+    mostrarAviso('Faturas do ' + c.nome + ' atualizadas', '#00e09e');
+    render();
+  };
+}
 function renderListaCartoes(){
   const cs = state.settings.cards || [];
   if(!cs.length) return '<div style="padding:12px 0;color:#6b7a92;font-size:12px;">Nenhum cartão cadastrado. Sem fechamento e vencimento, a compra fica no mês em que foi feita.</div>';
@@ -7037,7 +7103,7 @@ function renderCartaoDetalhe(nome){
     const f = faturaDoCartao(c.nome, m);
     const pago = fat ? pagosDoMes(m).includes(fat.id) : false;
     const total = fat ? valorConta(fat, m) : f.total;
-    if(k === 0 || f.itens.length || total > 0) meses.push({ m, itens: f.itens, total, pago, ajuste: fat && ((state.settings.faturaAjuste || {})[m] || {})[fat.id] !== undefined });
+    if(k === 0 || f.itens.length || total > 0) meses.push({ m, itens: f.itens, comp: f.comprometido, total, pago, ajuste: fat && ((state.settings.faturaAjuste || {})[m] || {})[fat.id] !== undefined });
   }
   const futuro = meses.filter(x => !x.pago).reduce((a, x) => a + x.total, 0);
   const dataVence = m => { const [y, mm] = m.split('-').map(Number); const d = Math.min(parseInt(c.vencimento) || 1, new Date(y, mm, 0).getDate()); return String(d).padStart(2, '0') + '/' + String(mm).padStart(2, '0') + '/' + y; };
@@ -7050,9 +7116,9 @@ function renderCartaoDetalhe(nome){
         <div><div style="font-size:12px;color:#8892a4;">Vence ${dataVence(x.m)}</div>
         <div style="font-size:15px;font-weight:700;margin-top:2px;">${MONTHS[parseInt(x.m.slice(5)) - 1]} ${x.m.slice(0, 4)}</div></div>
         <div style="text-align:right;"><div style="font-size:17px;font-weight:800;color:${x.pago ? '#00e09e' : '#e8eef9'};">${BRLo(x.total)}</div>
-        <div style="font-size:11px;color:${x.pago ? '#00e09e' : '#6b7a92'};">${x.pago ? 'Paga' : x.ajuste ? 'valor que você informou' : x.itens.length + (x.itens.length === 1 ? ' compra' : ' compras')}</div></div>
+        <div style="font-size:11px;color:${x.pago ? '#00e09e' : '#6b7a92'};">${x.pago ? 'Paga' : x.ajuste ? 'valor que você informou' : (x.itens.length ? x.itens.length + (x.itens.length === 1 ? ' compra' : ' compras') + (x.comp ? ' + já comprometido' : '') : x.comp ? 'já comprometido' : '0 compras')}</div></div>
       </summary>
-      <div style="margin-top:8px;">${x.itens.length ? x.itens.map(item).join('') : '<div style="font-size:12px;color:#6b7a92;padding:6px 0;">Nenhuma compra lançada nesta fatura.</div>'}</div>
+      <div style="margin-top:8px;">${x.comp ? `<div onclick="informarComprometido(${i})" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);cursor:pointer;"><div><div style="font-size:13px;font-weight:600;">Parcelas de antes do app</div><div style="font-size:11px;color:#6b7a92;">total que você copiou do app do banco</div></div><div style="font-size:13px;font-weight:700;white-space:nowrap;">${BRLo(x.comp)}</div></div>` : ''}${x.itens.length ? x.itens.map(item).join('') : x.comp ? '' : '<div style="font-size:12px;color:#6b7a92;padding:6px 0;">Nenhuma compra lançada nesta fatura.</div>'}</div>
     </details>`;
   return `<div class="card">
     <button onclick="fecharCartao()" style="background:none;border:none;color:#00e09e;font-size:13px;font-weight:600;font-family:inherit;padding:0;margin-bottom:12px;cursor:pointer;">‹ Cartões</button>
@@ -7065,6 +7131,7 @@ function renderCartaoDetalhe(nome){
     <div style="display:flex;justify-content:space-between;padding:12px 14px;border-radius:12px;background:rgba(245,158,11,0.08);margin-bottom:14px;">
       <span style="font-size:13px;color:#f5c26b;">Ainda a pagar neste cartão</span><span style="font-size:15px;font-weight:800;color:#f59e0b;">${BRLo(futuro)}</span>
     </div>
+    ${blocoComprometido(c, i)}
     <div class="input-label" style="margin-bottom:8px;">FATURAS</div>
     ${meses.map((x, k) => bloco(x, k === 0)).join('')}
     <p class="muted small" style="margin-top:6px;">A compra entra na fatura do mês em que ela vence: comprou depois do fechamento, cai na fatura seguinte.</p>
