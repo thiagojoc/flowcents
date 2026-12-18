@@ -150,11 +150,12 @@ class Pessoa:
     async def meses(self, n=14):
         for v in ['dashboard', 'history', 'planning']:
             await self.js(f"navigate('{v}')")
+            inicio = await self.js('state.month')
             for d in [1] * n + [-1] * (2 * n) + [1] * n:
                 await self.js(f'navMonth({d})')
             await self.conferir(f'{v}: andar {n} meses para frente e para trás')
-            if await self.js('state.month') != await self.js('mesAtualReal()'):
-                self.falha(v, 'voltou para um mês diferente do atual depois de andar ida e volta')
+            if await self.js('state.month') != inicio:
+                self.falha(v, 'voltou para um mês diferente do de partida depois de andar ida e volta')
                 await self.js('state.month = mesAtualReal()')
 
     async def cutucar(self, tela):

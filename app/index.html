@@ -2607,7 +2607,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261218231402';
+const VERSAO_APP = '20261218231854';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -6126,7 +6126,7 @@ const AJUDA_NICK = [
   { k:'devendo', re:/(emprestei|emprestou|pegou emprestado|peguei emprestado|me deve|me devem|devo (pra|para|a) |devendo pra|devendo para|fiado)/,
     t:'Finanças > Me devem e devo. Escolha Alguém me deve ou Eu devo, escreva o nome e o valor e toque em + Anotar. Quando pagarem, toque em Recebi (dá para receber em partes). O botão Lembrar no WhatsApp já traz a mensagem pronta.', ir:['Abrir Me devem e devo', () => abrirFinancas('devendo')] },
   { k:'calendario', re:/(calend[aá]rio|que dia vence|dias de vencimento)/,
-    t:'Finanças > Contas a pagar mostra o CALENDÁRIO DO MÊS: cada dia com conta tem uma bolinha (laranja a pagar, vermelha atrasada, verde paga). Toque no dia para ver as contas.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+    t:'Finanças > Contas a pagar mostra o CALENDÁRIO DO MÊS: cada dia com conta tem uma bolinha (laranja a pagar, vermelha atrasada, verde paga). Toque no dia para ver as contas. As setas ao lado do nome do mês, no topo, mostram as contas dos outros meses.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'assinaturas', re:/(assinatura|recorrent|todo m[eê]s igual|se repete)/,
     t:'Quando o mesmo gasto aparece todo mês com o mesmo valor, Contas a pagar mostra PARECE CONTA DE TODO MÊS, com quanto isso soma no ano. Toque em Virar conta para o app avisar antes de vencer.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'stories', re:/(stories|story|bolinhas? (do|no) topo|resumo de ontem|aula de hoje)/,
@@ -8377,7 +8377,7 @@ function renderPlanning(){
   </div>`,
     orcamento: () => state.orcCat ? renderCategoriaOrc(state.orcCat) : `
   <div class="card">
-    <div class="section-title">🎯 ORÇAMENTO · ${state.month}</div>
+    <div class="section-title">🎯 ORÇAMENTO DO MÊS</div>
     <p class="muted small" style="margin-bottom:14px;">Toque no limite de uma categoria para definir ou mudar. O gasto é o mesmo do Início: contas pagas e faturas do mês.</p>
     <div id="budgetTable">${renderBudgetTable(s)}</div>
     ${state.settings.scriptUrl && !String(state.settings.scriptUrl).includes('SEU_SCRIPT') ? `<button class="btn btn-secondary" style="margin-top:8px;width:100%;" onclick="syncBudgetFromSheet()">↕️ Sincronizar limites da planilha</button>` : ''}
@@ -8390,6 +8390,7 @@ function renderPlanning(){
     return `<div class="fin-aberta">
   <button class="fin-voltar" onclick="state.financa=null;state.orcCat=null;state.cartaoAberto=null;render();window.scrollTo(0,0)"><span>‹</span> Finanças</button>
   <div class="fin-topo"><div class="fin-ic">${d.i}</div><div style="flex:1;min-width:0;"><div class="fin-tit">${d.t}</div><div class="fin-sub">${sub}</div></div>${state.cartaoAberto || state.financa === 'devendo' ? olhoBtn() : ''}</div>
+  ${['contas', 'parcelas', 'orcamento'].includes(aberta) ? (([y, m]) => `<div class="month-nav fin-mes" style="margin:4px 0 14px;"><button onclick="navMonth(-1)" aria-label="Mês anterior">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m - 1]} ${y} <span style="font-size:11px;color:#6b7a92;">▾</span></h2><button onclick="navMonth(1)" aria-label="Próximo mês">›</button></div>`)(state.month.split('-').map(Number)) : ''}
   ${aberta === 'contas' ? cartaoVenceHoje() : ''}
 ${SEC[aberta]().replace('<div class="card">', '<div class="card fin-sec">')}
   <button class="fin-voltar" style="margin:4px 0 90px;" onclick="state.financa=null;state.orcCat=null;state.cartaoAberto=null;render();window.scrollTo(0,0)"><span>‹</span> Voltar para Finanças</button>
