@@ -580,8 +580,8 @@ function moldura(o) {
     // faixa da marca
     '<tr><td bgcolor="' + COR.noite + '" style="background:' + COR.noite + ';padding:26px 30px 0">' +
       '<table role="presentation" cellpadding="0" cellspacing="0"><tr>' +
-      '<td style="padding-right:10px"><img src="' + SITE + '/icon-192.png" width="34" height="34" alt="" style="display:block;border-radius:9px"></td>' +
-      '<td style="font-family:Arial,Helvetica,sans-serif;font-size:19px;font-weight:bold;color:#ffffff">Flow<span style="color:' + COR.menta + '">Cents</span></td>' +
+      '<td style="padding-right:12px"><img src="' + SITE + '/icon-192.png" width="52" height="52" alt="FlowCents" style="display:block;border-radius:13px"></td>' +
+      '<td style="font-family:Arial,Helvetica,sans-serif;font-size:26px;font-weight:bold;color:#ffffff">Flow<span style="color:' + COR.menta + '">Cents</span></td>' +
       '</tr></table></td></tr>' +
     '<tr><td bgcolor="' + COR.noite + '" style="background:' + COR.noite + ';padding:26px 30px 30px">' +
       (o.selo ? '<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;letter-spacing:1.5px;color:' + COR.menta + ';text-transform:uppercase;margin-bottom:10px">' + o.selo + '</div>' : '') +

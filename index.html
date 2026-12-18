@@ -51,8 +51,8 @@
   /* menu flutuante */
   header{position:fixed;top:14px;left:0;right:0;z-index:60;padding:0 16px}
   .menu{max-width:760px;margin:0 auto;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:999px;padding:8px 8px 8px 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 30px rgba(0,0,0,.06)}
-  .marca{display:flex;align-items:center;gap:9px;font-weight:600;font-size:17px;letter-spacing:-.02em}
-  .marca img{width:28px;height:28px;border-radius:8px}
+  .marca{display:flex;align-items:center;gap:11px;font-weight:700;font-size:21px;letter-spacing:-.02em}
+  .marca img{width:42px;height:42px;border-radius:11px}
   .menu nav{display:flex;gap:26px;font-size:14px;font-weight:500;color:#3d3d3a}
   .menu nav a:hover{color:#000}
   .menu .pill{padding:11px 18px;font-size:14px}
@@ -97,7 +97,13 @@
   .leque .lin{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--linha);margin-top:10px;color:#3d3d3a}
   .etq{font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;background:var(--verde-claro);color:var(--verde)}
   .etq.ambar{background:#fdf1dc;color:#b97408}
-  @media(max-width:900px){.leque{display:none}.cena{height:520px}}
+  .lado-fone{position:absolute;top:60px;margin:0;width:236px;text-align:center}
+  .lado-fone .mini{height:500px;border-radius:40px;background:#0b0b0c;padding:8px;box-shadow:0 40px 80px -30px rgba(0,0,0,.45);overflow:hidden}
+  .lado-fone .mini img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:33px;display:block}
+  .lado-fone figcaption{position:absolute;left:0;right:0;top:-30px;font-size:13px;font-weight:600;color:#9fb3c8}
+  .lado-fone.esq{left:30px;transform:perspective(1200px) rotateY(18deg) rotate(-3deg)}
+  .lado-fone.dir{right:30px;transform:perspective(1200px) rotateY(-18deg) rotate(3deg)}
+  @media(max-width:900px){.leque,.lado-fone{display:none}.cena{height:520px}}
 
   /* três passos */
   .passos{background:var(--papel);border-radius:28px;display:grid;grid-template-columns:repeat(3,1fr);position:relative;box-shadow:0 1px 2px rgba(0,0,0,.03)}
@@ -187,6 +193,16 @@
   .dentro .iphone .tela{border-radius:40px;padding-top:46px;background:#070b12}
   .dentro .iphone img{transition:opacity .3s}
   @media(max-width:860px){.dentro{grid-template-columns:1fr}}
+  @media(min-width:861px){
+    .dentro.rola{align-items:start}
+    .dentro.rola .etapas{gap:0;padding:12vh 0 18vh}
+    .dentro.rola .etapa{min-height:56vh;display:flex;flex-direction:column;justify-content:center;cursor:default}
+    .dentro.rola .etapa.on{background:none}
+    .dentro.rola .etapa h4{font-size:30px}
+    .dentro.rola .etapa p{max-height:none;margin-top:10px;font-size:17px;opacity:.35;transition:opacity .3s}
+    .dentro.rola .etapa.on p{opacity:1}
+    .dentro.rola .iphone{position:sticky;top:calc(50vh - 313px)}
+  }
 
   /* recursos */
   .rec{background:var(--papel);border-radius:28px;display:grid;grid-template-columns:repeat(3,1fr);overflow:hidden}
@@ -259,6 +275,10 @@
   details[open] summary::before{content:"\2212"}
   details p{color:#9fb3c8;font-size:15px;padding:0 0 22px 30px;max-width:560px}
   details a{color:#2ee6ad}
+  .ajuda{margin-top:28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#101a2b;border:1px solid #1b2638;border-radius:18px;padding:18px 20px}
+  .ajuda b{display:block;color:#fff;font-size:16px}
+  .ajuda span{color:#9fb3c8;font-size:14px}
+  .ajuda .pill{background:transparent;color:#2ee6ad;border:1px solid rgba(46,230,173,.5);white-space:nowrap}
   @media(max-width:820px){.faq{grid-template-columns:1fr;gap:28px}}
 
   /* fecho */
@@ -343,18 +363,8 @@
     <p class="nota">Funciona no iPhone e no Android. Sem baixar nada de loja.</p>
 
     <div class="cena">
-      <div class="leque esq">
-        <div class="rot">Vence hoje</div>
-        <div style="display:flex;justify-content:space-between;align-items:center"><span class="val">R$ 214,37</span><span class="etq ambar">Energia</span></div>
-        <div class="lin"><span>Aluguel</span><span class="etq">pago</span></div>
-        <div class="lin"><span>Internet</span><span class="etq">pago</span></div>
-      </div>
-      <div class="leque dir">
-        <div class="rot">Sobra depois de tudo</div>
-        <div class="val" style="color:var(--verde)">R$ 1.880,37</div>
-        <div class="lin"><span>Receitas</span><b>R$ 8.600,00</b></div>
-        <div class="lin"><span>Despesas</span><b>R$ 3.357,36</b></div>
-      </div>
+      <figure class="lado-fone esq"><div class="mini"><img src="lp/img/lancar.webp" alt="Tela de lançar um gasto" loading="lazy"></div><figcaption>Lança em 5 segundos</figcaption></figure>
+      <figure class="lado-fone dir"><div class="mini"><img src="lp/img/cartoes.webp" alt="Todos os cartões numa tela" loading="lazy"></div><figcaption>Todos os cartões num só lugar</figcaption></figure>
       <div class="iphone">
         <i class="bot e1"></i><i class="bot e2"></i><i class="bot e3"></i><i class="bot d1"></i>
         <div class="tela"><div class="bloqueio" aria-hidden="true"><div class="hora">07:42</div><div class="data" id="blqData">segunda, 14 de dezembro</div><div class="notif"><img src="icon-192.png" alt=""><div><div class="t"><span>FlowCents</span><span>agora</span></div><b>Energia vence amanhã · R$ 214,37</b><p>Amanhã ela vence. Hoje dá pra resolver com calma ☕</p></div></div></div><iframe src="app/?demo=1&limpo=1" title="Demonstração do FlowCents" loading="lazy"></iframe></div>
@@ -561,12 +571,13 @@
 
 <section style="background:#fff;padding-top:24px">
   <div class="wrap">
-    <div class="cab surge"><h2>Por dentro do app.</h2><p>Toque em cada etapa para ver a tela.</p></div>
+    <div class="cab surge"><h2>Por dentro do app.</h2><p id="dicaDentro">Toque em cada etapa para ver a tela.</p></div>
     <div class="dentro surge">
       <div class="etapas">
         <button class="etapa on" data-img="lp/img/inicio.webp"><h4>Visão do mês</h4><p>Receita, despesa, o que ainda falta pagar e o que sobra depois de tudo, numa tela só.</p></button>
         <button class="etapa" data-img="lp/img/lancar.webp"><h4>Lançar um gasto</h4><p>Valor, onde foi e como pagou. Menos de cinco segundos.</p></button>
-        <button class="etapa" data-img="lp/img/parcelas.webp"><h4>Cartão e parcelas</h4><p>Quanto de cada mês futuro já está comprometido pelas compras parceladas.</p></button>
+        <button class="etapa" data-img="lp/img/cartoes.webp"><h4>Todos os cartões num só lugar</h4><p>Nubank, Inter, o do mercado: a fatura, o vencimento e o limite que sobra de cada um, lado a lado.</p></button>
+        <button class="etapa" data-img="lp/img/parcelas.webp"><h4>Parcelas dos próximos meses</h4><p>Quanto de cada mês futuro já está comprometido pelas compras parceladas.</p></button>
         <button class="etapa" data-img="lp/img/auditoria.webp"><h4>Auditoria</h4><p>O que subiu, o que caiu e onde dá para cortar, escrito em português claro.</p></button>
       </div>
       <div class="iphone"><div class="tela"><img id="telaDentro" src="lp/img/inicio.webp" alt="Tela do aplicativo"></div></div>
@@ -634,6 +645,7 @@
       <details><summary>E se eu trocar de celular?</summary><p>Seus dados ficam salvos na nuvem. Entre com seu e-mail e senha no aparelho novo e está tudo lá.</p></details>
       <details><summary>Meus dados estão seguros?</summary><p>Só você, e a pessoa que você convidar no plano casal, tem acesso aos seus lançamentos. Não vendemos dados e não usamos seus números para anúncio. Os detalhes estão na <a href="privacidade.html">política de privacidade</a>.</p></details>
       <details><summary>E se eu não gostar?</summary><p>Você tem 7 dias a partir da compra para desistir e receber o valor de volta. Basta escrever para suporte@flowcents.com.br.</p></details>
+      <div class="ajuda"><div><b>Ainda com dúvida?</b><span>O que as respostas acima não cobrem, uma pessoa responde.</span></div><a class="pill" href="mailto:suporte@flowcents.com.br?subject=D%C3%BAvida%20sobre%20o%20FlowCents">Falar com o suporte</a></div>
     </div>
   </div>
 </section>
@@ -683,6 +695,15 @@
     tela.style.opacity = '0';
     setTimeout(() => { tela.src = b.dataset.img; tela.onload = () => { tela.style.opacity = '1'; }; }, 180);
   }));
+
+  // No computador, a tela troca sozinha conforme a pessoa rola a página.
+  const dentro = document.querySelector('.dentro');
+  if(dentro && window.matchMedia('(min-width:861px)').matches){
+    dentro.classList.add('rola');
+    const dica = document.getElementById('dicaDentro'); if(dica) dica.textContent = 'Role a página e veja cada tela.';
+    const vigia = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting && !e.target.classList.contains('on')) e.target.click(); }), { rootMargin: '-45% 0px -45% 0px' });
+    document.querySelectorAll('.etapa').forEach(b => vigia.observe(b));
+  }
 
   // Entrada suave dos blocos conforme a página rola.
   const olho = new IntersectionObserver(vistos => vistos.forEach(v => { if(v.isIntersecting){ v.target.classList.add('visto'); olho.unobserve(v.target); } }), { threshold: .1 });
