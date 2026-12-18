@@ -2607,7 +2607,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261218230954';
+const VERSAO_APP = '20261218231402';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7159,12 +7159,12 @@ function renderCartaoDetalhe(nome){
       <div style="margin-top:8px;">${x.comp ? `<div onclick="informarComprometido(${i})" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);cursor:pointer;"><div><div style="font-size:13px;font-weight:600;">Parcelas de antes do app</div><div style="font-size:11px;color:#6b7a92;">total que você copiou do app do banco</div></div><div style="font-size:13px;font-weight:700;white-space:nowrap;">${BRLo(x.comp)}</div></div>` : ''}${x.itens.length ? x.itens.map(item).join('') : x.comp ? '' : '<div style="font-size:12px;color:#6b7a92;padding:6px 0;">Nenhuma compra lançada nesta fatura.</div>'}</div>
     </details>`;
   return `<div class="card">
-    <button onclick="fecharCartao()" style="background:none;border:none;color:#00e09e;font-size:13px;font-weight:600;font-family:inherit;padding:0;margin-bottom:12px;cursor:pointer;">‹ Cartões</button>
+    <button class="fin-voltar" onclick="fecharCartao()" style="margin:0 0 16px;"><span>‹</span> Cartões</button>
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px;">
       <div><div style="font-size:19px;font-weight:800;">💳 ${escCli(c.nome)}</div>
       <div style="font-size:12px;color:#8892a4;margin-top:3px;">Fecha ${fechamentoAberto(c)} · vence dia ${c.vencimento}</div>
       <div style="font-size:11px;color:#6b7a92;margin-top:2px;">${diasFechaAntes(c) ? 'Fecha ' + diasFechaAntes(c) + ' dias antes de vencer. O app ajusta a data a cada mês.' : ''}</div></div>
-      <button onclick="conferirDatasCartao(${i})" style="background:rgba(255,255,255,0.05);color:#c8d4e8;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Editar datas</button>
+      <button onclick="conferirDatasCartao(${i})" style="white-space:nowrap;flex-shrink:0;background:rgba(255,255,255,0.05);color:#c8d4e8;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Editar datas</button>
     </div>
     ${blocoLimiteCartao(c, i)}
     <div style="display:flex;justify-content:space-between;padding:12px 14px;border-radius:12px;background:rgba(245,158,11,0.08);margin-bottom:14px;">
@@ -11616,7 +11616,7 @@ function renderCategoriaOrc(cat){
       <div style="font-size:14px;font-weight:700;color:#ff4d6d;white-space:nowrap;">${BRLo(t.value)}</div></div>`;
   };
   return `<div class="card">
-    <button onclick="fecharCategoriaOrc()" style="background:none;border:none;color:#00e09e;font-size:13px;font-weight:600;font-family:inherit;padding:0;margin-bottom:12px;cursor:pointer;">‹ Orçamento</button>
+    <button class="fin-voltar" onclick="fecharCategoriaOrc()" style="margin:0 0 16px;"><span>‹</span> Orçamento</button>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
       <div style="font-size:30px;">${info.icon || '📦'}</div>
       <div><div style="font-size:17px;font-weight:800;">${escCli(info.label || cat)}</div>
