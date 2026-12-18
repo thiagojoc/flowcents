@@ -1,6 +1,0 @@
-<!doctype html><meta charset="utf-8"><title>ponte</title><body>ponte
-<script>
-(async()=>{const q=new URLSearchParams(location.search).get('f').split(',');
-for(const n of q){const b=await (await fetch(n,{cache:'no-store'})).blob();window.opener.postMessage({ponte:1,nome:n,blob:b},'https://www.instagram.com');}
-window.opener.postMessage({ponte:1,fim:1},'https://www.instagram.com');setTimeout(()=>window.close(),500);})();
-</script>
