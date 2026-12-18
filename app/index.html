@@ -1235,6 +1235,38 @@ function cartaoPorNome(nome){
   return cs.find(c => c.nome === nome) || cs.find(c => normCat(c.nome) === normCat(nome));
 }
 
+// O vencimento é sempre no mesmo dia, mas o fechamento anda: o banco fecha a
+// fatura um número fixo de dias antes de vencer, e os meses têm tamanhos
+// diferentes. A pessoa informa o fechamento de um mês; daí sai quantos dias
+// antes do vencimento o cartão fecha, e o app calcula o fechamento de cada mês.
+const DIA_MS = 864e5;
+function dataDoDia(dia, mes){ const [a, m] = mes.split('-').map(Number); const ult = new Date(Date.UTC(a, m, 0)).getUTCDate(); return Date.UTC(a, m - 1, Math.min(dia, ult)); }
+// Mês em que vence a fatura que fecha no mês informado.
+function mesVencDoFechamento(F, V, mes){ return F < V ? mes : somarMes(mes, 1); }
+function diasFechaAntes(c){
+  const F = parseInt(c && c.fechamento), V = parseInt(c && c.vencimento);
+  if(!(F >= 1) || !(V >= 1)) return null;
+  const chave = F + '/' + V;
+  if(c._fv !== chave || !c.fechamentoRef){ c.fechamentoRef = mesVencDoFechamento(F, V, mesAtualReal()); c._fv = chave; }
+  const ref = c.fechamentoRef, venc = dataDoDia(V, ref), fecha = dataDoDia(F, F < V ? ref : somarMes(ref, -1));
+  const d = Math.round((venc - fecha) / DIA_MS);
+  return d >= 1 && d <= 40 ? d : null;
+}
+// Data (em ms, UTC) em que fecha a fatura que vence no mês informado.
+function fechamentoDaFatura(c, mes){
+  const d = diasFechaAntes(c);
+  if(d === null) return null;
+  return dataDoDia(parseInt(c.vencimento), mes) - d * DIA_MS;
+}
+function ddmm(ms){ const x = new Date(ms); return String(x.getUTCDate()).padStart(2, '0') + '/' + String(x.getUTCMonth() + 1).padStart(2, '0'); }
+// Fechamento da fatura aberta hoje, para mostrar na tela.
+function fechamentoAberto(c){ const ms = fechamentoDaFatura(c, mesFaturaAberta(c)); return ms === null ? 'dia ' + c.fechamento : ddmm(ms); }
+// Dia em que a fatura fecha dentro de um mês (a que fecha naquele mês).
+function diaQueFechaNoMes(c, mes){
+  for(let k = 0; k <= 1; k++){ const ms = fechamentoDaFatura(c, somarMes(mes, k)); if(ms !== null && new Date(ms).toISOString().slice(0, 7) === mes) return new Date(ms).getUTCDate(); }
+  return parseInt(c.fechamento);
+}
+
 // Em que mês a fatura desta compra é efetivamente paga
 function mesDaFatura(t){
   const mesCompra = (t.date||'').slice(0,7);
@@ -1242,6 +1274,11 @@ function mesDaFatura(t){
   // Sem cartão configurado não inventamos datas: fica no mês da compra
   if(!card || !card.fechamento) return mesCompra;
   const dia = parseInt((t.date||'').slice(8,10)) || 1;
+  if(diasFechaAntes(card) !== null){
+    const quando = dataDoDia(dia, mesCompra);
+    for(let k = 0; k < 3; k++){ const m = somarMes(mesCompra, k); if(quando <= fechamentoDaFatura(card, m)) return m; }
+    return somarMes(mesCompra, 3);
+  }
   const fecha = parseInt(card.fechamento);
   const vence = parseInt(card.vencimento) || fecha;
   let desloc = dia > fecha ? 1 : 0;        // depois do fechamento, cai na próxima
@@ -2570,7 +2607,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261218230319';
+const VERSAO_APP = '20261218230954';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4119,7 +4156,8 @@ function pendenciasCasa(){
     } else if(c.fechamentoConferido !== mesReal){
       // O fechamento costuma mudar um ou dois dias de um mês para o outro.
       const k = 'fecha_' + c.nome + '_' + mesReal;
-      if(vale(k)) out.push({ k, icone: '🗓️', titulo: 'A fatura do ' + c.nome + ' fecha dia ' + c.fechamento + ' este mês?', texto: 'O banco às vezes muda o fechamento. Confira no app do cartão.', bot: 'Sim, dia ' + c.fechamento, acao: `confirmarFechamento(${i})`, bot2: 'Mudou', acao2: `conferirDatasCartao(${i})` });
+      const df = diaQueFechaNoMes(c, mesReal);
+      if(vale(k)) out.push({ k, icone: '🗓️', titulo: 'A fatura do ' + c.nome + ' fecha dia ' + df + ' este mês?', texto: 'O app calcula o fechamento de cada mês pelo vencimento. Confira uma vez no app do cartão.', bot: 'Sim, dia ' + df, acao: `confirmarFechamento(${i})`, bot2: 'Mudou', acao2: `conferirDatasCartao(${i})` });
     }
   });
   if(!apelidoUsuario() && vale('apelido') && (state.transactions || []).length) out.push({ k: 'apelido', icone: '👋', titulo: 'Como você quer ser chamado(a)?', texto: 'Os lembretes e o Nick passam a te chamar pelo nome ou apelido que você escolher.', bot: 'Escolher', acao: 'definirApelido()' });
@@ -4159,7 +4197,7 @@ function confirmarFechamento(i){
 }
 async function conferirDatasCartao(i){
   const c = (state.settings.cards || [])[i]; if(!c) return;
-  const f = await pedirValor('Em que dia a fatura do ' + c.nome + ' fecha este mês?', c.estimado ? '' : c.fechamento, 'dia');
+  const f = await pedirValor('Em que dia a fatura do ' + c.nome + ' fecha este mês?', c.estimado ? '' : diaQueFechaNoMes(c, mesAtualReal()), 'dia');
   if(f === null) return;
   const fecha = parseInt(f);
   if(!(fecha >= 1 && fecha <= 31)){ alert('Informe um dia entre 1 e 31.'); return; }
@@ -4955,7 +4993,7 @@ function avisoFaturaDoLancamento(tx){
   const parc = (parseInt(tx.installments) || 1) > 1 ? 'A 1ª parcela entrou' : 'Entrou';
   return `<div style="margin-top:12px;padding:12px 14px;background:rgba(79,158,255,0.08);border:1px solid rgba(79,158,255,0.25);border-radius:12px;font-size:13px;line-height:1.45;color:#dfe7f5;">
     💳 ${parc} na fatura de <b>${nomeMes}</b> do ${escCli(c.nome)}, que vence dia <b>${vencimentoDaFatura(c, mes)}</b>.
-    ${parseInt(c.fechamento) < parseInt(String(tx.date).slice(8, 10)) ? `<div style="font-size:11.5px;color:#8892a4;margin-top:4px;">O ${escCli(c.nome)} fechou dia ${c.fechamento}, então a compra foi para a próxima fatura.</div>` : ''}
+    ${(fp => fp !== null && fp < dataDoDia(parseInt(String(tx.date).slice(8, 10)), String(tx.date).slice(0, 7)) ? `<div style="font-size:11.5px;color:#8892a4;margin-top:4px;">O ${escCli(c.nome)} fechou dia ${ddmm(fp)}, então a compra foi para a próxima fatura.</div>` : '')(fechamentoDaFatura(c, somarMes(mes, -1)))}
     ${(L => L ? `<div style="font-size:12px;margin-top:6px;color:${L.disponivel < 0 ? '#ff4d6d' : L.pct >= 80 ? '#ff8a5c' : '#8892a4'};">${L.disponivel < 0 ? 'Passou do limite em ' + BRLo(-L.disponivel) + '.' : 'Limite disponível: ' + BRLo(L.disponivel) + '.'}</div>` : '')(limiteDoCartao(c))}
     <button onclick="abrirCartao(${i})" style="margin-top:8px;background:none;border:none;color:#4f9eff;font-size:12.5px;font-weight:700;font-family:inherit;padding:0;cursor:pointer;">Ver a fatura ›</button>
   </div>`;
@@ -6344,7 +6382,7 @@ function respostaMascote(pergunta){
   if(/(melhor dia|dia bom|quando comprar|quando fecha|dia de fechamento|fecha quando)/.test(p)){
     const cs = state.settings.cards || [];
     if(!cs.length) return R('Você ainda não cadastrou cartão. Cadastre em Finanças > Cartões, com o dia de fechamento e o de vencimento.', 'pensando', ['Abrir Cartões', () => abrirFinancas('cartoes')]);
-    return R(cs.map(c => `${c.nome} fecha no dia ${c.fechamento} e vence no dia ${c.vencimento}. Compra feita depois do dia ${c.fechamento} só entra na fatura seguinte`).join('. ') + '.', 'explicando');
+    return R(cs.map(c => `${c.nome} fecha ${fechamentoAberto(c)} e vence no dia ${c.vencimento}. Compra feita depois do fechamento só entra na fatura seguinte`).join('. ') + '. O fechamento muda um pouco de um mês para o outro, e eu já calculo isso.', 'explicando');
   }
   if(/(meta|metas|objetivo|sonho)/.test(p) && nums.length < 2 && !/(guardar por mes|do mes|do ano)/.test(p)){
     const ob = (state.settings.objetivos || []).filter(o => !o.concluido);
@@ -6374,7 +6412,7 @@ function respostaMascote(pergunta){
   if(/(fatura|cartao)/.test(p)){
     const cs = state.settings.cards || [];
     if(!cs.length) return R('Você ainda não cadastrou cartão. Cadastre em Finanças > Cartões, com o dia de fechamento e o de vencimento, e eu passo a somar as compras na fatura.', 'pensando');
-    return R(cs.map(c => `${c.nome}: ${BRL(faturaDoCartao(c.nome, mes).total)} na fatura deste mês (fecha dia ${c.fechamento}, vence dia ${c.vencimento})`).join('. ') + '.', 'pensando');
+    return R(cs.map(c => `${c.nome}: ${BRL(faturaDoCartao(c.nome, mes).total)} na fatura deste mês (fecha ${fechamentoAberto(c)}, vence dia ${c.vencimento})`).join('. ') + '.', 'pensando');
   }
   // Pergunta sobre uma conta pelo nome: "quanto é a internet", "já paguei a luz?".
   const contaCitada = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && f.name && normCat(f.name).length >= 3).find(f => p.includes(normCat(f.name)));
@@ -7073,7 +7111,7 @@ function renderListaCartoes(){
     return `<div onclick="abrirCartao(${i})" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;">
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:600;">${escCli(c.nome)} <span style="color:#6b7a92;font-weight:400;">›</span></div>
-        <div style="font-size:10px;color:#6b7a92;margin-top:2px;">fecha dia ${c.fechamento} · vence dia ${c.vencimento}${c.estimado?' · <span style="color:#f59e0b;cursor:pointer;" onclick="event.stopPropagation();corrigirFechamento('+i+')">confira o fechamento</span>':''}</div>
+        <div style="font-size:10px;color:#6b7a92;margin-top:2px;">fecha ${fechamentoAberto(c)} · vence dia ${c.vencimento}${c.estimado?' · <span style="color:#f59e0b;cursor:pointer;" onclick="event.stopPropagation();corrigirFechamento('+i+')">confira o fechamento</span>':''}</div>
       </div>
       <div style="text-align:right;flex-shrink:0;">
         <div style="font-size:13px;font-weight:700;">${BRL(f.total)}</div>
@@ -7113,7 +7151,7 @@ function renderCartaoDetalhe(nome){
       <div style="font-size:13px;font-weight:700;white-space:nowrap;">${BRLo(t.value)}</div></div>`;
   const bloco = (x, aberto) => `<details ${aberto ? 'open' : ''} style="border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:rgba(255,255,255,0.02);">
       <summary style="list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
-        <div><div style="font-size:12px;color:#8892a4;">Vence ${dataVence(x.m)}</div>
+        <div><div style="font-size:12px;color:#8892a4;">${fechamentoDaFatura(c, x.m) !== null ? 'Fecha ' + ddmm(fechamentoDaFatura(c, x.m)) + ' · vence ' + vencimentoDaFatura(c, x.m) : 'Vence ' + dataVence(x.m)}</div>
         <div style="font-size:15px;font-weight:700;margin-top:2px;">${MONTHS[parseInt(x.m.slice(5)) - 1]} ${x.m.slice(0, 4)}</div></div>
         <div style="text-align:right;"><div style="font-size:17px;font-weight:800;color:${x.pago ? '#00e09e' : '#e8eef9'};">${BRLo(x.total)}</div>
         <div style="font-size:11px;color:${x.pago ? '#00e09e' : '#6b7a92'};">${x.pago ? 'Paga' : x.ajuste ? 'valor que você informou' : (x.itens.length ? x.itens.length + (x.itens.length === 1 ? ' compra' : ' compras') + (x.comp ? ' + já comprometido' : '') : x.comp ? 'já comprometido' : '0 compras')}</div></div>
@@ -7124,7 +7162,8 @@ function renderCartaoDetalhe(nome){
     <button onclick="fecharCartao()" style="background:none;border:none;color:#00e09e;font-size:13px;font-weight:600;font-family:inherit;padding:0;margin-bottom:12px;cursor:pointer;">‹ Cartões</button>
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px;">
       <div><div style="font-size:19px;font-weight:800;">💳 ${escCli(c.nome)}</div>
-      <div style="font-size:12px;color:#8892a4;margin-top:3px;">Fecha dia ${c.fechamento} · vence dia ${c.vencimento}</div></div>
+      <div style="font-size:12px;color:#8892a4;margin-top:3px;">Fecha ${fechamentoAberto(c)} · vence dia ${c.vencimento}</div>
+      <div style="font-size:11px;color:#6b7a92;margin-top:2px;">${diasFechaAntes(c) ? 'Fecha ' + diasFechaAntes(c) + ' dias antes de vencer. O app ajusta a data a cada mês.' : ''}</div></div>
       <button onclick="conferirDatasCartao(${i})" style="background:rgba(255,255,255,0.05);color:#c8d4e8;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Editar datas</button>
     </div>
     ${blocoLimiteCartao(c, i)}
@@ -7159,7 +7198,7 @@ function addCartao(){
 async function corrigirFechamento(i){
   const c = (state.settings.cards||[])[i];
   if(!c) return;
-  const txt = await pedirValor('Em que dia do mês a fatura do ' + c.nome + ' fecha?', c.fechamento, 'dia');
+  const txt = await pedirValor('Em que dia a fatura do ' + c.nome + ' fecha este mês?', diaQueFechaNoMes(c, mesAtualReal()), 'dia');
   if(txt === null) return;
   const d = parseInt(txt);
   if(!(d >= 1 && d <= 31)){ alert('Informe um dia entre 1 e 31.'); return; }
