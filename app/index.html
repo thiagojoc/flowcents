@@ -381,6 +381,7 @@ button:active, .btn:active, label.btn:active { transform: scale(.96); filter: br
 @keyframes ffToque { 0% { box-shadow: 0 0 0 0 rgba(46,230,173,.55); } 100% { box-shadow: 0 0 0 14px rgba(46,230,173,0); } }
 .ff-carregando { pointer-events: none; cursor: progress; animation: ffCarrega 1s ease-in-out infinite !important; }
 @keyframes ffCarrega { 0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(46,230,173,.45); } 50% { opacity: .6; box-shadow: 0 0 0 8px rgba(46,230,173,0); } }
+@keyframes calSobe{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -2071,6 +2072,7 @@ async function toggleFixedPaid(fixedId){
       if(state.settings.paidEm && state.settings.paidEm[state.month]) delete state.settings.paidEm[state.month][fixedId];
       if(state.settings.paidPor && state.settings.paidPor[state.month]) delete state.settings.paidPor[state.month][fixedId];
       if(state.settings.paidDesconto && state.settings.paidDesconto[state.month]) delete state.settings.paidDesconto[state.month][fixedId];
+      if(state.settings.paidJuros && state.settings.paidJuros[state.month]) delete state.settings.paidJuros[state.month][fixedId];
     }
     saveSettings(); saveFixedToFirestore();
   }
@@ -2082,6 +2084,8 @@ async function toggleFixedPaid(fixedId){
     // Depois disso (ou direto, se pagou no dia) vem o convite do comprovante.
     const dias = f && !f.fatura ? diasAntesDoVencimento(f) : 0;
     if(f && dias >= 1) perguntarDesconto(f, fixedId, dias);
+    // Venceu e só agora foi marcada: esqueceu de marcar, atrasou, ou pagou com juros?
+    else if(f && dias <= -1) perguntarAtraso(f, fixedId, -dias);
     else if(f && !temComprovante(fixedId)) perguntarComprovante(f, fixedId);
   }
 }
@@ -2124,6 +2128,68 @@ function perguntarDesconto(f, fixedId, dias){
   }, 1900);
 }
 
+// Conta marcada como paga depois do vencimento. A opção mais comum (só esqueceu
+// de marcar) vem primeiro e não pede nada; juros pedem o valor pago, e a
+// diferença fica guardada como juros, para o total do mês e do ano serem exatos.
+function perguntarAtraso(f, fixedId, dias){
+  document.getElementById('convConvite')?.remove();
+  clearTimeout(_conviteTimer);
+  _conviteAtual = { f, fixedId, mes: state.month };
+  const el = document.createElement('div');
+  el.id = 'convConvite';
+  el.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(4,8,16,0);transition:background .3s ease;';
+  el.onclick = e => { if(e.target === el) atrasoResposta('atrasou'); };
+  const b = (v, t, sub, cor) => `<button onclick="atrasoResposta('${v}')" style="background:${cor}1f;color:${cor};border:1px solid ${cor}66;border-radius:12px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;text-align:left;line-height:1.3;">${t}<span style="display:block;font-size:11.5px;font-weight:500;color:#8892a4;margin-top:2px;">${sub}</span></button>`;
+  el.innerHTML = `
+    <div id="convCartao" style="width:100%;max-width:340px;background:#0d1525;border:1px solid rgba(245,158,11,0.3);border-radius:20px;padding:22px 20px 18px;box-shadow:0 24px 60px rgba(0,0,0,0.6);text-align:center;opacity:0;transform:scale(.96);transition:all .3s ease;">
+      <div style="font-size:12px;font-weight:700;color:#f59e0b;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px;">Venceu há ${dias} ${dias === 1 ? 'dia' : 'dias'}</div>
+      <div style="font-size:17px;font-weight:700;color:#e8eef9;margin-bottom:6px;">${escCli(f.name)}</div>
+      <div style="font-size:13px;color:#8892a4;margin-bottom:16px;line-height:1.45;">Como foi o pagamento?</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${b('esqueci', 'Paguei em dia, só esqueci de marcar', 'Fica como paga no dia do vencimento', '#2ee6ad')}
+        ${b('atrasou', 'Paguei atrasado, sem juros', 'Fica como paga hoje, com o valor da conta', '#4f9eff')}
+        ${b('juros', 'Paguei com juros ou multa', 'Você digita quanto pagou', '#ff8fa3')}
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  setTimeout(() => {
+    el.style.background = 'rgba(4,8,16,0.6)';
+    const c = document.getElementById('convCartao');
+    if(c){ c.style.opacity = '1'; c.style.transform = 'scale(1)'; }
+  }, 1400);
+}
+async function atrasoResposta(r){
+  const c = _conviteAtual; if(!c) return;
+  const { f, fixedId } = c, mes = c.mes || state.month;
+  fecharConvite();
+  const segue = () => { if(!temComprovante(fixedId)) setTimeout(() => perguntarComprovante(f, fixedId, true), 350); };
+  if(r === 'esqueci'){
+    const [y, m] = mes.split('-').map(Number);
+    const dia = Math.min(parseInt(f.dueDay) || 1, new Date(y, m, 0).getDate());
+    const pe = state.settings.paidEm = state.settings.paidEm || {};
+    (pe[mes] = pe[mes] || {})[fixedId] = mes + '-' + String(dia).padStart(2, '0');
+    saveSettings(); saveFixedToFirestore(); render();
+    mostrarAviso('Anotado: paga em dia, no dia ' + dia + '.', '#00e09e', 4000);
+    segue(); return;
+  }
+  if(r !== 'juros'){ segue(); return; }
+  const pv = state.settings.paidValores = state.settings.paidValores || {};
+  const valor = Number(valorBaseConta(f, mes)) || Number((pv[mes] || {})[fixedId]) || 0;
+  await new Promise(res => setTimeout(res, 330));
+  const txt = await pedirValor('Quanto você pagou em ' + f.name + ', com juros e multa?' + (valor > 0 ? '\nO valor da conta era ' + BRL(valor) + '.' : ''), '');
+  if(txt === null || !String(txt).trim()){ segue(); return; }
+  const pago = lerValor(txt);
+  if(!(pago > 0)){ segue(); return; }
+  const j = valor > 0 ? Math.round((pago - valor) * 100) / 100 : 0;
+  (pv[mes] = pv[mes] || {})[fixedId] = Math.round(pago * 100) / 100;
+  const pj = state.settings.paidJuros = state.settings.paidJuros || {};
+  pj[mes] = pj[mes] || {};
+  if(j > 0) pj[mes][fixedId] = j; else delete pj[mes][fixedId];
+  saveSettings(); saveFixedToFirestore(); render();
+  if(j > 0) mostrarAviso('Pago ' + BRL(pago) + ', com ' + BRL(j) + ' de juros e multa.', '#f59e0b', 6000);
+  else mostrarAviso('Valor pago atualizado: ' + BRL(pago) + '.', '#00e09e', 4000);
+  segue();
+}
 async function descontoResposta(teve){
   const c = _conviteAtual; if(!c) return;
   const { f, fixedId } = c;
@@ -2758,7 +2824,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219022854';
+const VERSAO_APP = '20261219103306';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3678,11 +3744,13 @@ function gerarNotificacoes(){
   const hoje = new Date();
   const hojeZero = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();
   const todayDay = hoje.getDate();
-  const pagos = getPaidFixed();
+  // Sempre o mês de hoje, nunca o mês aberto na tela: olhar janeiro não pode
+  // fazer as contas de dezembro parecerem atrasadas (nem esconder as pagas).
+  const real = mesAtualReal(), pagos = pagosDoMes(real);
   const diaISO = isoDia(hoje), mesISO = diaISO.slice(0, 7);
 
   (state.settings.fixedExpenses||[]).forEach(f => {
-    if(!contaNoMes(f, mesAtualReal()) || fixedPago(f, pagos)) return;
+    if(!contaNoMes(f, real) || fixedPago(f, pagos)) return;
     const dia = parseInt(f.dueDay);
     if(isNaN(dia)) return;
     const falta = daysUntilDue(dia, hoje);
@@ -3691,17 +3759,17 @@ function gerarNotificacoes(){
     if(atrasado){
       out.push({ id:'atraso_'+f.id+'_'+mesISO, icone:'⚠️', cor:'#ff4d6d',
         titulo:`${f.name} está em atraso`,
-        texto:`${BRL(valorConta(f))} · venceu dia ${dia}`,
+        texto:`${BRL(valorConta(f, real))} · venceu dia ${dia}`,
         quando: hojeZero, fid: f.id });
     } else if(falta === 0){
       out.push({ id:'hoje_'+f.id+'_'+diaISO, icone:'🔴', cor:'#ff4d6d',
         titulo:`${f.name} vence hoje`,
-        texto:`${BRL(valorConta(f))}`,
+        texto:`${BRL(valorConta(f, real))}`,
         quando: hojeZero, fid: f.id });
     } else if(falta === 1){
       out.push({ id:'amanha_'+f.id+'_'+diaISO, icone:'🟡', cor:'#f59e0b',
         titulo:`${f.name} vence amanhã`,
-        texto:`${BRL(valorConta(f))} · dia ${dia}`,
+        texto:`${BRL(valorConta(f, real))} · dia ${dia}`,
         quando: hojeZero, fid: f.id });
     }
   });
@@ -4614,13 +4682,37 @@ function cartaoCalendarioContas(){
   for(let k = 0; k < ini; k++) cel += '<div></div>';
   for(let d = 1; d <= dias; d++){
     const e = estado(d), sel = _calDia === d, eHoje = ehMes && d === dHoje;
-    cel += `<div onclick="${porDia[d] ? `_calDia=${sel ? 'null' : d};render()` : ''}" style="aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;font-size:12.5px;${porDia[d] ? 'cursor:pointer;' : ''}${sel ? 'background:rgba(79,158,255,.18);' : e ? 'background:rgba(255,255,255,.04);' : ''}${eHoje ? 'outline:1.5px solid #4f9eff;' : ''}color:${e ? '#fff' : '#5d6b80'};font-weight:${e ? 700 : 500};">
-      ${d}${e ? `<span style="width:6px;height:6px;border-radius:50%;background:${cor[e]};margin-top:3px;"></span>` : ''}</div>`;
+    // Dia tocado fica aceso: cheio na cor do estado, com brilho, para não passar despercebido.
+    const aceso = sel ? `background:linear-gradient(160deg,${cor[e]},${cor[e]}cc);color:#06101c;box-shadow:0 6px 18px ${cor[e]}66;transform:scale(1.06);` : '';
+    cel += `<div onclick="${porDia[d] ? `_calDia=${sel ? 'null' : d};render();setTimeout(()=>document.getElementById('calPainel')?.scrollIntoView({behavior:'smooth',block:'center'}),60)` : ''}" style="aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;font-size:${sel ? 14 : 12.5}px;transition:transform .2s ease;${porDia[d] ? 'cursor:pointer;' : ''}${sel ? aceso : e ? 'background:rgba(255,255,255,.04);color:#fff;' : 'color:#5d6b80;'}${eHoje && !sel ? 'outline:1.5px solid #4f9eff;' : ''}font-weight:${e ? (sel ? 800 : 700) : 500};">
+      ${d}${e ? `<span style="width:6px;height:6px;border-radius:50%;background:${sel ? '#06101c' : cor[e]};margin-top:3px;"></span>` : ''}</div>`;
   }
-  const lista = _calDia && porDia[_calDia] ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06);">
-    <div style="font-size:11px;color:#8892a4;font-weight:700;margin-bottom:4px;">DIA ${_calDia}</div>
-    ${porDia[_calDia].map(f => `<div onclick="irParaConta('${f.id}')" style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:13.5px;cursor:pointer;"><span style="${fixedPago(f, paid) ? 'color:#6b7a92;text-decoration:line-through;' : ''}">${escCli(f.name)}</span><span style="font-weight:700;">${BRLo(valorConta(f))}</span></div>`).join('')}
-  </div>` : '';
+  let lista = '';
+  if(_calDia && porDia[_calDia]){
+    const d = _calDia, est = estado(d), dt = new Date(y, m - 1, d);
+    const semana = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'][dt.getDay()];
+    const atrasoDias = ehMes && est === 'atraso' ? dHoje - d : 0;
+    const chip = { pago: ['Tudo pago neste dia', '#2ee6ad'], atraso: [atrasoDias ? 'Venceu há ' + atrasoDias + (atrasoDias === 1 ? ' dia' : ' dias') : 'Venceu', '#ff4d6d'],
+      aberto: [ehMes && d === dHoje ? 'Vence hoje' : 'Vence neste dia', '#f59e0b'] }[est];
+    const itens = porDia[d], tot = itens.reduce((a, f) => a + (Number(valorConta(f)) || 0), 0);
+    lista = `<div id="calPainel" style="margin-top:14px;padding:16px;border-radius:18px;background:rgba(255,255,255,.045);border:1px solid ${chip[1]}40;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:calSobe .25s ease;">
+      <div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;">
+        <div style="width:54px;height:58px;border-radius:14px;background:${chip[1]}1f;border:1px solid ${chip[1]}55;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;">
+          <div style="font-size:9.5px;font-weight:800;letter-spacing:.8px;color:${chip[1]};">${MONTHS[m - 1].slice(0, 3).toUpperCase()}</div>
+          <div style="font-size:24px;font-weight:800;line-height:1;color:#fff;margin-top:2px;">${d}</div></div>
+        <div style="min-width:0;">
+          <div style="display:inline-block;font-size:11px;font-weight:800;letter-spacing:.4px;color:${chip[1]};background:${chip[1]}1f;border-radius:999px;padding:4px 10px;">${chip[0]}</div>
+          <div style="font-size:13px;color:#a9b4c6;margin-top:6px;">${semana[0].toUpperCase() + semana.slice(1)}</div></div>
+      </div>
+      ${itens.map(f => { const pg = fixedPago(f, paid), c = pg ? '#2ee6ad' : est === 'atraso' ? '#ff4d6d' : '#f59e0b';
+        return `<div onclick="irParaConta('${f.id}')" style="display:flex;align-items:center;gap:12px;padding:12px;margin-top:8px;border-radius:14px;background:rgba(8,12,20,.55);cursor:pointer;">
+          <span style="width:10px;height:10px;border-radius:50%;background:${c};box-shadow:0 0 10px ${c}88;flex-shrink:0;"></span>
+          <div style="flex:1;min-width:0;"><div style="font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${pg ? 'color:#8892a4;text-decoration:line-through;' : ''}">${escCli(f.name)}</div>
+            <div style="font-size:11.5px;color:${c};margin-top:2px;">${pg ? 'Paga' : est === 'atraso' ? 'Atrasada' : 'A pagar'}${f.fatura ? ' · fatura do cartão' : f.paymentMethod ? ' · ' + escCli(f.paymentMethod) : ''}</div></div>
+          <span style="font-size:15px;font-weight:800;white-space:nowrap;">${BRLo(valorConta(f))}</span><span style="color:#4f9eff;font-size:18px;">›</span></div>`; }).join('')}
+      ${itens.length > 1 ? `<div style="display:flex;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06);font-size:13px;color:#a9b4c6;"><span>Total do dia</span><span style="font-weight:800;color:#fff;">${BRLo(tot)}</span></div>` : ''}
+    </div>`;
+  }
   const totDia = Object.keys(porDia).length;
   return `<div class="card" data-extra="1">
     <div class="section-title">CALENDÁRIO DO MÊS</div>
@@ -6287,6 +6379,8 @@ const AJUDA_NICK = [
     t:'Em Finanças > Contas a pagar, o lápis edita a conta e a lixeira encerra. Se a conta já foi paga algum mês, ela para de aparecer daqui para frente e os meses antigos continuam com a saída. Também dá para apagar de tudo.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'devendo', re:/(emprestei|emprestou|pegou emprestado|peguei emprestado|me deve|me devem|devo (pra|para|a) |devendo pra|devendo para|fiado)/,
     t:'Finanças > Me devem e devo. Escolha Alguém me deve ou Eu devo, escreva o nome e o valor e toque em + Anotar. Quando pagarem, toque em Recebi (dá para receber em partes). O botão Lembrar no WhatsApp já traz a mensagem pronta.', ir:['Abrir Me devem e devo', () => abrirFinancas('devendo')] },
+  { k:'atrasada', re:/(atrasad|paguei com juros|juros da conta|multa da conta|esqueci de marcar|paguei atrasad)/,
+    t:'Ao marcar como paga uma conta que já venceu, o app pergunta como foi: Paguei em dia, só esqueci de marcar (fica paga no dia do vencimento), Paguei atrasado, sem juros (fica paga hoje) ou Paguei com juros ou multa (você digita quanto pagou e a diferença fica guardada como juros). Em Contas a pagar, o quadro CONTAS NO ANO soma os juros e multas do ano.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'calendario', re:/(calend[aá]rio|que dia vence|dias de vencimento)/,
     t:'Finanças > Contas a pagar mostra o CALENDÁRIO DO MÊS: cada dia com conta tem uma bolinha (laranja a pagar, vermelha atrasada, verde paga). Toque no dia para ver as contas. As setas ao lado do nome do mês, no topo, mostram as contas dos outros meses.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'assinaturas', re:/(assinatura|recorrent|todo m[eê]s igual|se repete)/,
@@ -7332,6 +7426,14 @@ function cartaoAnoContas(){
       <div class="stat-box"><div style="font-size:11px;color:#6b7a92;">Já pago</div><div style="font-size:18px;font-weight:800;color:#2ee6ad;">${BRLo(pago)}</div><div style="font-size:11px;color:#6b7a92;">${nPago} ${nPago === 1 ? 'conta' : 'contas'}</div></div>
       <div class="stat-box"><div style="font-size:11px;color:#6b7a92;">${ano === real.slice(0, 4) ? 'Falta até dezembro' : ano > real.slice(0, 4) ? 'Previsto no ano' : 'Ficou em aberto'}</div><div style="font-size:18px;font-weight:800;color:#f59e0b;">${BRLo(falta)}</div><div style="font-size:11px;color:#6b7a92;">${nFalta} ${nFalta === 1 ? 'conta' : 'contas'}</div></div>
     </div>
+    ${(() => { const pj = state.settings.paidJuros || {}, porConta = {}; let tj = 0;
+      Object.keys(pj).filter(m => m.slice(0, 4) === ano).forEach(m => Object.entries(pj[m] || {}).forEach(([id, v]) => { v = Number(v) || 0; tj += v; porConta[id] = (porConta[id] || 0) + v; }));
+      if(!(tj > 0)) return '';
+      const [idMaior, vMaior] = Object.entries(porConta).sort((a, b) => b[1] - a[1])[0];
+      const nomeMaior = ((state.settings.fixedExpenses || []).find(x => x.id === idMaior) || {}).name || 'conta apagada';
+      return `<div style="margin:-2px 0 12px;padding:12px 14px;border-radius:12px;background:rgba(255,77,109,.08);border:1px solid rgba(255,77,109,.25);">
+        <div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;"><span style="color:#ff8fa3;font-weight:700;">Juros e multa em ${ano}</span><span style="font-weight:800;color:#ff4d6d;">${BRLo(tj)}</span></div>
+        <div style="font-size:11.5px;color:#a9b4c6;margin-top:3px;">${Object.keys(porConta).length > 1 ? 'A que mais pesou: ' + escCli(nomeMaior) + ', ' + BRLo(vMaior) : 'Em ' + escCli(nomeMaior)}</div></div>`; })()}
     ${nSemMarcar ? `<p class="muted small" style="margin:-4px 0 10px;">${nSemMarcar} ${nSemMarcar === 1 ? 'conta de mês que já passou não foi marcada' : 'contas de meses que já passaram não foram marcadas'} como paga.</p>` : ''}
     ${lista.map(o => `<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);">
       <div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;"><span style="font-weight:600;">${CATS[o.f.category]?.icon || '🧾'} ${escCli(o.f.name)}</span><span style="font-weight:700;">${BRLo(o.pago)}</span></div>
@@ -9346,7 +9448,8 @@ function renderFixedList(){
       else if(diff>0 && diff<=3) badge=`<span class="fixed-badge badge-soon">Vence em ${diff} dias</span>`;
       else if(diff<0) badge=`<span class="fixed-badge badge-today">Vencido há ${Math.abs(diff)}d</span>`;
     }
-    if(isPaid){ const em = pagoEmDe(f.id), por = pagoPorDe(f.id); badge=`<span class="fixed-badge badge-paid">✓ Paga${em ? ' em ' + em.split('-').reverse().slice(0,2).join('/') : ''}${por && !ehSolo() ? ' · ' + (por === 'eu' ? 'Patrão' : 'Patroa') : ''}</span>`; }
+    if(isPaid){ const em = pagoEmDe(f.id), por = pagoPorDe(f.id), jur = Number(((state.settings.paidJuros||{})[state.month]||{})[f.id]) || 0;
+      badge=`<span class="fixed-badge badge-paid">✓ Paga${em ? ' em ' + em.split('-').reverse().slice(0,2).join('/') : ''}${por && !ehSolo() ? ' · ' + (por === 'eu' ? 'Patrão' : 'Patroa') : ''}</span>${jur ? ` <span class="fixed-badge badge-today">+ ${BRL(jur)} de juros</span>` : ''}`; }
     return`<div class="fixed-card${isPaid?' paid':''}" data-fid="${f.id}">
       <input type="checkbox" ${isPaid?'checked':''} onchange="toggleFixedPaid('${f.id}')"
         style="width:20px;height:20px;accent-color:#00e09e;cursor:pointer;flex-shrink:0;">
@@ -10034,13 +10137,13 @@ function storiesDoDia(){
     const dq = getDailyQuote();
     lista.push({ id: 'frase', rot: 'Frase do dia', ic: 'frase', titulo: 'Frase do dia', slide: () => ({ sub: '', corpo: `<div style="font-size:64px;color:#2ee6ad;line-height:.5;font-family:Georgia,serif;">“</div><div class="st-num" style="font-size:25px;line-height:1.3;">${escCli(dq.q)}</div>${dq.a ? `<div class="st-txt" style="margin-top:0;">${escCli(dq.a)}</div>` : ''}`, botao: ['Postar no meu story', 'postarFraseDoDia()'], nota: 'Começa o dia de alguém com isso também.' }) });
   }
-  { const pagos = getPaidFixed(), dHoje = hoje.getDate(), ult = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
-    const cs = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f) && !fixedPago(f, pagos))
+  { const real = mesAtualReal(), pagos = pagosDoMes(real), dHoje = hoje.getDate(), ult = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+    const cs = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, real) && !fixedPago(f, pagos))
       .map(f => ({ f, falta: Math.min(parseInt(f.dueDay) || 1, ult) - dHoje })).filter(x => x.falta <= 7).sort((a, b) => a.falta - b.falta);
     if(cs.length) lista.push({ id: 'contas', rot: 'Contas', ic: 'contas', titulo: 'Contas da semana', slide: () => {
-      const total = cs.reduce((s, x) => s + valorConta(x.f), 0);
+      const total = cs.reduce((s, x) => s + valorConta(x.f, real), 0);
       const quando = n => n < 0 ? '<span style="color:#ff4d6d;">atrasada</span>' : n === 0 ? '<span style="color:#ff4d6d;">vence hoje</span>' : n === 1 ? 'vence amanhã' : 'em ' + n + ' dias';
-      return { sub: cs.length + (cs.length > 1 ? ' contas' : ' conta') + ' até ' + (dHoje + 7 > ult ? 'o fim do mês' : 'dia ' + (dHoje + 7)), corpo: `<div class="st-num">${BRL(total)}</div><div style="display:flex;flex-direction:column;gap:10px;margin-top:6px;">${cs.slice(0, 5).map(x => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:15px;"><span style="color:#dfe7f5;">${escCli(x.f.name)} <span style="color:#8892a4;font-size:12.5px;">· ${quando(x.falta)}</span></span><b>${BRL(valorConta(x.f))}</b></div>`).join('')}${cs.length > 5 ? `<div class="st-txt" style="margin:0;">e mais ${cs.length - 5}</div>` : ''}</div>`, botao: ['Ver contas', "fecharStories();abrirFinancas('contas')"] };
+      return { sub: cs.length + (cs.length > 1 ? ' contas' : ' conta') + ' até ' + (dHoje + 7 > ult ? 'o fim do mês' : 'dia ' + (dHoje + 7)), corpo: `<div class="st-num">${BRL(total)}</div><div style="display:flex;flex-direction:column;gap:10px;margin-top:6px;">${cs.slice(0, 5).map(x => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:15px;"><span style="color:#dfe7f5;">${escCli(x.f.name)} <span style="color:#8892a4;font-size:12.5px;">· ${quando(x.falta)}</span></span><b>${BRL(valorConta(x.f, real))}</b></div>`).join('')}${cs.length > 5 ? `<div class="st-txt" style="margin:0;">e mais ${cs.length - 5}</div>` : ''}</div>`, botao: ['Ver contas', "fecharStories();abrirFinancas('contas')"] };
     } });
   }
   { const at = objetivos().filter(g => !g.concluido);
@@ -10136,8 +10239,8 @@ function fecharStories(semRender){
 function fraseDoNico(){
   const hoje = new Date(), iso = todayStr();
   const opcoes = [];
-  const pagos = getPaidFixed(), ult = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
-  const vence = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f) && !fixedPago(f, pagos)).map(f => ({ f, n: Math.min(parseInt(f.dueDay) || 1, ult) - hoje.getDate() })).filter(x => x.n === 0 || x.n === 1).sort((a, b) => a.n - b.n)[0];
+  const real = mesAtualReal(), pagos = pagosDoMes(real), ult = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+  const vence = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, real) && !fixedPago(f, pagos)).map(f => ({ f, n: Math.min(parseInt(f.dueDay) || 1, ult) - hoje.getDate() })).filter(x => x.n === 0 || x.n === 1).sort((a, b) => a.n - b.n)[0];
   if(vence) opcoes.push(`${vence.f.name} vence ${vence.n ? 'amanhã' : 'hoje'}. Tô só avisando, não cobrando.`);
   if(!_txDoDia(iso).length && hoje.getHours() >= 18) opcoes.push('Hoje ainda não teve nada anotado. Dia de milagre ou de esquecimento?');
   const at = objetivos().filter(g => !g.concluido);
@@ -11301,7 +11404,7 @@ async function setupPushNotifications(){
 // compara três versões: a última que este aparelho viu na nuvem (base), a
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
-const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidDesconto','dividas','desafio'];
+const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidDesconto','paidJuros','dividas','desafio'];
 function _J(v){ return JSON.stringify(v === undefined ? null : v); }
 function _ehObj(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
 function _chaveItem(x){ if(!_ehObj(x)) return undefined; const k = x.id != null ? x.id : (x.nome != null ? x.nome : x.name); return k == null ? undefined : String(k); }
@@ -11360,7 +11463,7 @@ function mesclar3(base, local, nuvem){
   return local;   // valor simples mudou dos dois lados: vale o deste aparelho
 }
 
-const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidDesconto:{}, dividas:[], desafio:{}, assinaturas:[] };
+const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidDesconto:{}, paidJuros:{}, dividas:[], desafio:{}, assinaturas:[] };
 function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
@@ -11479,7 +11582,7 @@ function scheduleFixedReminders(){
   const fixed = state.settings?.fixedExpenses || [];
   if(!fixed.length) return;
   const today = new Date();
-  const pagosHoje = getPaidFixed();
+  const pagosHoje = pagosDoMes(mesAtualReal());
   fixed.forEach((f,fi) => {
     if(!f.dueDay || !contaNoMes(f, mesAtualReal()) || fixedPago(f, pagosHoje)) return;
     const dueDay = parseInt(f.dueDay);
@@ -11736,7 +11839,8 @@ function saveEditFixed(){
   if(mudou && fixedPago(f)){
     const pv = (state.settings.paidValores = state.settings.paidValores || {});
     const desc = Number(((state.settings.paidDesconto || {})[state.month] || {})[f.id]) || 0;
-    (pv[state.month] = pv[state.month] || {})[f.id] = Math.max(0, Math.round((amount - desc) * 100) / 100);
+    const jur = Number(((state.settings.paidJuros || {})[state.month] || {})[f.id]) || 0;
+    (pv[state.month] = pv[state.month] || {})[f.id] = Math.max(0, Math.round((amount - desc + jur) * 100) / 100);
   }
   if(prepararFaturas()) salvarCartoesNaNuvem();
   saveSettings();
