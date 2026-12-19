@@ -2824,7 +2824,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219143928';
+const VERSAO_APP = '20261219151314';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -6772,11 +6772,11 @@ function respostaMascote(pergunta){
     `Vixe, me pegou desprevenido. Fiquei mais perdido que nota de três reais. Mas pergunte "${s1}" ou "${s2}" que eu brilho.`,
     `Essa eu vou ficar te devendo, mas sem juros, prometo. Enquanto isso, que tal "${s1}" ou "${s2}"?`
   ]), 'pensando');
-  // Marca para o painel tentar a IA do servidor, levando só quatro números do mês.
+  // Marca a resposta como "não sei" (o painel não consulta mais o servidor).
   fim.naoSei = true; fim.mes = { entrou, saiu, aPagar, sobra };
   return fim;
 }
-// O que o Nick não sabe sozinho vai para o servidor, que pergunta ao Gemini.
+// Desligado no painel desde 19/12 (lento). Fica aqui caso volte um dia.
 // Só com a pessoa logada e fora da demonstração. Vai a pergunta e quatro
 // números do mês; nome, e-mail e lançamentos ficam no aparelho.
 async function perguntarNickIA(q, mes){
@@ -6893,12 +6893,10 @@ function perguntarMascote(texto){
   if(fala) fala.textContent = '...';
   const irAntes = document.getElementById('nicoIr'); if(irAntes) irAntes.innerHTML = '';
   setTimeout(async () => {
-    let r = respostaMascote(q);
-    if(r.naoSei){
-      const ia = await perguntarNickIA(q, r.mes);
-      if(!document.getElementById('nicoPainel')) return;
-      if(ia) r = { texto: ia.texto, estado: 'explicando', ir: null };
-    }
+    // O Nick responde só com o que sabe no aparelho, na hora. A consulta ao
+    // servidor (Gemini) foi tirada em 19/12: levava vários segundos e deixava
+    // a conversa parada. O que ele não souber vai para a lista ff_nick_naosei.
+    const r = respostaMascote(q);
     if(fig) fig.innerHTML = mascote(r.estado, 104);
     if(fala) fala.textContent = r.texto;
     const ir = document.getElementById('nicoIr');
