@@ -87,6 +87,7 @@ function doPost(e) {
   if (e && e.parameter && e.parameter.acao === 'senha') return pedirNovaSenha(e);
   if (e && e.parameter && e.parameter.acao === 'nfce') return lerNotaCompra(e);
   if (e && e.parameter && e.parameter.acao === 'casa') return boasVindasCasa(e);
+  if (e && e.parameter && e.parameter.acao === 'convite') return convidarPorEmail(e);
   if (e && e.parameter && e.parameter.acao === 'nick') return responderNick(e);
   if (e && e.parameter && e.parameter.acao === 'erro') return receberErro(e);
   var trava = LockService.getScriptLock();
@@ -608,8 +609,15 @@ function listaNumerada(itens) {
       '<td valign="top" style="padding:2px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:' + COR.tinta + '">' + t + '</td></tr>';
   }).join('') + '</table>';
 }
+// Caixa escura com o código. Em tabela com bgcolor: o Gmail do celular apaga
+// o fundo de <div>, e o código branco sumia no branco.
+function caixaCodigo(rotulo, codigo) {
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px"><tr><td align="center" bgcolor="' + COR.noite + '" style="background-color:' + COR.noite + ';border-radius:16px;padding:20px 12px">' +
+    '<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;letter-spacing:1.5px;color:' + COR.menta + ';margin-bottom:8px">' + rotulo + '</div>' +
+    '<div style="font-family:\'Courier New\',Courier,monospace;font-size:28px;font-weight:bold;letter-spacing:4px;color:#ffffff">' + codigo + '</div></td></tr></table>';
+}
 function destaque(t) {
-  return '<div style="margin:4px 0 18px;padding:16px 18px;border-radius:14px;background:' + COR.noite + ';font-family:Arial,Helvetica,sans-serif;font-size:17px;font-weight:bold;color:#ffffff">' + t + '</div>';
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px"><tr><td bgcolor="' + COR.noite + '" style="background-color:' + COR.noite + ';border-radius:14px;padding:16px 18px;font-family:Arial,Helvetica,sans-serif;font-size:17px;font-weight:bold;color:#ffffff">' + t + '</td></tr></table>';
 }
 
 // ── Painel do dono ───────────────────────────────────────────────────────
@@ -934,11 +942,70 @@ function boasVindasCasa(e) {
     return resposta('erro');
   }
 }
+// Convite por e-mail: quem já está na casa digita o e-mail da outra pessoa no
+// app, e o script manda o convite com o código. Confere o login, confere que
+// quem convida é membro da casa e usa o código da própria casa (nunca um que
+// venha do aparelho). Limite de 5 convites por pessoa por dia.
+function convidarPorEmail(e) {
+  try {
+    var d = {};
+    try { d = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) { return resposta('formato'); }
+    var casaId = String(d.casaId || '').replace(/[^\w-]/g, '').slice(0, 64);
+    var para = String(d.email || '').trim().toLowerCase().slice(0, 120);
+    if (!d.idToken || !casaId || !para) return resposta('faltou');
+    if (!/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/.test(para)) return resposta('email');
+    var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ idToken: String(d.idToken) })
+    });
+    if (r.getResponseCode() !== 200) return resposta('login');
+    var conta = (JSON.parse(r.getContentText()).users || [])[0];
+    if (!conta || !conta.localId) return resposta('login');
+    var uid = conta.localId;
+    if (String(conta.email || '').toLowerCase() === para) return resposta('proprio');
+    if (!_ehMembro(casaId, uid)) return resposta('nao-membro');
+    var cache = CacheService.getScriptCache(), k = 'conv_' + uid, n = Number(cache.get(k)) || 0;
+    if (n >= 5) return resposta('limite');
+    var casa = _docFirestore('casas/' + casaId);
+    var codigo = _campo(casa, 'codigo');
+    if (!codigo) return resposta('sem-codigo');
+    var conv = _docFirestore('convites/' + codigo);
+    if (!conv || _campo(conv, 'casaId') !== casaId) return resposta('sem-convite');
+    var eu = _docFirestore('users/' + uid);
+    var quem = ((_campo(eu, 'nome') || '').split(' ')[0]) || String(conta.displayName || '').split(' ')[0] || '';
+    emailConviteCasa(para, quem, codigo);
+    cache.put(k, String(n + 1), 86400);
+    return resposta('ok');
+  } catch (err) {
+    try { MailApp.sendEmail(SUPORTE, 'FlowCents: erro no convite por e-mail', String(err && err.stack || err)); } catch (e2) {}
+    return resposta('erro');
+  }
+}
+function emailConviteCasa(email, quem, codigo) {
+  quem = _esc(quem);
+  var link = APP_URL + '?convite=' + encodeURIComponent(codigo);
+  var nome = quem || 'Alguém da sua casa';
+  var corpo = paragrafos([
+    'Oi, tudo bem?',
+    '<b>' + nome + '</b> te convidou para participar da gestão financeira da casa no FlowCents.',
+    'É simples: vocês dois passam a ver as mesmas contas a pagar, os mesmos cartões e o mesmo mês, cada um no seu celular. Quem paga marca, e o outro já vê. Sem planilha, sem "quanto você gastou?" no fim do mês.',
+    'Este é o seu código de convite:'
+  ]) +
+    caixaCodigo('CÓDIGO DE CONVITE', codigo) +
+    listaNumerada([
+      'Toque no botão aqui embaixo. O app abre com o código já preenchido.',
+      'Crie a sua conta com o seu e-mail e uma senha. Se você já tem conta, entre nela e, em <b>Mais</b>, <b>Ajustes</b>, <b>A casa</b>, toque em <b>Entrar em outra casa</b> e digite o código.',
+      'Pronto: você já entra na casa de ' + nome + '.'
+    ]) +
+    paragrafos(['O código vale por 7 dias. Você não paga nada: o plano é de ' + nome + '.']);
+  var html = moldura({ selo: 'Convite', titulo: nome + ' te convidou<br>para a casa.', previa: nome + ' te convidou para participar da gestão financeira da casa.', corpo: corpo, botao: 'Aceitar o convite', link: link,
+    rodape: 'Você recebeu este e-mail porque ' + nome + ' digitou o seu endereço no FlowCents. Se não conhece essa pessoa, é só ignorar.' });
+  enviarParaCliente({ to: email, subject: nome + ' te convidou para a casa no FlowCents', htmlBody: html });
+}
 function emailBoasVindasCasa(email, nome, quem) {
   nome = _esc(nome); quem = _esc(quem);
   var oi = '<p style="margin:0 0 16px">' + (nome ? 'Oi, ' + nome + ', tudo bem?' : 'Oi, tudo bem?') + '</p>';
   var corpo = oi + paragrafos([
-    (quem ? '<b>' + quem + '</b> te chamou' : 'Você foi chamado') + ' para a casa no FlowCents. A partir de hoje vocês dois enxergam a mesma vida financeira, cada um no seu celular.',
+    'Você entrou na casa' + (quem ? ' de <b>' + quem + '</b>' : '') + ' no FlowCents. A partir de hoje vocês dois enxergam a mesma vida financeira, cada um no seu celular.',
     'Na prática, muda isto:',
     listaNumerada([
       'As contas a pagar são as mesmas para os dois. Quem pagar marca, e o outro já vê na hora.',
@@ -949,10 +1016,10 @@ function emailBoasVindasCasa(email, nome, quem) {
     'Primeiro passo: em <b>Mais</b>, depois <b>Ajustes</b>, ligue os lembretes. Assim o seu celular também avisa antes de a conta vencer, e ' + (quem ? quem : 'a outra pessoa') + ' deixa de ser o único despertador da casa.'
   ]);
   var html = moldura({
-    selo: 'Casa nova', titulo: 'Agora vocês são<br>dois no FlowCents.', previa: (quem ? quem + ' te chamou para a casa.' : 'Você entrou na casa.') + ' Agora os dois veem as mesmas contas.',
+    selo: 'Casa nova', titulo: 'Agora vocês são<br>dois no FlowCents.', previa: (quem ? 'Você entrou na casa de ' + quem + '.' : 'Você entrou na casa.') + ' Agora os dois veem as mesmas contas.',
     corpo: corpo, botao: 'Abrir o FlowCents'
   });
-  return enviarParaCliente({ to: email, subject: quem ? quem + ' te chamou para a casa no FlowCents' : 'Você entrou na casa no FlowCents', htmlBody: html });
+  return enviarParaCliente({ to: email, subject: quem ? 'Pronto, você entrou na casa de ' + quem + ' no FlowCents' : 'Pronto, você entrou na casa no FlowCents', htmlBody: html });
 }
 
 // ── E-mail ───────────────────────────────────────────────────────────────
@@ -966,15 +1033,13 @@ function enviarEmail(email, nome, codigo, plano) {
     'Quando pedir o código, digite o que está aqui em cima.',
     'Para deixar na tela do celular: no iPhone, abra no Safari, toque nos três tracinhos ao lado do endereço do site, depois em Compartilhar, em Ver mais e em "Adicionar à Tela de Início". No Android, toque nos três pontinhos e em "Instalar app".'
   ];
-  if (casal) passos.push('Para a outra pessoa entrar: dentro do app, em Mais, copie o código de convite da casa e envie para ela.');
+  if (casal) passos.push('Para a outra pessoa entrar: no app, toque em <b>Mais</b>, depois em <b>Ajustes</b>, e em <b>A casa</b> toque em <b>Convidar por e-mail</b>. A gente manda o convite com o código para ela.');
   var corpo = paragrafos([
     oi,
     'Obrigado por confiar na gente. A partir de hoje, boleto esquecido deixa de ser problema seu e passa a ser nosso.',
     'Este é o seu código de acesso' + (casal ? ' do plano casal' : '') + '. Pode guardar com carinho:'
   ]) +
-    '<div style="margin:4px 0 22px;padding:20px 12px;border-radius:16px;background:' + COR.noite + ';text-align:center">' +
-      '<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:bold;letter-spacing:1.5px;color:' + COR.menta + ';margin-bottom:8px">SEU CÓDIGO</div>' +
-      '<div style="font-family:\'Courier New\',Courier,monospace;font-size:28px;font-weight:bold;letter-spacing:4px;color:#ffffff">' + codigo + '</div></div>' +
+    caixaCodigo('SEU CÓDIGO', codigo) +
     listaNumerada(passos) +
     paragrafos(['O acesso é seu para sempre, sem mensalidade. Guarde este e-mail.']);
   var html = moldura({ selo: 'Acesso liberado', titulo: 'Seu FlowCents chegou.', previa: 'Seu código de acesso e o passo a passo para instalar.', corpo: corpo, botao: 'Abrir o FlowCents' });

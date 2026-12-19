@@ -2758,7 +2758,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219021417';
+const VERSAO_APP = '20261219022854';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -6352,7 +6352,7 @@ const AJUDA_NICK = [
   { k:'pro-ativar', re:/modo profissional|sou (personal|professor|manicure|psicolog|autonom)|meus clientes|atendo clientes/,
     t:'Mais > Ajustes > MODO PROFISSIONAL > Ativar modo profissional. A aba Clientes aparece no menu, com Financeiro e Agenda.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
   { k:'casa', re:/convid|convite|casal|espos|marid|namorad|outra pessoa|dividir (as )?contas|compartilh|mesma casa/,
-    t:'Mais > Ajustes > A CASA. No plano casal aparecem o CÓDIGO DE CONVITE e o botão Enviar o convite. Quem recebeu entra pelo mesmo lugar, em Entrar em outra casa. No plano individual, o botão Quero o plano casal fala com o suporte.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+    t:'Mais > Ajustes > A CASA. No plano casal aparecem o CÓDIGO DE CONVITE e o botão Convidar por e-mail: digite o e-mail da outra pessoa e o app manda o convite com o código e um link que já abre o cadastro preenchido. Também dá para Enviar pelo WhatsApp. Quem já tem conta entra pelo mesmo lugar, em Entrar em outra casa. No plano individual, o botão Quero o plano casal fala com o suporte.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
   { k:'avisos', re:/notific|lembrete|aviso|avisar|\bpush\b|sininho/,
     t:'Mais > Ajustes > LEMBRETES DE CONTAS > Ativar lembretes. Em O QUE O CELULAR AVISA dá para ligar e desligar cada tipo de aviso. O sininho, no alto, mostra o que está vencendo.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
   { k:'som', re:/\b(som|sons|barulho|mudo|silenci\w*)\b/,
@@ -9116,7 +9116,8 @@ function renderCasa(){
     <div style="font-size:28px;font-weight:700;letter-spacing:6px;color:#00e09e;font-variant-numeric:tabular-nums;">${codigo}</div>
   </div>
 
-  <button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="compartilharCasa()">📤 Enviar o convite</button>
+  ${sozinho ? `<button class="btn btn-primary btn-sm" style="width:100%;margin-bottom:8px;" onclick="convidarPorEmail()">✉️ Convidar por e-mail</button>
+  <button class="btn btn-secondary btn-sm" style="width:100%;margin-bottom:8px;" onclick="compartilharCasa()">📤 Enviar pelo WhatsApp</button>` : `<button class="btn btn-secondary btn-sm" style="width:100%;margin-bottom:8px;" onclick="compartilharCasa()">📤 Enviar o convite</button>`}
   <div style="text-align:center;"><span onclick="mostrarEntrarCasa()" style="color:#4f9eff;font-size:12px;padding:8px;display:inline-block;cursor:pointer;">Entrar em outra casa</span></div>
   <div id="boxEntrarCasa" style="display:none;margin-top:10px;">${_campoEntrarCasa()}</div>`;
 }
@@ -9138,28 +9139,53 @@ function mostrarEntrarCasa(){
   if(box.style.display === 'block') document.getElementById('inCodigoCasa')?.focus();
 }
 
+// O convite é o que deixa o outro login achar a casa sem ser membro dela.
+// Cada envio renova a validade (7 dias). Código antigo, de 6, vira um de 9.
+async function prepararConvite(){
+  let codigo = _casaDoc?.codigo;
+  if(!codigo) throw new Error('sem código');
+  const fb = await _fbInit();
+  if(codigo.length < 9){
+    const velho = codigo; codigo = novoCodigoCasa();
+    await fb.updateDoc(fb.doc(fb.db, 'casas', _casaId), { codigo });
+    _casaDoc.codigo = codigo;
+    try{ const { deleteDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'); await deleteDoc(fb.doc(fb.db, 'convites', velho)); }catch(e){}
+  }
+  await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: _casaId, expira: new Date(Date.now() + 7 * 864e5) });
+  return codigo;
+}
+async function convidarPorEmail(){
+  if(!_casaDoc?.codigo){ mostrarAviso('Sem código para enviar ainda.', '#f59e0b'); return; }
+  const r = await pedirValor('E-mail de quem vai entrar na casa\nA gente manda o convite com o código para essa pessoa.', '', 'texto');
+  if(r === null) return;
+  const email = String(r).trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email)){ mostrarAviso('Esse e-mail não parece certo. Confira e tente de novo.', '#f59e0b', 5000); return; }
+  if(email === String(_currentUser?.email || '').toLowerCase()){ mostrarAviso('Esse é o seu e-mail. Digite o da outra pessoa.', '#f59e0b', 5000); return; }
+  mostrarAviso('Enviando o convite...', '#4f9eff');
+  try{
+    await prepararConvite();
+    const tok = await _currentUser.getIdToken();
+    const resp = await fetch(URL_RELATO + '?acao=convite', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ idToken: tok, casaId: _casaId, email }) });
+    const t = (await resp.text()).trim();
+    const msg = { ok: 'Convite enviado para ' + email + '. Peça para olhar também o spam.', limite: 'Você já mandou 5 convites hoje. Tente amanhã ou envie pelo WhatsApp.', email: 'Esse e-mail não parece certo.', proprio: 'Esse é o seu e-mail. Digite o da outra pessoa.' }[t];
+    if(t === 'ok') mostrarAviso(msg, '#00e09e', 7000);
+    else { mostrarAviso(msg || 'O convite não saiu agora. Tente de novo ou envie pelo WhatsApp.', '#ff4d6d', 7000); if(!msg) registrarErro('convite por e-mail', new Error(t.slice(0, 80))); }
+  }catch(e){
+    registrarErro('convite por e-mail', e);
+    mostrarAviso('O convite não saiu agora. Verifique a internet e tente de novo.', '#ff4d6d', 7000);
+  }
+}
 async function compartilharCasa(){
   let codigo = _casaDoc?.codigo;
   if(!codigo){ mostrarAviso('Sem código para enviar ainda.', '#f59e0b'); return; }
-  // O convite é o que deixa o outro login achar a casa sem ser membro dela.
-  // Cada envio renova a validade (7 dias). Código antigo, de 6, vira um de 9.
-  try{
-    const fb = await _fbInit();
-    if(codigo.length < 9){
-      const velho = codigo; codigo = novoCodigoCasa();
-      await fb.updateDoc(fb.doc(fb.db, 'casas', _casaId), { codigo });
-      _casaDoc.codigo = codigo;
-      try{ const { deleteDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'); await deleteDoc(fb.doc(fb.db, 'convites', velho)); }catch(e){}
-    }
-    await fb.setDoc(fb.doc(fb.db, 'convites', codigo), { casaId: _casaId, expira: new Date(Date.now() + 7 * 864e5) });
-  }catch(e){
+  try{ codigo = await prepararConvite(); }catch(e){
     mostrarAviso('O convite não subiu. Tente de novo em instantes.', '#ff4d6d', 6000);
     return;
   }
   const texto = `Entra na nossa casa no FlowCents pra gente ver as mesmas contas.\n\n`
-    + `1. Abra ${location.origin + location.pathname}\n`
-    + `2. Crie sua conta ou entre na sua\n`
-    + `3. Mais > Ajustes > A casa > Entrar em outra casa\n`
+    + `1. Abra ${location.origin + location.pathname}?convite=${codigo}\n`
+    + `2. Crie sua conta (o código já vem preenchido) ou, se já tem conta, entre nela\n`
+    + `3. Quem já tinha conta: Mais > Ajustes > A casa > Entrar em outra casa\n`
     + `4. Digite o código: ${codigo}\n\nO código vale por 7 dias.`;
   try{
     if(navigator.share){ await navigator.share({ title:'FlowCents', text:texto }); return; }
@@ -9178,12 +9204,6 @@ async function confirmarEntrarCasa(){
   mostrarAviso('Entrando na casa...', '#4f9eff');
   try{
     await entrarNaCasa(codigo);
-    // E-mail de boas-vindas para quem entrou. O script confere o login e
-    // manda uma vez só; se falhar, não atrapalha nada.
-    try{
-      const tok = await _currentUser.getIdToken();
-      fetch(URL_RELATO + '?acao=casa', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ idToken: tok, casaId: _casaId }) }).catch(() => {});
-    }catch(e){}
     // A casa mudou: tudo que é compartilhado tem que ser lido de novo.
     await Promise.all([
       loadFixedFromFirestore().catch(()=>{}),
@@ -11084,6 +11104,7 @@ function exigirAtivacao(){
     // Quem criou a conta já digitou o código: tenta direto.
     let pendente = null;
     try{ pendente = sessionStorage.getItem('ff_codigo_pendente'); sessionStorage.removeItem('ff_codigo_pendente'); }catch(e){}
+    if(!pendente){ try{ const cv = localStorage.getItem('ff_convite'); if(cv) document.getElementById('ativarCodigo').value = cv; }catch(e){} }
     if(pendente){
       document.getElementById('ativarCodigo').value = pendente;
       confirmarAtivacao();
@@ -11182,6 +11203,13 @@ async function entrarNaCasa(codigoBruto){
   await fb.setDoc(fb.doc(fb.db, 'users', uid), { casaId: cid }, { merge: true });
   _casaId = cid;
   await carregarCasa();
+  try{ localStorage.removeItem('ff_convite'); }catch(e){}
+  // E-mail de boas-vindas para quem entrou, pelo Ajustes ou já no cadastro. O
+  // script confere o login e manda uma vez só; se falhar, não atrapalha nada.
+  try{
+    const tok = await _currentUser.getIdToken();
+    fetch(URL_RELATO + '?acao=casa', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ idToken: tok, casaId: cid }) }).catch(() => {});
+  }catch(e){}
   return cid;
 }
 
@@ -12198,7 +12226,9 @@ async function confirmarNovaSenha(){
 
 async function initAuth(){
   { const q = new URLSearchParams(location.search);
-    if(q.get('acao') === 'senha' && q.get('codigo')){ telaNovaSenha(q.get('codigo')); return; } }
+    if(q.get('acao') === 'senha' && q.get('codigo')){ telaNovaSenha(q.get('codigo')); return; }
+    const cv = String(q.get('convite') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if(cv.length === 9){ try{ localStorage.setItem('ff_convite', cv); }catch(e){} history.replaceState(null, '', location.pathname); } }
   const auth = await _getAuth();
   const { onAuthStateChanged } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
   onAuthStateChanged(auth, user => {
@@ -12262,10 +12292,12 @@ async function initAuth(){
         if(faceIdLigado()) mostrarTrava();
         try{ initNotifications(); }catch(e){}
         try{ verificarValidadeComprovantes(); }catch(e){}
+        setTimeout(() => { try{ convitePendente(); }catch(e){} }, 1500);
       });
     } else {
       loginEl.classList.remove('hidden');
       appEl.style.display = 'none';
+      try{ prepararLoginConvite(); }catch(e){}
       // Só agora sabemos que não há sessão: troca o "Entrando..." pelo formulário
       const chk = document.getElementById('loginCheck');
       const card = document.getElementById('loginCard');
@@ -12379,6 +12411,26 @@ function tituloDeEntrada(){
   return 'Entrar no FlowCents';
 }
 try{ const t = document.querySelector('#loginCard .login-title'); if(t) t.textContent = tituloDeEntrada(); }catch(e){}
+// Quem abriu o link do convite e ainda não tem conta: cadastro aberto, com o
+// código já no campo. Quem já tem conta e casa: o app pergunta se quer entrar.
+function prepararLoginConvite(){
+  let cv = ''; try{ cv = localStorage.getItem('ff_convite') || ''; }catch(e){}
+  if(!cv) return;
+  if(_modoLogin !== 'criar') alternarModoLogin();
+  const el = document.getElementById('loginCodigo'); if(el) el.value = cv;
+  const sub = document.querySelector('#loginCard .login-sub'); if(sub) sub.textContent = 'Você foi convidado para uma casa. O código do convite já está preenchido.';
+}
+async function convitePendente(){
+  let cv = ''; try{ cv = localStorage.getItem('ff_convite') || ''; }catch(e){}
+  if(!cv || !_currentUser || MODO_DEMO) return;
+  if(_casaDoc?.codigo === cv){ try{ localStorage.removeItem('ff_convite'); }catch(e){} return; }
+  const r = await escolherNaFolha('Entrar na casa do convite?', 'Você abriu um convite para outra casa (código ' + cv + '). Entrando, você passa a ver as contas dessa casa.', [
+    { v: 'sim', t: 'Entrar na casa', cor: '#2ee6ad' }, { v: 'nao', t: 'Agora não' } ]);
+  try{ localStorage.removeItem('ff_convite'); }catch(e){}
+  if(r !== 'sim') return;
+  try{ await entrarNaCasa(cv); await Promise.all([loadFixedFromFirestore().catch(()=>{}), loadPaidFixedFromFirestore().catch(()=>{})]); await sincronizarLancamentos(true).catch(()=>{}); render(); mostrarAviso('Pronto. Vocês agora veem as mesmas contas.', '#00e09e', 6000); }
+  catch(e){ mostrarAviso(e?.message || 'Não consegui entrar nessa casa.', '#ff4d6d', 7000); }
+}
 function alternarModoLogin(){
   _modoLogin = _modoLogin === 'entrar' ? 'criar' : 'entrar';
   const criar = _modoLogin === 'criar';
