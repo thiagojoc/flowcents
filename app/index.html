@@ -2637,7 +2637,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219004156';
+const VERSAO_APP = '20261219013754';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -11441,7 +11441,8 @@ async function addFixed(){
   const name=document.getElementById('fName')?.value?.trim(),cat=document.getElementById('fCat')?.value,amount=parseMaskedMoney(document.getElementById('fAmount')?.value)||0,dueDay=parseInt(document.getElementById('fDay')?.value)||null,payment=document.getElementById('fPayment')?.value;
   if(!name||!amount){alert('Preencha nome e valor.');return;}
   if(!(dueDay>=1&&dueDay<=31)){alert('Informe o dia do vencimento, de 1 a 31.');return;}
-  const ehFatura = !!document.getElementById('fFatura')?.checked, desde = mesDeEntradaConta();
+  // A conta começa no mês que está na tela: cadastrada olhando janeiro, entra em janeiro.
+  const ehFatura = !!document.getElementById('fFatura')?.checked, desde = state.month || mesAtualReal();
   // A conta se repete? Todo mês, só neste ou por alguns meses (carnê, parcelas de boleto).
   let ate = null, vezes = null;
   if(!ehFatura){
