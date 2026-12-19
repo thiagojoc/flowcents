@@ -2824,7 +2824,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219112929';
+const VERSAO_APP = '20261219125010';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3836,24 +3836,54 @@ function podarNotifLidas(set){
   });
   return manter.concat(txs.slice(-300));
 }
+// Na nuvem a lista só cresce (arrayUnion): marcar como lido num aparelho nunca
+// apaga o que foi lido em outro, nem o que estava lá antes de sair e entrar.
+// A poda na nuvem só acontece depois de juntar as duas listas.
 function guardarNotifLidas(set, subir){
   const lista = podarNotifLidas(set);
   try{ localStorage.setItem('ff_notif_lidas', JSON.stringify(lista)); }catch(e){}
-  if(subir === false) return;
+  if(subir === false || !lista.length) return;
   const uid = _currentUser?.uid; if(!uid) return;
-  _fbInit().then(fb => fb.setDoc(fb.doc(fb.db, 'users', uid), { notifLidas: lista }, { merge: true })).catch(e => registrarErro('notificações lidas', e));
+  _fbInit().then(fb => fb.setDoc(fb.doc(fb.db, 'users', uid), { notifLidas: fb.arrayUnion(...lista) }, { merge: true })).catch(e => registrarErro('notificações lidas', e));
 }
-async function carregarNotifLidas(){
-  const uid = _currentUser?.uid; if(!uid) return;
-  try{
-    const fb = await _fbInit();
-    const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid));
-    const nuvem = (snap.exists() && Array.isArray(snap.data().notifLidas)) ? snap.data().notifLidas : [];
-    const local = notifLidas(), antes = local.size;
-    nuvem.forEach(id => local.add(id));
-    guardarNotifLidas(local, local.size !== nuvem.length);
-    if(local.size !== antes){ const b = document.getElementById('notifBadge'); if(b && !contarNaoLidas()) b.remove(); }
-  }catch(e){ registrarErro('notificações lidas', e); }
+let _notifLidasCarga = null, _notifProntas = false;
+function carregarNotifLidas(){
+  const uid = _currentUser?.uid; if(!uid) return Promise.resolve();
+  // Uma carga por vez; outra só depois de 1 minuto, para trazer o que foi
+  // lido no outro aparelho sem ficar lendo a nuvem a cada tela.
+  if(_notifLidasCarga && _notifLidasCarga.uid === uid && Date.now() - _notifLidasCarga.em < 60000) return _notifLidasCarga.p;
+  const p = (async () => {
+    for(let tentativa = 0; tentativa < 3; tentativa++){
+      try{
+        const fb = await _fbInit();
+        const ref = fb.doc(fb.db, 'users', uid);
+        const snap = await fb.getDoc(ref);
+        const nuvem = (snap.exists() && Array.isArray(snap.data().notifLidas)) ? snap.data().notifLidas.map(String) : [];
+        const local = notifLidas();
+        nuvem.forEach(id => local.add(id));
+        const lista = podarNotifLidas(local);
+        try{ localStorage.setItem('ff_notif_lidas', JSON.stringify(lista)); }catch(e){}
+        const nuvemSet = new Set(nuvem), faltam = lista.filter(id => !nuvemSet.has(id));
+        if(nuvem.length > lista.length + 100) await fb.setDoc(ref, { notifLidas: lista }, { merge: true });   // limpa avisos vencidos
+        else if(faltam.length) await fb.setDoc(ref, { notifLidas: fb.arrayUnion(...faltam) }, { merge: true });
+        _notifProntas = true;
+        atualizarSino();
+        return;
+      }catch(e){
+        if(tentativa === 2){ registrarErro('notificações lidas', e); _notifLidasCarga = null; _notifProntas = true; atualizarSino(); }
+        else await new Promise(r => setTimeout(r, 1500 * (tentativa + 1)));
+      }
+    }
+  })();
+  _notifLidasCarga = { uid, p, em: Date.now() };
+  return p;
+}
+// Número do sino e painel aberto sempre conferidos com a lista mais nova.
+function atualizarSino(){
+  const n = contarNaoLidas();
+  const b = document.getElementById('notifBadge');
+  if(b){ if(!n) b.remove(); else b.textContent = n > 9 ? '9+' : n; }
+  if(document.getElementById('painelNotif')){ fecharNotificacoes(); abrirNotificacoes(); }
 }
 function notifLida(n, lidas, visto){
   if(lidas.has(n.id)) return true;
@@ -3870,6 +3900,9 @@ function marcarUmaLida(id){
   lidas.add(id); guardarNotifLidas(lidas);
 }
 function contarNaoLidas(){
+  // Sem saber o que já foi lido na conta, o sino não acusa nada (antes, tudo
+  // aparecia como novo logo depois de entrar).
+  if(_currentUser && !_notifProntas) return 0;
   const lidas = notifLidas(), visto = notifVistoEm();
   return gerarNotificacoes().filter(n => !notifLida(n, lidas, visto)).length;
 }
@@ -12140,9 +12173,9 @@ async function loadFixedFromFirestore(){
     const snap = await fb.getDoc(ref);
     // Alguém mexeu aqui enquanto a nuvem respondia: a gravação nova já
     // vai juntar as duas versões; aplicar esta leitura agora voltaria atrás.
+    carregarNotifLidas();
     if(_gravacoesCasa !== gravAntes) return;
     _ultimaLeituraCasa = Date.now();
-    carregarNotifLidas();
     if(snap.exists()){
       const cru = snap.data();
       const d = Object.assign({}, cru);
@@ -12353,6 +12386,7 @@ async function initAuth(){
     const appEl   = document.getElementById('app');
     if(user){
       if(!MODO_DEMO && conferirDonoDoAparelho(user.uid)) return;
+      carregarNotifLidas();
       loginEl.classList.add('hidden');
       appEl.style.display = '';
       setTimeout(() => { try{ scheduleFixedReminders(); }catch(e){} }, 2500);
