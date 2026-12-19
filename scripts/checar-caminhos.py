@@ -25,6 +25,7 @@ FILHOS = {'Finanças': set(fin), 'Mais': set(mais) | set(MAIS_EXTRAS)}
 
 # Frases que já foram verdade e não são mais. Acrescente aqui a cada mudança.
 ANTIGOS = [
+    (r"\b[Aa]ba Gastei\b", "a aba Gastei de Lançar virou Rápido (19/12/2026)"),
     (r"\b[Aa]ba Metas\b|menu Metas", "Metas saiu do menu de baixo e foi para Mais > Metas (13/12/2026)"),
     (r"Mais\s*(>|&gt;)\s*Histórico", "Histórico saiu de Mais e foi para o menu de baixo (13/12/2026)"),
     (r"Ir para Contas", "a aba Contas virou Finanças (12/12/2026)"),

@@ -2824,7 +2824,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219103306';
+const VERSAO_APP = '20261219105059';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5267,7 +5267,7 @@ function renderLaunch(){
     // Abas
     html+=`<div class="launch-tabs">
       <button class="launch-tab ${_launchTab==='text'?'active':''}" onclick="switchLaunchTab('text')">Lançar por voz</button>
-      <button class="launch-tab ${_launchTab==='quick'?'active':''}" onclick="switchLaunchTab('quick')">Gastei</button>
+      <button class="launch-tab ${_launchTab==='quick'?'active':''}" onclick="switchLaunchTab('quick')">Rápido</button>
       <button class="launch-tab ${_launchTab==='manual'?'active':''}" onclick="switchLaunchTab('manual')">Manual</button>
       <button class="launch-tab ${_launchTab==='import'?'active':''}" onclick="switchLaunchTab('import')">Extrato</button>
     </div>`;
@@ -5399,7 +5399,7 @@ function parseMaskedMoney(str){
   return parseFloat(str.replace(/\./g,'').replace(',','.')) || 0;
 }
 
-// Handler do modo rápido "Gastei"
+// Handler do modo Rápido
 async function handleQuickSubmit(){
   const amountEl = document.getElementById('qAmount');
   if(state.processing) return;
@@ -6408,7 +6408,7 @@ const AJUDA_NICK = [
   { k:'lancar-parcelado', re:/(lanc|anot|registr|coloc).*(parcel|credito|no cartao)|(parcel|credito).*(lanc|anot|registr)/,
     t:'Escreva ou fale com o cartão e as parcelas: "Comprei um tênis de 300 no Nubank em 3x". Ou, em Lançar > Manual, escolha Crédito, o cartão e as parcelas.', ir:['Abrir Lançar', () => navigate('launch')] },
   { k:'lancar', re:/^(?!.*\bmeta\b)(?:.*)(lanc|anot|registr|adicion|coloc).*(gasto|despesa|compra|entrada|receita|salario|dinheiro|pix)|como (eu )?(lanco|anoto|uso|comeco|registro)/,
-    t:'Lançar abre em Lançar por voz: você fala ou escreve, por exemplo "mercado 150 no pix". Na aba Gastei você toca no valor, onde foi e como pagou. A aba Manual deixa escolher a data.', ir:['Abrir Lançar', () => navigate('launch')] },
+    t:'Lançar abre em Lançar por voz: você fala ou escreve, por exemplo "mercado 150 no pix". Na aba Rápido você escolhe Gastei ou Recebi e toca no valor, onde foi e como pagou. A aba Manual deixa escolher a data.', ir:['Abrir Lançar', () => navigate('launch')] },
   { k:'historico', re:/historico|ver tudo|todos os lancamentos|por periodo|filtr/,
     t:'Histórico, no menu de baixo. Dá para filtrar por Este mês, Por mês, Período ou Todos, e tocar em RECEITAS ou DESPESAS para ver só um tipo.', ir:['Abrir Histórico', () => navigate('history')] },
   { k:'parcelas-ver', re:/(ver|onde|quais|cade).*parcelas|parcelas (futuras|assumidas|dos proximos)/,
