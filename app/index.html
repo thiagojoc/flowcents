@@ -621,6 +621,8 @@ const CATS = {
   vestuario:    {icon:'👕',color:'#fbbf24',label:'Vestuário'},
   servicos:     {icon:'🔧',color:'#2dd4bf',label:'Serviços'},
   pets:         {icon:'🐾',color:'#fb7185',label:'Pets'},
+  assinaturas:  {icon:'🔁',color:'#c084fc',label:'Assinaturas'},
+  trabalho:     {icon:'🧰',color:'#94a3b8',label:'Trabalho'},
   outros:       {icon:'📦',color:'#818cf8',label:'Outros'},
   salario:      {icon:'💼',color:'#34d399',label:'Salário'},
   freelance:    {icon:'💻',color:'#e879f9',label:'Freelance'},
@@ -630,7 +632,7 @@ const CATS = {
 function normCat(c){ return String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); }
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'history',icon:'📋',label:'Histórico'},{id:'planning',icon:'💼',label:'Finanças'},{id:'mais',icon:'☰',label:'Mais'}];
-const DEFAULT_BUDGETS = {alimentacao:0,transporte:0,saude:0,lazer:0,moradia:0,educacao:0,vestuario:0,servicos:0,pets:0,outros:0};
+const DEFAULT_BUDGETS = {alimentacao:0,transporte:0,saude:0,lazer:0,moradia:0,educacao:0,vestuario:0,servicos:0,pets:0,assinaturas:0,trabalho:0,outros:0};
 // Planilha do Google é OPCIONAL e individual: cada conta guarda a sua em
 // users/{uid}.scriptUrl. Conta nova nasce sem planilha e usa só o Firestore.
 // A constante abaixo existe só para migrar a conta original, que já tinha
@@ -947,6 +949,8 @@ function callAI(text){
     // Parcelou, foi no cartão.
     if(installments > 1 && !paymentMethod) paymentMethod = "crédito";
     const catRules=[
+      {cat:"assinaturas",words:["assinatura","streaming","netflix","spotify","deezer","disney plus","disney+","prime video","amazon prime","hbo max","globoplay","youtube premium","apple music","icloud","google one","chatgpt","paramount","crunchyroll"]},
+      {cat:"trabalho",words:["material de trabalho","ferramenta","ferramentas","equipamento de trabalho","coworking","uniforme","epi","cartao de visita","impressao","grafica"]},
       {cat:"alimentacao",words:["almoco","jantar","janta","cafe da manha","pao","paes","lanchonete","marmita","mcdonalds","quitanda","bebida","cerveja","refrigerante","mercado","supermercado","conveniencia","feira","padaria","acougue","restaurante","lanche","pizza","hamburguer","comida","alimento","pacoca","sorvete","cafe","ifood","rappi","delivery","hortifruti","bolo","salgado","fruta","carne","frango","peixe","acai","vendinha","mercadinho","minimercado","mercearia","bodega","budega","armazem","atacadao","atacarejo","sacolao","emporio","padoca","panificadora","espetinho","quentinha","pastel","pastelaria","tapioca","cuscuz","dogao","cachorro quente","churrascaria","sorveteria","cantina","self service","selfservice","buffet","coxinha","empada","sushi","bomboniere","distribuidora"]},
       {cat:"transporte",words:["etanol","diesel","van","lotacao","passagem","gasolina","combustivel","uber","99 pop","99pop","99 taxi","taxi","onibus","metro","estacionamento","pedagio","posto","mototaxi","oleo","pneu","carro"]},
       {cat:"saude",words:["drogaria","otica","oculos","laboratorio","posto de saude","fisioterapia","psicologo","terapia","farmacia","remedio","medico","consulta","exame","hospital","clinica","dentista","plano","unimed","academia","gym","suplemento","vitamina"]},
@@ -1530,7 +1534,7 @@ async function addAssinatura(){
     if(!r) return;
     desde = r === 'ja' ? somarMes(real, 1) : real;
   }
-  (state.settings.assinaturas = state.settings.assinaturas || []).push({ id: 'as' + Date.now().toString(36), nome, valor, cartao, dia, category: 'servicos', desde });
+  (state.settings.assinaturas = state.settings.assinaturas || []).push({ id: 'as' + Date.now().toString(36), nome, valor, cartao, dia, category: 'assinaturas', desde });
   lancarAssinaturas(); saveSettings(); saveFixedToFirestore();
   mostrarAviso(nome + ' adicionada' + (desde > base ? '. A próxima cobrança entra no mês que vem' : ''), '#00e09e', 3500);
   render();
@@ -2754,7 +2758,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219015048';
+const VERSAO_APP = '20261219021417';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4573,7 +4577,7 @@ function virarAssinatura(k){
   const cartao = (cartaoPorNome(x.cartao) || (state.settings.cards || [])[0] || {}).nome;
   if(!cartao){ alert('Cadastre o cartão primeiro, em Finanças > Cartões.'); return; }
   const lista = state.settings.assinaturas = state.settings.assinaturas || [];
-  lista.push({ id: 'as' + Date.now().toString(36), nome: x.nome, valor: x.valor, cartao, dia: x.dia, category: normCat(x.categoria || 'servicos'),
+  lista.push({ id: 'as' + Date.now().toString(36), nome: x.nome, valor: x.valor, cartao, dia: x.dia, category: 'assinaturas',
     desde: x.jaEsteMes ? somarMes(mesAtualReal(), 1) : mesAtualReal() });
   saveSettings(); saveFixedToFirestore();
   mostrarAviso(x.nome + ' virou assinatura' + (x.jaEsteMes ? ', a partir do mês que vem' : ''), '#00e09e', 3500);
@@ -7844,13 +7848,14 @@ const ICONES = {
   lixo:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
   lapis:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   luz:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+  maleta:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12h18M11 12v2h2v-2"/>',
   repete:'<path d="M17 2.5l3 3-3 3"/><path d="M4 11V9.5a4 4 0 0 1 4-4h12"/><path d="M7 21.5l-3-3 3-3"/><path d="M20 13v1.5a4 4 0 0 1-4 4H4"/>'
 };
 const EMOJI_ICONE = {
   '🏠':'casa','🏡':'casa','🎤':'mic','🎙':'mic','🎯':'alvo','💼':'carteira','☰':'menu','👥':'pessoas','🧾':'recibo','💳':'cartao',
   '📆':'calendario','📅':'calendario','🗓':'calendario','📊':'barras','📈':'sobe','🧮':'calc','💚':'guardar','💰':'carteira','🛒':'carrinho','🚗':'carro',
   '💊':'pilula','🎮':'controle','📚':'livro','👕':'camisa','🔧':'chave','🐾':'pata','📦':'caixa','💻':'notebook','📋':'lista',
-  '🎓':'capelo','⚙':'engrenagem','🔔':'sino','📷':'camera','📸':'camera','📎':'clipe','🗑':'lixo','✏':'lapis','💡':'luz','🔁':'repete'
+  '🎓':'capelo','⚙':'engrenagem','🔔':'sino','📷':'camera','📸':'camera','📎':'clipe','🗑':'lixo','✏':'lapis','💡':'luz','🔁':'repete','🧰':'maleta'
 };
 function svgIcone(nome, tam){
   const p = ICONES[nome]; if(!p) return '';
@@ -8397,15 +8402,17 @@ let _importItens = null, _importCartao = '', _importNome = '';
 function categoriaPorTexto(d){
   const t = normCat(d);
   const regras = [
+    ['assinaturas', /netflix|spotify|deezer|disney|prime video|amazon prime|hbo|globoplay|youtube premium|apple\.com|icloud|google one|chatgpt|openai|paramount|crunchyroll|assinatura/],
+    ['trabalho', /ferrament|coworking|grafica|uniforme/],
     ['alimentacao', /mercad|superm|atacad|assai|carrefour|padaria|panific|acougue|hortifruti|feira|restaur|lanch|pizz|burger|ifood|rappi|bar |cafe|sorvet|delivery/],
     ['transporte', /uber|99 ?app|99pop|posto|combust|gasolin|etanol|shell|ipiranga|estacion|pedagio|sem parar|onibus|metro|passagem|oficina|auto ?pecas/],
     ['saude', /farmac|drogar|droga ?raia|pague ?menos|hospital|clinic|laborat|dentist|unimed|hapvida|medic|otica/],
     ['moradia', /aluguel|condomin|energia|equatorial|enel|cemig|copel|celpe|agua|saneamento|casal|sabesp|internet|claro|vivo|tim |oi fibra|gas |iptu/],
     ['educacao', /escola|colegio|faculdade|universid|curso|livrar|udemy|alura|mensalidade/],
-    ['lazer', /netflix|spotify|disney|prime video|hbo|globoplay|youtube|cinema|ingresso|show|steam|playstation|xbox|viagem|hotel|airbnb/],
+    ['lazer', /youtube|cinema|ingresso|show|steam|playstation|xbox|viagem|hotel|airbnb/],
     ['vestuario', /renner|riachuelo|c&a|cea |zara|shein|calcad|sapat|roupa|moda|centauro|netshoes/],
     ['pets', /petz|cobasi|pet ?shop|racao|veterin|agropec|banho e tosa/],
-    ['servicos', /salao|barbear|lavander|assinatura|seguro|tarifa|anuidade|cartorio|correios/]
+    ['servicos', /salao|barbear|lavander|seguro|tarifa|anuidade|cartorio|correios/]
   ];
   for(const [cat, re] of regras) if(re.test(t)) return cat;
   return 'outros';
