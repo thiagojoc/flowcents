@@ -2824,7 +2824,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219131405';
+const VERSAO_APP = '20261219131738';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3575,6 +3575,34 @@ function anexarComprovante(fid, mes, aoCancelar){
   input.click();
 }
 
+// Entregar um arquivo no celular. No app instalado do iPhone, link com
+// "download" não faz nada (a tela só dava o toque e parava): lá o caminho é a
+// folha de compartilhar, que tem Salvar imagem e Salvar em Arquivos. Onde não
+// houver, baixa do jeito normal; e, em último caso, abre o arquivo numa aba.
+function dataUrlParaBlob(d){
+  const [cab, b64] = String(d).split(','), tipo = (cab.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
+  const bin = atob(b64), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new Blob([u], { type: tipo });
+}
+async function entregarArquivos(lista, titulo){
+  // lista: [{ blob, nome }]
+  const arqs = lista.map(x => new File([x.blob], x.nome, { type: x.blob.type || 'application/octet-stream' }));
+  try{
+    if(navigator.canShare && navigator.canShare({ files: arqs })){ await navigator.share({ files: arqs, title: titulo || arqs[0].name }); return 'compartilhado'; }
+  }catch(e){ if(e && e.name === 'AbortError') return 'cancelado'; }
+  try{
+    for(const x of arqs){
+      const url = URL.createObjectURL(x), a = document.createElement('a');
+      a.href = url; a.download = x.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 8000);
+      if(arqs.length > 1) await new Promise(r => setTimeout(r, 700));
+    }
+    if(ehAppInstaladoIOS()){ const w = window.open(URL.createObjectURL(arqs[0]), '_blank'); if(!w) throw new Error('bloqueado'); }
+    return 'baixado';
+  }catch(e){ registrarErro('entregar arquivo', e); mostrarAviso('Não consegui salvar o arquivo neste aparelho.', '#ff4d6d', 5000); return 'erro'; }
+}
+function ehAppInstaladoIOS(){ return /iPhone|iPad|iPod/.test(navigator.userAgent) && (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches); }
+
 // ── VISOR ───────────────────────────────────────────
 let _visor = { fid:null, mes:null, i:0 };
 
@@ -3614,6 +3642,7 @@ async function desenharVisor(){
   const nome = gasto ? gasto.name : 'Comprovante';
   const arquivo = `comprovante-${nome.replace(/[^\w]+/g,'-').toLowerCase()}-${mes}-${i+1}.jpg`;
   const varios = lista.length > 1;
+  _visor.dados = doc.data; _visor.arquivo = arquivo;
 
   v.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 15px;flex-shrink:0;">
@@ -3632,13 +3661,17 @@ async function desenharVisor(){
 
     <div style="padding:11px 15px 15px;flex-shrink:0;">
       <div style="display:flex;gap:7px;margin-bottom:7px;">
-        <a href="${doc.data}" download="${arquivo}" style="flex:1;text-align:center;background:rgba(79,158,255,0.16);color:#4f9eff;border:1px solid rgba(79,158,255,0.3);border-radius:10px;padding:10px;font-size:12px;font-weight:700;text-decoration:none;">⬇️ Baixar</a>
+        <button onclick="baixarComprovanteAtual()" style="flex:1;text-align:center;background:rgba(79,158,255,0.16);color:#4f9eff;border:1px solid rgba(79,158,255,0.3);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;">⬇️ Baixar</button>
         <button onclick="excluirComprovanteAtual()" style="flex:1;background:rgba(255,77,109,0.16);color:#ff4d6d;border:1px solid rgba(255,77,109,0.3);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;">🗑️ Excluir este</button>
       </div>
       <button onclick="fecharComprovante();anexarComprovante('${fid}','${mes}')" style="width:100%;background:rgba(0,224,158,0.14);color:#00e09e;border:1px solid rgba(0,224,158,0.3);border-radius:10px;padding:10px;font-size:12px;font-weight:700;cursor:pointer;">➕ Anexar mais comprovantes</button>
     </div>`;
 }
 
+function baixarComprovanteAtual(){
+  if(!_visor.dados){ mostrarAviso('O comprovante ainda está carregando.', '#f59e0b'); return; }
+  entregarArquivos([{ blob: dataUrlParaBlob(_visor.dados), nome: _visor.arquivo }], 'Comprovante').then(r => { if(r === 'baixado') mostrarAviso('Comprovante salvo', '#00e09e'); });
+}
 function navegarComprovante(passo){
   const lista = listaComprovantes(_visor.fid, _visor.mes);
   if(!lista.length) return;
@@ -3690,22 +3723,24 @@ function comprovantesPorValidade(){
 }
 
 async function baixarComprovantes(itens){
-  mostrarAviso(`Baixando ${itens.length} comprovante(s)...`, '#4f9eff');
-  let n = 0;
+  mostrarAviso(`Preparando ${itens.length} comprovante(s)...`, '#4f9eff');
+  const lista = []; let n = 0;
   for(const it of itens){
     try{
       const doc = await lerComprovanteDoc(it.id);
       if(!doc || !doc.data) continue;
       const gasto = (state.settings.fixedExpenses||[]).find(f => f.id === it.fid);
       const nome = gasto ? gasto.name.replace(/[^\w]+/g,'-').toLowerCase() : it.fid;
-      const a = document.createElement('a');
-      a.href = doc.data;
-      a.download = `comprovante-${nome}-${it.mes}-${++n}.jpg`;
-      document.body.appendChild(a); a.click(); a.remove();
-      await new Promise(r => setTimeout(r, 700));
-    }catch(e){}
+      lista.push({ blob: dataUrlParaBlob(doc.data), nome: `comprovante-${nome}-${it.mes}-${++n}.jpg` });
+    }catch(e){ registrarErro('comprovante: baixar', e); }
   }
-  mostrarAviso('Downloads enviados. Confira em Arquivos.', '#00e09e');
+  if(!lista.length){ mostrarAviso('Não consegui carregar os comprovantes.', '#ff4d6d', 5000); return; }
+  // Depois de carregar, o toque do usuário já "expirou" para o iPhone. Um
+  // toque novo libera a folha de salvar.
+  const r = await escolherNaFolha(lista.length + (lista.length > 1 ? ' comprovantes prontos' : ' comprovante pronto'), 'Toque para salvar no celular.', [{ v: 'ok', t: 'Salvar no celular', cor: '#2ee6ad' }, { v: null, t: 'Agora não' }]);
+  if(r !== 'ok') return;
+  const res = await entregarArquivos(lista, 'Comprovantes FlowCents');
+  if(res === 'baixado') mostrarAviso('Comprovantes salvos. Confira em Arquivos.', '#00e09e');
 }
 
 async function verificarValidadeComprovantes(){
@@ -5901,9 +5936,7 @@ function exportarClientesCSV(){
       p ? (Number(p.valor) || 0).toFixed(2).replace('.', ',') : '', c.ativo === false ? 'Não' : 'Sim', clienteLembra(c) ? 'Ligados' : 'Desligados', c.obs].map(limpo));
   });
   const blob = new Blob(['﻿' + rows.map(r => r.join(';')).join('\n')], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url; a.download = 'flowcents-clientes-' + mes + '.csv'; a.click(); URL.revokeObjectURL(url);
-  mostrarAviso('Planilha de clientes baixada', '#00e09e');
+  entregarArquivos([{ blob, nome: 'flowcents-clientes-' + mes + '.csv' }], 'Clientes FlowCents').then(r => { if(r === 'baixado') mostrarAviso('Planilha de clientes baixada', '#00e09e'); });
 }
 
 let _cliForm = null, _cliFiltro = 'todos';
@@ -9937,9 +9970,7 @@ function imagemFraseDoDia(){
 }
 setTimeout(() => { try{ imagemFraseDoDia().catch(() => {}); }catch(e){} }, 2500);
 function baixarFrase(arq){
-  const url = URL.createObjectURL(arq); const ln = document.createElement('a'); ln.href = url; ln.download = 'Frase do dia.png'; document.body.appendChild(ln); ln.click(); ln.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-  mostrarAviso('Imagem salva na galeria. Abra o Instagram e poste', '#00e09e');
+  entregarArquivos([{ blob: arq, nome: 'Frase do dia.png' }], 'Frase do dia').then(r => { if(r === 'baixado' || r === 'compartilhado') mostrarAviso('Pronto. Abra o Instagram e poste', '#00e09e'); });
 }
 function compartilharFrase(arq){
   if(!(navigator.canShare && navigator.canShare({ files: [arq] }))){ baixarFrase(arq); return; }
@@ -11961,8 +11992,7 @@ function exportCSV(){
   state.transactions.forEach(t=>rows.push([t.date||'',( t.description||'').replace(/,/g,' '),t.category||'',t.type==='income'?'Receita':'Despesa',(t.value||0).toFixed(2).replace('.',','),ehSolo()?'Você':(t.person==='eu'?'Patrão':'Patroa'),t.paymentMethod||'']));
   const csv=rows.map(r=>r.join(';')).join('\n');
   const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='flowcents-'+state.month+'.csv';a.click();URL.revokeObjectURL(url);
+  entregarArquivos([{ blob, nome: 'flowcents-'+state.month+'.csv' }], 'Lançamentos FlowCents');
 }
 
 function clearAll(){if(!confirm('Apagar TODOS os dados locais?')) return;state.transactions=[];saveTxLocally();alert('Dados deste aparelho apagados. O que está salvo na sua casa volta na próxima sincronia.');render();}
