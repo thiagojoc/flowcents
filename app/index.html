@@ -1433,7 +1433,122 @@ function vencimentoDaFatura(c, mes){
 function faturaDoCartao(nomeCartao, mes){
   const itens = comprasDoMes(mes).filter(t => t._naFatura && (cartaoDaCompra(t)||{}).nome === nomeCartao);
   const comprometido = comprometidoDoCartao(nomeCartao, mes);
-  return { itens, comprometido, total: itens.reduce((s,t)=>s+t.value,0) + comprometido };
+  const previstas = assinaturasPrevistas(nomeCartao, mes);
+  const prev = previstas.reduce((s, x) => s + x.valor, 0);
+  return { itens, comprometido, previstas, total: itens.reduce((s,t)=>s+t.value,0) + comprometido + prev };
+}
+
+// ── Assinaturas no cartão ─────────────────
+// Streaming, aplicativo, academia no crédito: não é conta a pagar, é compra que
+// se repete todo mês dentro da fatura. No dia da cobrança o app lança a compra
+// sozinho no cartão; nos meses que ainda não chegaram, ela entra na fatura
+// prevista. Quem você paga é o cartão, então não existe "marcar como paga".
+function diaDaCobranca(a, mes){ const [y, m] = mes.split('-').map(Number); return mes + '-' + String(Math.min(parseInt(a.dia) || 1, new Date(y, m, 0).getDate())).padStart(2, '0'); }
+function assinaturaNoMes(a, mes){ return a.ativa !== false && (!a.desde || mes >= a.desde) && (!a.ate || mes <= a.ate) && !(a.pulados || []).includes(mes); }
+// Cobranças que ainda não viraram lançamento e caem na fatura deste mês.
+function assinaturasPrevistas(nomeCartao, mes){
+  const hoje = todayStr(), out = [];
+  (state.settings.assinaturas || []).forEach(a => {
+    if(a.cartao !== nomeCartao) return;
+    for(let k = -2; k <= 0; k++){
+      const cm = somarMes(mes, k);
+      if(!assinaturaNoMes(a, cm)) continue;
+      const data = diaDaCobranca(a, cm);
+      if(data <= hoje) continue;   // já foi lançada (ou devia ter sido) como compra
+      if(mesDaFatura({ type: 'expense', paymentMethod: 'crédito', date: data, cardName: a.cartao }) === mes) out.push({ nome: a.nome, valor: Number(a.valor) || 0, data, a });
+    }
+  });
+  return out;
+}
+// Lança as cobranças que já chegaram. Id fixo por mês: nunca lança duas vezes,
+// nem quando os dois celulares do casal abrem o app no mesmo dia.
+function lancarAssinaturas(){
+  const hoje = todayStr(), real = mesAtualReal();
+  let n = 0;
+  (state.settings.assinaturas || []).forEach(a => {
+    if(!a.desde) return;
+    for(let m = a.desde; m <= real; m = somarMes(m, 1)){
+      if(!assinaturaNoMes(a, m)) continue;
+      const data = diaDaCobranca(a, m), id = 'ass_' + a.id + '_' + m;
+      if(data > hoje || (state.transactions || []).some(t => String(t.id) === id)) continue;
+      const tx = higienizar({ id, type: 'expense', value: Number(a.valor) || 0, description: a.nome, category: normCat(a.category || 'servicos'),
+        paymentMethod: 'crédito', cardName: a.cartao, installments: 1, date: data, time: '', assinatura: a.id, valid: true,
+        person: a.dono === 'esposa' ? 'esposa' : (state.settings.person === 'patroa' ? 'esposa' : 'eu'), timestamp: new Date(data + 'T12:00:00').getTime(), atualizadoEm: Date.now() });
+      state.transactions.unshift(tx);
+      if(!MODO_DEMO) nuvemSalvarTx(tx).catch(() => {});
+      n++;
+    }
+  });
+  if(n){ state.transactions.sort((x, y) => (y.date || '').localeCompare(x.date || '') || (y.timestamp || 0) - (x.timestamp || 0)); saveTxLocally(); }
+  return n;
+}
+function totalAssinaturas(){ return (state.settings.assinaturas || []).filter(a => a.ativa !== false && !(a.ate && a.ate < mesAtualReal())).reduce((s, a) => s + (Number(a.valor) || 0), 0); }
+function renderAssinaturas(){
+  const cs = state.settings.cards || [], lista = (state.settings.assinaturas || []).filter(a => a.ativa !== false && !(a.ate && a.ate < mesAtualReal()));
+  const tot = totalAssinaturas();
+  const porCartao = {}; lista.forEach(a => { porCartao[a.cartao] = (porCartao[a.cartao] || 0) + (Number(a.valor) || 0); });
+  const idx = a => (state.settings.assinaturas || []).indexOf(a);
+  const form = cs.length ? `<div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
+      <div class="section-title" style="margin:0;">+ NOVA ASSINATURA</div>
+      <input id="asNome" class="input" placeholder="Netflix, Spotify, academia...">
+      <div class="grid2">
+        <div><div class="input-label">VALOR</div><input id="asValor" class="input" inputmode="numeric" placeholder="0,00" oninput="maskMoney(this)"></div>
+        <div><div class="input-label">COBRA DIA</div>${seletorDia('asDia', '', 'Escolha')}</div>
+      </div>
+      <div><div class="input-label">NO CARTÃO</div><select id="asCartao" class="input">${cs.map(c => `<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('')}</select></div>
+      <button class="btn btn-primary" onclick="addAssinatura()">+ Adicionar assinatura</button></div>`
+    : `<p class="muted small" style="margin-top:12px;">Cadastre um cartão em Finanças > Cartões para registrar as assinaturas.</p>`;
+  return `<div class="card">
+    <div class="section-title">🔁 ASSINATURAS NO CARTÃO</div>
+    ${lista.length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;"><span style="font-size:13px;color:#c8d4e8;">Por mês</span><span style="font-size:22px;font-weight:800;">${BRLo(tot)}</span></div>
+    <div style="font-size:12px;color:#ff8fa3;margin:2px 0 10px;">${BRLo(tot * 12)} por ano</div>
+    ${Object.keys(porCartao).length > 1 ? `<div style="font-size:11px;color:#6b7a92;margin-bottom:8px;">${Object.entries(porCartao).map(([c, v]) => escCli(c) + ' ' + BRLo(v)).join(' · ')}</div>` : ''}
+    ${lista.map(a => `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,0.05);">
+      <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(a.nome)}</div>
+        <div style="font-size:11px;color:#6b7a92;margin-top:2px;">dia ${a.dia} · ${escCli(a.cartao)}${a.desde > mesAtualReal() ? ' · começa em ' + MONTHS[parseInt(a.desde.slice(5)) - 1].toLowerCase() : ''}</div></div>
+      <button onclick="mudarValorAssinatura(${idx(a)})" style="background:none;border:none;color:#e8edf5;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;border-bottom:1px dashed rgba(255,255,255,.25);padding:2px 0;">${BRLo(a.valor)}</button>
+      <button onclick="cancelarAssinatura(${idx(a)})" style="background:rgba(255,77,109,.1);color:#ff4d6d;border:1px solid rgba(255,77,109,.25);border-radius:9px;padding:6px 9px;font-size:11px;font-weight:700;font-family:inherit;cursor:pointer;">Cancelei</button>
+    </div>`).join('')}
+    <p class="muted small" style="margin-top:8px;line-height:1.5;">No dia da cobrança o app lança a compra no cartão, e ela cai na fatura certa. Não precisa marcar como paga: você paga a fatura.</p>`
+    : `<p class="muted small" style="line-height:1.5;">Streaming, música, aplicativo, academia: o que é cobrado todo mês no cartão. O app lança sozinho no dia da cobrança e já mostra nas faturas dos próximos meses.</p>`}
+    ${form}
+  </div>`;
+}
+async function addAssinatura(){
+  const nome = document.getElementById('asNome')?.value?.trim(), valor = parseMaskedMoney(document.getElementById('asValor')?.value) || 0;
+  const dia = parseInt(document.getElementById('asDia')?.value) || null, cartao = document.getElementById('asCartao')?.value;
+  if(!nome || !valor){ alert('Preencha o nome e o valor.'); return; }
+  if(!(dia >= 1 && dia <= 31)){ alert('Escolha o dia da cobrança.'); return; }
+  // Cobrança deste mês que já passou: só a pessoa sabe se ela já está no app.
+  // O app pergunta em vez de supor, para nunca contar duas vezes nem deixar de contar.
+  const real = mesAtualReal(), base = state.month > real ? state.month : real;
+  let desde = base;
+  if(base === real && diaDaCobranca({ dia }, real) <= todayStr()){
+    const nomeM = MONTHS[parseInt(real.slice(5)) - 1].toLowerCase();
+    const r = await escolherNaFolha('A cobrança de ' + nomeM + ' já está no app?', nome + ' · ' + BRL(valor) + ' · dia ' + dia + ' no ' + cartao, [
+      { v: 'ja', t: 'Sim, já lancei ou acertei a fatura' }, { v: 'nao', t: 'Não, lançar agora', cor: '#2ee6ad' }, { v: null, t: 'Cancelar' } ]);
+    if(!r) return;
+    desde = r === 'ja' ? somarMes(real, 1) : real;
+  }
+  (state.settings.assinaturas = state.settings.assinaturas || []).push({ id: 'as' + Date.now().toString(36), nome, valor, cartao, dia, category: 'servicos', desde });
+  lancarAssinaturas(); saveSettings(); saveFixedToFirestore();
+  mostrarAviso(nome + ' adicionada' + (desde > base ? '. A próxima cobrança entra no mês que vem' : ''), '#00e09e', 3500);
+  render();
+}
+async function mudarValorAssinatura(i){
+  const a = (state.settings.assinaturas || [])[i]; if(!a) return;
+  const r = await pedirValor('Novo valor de ' + a.nome + '?\nVale para as próximas cobranças.', campoDinheiro(a.valor), 'dinheiro');
+  if(r === null) return;
+  const v = lerValor(r); if(!(v > 0)) return;
+  a.valor = v; saveSettings(); saveFixedToFirestore(); render();
+}
+function cancelarAssinatura(i){
+  const a = (state.settings.assinaturas || [])[i]; if(!a) return;
+  if(!confirm('Cancelou ' + a.nome + '? As cobranças que já passaram continuam no histórico; as próximas saem das faturas.')) return;
+  a.ate = diaDaCobranca(a, mesAtualReal()) <= todayStr() ? mesAtualReal() : somarMes(mesAtualReal(), -1);
+  saveSettings(); saveFixedToFirestore();
+  mostrarAviso(a.nome + ' cancelada. Menos ' + BRLo(a.valor) + ' por mês', '#00e09e', 3500);
+  render();
 }
 // Parcelas de antes do app: a pessoa copia do app do banco o total que já
 // está em cada fatura futura, sem lançar parcela por parcela.
@@ -1642,19 +1757,21 @@ function animarDespesa(valor){
 // Parcelas que ainda vão cair depois deste mês: a dívida já assumida
 function parcelasFuturas(apartirDe){
   const base = apartirDe || state.month;
-  const porMes = {};
+  const porMes = {}, itens = {};
+  const por = (mes, v, item) => { porMes[mes] = (porMes[mes]||0) + v; (itens[mes] = itens[mes] || []).push(item); };
   (state.transactions||[]).forEach(t => {
     if(t.type!=='expense' || t.paymentMethod!=='crédito' || !t.date) return;
+    const cartao = (cartaoDaCompra(t) || {}).nome || t.cardName || 'Cartão';
     impactosDaTransacao(t).forEach(imp => {
       if(imp.mes <= base) return;
-      porMes[imp.mes] = (porMes[imp.mes]||0) + imp.valor;
+      por(imp.mes, imp.valor, { nome: t.description || nomeCat(t.category) || 'Compra', cartao, valor: imp.valor, parc: imp.total > 1 ? imp.parcela + '/' + imp.total : '' });
     });
   });
   (state.settings.cards || []).forEach(c => Object.entries(c.comprometido || {}).forEach(([mes, v]) => {
     if(mes <= base || !(Number(v) > 0)) return;
-    porMes[mes] = (porMes[mes]||0) + Number(v);
+    por(mes, Number(v), { nome: 'Parcelas de antes do app', cartao: c.nome, valor: Number(v), parc: '' });
   }));
-  return Object.keys(porMes).sort().map(mes => ({ mes, total: porMes[mes] }));
+  return Object.keys(porMes).sort().map(mes => ({ mes, total: porMes[mes], itens: itens[mes] }));
 }
 
 function calcIncome(txs){return txs.filter(t=>t.type==="income").reduce((s,t)=>s+t.value,0);}
@@ -2637,7 +2754,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219013754';
+const VERSAO_APP = '20261219015048';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4408,10 +4525,10 @@ function renderRetro(){
 function gastosRecorrentes(){
   const atual = mesAtualReal(), meses = [0, 1, 2, 3].map(k => somarMes(atual, -k));
   let ign = []; try{ ign = JSON.parse(localStorage.getItem('ff_recorr_ign') || '[]'); }catch(e){}
-  const fixos = (state.settings.fixedExpenses || []).map(f => semAcento(f.name).trim());
+  const fixos = (state.settings.fixedExpenses || []).map(f => semAcento(f.name).trim()).concat((state.settings.assinaturas || []).map(a => semAcento(a.nome).trim()));
   const grupos = {};
   (state.transactions || []).forEach(t => {
-    if(t.type !== 'expense' || (parseInt(t.installments) || 1) > 1) return;
+    if(t.type !== 'expense' || t.assinatura || (parseInt(t.installments) || 1) > 1) return;
     const m = String(t.date || '').slice(0, 7); if(!meses.includes(m)) return;
     const k = semAcento(t.description).replace(/\s*\(\d+\/\d+\)$/, '').trim(); if(!k) return;
     (grupos[k] = grupos[k] || []).push(t);
@@ -4441,7 +4558,7 @@ function cartaoRecorrentes(){
     <div class="mostrar" style="font-size:12px;color:#8892a4;line-height:1.5;margin-bottom:6px;">Estes gastos aparecem todo mês com o mesmo valor. Somam ${BRLo(tot)} por mês, ${BRLo(tot * 12)} no ano. Virando conta, o app avisa antes de vencer. Os do cartão já entram na fatura.</div>
     ${l.slice(0, 6).map((x, i) => `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.06);">
       <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(x.nome)}</div><div style="font-size:11px;color:#6b7a92;margin-top:2px;">${BRLo(x.valor)} · dia ${x.dia} · ${x.meses} meses seguidos</div></div>
-      ${x.pagamento === 'crédito' ? `<span style="flex-shrink:0;font-size:11px;color:#6b7a92;text-align:right;max-width:92px;line-height:1.3;">vem na fatura${x.cartao ? ' do ' + escCli(x.cartao) : ''}</span>` : `<button onclick="virarConta('${x.k.replace(/'/g, '')}')" style="flex-shrink:0;background:rgba(0,224,158,.14);color:#00e09e;border:1px solid rgba(0,224,158,.35);border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;">Virar conta</button>`}
+      ${x.pagamento === 'crédito' ? `<button onclick="virarAssinatura('${x.k.replace(/'/g, '')}')" style="flex-shrink:0;background:rgba(79,158,255,.14);color:#8fc0ff;border:1px solid rgba(79,158,255,.35);border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;">Virar assinatura</button>` : `<button onclick="virarConta('${x.k.replace(/'/g, '')}')" style="flex-shrink:0;background:rgba(0,224,158,.14);color:#00e09e;border:1px solid rgba(0,224,158,.35);border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;">Virar conta</button>`}
       <button onclick="ignorarRecorrente('${x.k.replace(/'/g, '')}')" style="flex-shrink:0;background:none;color:#6b7a92;border:none;padding:7px 2px;font-size:12px;font-family:inherit;cursor:pointer;">Não é</button>
     </div>`).join('')}
   </div>`;
@@ -4449,6 +4566,17 @@ function cartaoRecorrentes(){
 function ignorarRecorrente(k){
   let ign = []; try{ ign = JSON.parse(localStorage.getItem('ff_recorr_ign') || '[]'); }catch(e){}
   ign.push(k); try{ localStorage.setItem('ff_recorr_ign', JSON.stringify(ign)); }catch(e){}
+  render();
+}
+function virarAssinatura(k){
+  const x = gastosRecorrentes().find(r => r.k === k); if(!x) return;
+  const cartao = (cartaoPorNome(x.cartao) || (state.settings.cards || [])[0] || {}).nome;
+  if(!cartao){ alert('Cadastre o cartão primeiro, em Finanças > Cartões.'); return; }
+  const lista = state.settings.assinaturas = state.settings.assinaturas || [];
+  lista.push({ id: 'as' + Date.now().toString(36), nome: x.nome, valor: x.valor, cartao, dia: x.dia, category: normCat(x.categoria || 'servicos'),
+    desde: x.jaEsteMes ? somarMes(mesAtualReal(), 1) : mesAtualReal() });
+  saveSettings(); saveFixedToFirestore();
+  mostrarAviso(x.nome + ' virou assinatura' + (x.jaEsteMes ? ', a partir do mês que vem' : ''), '#00e09e', 3500);
   render();
 }
 function virarConta(k){
@@ -6158,7 +6286,7 @@ const AJUDA_NICK = [
   { k:'calendario', re:/(calend[aá]rio|que dia vence|dias de vencimento)/,
     t:'Finanças > Contas a pagar mostra o CALENDÁRIO DO MÊS: cada dia com conta tem uma bolinha (laranja a pagar, vermelha atrasada, verde paga). Toque no dia para ver as contas. As setas ao lado do nome do mês, no topo, mostram as contas dos outros meses.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'assinaturas', re:/(assinatura|recorrent|todo m[eê]s igual|se repete)/,
-    t:'Quando o mesmo gasto aparece todo mês com o mesmo valor, Contas a pagar mostra PARECE CONTA DE TODO MÊS, com quanto isso soma no ano. Toque em Virar conta para o app avisar antes de vencer.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+    t:'Assinatura cobrada no cartão (streaming, música, aplicativo, academia) fica em Finanças > Assinaturas: nome, valor, dia da cobrança e cartão. No dia da cobrança o app lança a compra no cartão e ela cai na fatura certa; nas faturas dos próximos meses ela já aparece. Você não marca como paga, porque paga a fatura. Cancelou? Toque em Cancelei. E quando o mesmo gasto aparece todo mês, Contas a pagar mostra PARECE CONTA DE TODO MÊS com o botão Virar conta ou Virar assinatura.', ir:['Abrir Assinaturas', () => abrirFinancas('assinaturas')] },
   { k:'stories', re:/(stories|story|bolinhas? (do|no) topo|resumo de ontem|aula de hoje)/,
     t:'As bolinhas no topo do Início são os stories do dia: o resumo de ontem (no domingo, a sua semana, que só você vê), a aula de hoje, a frase do dia, as contas da semana e a sua meta. Toque do lado para passar. Na frase do dia, o botão Postar no meu story manda a imagem para o Instagram.', ir:['Abrir Início', () => navigate('dashboard')] },
   { k:'desafio', re:/(desafio)/,
@@ -6192,7 +6320,7 @@ const AJUDA_NICK = [
   { k:'orcamento', re:/limite|orcamento|teto de gasto/,
     t:'Finanças > Orçamento. Toque no limite de uma categoria para definir ou mudar. A tela mostra o limite, o gasto e o saldo de cada categoria no mês.', ir:['Abrir Orçamento', () => abrirFinancas('orcamento')] },
   { k:'investimentos', re:/(cadastr|adicion|anot|registr|atualiz|coloc).*(investimento|aplicacao|cdb|tesouro|poupanca|caixinha)|aporte/,
-    t:'Finanças > Investimentos. Preencha onde está, quanto tem hoje e quanto rende (% do CDI, taxa ao ano ou poupança) e toque em + Adicionar. Com a taxa, o app mostra quanto você tem hoje somando o rendimento estimado. Para um aporte ou para atualizar, toque no lápis e informe quanto tem hoje: o app pergunta se o dinheiro saiu do saldo ou se foi rendimento.', ir:['Abrir Investimentos', () => abrirFinancas('investimentos')] },
+    t:'Finanças > Investimentos. Preencha onde está, quanto tem hoje e quanto rende (% do CDI, taxa ao ano ou poupança) e toque em + Adicionar. Com a taxa, o app mostra quanto você tem hoje somando o rendimento calculado pela taxa que você informou. Para um aporte ou para atualizar, toque no lápis e informe quanto tem hoje: o app pergunta se o dinheiro saiu do saldo ou se foi rendimento.', ir:['Abrir Investimentos', () => abrirFinancas('investimentos')] },
   { k:'quanto-rende', re:/simul|quanto rende|compar.*(aplicac|investimento)/,
     t:'Finanças > Quanto rende. Informe quanto tem hoje, quanto guarda por mês e o prazo. O app compara poupança, CDB, Tesouro Selic e LCI ou LCA. É simulação, não recomendação.', ir:['Abrir Quanto rende', () => abrirFinancas('rende')] },
   { k:'guardar', re:/guardar por mes|quanto guardar|meta de guardar|meta do mes|meta do ano/,
@@ -7129,6 +7257,16 @@ function resumoCartoes(){
   </div>`;
 }
 
+// ── Quadros que a pessoa pode minimizar (fica lembrado no aparelho) ─────────────────
+function minimizado(k){ try{ return (JSON.parse(localStorage.getItem('ff_min') || '{}'))[k] === 1; }catch(e){ return false; } }
+function alternarMin(k){ let o = {}; try{ o = JSON.parse(localStorage.getItem('ff_min') || '{}'); }catch(e){} if(o[k]) delete o[k]; else o[k] = 1; try{ localStorage.setItem('ff_min', JSON.stringify(o)); }catch(e){} render(); }
+function tituloMin(k, titulo, resumo){
+  const min = minimizado(k);
+  return `<div onclick="alternarMin('${k}')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;${min ? '' : 'margin-bottom:12px;'}">
+    <div style="min-width:0;"><div class="section-title" style="margin:0;">${titulo}</div>${min && resumo ? `<div style="font-size:13px;color:#c8d4e8;margin-top:6px;">${resumo}</div>` : ''}</div>
+    <span style="flex-shrink:0;font-size:12px;font-weight:700;color:#4f9eff;">${min ? 'Abrir ▾' : 'Minimizar ▴'}</span></div>`;
+}
+
 // ── Próximos meses: quanto vem de cartão e de contas, somado ─────────────────
 let _prxMeses = { cartoes: 3, contas: 3 };
 function escolherProximos(tipo, n){ _prxMeses[tipo] = n; render(); }
@@ -7146,8 +7284,10 @@ function blocoProximos(tipo){
   });
   const total = porMes.reduce((a, x) => a + x.tot, 0), maior = Math.max(1, ...porMes.map(x => x.tot));
   const chip = k => `<button onclick="escolherProximos('${tipo}',${k})" style="flex:1;padding:7px 0;border-radius:10px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;border:1px solid ${k === n ? 'rgba(46,230,173,0.5)' : 'rgba(255,255,255,0.08)'};background:${k === n ? 'rgba(46,230,173,0.12)' : 'rgba(255,255,255,0.03)'};color:${k === n ? '#2ee6ad' : '#a9b4c6'};">${k} meses</button>`;
+  const kMin = 'prx_' + tipo;
+  if(minimizado(kMin)) return `<div class="card">${tituloMin(kMin, cartao ? '💳 CARTÕES NOS PRÓXIMOS MESES' : '🗓️ CONTAS NOS PRÓXIMOS MESES', BRLo(total) + ' de ' + curto(meses[0]) + ' a ' + curto(meses[n - 1]))}</div>`;
   return `<div class="card">
-    <div class="section-title">${cartao ? '💳 CARTÕES NOS PRÓXIMOS MESES' : '🗓️ CONTAS NOS PRÓXIMOS MESES'}</div>
+    ${tituloMin(kMin, cartao ? '💳 CARTÕES NOS PRÓXIMOS MESES' : '🗓️ CONTAS NOS PRÓXIMOS MESES')}
     <div style="display:flex;gap:6px;margin-bottom:12px;">${[3, 6, 12].map(chip).join('')}</div>
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
       <span style="font-size:13px;color:#c8d4e8;">De ${curto(meses[0])} a ${curto(meses[n - 1])}</span>
@@ -7181,8 +7321,9 @@ function cartaoAnoContas(){
   }
   const lista = Object.values(por).filter(o => o.pago > 0 || o.falta > 0).sort((a, b) => b.pago - a.pago);
   const maior = Math.max(1, ...lista.map(o => o.pago + o.falta));
+  if(minimizado('contas_ano')) return `<div class="card">${tituloMin('contas_ano', '📅 CONTAS NO ANO DE ' + ano, 'Pago ' + BRLo(pago) + ' · falta ' + BRLo(falta))}</div>`;
   return `<div class="card">
-    <div class="section-title">📅 CONTAS NO ANO DE ${ano}</div>
+    ${tituloMin('contas_ano', '📅 CONTAS NO ANO DE ' + ano)}
     <div class="grid2" style="margin-bottom:12px;">
       <div class="stat-box"><div style="font-size:11px;color:#6b7a92;">Já pago</div><div style="font-size:18px;font-weight:800;color:#2ee6ad;">${BRLo(pago)}</div><div style="font-size:11px;color:#6b7a92;">${nPago} ${nPago === 1 ? 'conta' : 'contas'}</div></div>
       <div class="stat-box"><div style="font-size:11px;color:#6b7a92;">${ano === real.slice(0, 4) ? 'Falta até dezembro' : ano > real.slice(0, 4) ? 'Previsto no ano' : 'Ficou em aberto'}</div><div style="font-size:18px;font-weight:800;color:#f59e0b;">${BRLo(falta)}</div><div style="font-size:11px;color:#6b7a92;">${nFalta} ${nFalta === 1 ? 'conta' : 'contas'}</div></div>
@@ -7216,7 +7357,7 @@ function informarComprometido(i){
   t.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;';
   t.innerHTML = `<div style="width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:#0d1525;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));color:#e8edf5;">
     <div style="font-size:16px;font-weight:800;">Faturas que já vêm por aí</div>
-    <div style="font-size:12.5px;color:#a9b4c6;margin:6px 0 4px;line-height:1.5;">No app do ${escCli(c.nome)}, procure as próximas faturas (ou lançamentos futuros) e copie o total de cada mês. Só o que já estava parcelado antes de você usar o FlowCents.</div>
+    <div style="font-size:12.5px;color:#a9b4c6;margin:6px 0 4px;line-height:1.5;">No app do ${escCli(c.nome)}, procure as próximas faturas (ou lançamentos futuros) e copie o total de cada mês. Só as parcelas de compras feitas antes de você usar o FlowCents. Assinaturas (streaming, aplicativos) não entram aqui: cadastre em Finanças > Assinaturas, senão contam duas vezes.</div>
     <div style="font-size:12px;color:#6b7a92;margin-bottom:12px;">A fatura deste mês você acerta tocando no valor dela.</div>
     ${meses.map(m => `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
       <div style="width:96px;font-size:13px;font-weight:600;">${MONTHS[parseInt(m.slice(5)) - 1].slice(0, 3)} ${m.slice(0, 4)}</div>
@@ -7389,15 +7530,17 @@ function renderParcelasFuturas(){
   if(!fs.length) return '<div style="padding:12px 0;color:#6b7a92;font-size:12px;">Nada parcelado caindo nos próximos meses.</div>';
   const total = fs.reduce((s,f)=>s+f.total,0);
   const maior = Math.max(...fs.map(f=>f.total));
-  return fs.slice(0,12).map(f=>{
+  return `<p class="muted small" style="margin:-4px 0 6px;">Compras no crédito que caem nas próximas faturas: parcelas e o que fechou depois da fatura. Toque no mês para ver o cartão e a compra.</p>` + fs.slice(0,12).map(f=>{
     const [y,m] = f.mes.split('-');
-    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;">
-      <span style="font-size:11px;color:#8892a4;width:62px;flex-shrink:0;">${MONTHS[parseInt(m)-1].slice(0,3)}/${y.slice(2)}</span>
+    const cartoes = {}; (f.itens || []).forEach(i => { (cartoes[i.cartao] = cartoes[i.cartao] || []).push(i); });
+    return `<details style="border-top:1px solid rgba(255,255,255,0.04);"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 0;">
+      <span style="font-size:11px;color:#8892a4;width:62px;flex-shrink:0;">${MONTHS[parseInt(m)-1].slice(0,3)}/${y.slice(2)} <span style="color:#4f9eff;">›</span></span>
       <div style="flex:1;height:7px;background:rgba(255,255,255,0.05);border-radius:4px;overflow:hidden;">
         <div style="height:100%;width:${Math.round(f.total/maior*100)}%;background:linear-gradient(90deg,#f59e0b,#ff4d6d);border-radius:4px;"></div>
       </div>
-      <span style="font-size:12px;font-weight:700;flex-shrink:0;min-width:78px;text-align:right;">${BRL(f.total)}</span>
-    </div>`;
+      <span style="font-size:12px;font-weight:700;flex-shrink:0;min-width:78px;text-align:right;">${BRL(f.total)}</span></summary>
+      <div style="padding:0 0 10px 4px;">${Object.entries(cartoes).map(([c, l]) => `<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#8fc0ff;margin-top:6px;"><span>💳 ${escCli(c)}</span><span>${BRL(l.reduce((a, i) => a + i.valor, 0))}</span></div>
+        ${l.sort((a, b) => b.valor - a.valor).map(i => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#a9b4c6;padding:3px 0 3px 10px;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escCli(i.nome)}${i.parc ? ' <span style="color:#6b7a92;">' + i.parc + '</span>' : ''}</span><span style="white-space:nowrap;">${BRL(i.valor)}</span></div>`).join('')}`).join('')}</div></details>`;
   }).join('') + `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.06);">
     <span style="font-size:12px;color:#6b7a92;">Total comprometido</span>
     <span style="font-size:16px;font-weight:800;color:#f59e0b;">${BRL(total)}</span>
@@ -7700,13 +7843,14 @@ const ICONES = {
   clipe:'<path d="M20 11.5 12 19.5a5 5 0 0 1-7-7l8-8a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L14.5 7.6"/>',
   lixo:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
   lapis:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
-  luz:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>'
+  luz:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+  repete:'<path d="M17 2.5l3 3-3 3"/><path d="M4 11V9.5a4 4 0 0 1 4-4h12"/><path d="M7 21.5l-3-3 3-3"/><path d="M20 13v1.5a4 4 0 0 1-4 4H4"/>'
 };
 const EMOJI_ICONE = {
   '🏠':'casa','🏡':'casa','🎤':'mic','🎙':'mic','🎯':'alvo','💼':'carteira','☰':'menu','👥':'pessoas','🧾':'recibo','💳':'cartao',
   '📆':'calendario','📅':'calendario','🗓':'calendario','📊':'barras','📈':'sobe','🧮':'calc','💚':'guardar','💰':'carteira','🛒':'carrinho','🚗':'carro',
   '💊':'pilula','🎮':'controle','📚':'livro','👕':'camisa','🔧':'chave','🐾':'pata','📦':'caixa','💻':'notebook','📋':'lista',
-  '🎓':'capelo','⚙':'engrenagem','🔔':'sino','📷':'camera','📸':'camera','📎':'clipe','🗑':'lixo','✏':'lapis','💡':'luz'
+  '🎓':'capelo','⚙':'engrenagem','🔔':'sino','📷':'camera','📸':'camera','📎':'clipe','🗑':'lixo','✏':'lapis','💡':'luz','🔁':'repete'
 };
 function svgIcone(nome, tam){
   const p = ICONES[nome]; if(!p) return '';
@@ -8439,6 +8583,7 @@ function irParaConta(id){
 // Finanças (antes Contas): primeiro os quadrados, depois a seção escolhida aberta.
 const SECOES_FIN = [
   { k:'contas',        i:'🧾', t:'Contas a pagar', s:() => { const pi = getPaidFixed(), n = (state.settings.fixedExpenses||[]).filter(f => contaNoMes(f) && !fixedPago(f, pi)).length; return n ? n + (n > 1 ? ' em aberto' : ' em aberto') : 'Tudo pago no mês'; } },
+  { k:'assinaturas',   i:'🔁', t:'Assinaturas',    s:() => { const t = totalAssinaturas(); return t ? BRLo(t) + ' por mês' : 'Cobradas no cartão'; } },
   { k:'cartoes',       i:'💳', t:'Cartões',        s:() => { const n = (state.settings.cards||[]).length; return n ? n + (n > 1 ? ' cartões' : ' cartão') : 'Fatura e fechamento'; } },
   { k:'parcelas',      i:'📆', t:'Parcelas',       s:() => 'O que já está comprometido' },
   { k:'orcamento',     i:'📊', t:'Orçamento',      s:() => 'Limite por categoria' },
@@ -8494,6 +8639,7 @@ function renderPlanning(){
       <button class="btn btn-primary" onclick="addCartao()">+ Adicionar cartão</button>
     </div>
   </div>` + blocoProximos('cartoes'),
+    assinaturas: () => renderAssinaturas(),
     parcelas: () => `
   <div class="card">
     <div class="section-title">📆 PARCELAS JÁ ASSUMIDAS</div>
@@ -10730,6 +10876,10 @@ async function launchFixed(idx){
 async function handleDelete(id){
   if(!confirm('Excluir esta transação?')) return;
   const alvoTx=state.transactions.find(t=>String(t.id)===String(id));
+  if(alvoTx && alvoTx.assinatura){
+    const a=(state.settings.assinaturas||[]).find(x=>x.id===alvoTx.assinatura), m=String(alvoTx.id).split('_').pop();
+    if(a && /^\d{4}-\d{2}$/.test(m)){ a.pulados=(a.pulados||[]).concat([m]); saveSettings(); saveFixedToFirestore(); }
+  }
   state.transactions=state.transactions.filter(t=>String(t.id)!==String(id));
   saveTxLocally();
   nuvemApagarTx(id, alvoTx ? mesDoLancamento(alvoTx) : null).catch(()=>{});
@@ -11116,7 +11266,7 @@ async function setupPushNotifications(){
 // compara três versões: a última que este aparelho viu na nuvem (base), a
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
-const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','paidFixed','paidPor','paidDesconto','dividas','desafio'];
+const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidDesconto','dividas','desafio'];
 function _J(v){ return JSON.stringify(v === undefined ? null : v); }
 function _ehObj(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
 function _chaveItem(x){ if(!_ehObj(x)) return undefined; const k = x.id != null ? x.id : (x.nome != null ? x.nome : x.name); return k == null ? undefined : String(k); }
@@ -11175,7 +11325,7 @@ function mesclar3(base, local, nuvem){
   return local;   // valor simples mudou dos dois lados: vale o deste aparelho
 }
 
-const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidDesconto:{}, dividas:[], desafio:{} };
+const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidDesconto:{}, dividas:[], desafio:{}, assinaturas:[] };
 function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
@@ -11902,6 +12052,7 @@ async function loadFixedFromFirestore(){
       setTimeout(lembrarClientesHoje, 1500);
       if(d.metas && typeof d.metas === 'object'){ state.settings.metas = d.metas; }
       if(d.faturaAjuste && typeof d.faturaAjuste === 'object'){ state.settings.faturaAjuste = d.faturaAjuste; }
+      { try{ lancarAssinaturas(); }catch(e){ registrarErro('assinaturas', e); } }
       { const a = marcarFaturasProvaveis(), b = prepararFaturas(); if(a || b){ saveSettings(); saveFixedToFirestore(); salvarCartoesNaNuvem(); } else saveSettings(); }
       render();
       if(typeof d.scriptUrl === 'string'){
