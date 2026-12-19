@@ -2607,7 +2607,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261218231854';
+const VERSAO_APP = '20261218235806';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7057,6 +7057,84 @@ function blocoLimiteCartao(c, i){
     <div style="font-size:11.5px;color:#8892a4;">${BRLo(L.usado)} usados de ${BRLo(L.limite)}${L.disponivel < 0 ? ' · passou do limite' : ''}</div>
   </div>`;
 }
+// ── De quem é o cartão (casal) ─────────────────
+function donoNome(d){ return d === 'esposa' ? '👸 Patroa' : d === 'casal' ? '💑 Dos dois' : '👑 Patrão'; }
+async function escolherDonoCartao(i){
+  const c = (state.settings.cards || [])[i]; if(!c) return;
+  const r = await escolherNaFolha('De quem é o ' + c.nome + '?', 'Serve para ver quanto cada um tem de cartão no mês e no ano.', [
+    { v: 'eu', t: '👑 Patrão' }, { v: 'esposa', t: '👸 Patroa' }, { v: 'casal', t: '💑 Dos dois' }, { v: null, t: 'Cancelar' } ]);
+  if(!r) return;
+  c.dono = r; saveSettings(); salvarCartoesNaNuvem(); render();
+}
+
+// ── Todos os cartões juntos: o mês, o limite e o ano ─────────────────
+function faturaContaDoCartao(c){ return (state.settings.fixedExpenses || []).find(x => x.fatura && x.cartao === c.nome); }
+function valorFaturaMes(c, mes){ const fat = faturaContaDoCartao(c); return fat ? valorConta(fat, mes) : faturaDoCartao(c.nome, mes).total; }
+function resumoCartoes(){
+  const cs = (state.settings.cards || []).filter(c => !(c.ate && c.ate < state.month));
+  if(cs.length < 2) return '';
+  const mes = state.month, ano = mes.slice(0, 4), mesesAno = Array.from({ length: 12 }, (_, k) => ano + '-' + String(k + 1).padStart(2, '0'));
+  const linhas = cs.map(c => {
+    const fat = faturaContaDoCartao(c);
+    const doMes = valorFaturaMes(c, mes);
+    const pagoMes = fat ? pagosDoMes(mes).includes(fat.id) : false;
+    const pagoAno = fat ? mesesAno.filter(m => pagosDoMes(m).includes(fat.id)).reduce((a, m) => a + valorConta(fat, m), 0) : 0;
+    return { c, doMes, pagoMes, pagoAno, L: limiteDoCartao(c) };
+  });
+  const totMes = linhas.reduce((a, x) => a + x.doMes, 0), totAno = linhas.reduce((a, x) => a + x.pagoAno, 0);
+  const comLim = linhas.filter(x => x.L), limTot = comLim.reduce((a, x) => a + x.L.limite, 0), dispTot = comLim.reduce((a, x) => a + x.L.disponivel, 0);
+  const nomeMes = MONTHS[parseInt(mes.slice(5)) - 1];
+  const linha = (rot, val, sub) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,0.05);"><div style="font-size:13px;">${rot}${sub ? `<div style="font-size:11px;color:#6b7a92;">${sub}</div>` : ''}</div><div style="font-size:13px;font-weight:700;white-space:nowrap;">${val}</div></div>`;
+  const porDono = !ehSolo() && cs.some(c => c.dono) ? ['eu', 'esposa', 'casal'].map(d => { const l = linhas.filter(x => (x.c.dono || 'eu') === d); return l.length ? linha(donoNome(d), BRLo(l.reduce((a, x) => a + x.doMes, 0)), 'em ' + nomeMes) : ''; }).join('') : '';
+  return `<div style="border-radius:14px;background:rgba(79,158,255,0.07);border:1px solid rgba(79,158,255,0.2);padding:14px;margin-bottom:14px;">
+    <div style="font-size:11px;font-weight:700;letter-spacing:.6px;color:#8fc0ff;">TODOS OS CARTÕES</div>
+    <details style="margin-top:8px;"><summary style="list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
+      <span style="font-size:13px;color:#c8d4e8;">Faturas de ${nomeMes} <span style="color:#4f9eff;">ver ›</span></span><span style="font-size:20px;font-weight:800;white-space:nowrap;">${BRLo(totMes)}</span></summary>
+      <div style="margin-top:6px;">${linhas.map(x => linha(escCli(x.c.nome), BRLo(x.doMes), x.pagoMes ? 'paga' : 'a pagar')).join('')}${porDono ? `<div style="font-size:11px;font-weight:700;letter-spacing:.6px;color:#8fc0ff;margin:10px 0 2px;">POR DONO</div>${porDono}` : ''}</div></details>
+    ${comLim.length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px;"><span style="font-size:13px;color:#c8d4e8;">Limite disponível somado</span><span style="font-size:15px;font-weight:800;color:${dispTot < 0 ? '#ff4d6d' : '#2ee6ad'};">${BRLo(dispTot)}</span></div>
+      <div style="font-size:11px;color:#6b7a92;margin-top:2px;">de ${BRLo(limTot)} em ${comLim.length} ${comLim.length > 1 ? 'cartões' : 'cartão'}</div>` : ''}
+    ${totAno > 0 ? `<details style="margin-top:10px;"><summary style="list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
+      <span style="font-size:13px;color:#c8d4e8;">Pago em cartões em ${ano} <span style="color:#4f9eff;">ver ›</span></span><span style="font-size:15px;font-weight:800;white-space:nowrap;">${BRLo(totAno)}</span></summary>
+      <div style="margin-top:6px;">${linhas.map(x => linha(escCli(x.c.nome), BRLo(x.pagoAno))).join('')}</div></details>` : ''}
+  </div>`;
+}
+
+// ── Contas no ano: quanto já foi pago e quanto falta ─────────────────
+function cartaoAnoContas(){
+  const ano = state.month.slice(0, 4), real = mesAtualReal();
+  const contas = (state.settings.fixedExpenses || []).filter(f => !f.fatura && f.id);
+  if(!contas.length) return '';
+  let pago = 0, nPago = 0, falta = 0, nFalta = 0, nSemMarcar = 0;
+  // Começa no mês em que a pessoa passou a usar o app: antes disso não há o que marcar.
+  const inicioUso = (state.transactions || []).reduce((a, t) => t.date && t.date.slice(0, 7) < a ? t.date.slice(0, 7) : a, real);
+  const por = {};
+  for(let k = 1; k <= 12; k++){
+    const m = ano + '-' + String(k).padStart(2, '0'), pagos = pagosDoMes(m);
+    contas.forEach(f => {
+      if(!contaNoMes(f, m) || m < inicioUso) return;
+      const v = valorConta(f, m), o = por[f.id] = por[f.id] || { f, pago: 0, meses: 0, falta: 0 };
+      if(pagos.includes(f.id)){ pago += v; nPago++; o.pago += v; o.meses++; }
+      else if(m >= real){ falta += v; nFalta++; o.falta += v; }
+      else nSemMarcar++;
+    });
+  }
+  const lista = Object.values(por).filter(o => o.pago > 0 || o.falta > 0).sort((a, b) => b.pago - a.pago);
+  const maior = Math.max(1, ...lista.map(o => o.pago + o.falta));
+  return `<div class="card">
+    <div class="section-title">📅 CONTAS NO ANO DE ${ano}</div>
+    <div class="grid2" style="margin-bottom:12px;">
+      <div class="stat-box"><div style="font-size:11px;color:#6b7a92;">Já pago</div><div style="font-size:18px;font-weight:800;color:#2ee6ad;">${BRLo(pago)}</div><div style="font-size:11px;color:#6b7a92;">${nPago} ${nPago === 1 ? 'conta' : 'contas'}</div></div>
+      <div class="stat-box"><div style="font-size:11px;color:#6b7a92;">${ano === real.slice(0, 4) ? 'Falta até dezembro' : ano > real.slice(0, 4) ? 'Previsto no ano' : 'Ficou em aberto'}</div><div style="font-size:18px;font-weight:800;color:#f59e0b;">${BRLo(falta)}</div><div style="font-size:11px;color:#6b7a92;">${nFalta} ${nFalta === 1 ? 'conta' : 'contas'}</div></div>
+    </div>
+    ${nSemMarcar ? `<p class="muted small" style="margin:-4px 0 10px;">${nSemMarcar} ${nSemMarcar === 1 ? 'conta de mês que já passou não foi marcada' : 'contas de meses que já passaram não foram marcadas'} como paga.</p>` : ''}
+    ${lista.map(o => `<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);">
+      <div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;"><span style="font-weight:600;">${CATS[o.f.category]?.icon || '🧾'} ${escCli(o.f.name)}</span><span style="font-weight:700;">${BRLo(o.pago)}</span></div>
+      <div style="font-size:11px;color:#6b7a92;margin:2px 0 6px;">${o.meses ? 'pago em ' + o.meses + (o.meses === 1 ? ' mês' : ' meses') : 'nada pago ainda'}${o.falta ? ' · falta ' + BRLo(o.falta) : ''}</div>
+      <div class="progress-track" style="height:6px;"><div class="progress-fill" style="width:${o.pago / maior * 100}%;background:#2ee6ad;"></div></div></div>`).join('')}
+    <p class="muted small" style="margin-top:10px;">As setas do mês, no topo, trocam o ano quando passam de dezembro.</p>
+  </div>`;
+}
+
 // Botão para informar as parcelas que já existiam antes do app.
 function blocoComprometido(c, i){
   const tem = Object.values(c.comprometido || {}).some(v => Number(v) > 0);
@@ -7110,7 +7188,7 @@ function renderListaCartoes(){
     const mesAb = mesFaturaAberta(c), f = faturaDoCartao(c.nome, mesAb);
     return `<div onclick="abrirCartao(${i})" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;">
       <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;font-weight:600;">${escCli(c.nome)} <span style="color:#6b7a92;font-weight:400;">›</span></div>
+        <div style="font-size:13px;font-weight:600;">${escCli(c.nome)}${c.dono && !ehSolo() ? ` <span style="font-size:10px;font-weight:600;color:#8fc0ff;background:rgba(79,158,255,0.12);border-radius:6px;padding:1px 6px;margin-left:4px;">${donoNome(c.dono)}</span>` : ''} <span style="color:#6b7a92;font-weight:400;">›</span></div>
         <div style="font-size:10px;color:#6b7a92;margin-top:2px;">fecha ${fechamentoAberto(c)} · vence dia ${c.vencimento}${c.estimado?' · <span style="color:#f59e0b;cursor:pointer;" onclick="event.stopPropagation();corrigirFechamento('+i+')">confira o fechamento</span>':''}</div>
       </div>
       <div style="text-align:right;flex-shrink:0;">
@@ -7163,7 +7241,8 @@ function renderCartaoDetalhe(nome){
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px;">
       <div><div style="font-size:19px;font-weight:800;">💳 ${escCli(c.nome)}</div>
       <div style="font-size:12px;color:#8892a4;margin-top:3px;">Fecha ${fechamentoAberto(c)} · vence dia ${c.vencimento}</div>
-      <div style="font-size:11px;color:#6b7a92;margin-top:2px;">${diasFechaAntes(c) ? 'Fecha ' + diasFechaAntes(c) + ' dias antes de vencer. O app ajusta a data a cada mês.' : ''}</div></div>
+      <div style="font-size:11px;color:#6b7a92;margin-top:2px;">${diasFechaAntes(c) ? 'Fecha ' + diasFechaAntes(c) + ' dias antes de vencer. O app ajusta a data a cada mês.' : ''}</div>
+      ${ehSolo() ? '' : `<button onclick="escolherDonoCartao(${i})" style="margin-top:8px;background:rgba(255,255,255,0.05);color:#c8d4e8;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">${c.dono ? 'Dono: ' + donoNome(c.dono) + ' · trocar' : '+ De quem é este cartão?'}</button>`}</div>
       <button onclick="conferirDatasCartao(${i})" style="white-space:nowrap;flex-shrink:0;background:rgba(255,255,255,0.05);color:#c8d4e8;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Editar datas</button>
     </div>
     ${blocoLimiteCartao(c, i)}
@@ -7186,6 +7265,7 @@ function addCartao(){
   if(!state.settings.cards) state.settings.cards = [];
   if(state.settings.cards.some(c=>c.nome.toLowerCase()===nome.toLowerCase())){ alert('Já existe cartão com esse nome.'); return; }
   const novo = {nome, fechamento:fecha, vencimento:vence, fechamentoConferido: mesAtualReal()};
+  const donoSel = document.getElementById('cdDono')?.value; if(donoSel) novo.dono = donoSel;
   const limTxt = (document.getElementById('cdLimite')?.value || '').trim();
   if(limTxt){ const lv = parseFloat(limTxt.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.')); if(lv > 0 && lv <= 99999999) novo.limite = lv; }
   state.settings.cards.push(novo);
@@ -8334,11 +8414,12 @@ function renderPlanning(){
       </label>
       <button class="btn btn-primary" style="margin-top:2px;" onclick="addFixed()">+ Adicionar conta</button>
     </div>
-  </div>`,
+  </div>` + cartaoAnoContas(),
     cartoes: () => state.cartaoAberto ? renderCartaoDetalhe(state.cartaoAberto) : `
   <div class="card">
     <div class="section-title">💳 CARTÕES DE CRÉDITO</div>
     <p class="muted small" style="margin-bottom:12px;">A compra no crédito soma na fatura do cartão, no mês em que ela vence. Ela só sai do saldo quando você marca a fatura como paga, em Finanças > Contas a pagar.</p>
+    ${resumoCartoes()}
     <div id="listaCartoes">${renderListaCartoes()}</div>
     ${(state.settings.cards || []).length ? `<button id="btnNovoCartao" class="btn btn-secondary" style="width:100%;margin-top:14px;" onclick="this.style.display='none';const f=document.getElementById('novoCartaoForm');f.style.display='flex';mostrarNaTela(f);document.getElementById('cdNome').focus()">+ Novo cartão</button>` : ''}
     <div id="novoCartaoForm" style="display:${(state.settings.cards || []).length ? 'none' : 'flex'};flex-direction:column;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
@@ -8348,6 +8429,7 @@ function renderPlanning(){
         <div><div class="input-label">VENCE DIA</div>${seletorDia('cdVence', '', 'Escolha')}</div>
       </div>
       <div><div class="input-label">LIMITE (OPCIONAL)</div><input id="cdLimite" class="input" inputmode="numeric" placeholder="0,00" oninput="maskMoney(this)"></div>
+      ${ehSolo() ? '' : `<div><div class="input-label">DE QUEM É O CARTÃO</div><select id="cdDono" class="input"><option value="eu">👑 Patrão</option><option value="esposa">👸 Patroa</option><option value="casal">💑 Dos dois</option></select></div>`}
       <button class="btn btn-primary" onclick="addCartao()">+ Adicionar cartão</button>
     </div>
   </div>`,
@@ -10675,6 +10757,8 @@ async function resolverCasa(){
     const snap = await fb.getDoc(fb.doc(fb.db, 'users', uid));
     const cid = snap.exists() ? snap.data().casaId : null;
     sincronizarFoto(snap.exists() ? snap.data() : null);
+    // O apelido fica guardado na conta: celular novo, app reinstalado ou dados apagados não perguntam de novo.
+    try{ const ap = snap.exists() ? String(snap.data().apelido || '').trim() : ''; if(ap && !apelidoUsuario()){ state.settings.apelido = ap; saveSettings(); } }catch(e){}
     try{ const pes = snap.exists() ? snap.data().pessoa : ''; if(!state.settings.person && (pes === 'patrão' || pes === 'patroa')){ state.settings.person = pes; saveSettings(); if(state.view === 'setup') state.view = 'dashboard'; } }catch(e){}
     if(!cid){ _casaEstado = 'sem'; _casaId = null; return null; }
     _casaId = cid;
