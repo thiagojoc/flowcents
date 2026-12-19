@@ -1568,7 +1568,7 @@ function comprometidoDoCartao(nomeCartao, mes){
 // Conta cadastrada vale do mês em que entrou para frente. Sem isso, quem
 // voltava a um mês antigo via todas as contas de hoje como "falta pagar".
 // Contas antigas, sem a marca, continuam valendo em todos os meses.
-function contaNoMes(f, mes){ mes = mes || state.month; return f.active !== false && (!f.desde || mes >= f.desde) && (!f.ate || mes <= f.ate); }
+function contaNoMes(f, mes){ mes = mes || state.month; return f.active !== false && (!f.desde || mes >= f.desde) && (!f.ate || mes <= f.ate) && !(Array.isArray(f.pular) && f.pular.includes(mes)); }
 function mesDeEntradaConta(){ const r = mesAtualReal(); return state.month && state.month < r ? state.month : r; }
 // Valor da conta em cada mês. Mudar o valor vale do mês da mudança em diante:
 // os meses anteriores continuam com o valor que tinham (f.mudancas guarda
@@ -2824,7 +2824,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219125010';
+const VERSAO_APP = '20261219131405';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7489,22 +7489,31 @@ function informarComprometido(i){
   const c = (state.settings.cards || [])[i];
   if(!c) return;
   document.getElementById('folhaComp')?.remove();
-  const base = mesAtualReal();
+  const base = mesAtualReal(), aberta = mesFaturaAberta(c);
   const meses = []; for(let k = 1; k <= 12; k++) meses.push(somarMes(base, k));
   const atual = c.comprometido || {};
   const t = document.createElement('div'); t.id = 'folhaComp';
   t.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;';
-  t.innerHTML = `<div style="width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:#0d1525;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));color:#e8edf5;">
-    <div style="font-size:16px;font-weight:800;">Faturas que já vêm por aí</div>
-    <div style="font-size:12.5px;color:#a9b4c6;margin:6px 0 4px;line-height:1.5;">No app do ${escCli(c.nome)}, procure as próximas faturas (ou lançamentos futuros) e copie o total de cada mês. Só as parcelas de compras feitas antes de você usar o FlowCents. Assinaturas (streaming, aplicativos) não entram aqui: cadastre em Finanças > Assinaturas, senão contam duas vezes.</div>
-    <div style="font-size:12px;color:#6b7a92;margin-bottom:12px;">A fatura deste mês você acerta tocando no valor dela.</div>
+  t.innerHTML = `<div style="width:100%;max-width:520px;max-height:88vh;display:flex;flex-direction:column;background:#0d1525;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;color:#e8edf5;font-family:Sora,sans-serif;overflow:hidden;">
+    <div style="padding:20px 18px 10px;border-bottom:1px solid rgba(255,255,255,.06);">
+      <div style="font-size:16px;font-weight:800;">Parcelas antigas do ${escCli(c.nome)}</div>
+      <div style="font-size:12.5px;color:#a9b4c6;margin-top:6px;line-height:1.5;">Copie do app do banco o total de cada próxima fatura, só das compras feitas antes do FlowCents. Mês sem parcela, deixe em branco. Assinaturas ficam em Finanças > Assinaturas.</div>
+    </div>
+    <div id="compLista" style="flex:1;overflow-y:auto;padding:12px 18px 6px;">
     ${meses.map(m => `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-      <div style="width:96px;font-size:13px;font-weight:600;">${MONTHS[parseInt(m.slice(5)) - 1].slice(0, 3)} ${m.slice(0, 4)}</div>
-      <div style="flex:1;display:flex;align-items:center;gap:6px;background:#141f30;border:1px solid rgba(43,197,152,.25);border-radius:12px;padding:2px 12px;"><span style="color:#6b7a92;font-weight:700;font-size:13px;">R$</span>
-      <input data-mes="${m}" type="text" inputmode="numeric" autocomplete="off" placeholder="0,00" value="${campoDinheiro(atual[m])}" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 17px Sora,sans-serif;padding:9px 0;"></div></div>`).join('')}
-    <div style="display:flex;gap:8px;margin-top:14px;"><button id="compNao" class="btn btn-secondary" style="flex:1;">Cancelar</button><button id="compOk" class="btn btn-primary" style="flex:1;">Salvar</button></div></div>`;
+      <div style="width:122px;white-space:nowrap;"><div style="font-size:13px;font-weight:700;">${MONTHS[parseInt(m.slice(5)) - 1].slice(0, 3)} ${m.slice(0, 4)}</div><div style="font-size:10.5px;color:${m === aberta ? '#2ee6ad' : '#6b7a92'};margin-top:1px;">${m === aberta ? 'aberta · ' : ''}vence ${vencimentoDaFatura(c, m)}</div></div>
+      <div style="flex:1;display:flex;align-items:center;gap:6px;background:#141f30;border:1px solid rgba(43,197,152,.25);border-radius:12px;padding:0 12px;"><span style="color:#6b7a92;font-weight:700;font-size:13px;">R$</span>
+      <input data-mes="${m}" type="text" inputmode="numeric" autocomplete="off" placeholder="" value="${campoDinheiro(atual[m])}" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 16px Sora,sans-serif;padding:10px 0;"></div></div>`).join('')}
+    <div style="font-size:11.5px;color:#6b7a92;margin:6px 0 4px;line-height:1.45;">A fatura que já fechou você acerta tocando no valor dela, no cartão.</div>
+    </div>
+    <div style="padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.08);background:#0d1525;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#a9b4c6;margin-bottom:10px;"><span>Total informado nos 12 meses</span><span id="compTotal" style="font-weight:800;color:#fff;">R$ 0,00</span></div>
+      <div style="display:flex;gap:8px;"><button id="compNao" class="btn btn-secondary" style="flex:1;">Cancelar</button><button id="compOk" class="btn btn-primary" style="flex:1;">Salvar</button></div>
+    </div></div>`;
   document.body.appendChild(t);
-  t.querySelectorAll('input[data-mes]').forEach(inp => inp.addEventListener('input', () => maskMoney(inp)));
+  const somar = () => { let tot = 0; t.querySelectorAll('input[data-mes]').forEach(inp => { tot += lerValor(inp.value) || 0; }); t.querySelector('#compTotal').textContent = BRLo(Math.round(tot * 100) / 100); };
+  t.querySelectorAll('input[data-mes]').forEach(inp => inp.addEventListener('input', () => { maskMoney(inp); somar(); }));
+  somar();
   t.querySelector('#compNao').onclick = () => t.remove();
   t.addEventListener('click', e => { if(e.target === t) t.remove(); });
   t.querySelector('#compOk').onclick = () => {
@@ -7519,6 +7528,34 @@ function informarComprometido(i){
     render();
   };
 }
+// Qualquer folha que fique maior que a tela: os botões do fim (Salvar,
+// Criar, OK) ficam presos embaixo, sempre à vista, em vez de sumir depois
+// da rolagem. Vale para todas as folhas, inclusive as que ainda vão nascer.
+function fixarAcoesDasFolhas(){
+  [...document.body.children].forEach(ov => {
+    if(ov.id === 'app') return;
+    const st = getComputedStyle(ov); if(st.position !== 'fixed' || st.display === 'none') return;
+    const rol = [ov, ...ov.querySelectorAll('*')].filter(e => { const s = getComputedStyle(e); return /(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 2; });
+    rol.forEach(sc => {
+      const ult = sc.lastElementChild;
+      if(!ult || ult.dataset.acoesFixas) return;
+      const btns = ult.tagName === 'BUTTON' ? [ult] : [...ult.querySelectorAll('button')];
+      if(!btns.length || btns.length > 3 || ult.offsetHeight > 170) return;
+      const cs = getComputedStyle(sc), pb = parseFloat(cs.paddingBottom) || 0;
+      let fundo = cs.backgroundColor, e = sc;
+      while((!fundo || fundo === 'rgba(0, 0, 0, 0)') && e.parentElement){ e = e.parentElement; fundo = getComputedStyle(e).backgroundColor; }
+      ult.dataset.acoesFixas = '1';
+      Object.assign(ult.style, { position:'sticky', bottom:(-pb) + 'px', zIndex:'3', background:fundo || '#0d1525', paddingTop:'12px', paddingBottom:(pb + 4) + 'px', marginBottom:(-pb) + 'px', boxShadow:'0 -14px 18px -8px ' + (fundo || '#0d1525') });
+    });
+  });
+}
+(function(){
+  let pend = false;
+  const rodar = () => { if(pend) return; pend = true; requestAnimationFrame(() => { pend = false; try{ fixarAcoesDasFolhas(); }catch(e){} }); };
+  const iniciar = () => { new MutationObserver(rodar).observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:['class'] }); window.addEventListener('resize', rodar); };
+  if(document.body) iniciar(); else document.addEventListener('DOMContentLoaded', iniciar);
+})();
+let _finAnimada = null;
 function renderListaCartoes(){
   const cs = state.settings.cards || [];
   if(!cs.length) return '<div style="padding:12px 0;color:#6b7a92;font-size:12px;">Nenhum cartão cadastrado. Sem fechamento e vencimento, a compra fica no mês em que foi feita.</div>';
@@ -8815,10 +8852,14 @@ function renderPlanning(){
   </div>`,
   };
   const aberta = state.financa && SEC[state.financa] ? state.financa : null;
+  if(!aberta) _finAnimada = null;
   if(aberta){
     const d = SECOES_FIN.find(x => x.k === aberta);
     let sub = ''; try{ sub = d.s(); }catch(e){}
-    return `<div class="fin-aberta">
+    // A entrada deslizando só quando a seção abre. Antes ela repetia a cada
+    // redesenho (salvar, apagar, sincronizar) e a tela parecia tremer.
+    const entra = _finAnimada !== aberta; _finAnimada = aberta;
+    return `<div class="${entra ? 'fin-aberta' : ''}">
   <button class="fin-voltar" onclick="state.financa=null;state.orcCat=null;state.cartaoAberto=null;render();window.scrollTo(0,0)"><span>‹</span> Finanças</button>
   <div class="fin-topo"><div class="fin-ic">${d.i}</div><div style="flex:1;min-width:0;"><div class="fin-tit">${d.t}</div><div class="fin-sub">${sub}</div></div>${state.cartaoAberto || state.financa === 'devendo' ? olhoBtn() : ''}</div>
   ${['contas', 'parcelas', 'orcamento'].includes(aberta) ? (([y, m]) => `<div class="month-nav fin-mes" style="margin:4px 0 14px;"><button onclick="navMonth(-1)" aria-label="Mês anterior">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m - 1]} ${y} <span style="font-size:11px;color:#6b7a92;">▾</span></h2><button onclick="navMonth(1)" aria-label="Próximo mês">›</button></div>`)(state.month.split('-').map(Number)) : ''}
@@ -9466,7 +9507,7 @@ function renderFixedList(){
   // Em aberto primeiro, depois as pagas, e as pausadas no fim. Dentro de cada
   // grupo, sempre em ordem de vencimento. A posição original (i) segue junto porque
   // editar e apagar usam ela.
-  const ordenada=list.map((f,i)=>({f,i})).filter(x=>(!x.f.desde||state.month>=x.f.desde)&&(!x.f.ate||state.month<=x.f.ate)).sort((x,y)=>(grupoConta(x.f)-grupoConta(y.f))||((parseInt(x.f.dueDay)||99)-(parseInt(y.f.dueDay)||99))||(x.i-y.i));
+  const ordenada=list.map((f,i)=>({f,i})).filter(x=>contaNoMes(x.f, state.month)).sort((x,y)=>(grupoConta(x.f)-grupoConta(y.f))||((parseInt(x.f.dueDay)||99)-(parseInt(y.f.dueDay)||99))||(x.i-y.i));
   out+=ordenada.map(({f,i})=>{
     const isPaid=fixedPago(f,paidIdx);
     const icon=CATS[f.category]?.icon||'📦';
@@ -11438,7 +11479,16 @@ async function setupPushNotifications(){
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
 const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidDesconto','paidJuros','budgets','dividas','desafio'];
-function _J(v){ return JSON.stringify(v === undefined ? null : v); }
+// Comparação pelo conteúdo, com as chaves sempre na mesma ordem. A nuvem
+// devolve os campos em ordem alfabética; antes, a mesma conta com as chaves
+// em outra ordem parecia "mexida lá", e por isso a conta apagada voltava e o
+// app regravava e redesenhava a tela sem parar (a tela tremendo).
+function _ordenado(v){
+  if(Array.isArray(v)) return v.map(_ordenado);
+  if(v && typeof v === 'object'){ const o = {}; Object.keys(v).sort().forEach(k => { if(v[k] !== undefined) o[k] = _ordenado(v[k]); }); return o; }
+  return v;
+}
+function _J(v){ return JSON.stringify(v === undefined ? null : _ordenado(v)); }
 function _ehObj(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
 function _chaveItem(x){ if(!_ehObj(x)) return undefined; const k = x.id != null ? x.id : (x.nome != null ? x.nome : x.name); return k == null ? undefined : String(k); }
 function mesclar3(base, local, nuvem){
@@ -11798,22 +11848,39 @@ function mesesPagosDaConta(fid){
   Object.keys(state.settings.paidValores || {}).forEach(m => { if(((state.settings.paidValores || {})[m] || {})[fid] !== undefined && pagosDoMes(m).includes(fid)) ms.add(m); });
   return [...ms].sort();
 }
+// Excluir sempre pergunta o alcance: só o mês aberto, dele em diante, ou
+// (se já teve pagamento) de tudo. O que já foi pago nunca some sem aviso.
 async function removeFixed(idx){
   const f = state.settings.fixedExpenses[idx]; if(!f) return;
+  const nome = f.name || 'esta conta';
   const pagos = f.id ? mesesPagosDaConta(f.id) : [];
-  const tirar = () => { state.settings.fixedExpenses.splice(idx, 1); saveSettings(); { const el = document.getElementById('fixedList'); if(el) el.innerHTML = renderFixedList(); } saveFixedToFirestore(); render(); };
-  if(!pagos.length){ if(!confirm('Remover ' + (f.name || 'esta conta') + '?')) return; tirar(); return; }
-  const mes = state.month, pagoNoMes = pagos.includes(mes), nomeM = MONTHS[parseInt(mes.split('-')[1]) - 1].toLowerCase();
-  const r = await escolherNaFolha('Encerrar ' + (f.name || 'a conta') + '?', 'Ela foi paga em ' + pagos.length + (pagos.length > 1 ? ' meses' : ' mês') + '. Encerrando, esses meses continuam com a saída e a conta para de aparecer daqui para frente.', [
-    { v: 'encerrar', t: pagoNoMes ? 'Encerrar depois de ' + nomeM : 'Encerrar: ' + nomeM + ' já não tem', cor: '#2ee6ad' },
-    { v: 'apagar', t: 'Apagar de tudo, até do passado' }, { v: null, t: 'Cancelar' } ]);
-  if(r === 'encerrar'){
-    f.ate = pagoNoMes ? mes : somarMes(mes, -1);
-    saveSettings(); saveFixedToFirestore(); render();
-    mostrarAviso((f.name || 'Conta') + ' encerrada', '#00e09e', 2500);
-  } else if(r === 'apagar'){
-    if(!confirm('Apagar ' + (f.name || 'a conta') + ' de tudo? Os meses em que ela foi paga vão perder essa saída, e o saldo deles muda.')) return;
-    tirar();
+  const mes = state.month, prox = somarMes(mes, 1);
+  const nomeDe = m => MONTHS[parseInt(m.split('-')[1]) - 1].toLowerCase();
+  const pagoNoMes = pagos.includes(mes);
+  const comecaAqui = !!f.desde && f.desde >= mes;
+  const salvar = msg => { saveSettings(); { const el = document.getElementById('fixedList'); if(el) el.innerHTML = renderFixedList(); } saveFixedToFirestore(); render(); mostrarAviso(msg, '#00e09e', 2500); };
+  const tirar = msg => { const k = state.settings.fixedExpenses.indexOf(f); if(k >= 0) state.settings.fixedExpenses.splice(k, 1); salvar(msg); };
+  const ops = [];
+  if(!pagoNoMes) ops.push({ v: 'so', t: 'Só em ' + nomeDe(mes), cor: '#2ee6ad' });
+  if(pagoNoMes) ops.push({ v: 'depois', t: 'De ' + nomeDe(prox) + ' em diante', cor: '#2ee6ad' });
+  else ops.push({ v: 'diante', t: 'De ' + nomeDe(mes) + ' em diante' });
+  if(pagos.length) ops.push({ v: 'tudo', t: 'Apagar de tudo, até do passado' });
+  ops.push({ v: null, t: 'Cancelar' });
+  const texto = pagoNoMes
+    ? 'Ela já foi paga em ' + nomeDe(mes) + ', então esse mês fica como está.'
+    : (pagos.length ? 'Ela foi paga em ' + pagos.length + (pagos.length > 1 ? ' meses' : ' mês') + '. Esses meses continuam com a saída, a não ser que você apague de tudo.' : 'Escolha de quais meses ela sai.');
+  const r = await escolherNaFolha('Excluir ' + nome + '?', texto, ops);
+  if(r === 'so'){
+    f.pular = Array.from(new Set([...(f.pular || []), mes])).sort();
+    salvar(nome + ' saiu de ' + nomeDe(mes));
+  } else if(r === 'diante'){
+    if(comecaAqui && !pagos.length) tirar(nome + ' excluída');
+    else { f.ate = somarMes(mes, -1); salvar(nome + ' encerrada: sai de ' + nomeDe(mes) + ' em diante'); }
+  } else if(r === 'depois'){
+    f.ate = mes; salvar(nome + ' encerrada depois de ' + nomeDe(mes));
+  } else if(r === 'tudo'){
+    if(!confirm('Apagar ' + nome + ' de tudo? Os meses em que ela foi paga vão perder essa saída, e o saldo deles muda.')) return;
+    tirar(nome + ' apagada');
   }
 }
 
