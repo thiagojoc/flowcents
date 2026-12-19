@@ -2824,7 +2824,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219112443';
+const VERSAO_APP = '20261219112929';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -12153,11 +12153,22 @@ async function loadFixedFromFirestore(){
       CAMPOS_CASA.forEach(f => {
         if(f === 'paidFixed' || cru[f] === undefined) return;
         if(!baseL && (cru[f] === null || typeof cru[f] !== 'object')){ d[f] = cru[f]; return; }
-        const m = mesclar3(baseL ? baseL[f] : undefined, valorLocalCasa(f), cru[f]);
+        let m;
+        if(!baseL && f === 'budgets' && cru[f] && typeof cru[f] === 'object'){
+          // Primeira vez deste aparelho na casa: os limites que a casa já tem
+          // valem. O zero de quem acabou de chegar não apaga o limite de ninguém;
+          // só entra o que este aparelho tinha e a casa ainda não.
+          m = Object.assign({}, valorLocalCasa(f));
+          Object.entries(cru[f]).forEach(([k, v]) => { if(Number(v) > 0 || !(Number(m[k]) > 0)) m[k] = v; });
+        } else m = mesclar3(baseL ? baseL[f] : undefined, valorLocalCasa(f), cru[f]);
         if(_J(m) !== _J(cru[f])) pendenteL = true;
         d[f] = m;
       });
       { const sem = Object.assign({}, cru); delete sem.paidFixed; atualizarBaseCasa(sem); }
+      // Tudo que é da casa chega neste aparelho já na abertura (antes, só uma
+      // parte chegava, e assinaturas, limites, juros e outros esperavam a
+      // primeira gravação deste celular para aparecer).
+      CAMPOS_CASA.forEach(f => { if(f !== 'paidFixed' && d[f] !== undefined && d[f] !== null) state.settings[f] = d[f]; });
       if(pendenteL) setTimeout(() => saveFixedToFirestore(), 400);
       if(d.fixedExpenses && Array.isArray(d.fixedExpenses)){
         state.settings.fixedExpenses = d.fixedExpenses;
