@@ -1343,11 +1343,41 @@ function contasComoDespesa(mes){
 // para o saldo de quem já usava o app não dobrar de um dia para o outro.
 // A pessoa confere e corrige em Finanças > Cartões.
 const NOMES_DE_CARTAO = /\b(cart[aã]o|fatura|ourocard|nubank|inter|c6|itaucard|ita[uú]|bradesco|santander|credicard|mastercard)\b/i;
+// Acordo, empréstimo, financiamento: o nome do banco aparece, mas é boleto, não fatura.
+const NAO_E_FATURA = /\b(acordo|emprestimo|financiamento|consignado|negociacao|renegociacao|parcelamento|carne|boleto|divida|seguro|tarifa|consorcio)\b/;
+function pareceFatura(nome){
+  const n = normCat(nome);
+  if(/\b(fatura|cartao)\b/.test(n)) return true;
+  if(NAO_E_FATURA.test(n)) return false;
+  return NOMES_DE_CARTAO.test(n) || !!cartaoPorNome(nome);
+}
 function marcarFaturasProvaveis(){
   let mudou = false;
   (state.settings.fixedExpenses || []).forEach(f => {
     if(f.fatura !== undefined) return;
-    f.fatura = NOMES_DE_CARTAO.test(String(f.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')) || !!cartaoPorNome(f.name);
+    f.fatura = pareceFatura(f.name);
+    mudou = true;
+  });
+  // Conserta conta que foi tomada por fatura sem ser (ex.: "Acordo Itaú"
+  // ligado ao cartão Itaú): volta a ser conta normal, com o valor que tinha.
+  (state.settings.fixedExpenses || []).forEach(f => {
+    if(!f.fatura || f._faturaConferida || pareceFatura(f.name)) return;
+    const n = normCat(f.name);
+    if(!NAO_E_FATURA.test(n)) return;
+    const aj = state.settings.faturaAjuste || {};
+    if(!f.mudancas?.length && !(Number(f.amount) > 0)){
+      const ult = Object.keys(aj).sort().reverse().find(m => aj[m] && aj[m][f.id] > 0);
+      if(ult) f.amount = Number(aj[ult][f.id]);
+    }
+    Object.keys(aj).forEach(m => { if(aj[m]) delete aj[m][f.id]; });
+    const cartao = f.cartao;
+    f.fatura = false; delete f.cartao; delete f.auto;
+    // Cartão que o app tinha criado sozinho a partir desta conta, sem nenhuma compra, sai.
+    const cs = state.settings.cards || [], ci = cs.findIndex(c => c.nome === cartao && c.estimado);
+    if(ci >= 0 && !(state.transactions || []).some(t => t.cardName === cartao) && !(state.settings.fixedExpenses || []).some(x => x !== f && x.cartao === cartao && !x.auto)){
+      cs.splice(ci, 1);
+      state.settings.fixedExpenses = state.settings.fixedExpenses.filter(x => !(x.auto && x.fatura && x.cartao === cartao));
+    }
     mudou = true;
   });
   return mudou;
@@ -1680,7 +1710,7 @@ function render(){
     </div>
     <div class="content" id="content">${renderView()}</div>
     <nav class="nav"><div class="nav-ind" id="navInd"></div>${navItens().map(n=>`
-      <button class="nav-btn ${navAtivo(n.id)?'active':''}" data-nav="${n.id}" onclick="${n.id==='mais'?'abrirMais()':`navigate('${n.id}')`}">
+      <button class="nav-btn ${navAtivo(n.id)?'active':''}" data-nav="${n.id}" onclick="${n.id==='mais'?'abrirMais()':`tocarNav('${n.id}')`}">
         <span>${n.icon==='☰'?svgIcone('menu',19):n.icon}</span><span>${n.label}</span>
       </button>`).join('')}</nav>`;
   posicionarIndicador();
@@ -2607,7 +2637,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261218235806';
+const VERSAO_APP = '20261219004156';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7099,6 +7129,37 @@ function resumoCartoes(){
   </div>`;
 }
 
+// ── Próximos meses: quanto vem de cartão e de contas, somado ─────────────────
+let _prxMeses = { cartoes: 3, contas: 3 };
+function escolherProximos(tipo, n){ _prxMeses[tipo] = n; render(); }
+function blocoProximos(tipo){
+  const cartao = tipo === 'cartoes';
+  const cs = (state.settings.cards || []).filter(c => !(c.ate && c.ate < state.month));
+  const contas = (state.settings.fixedExpenses || []).filter(f => !f.fatura && f.id);
+  if(cartao ? !cs.length : !contas.length) return '';
+  const n = _prxMeses[tipo] || 3;
+  const meses = Array.from({ length: n }, (_, k) => somarMes(state.month, k + 1));
+  const curto = m => MONTHS[parseInt(m.slice(5)) - 1].slice(0, 3).toLowerCase() + '/' + m.slice(2, 4);
+  const porMes = meses.map(m => {
+    const itens = cartao ? cs.map(c => ({ nome: c.nome, v: valorFaturaMes(c, m) })) : contas.filter(f => contaNoMes(f, m)).map(f => ({ nome: f.name, v: valorConta(f, m) }));
+    return { m, itens: itens.filter(x => x.v > 0), tot: itens.reduce((a, x) => a + x.v, 0) };
+  });
+  const total = porMes.reduce((a, x) => a + x.tot, 0), maior = Math.max(1, ...porMes.map(x => x.tot));
+  const chip = k => `<button onclick="escolherProximos('${tipo}',${k})" style="flex:1;padding:7px 0;border-radius:10px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;border:1px solid ${k === n ? 'rgba(46,230,173,0.5)' : 'rgba(255,255,255,0.08)'};background:${k === n ? 'rgba(46,230,173,0.12)' : 'rgba(255,255,255,0.03)'};color:${k === n ? '#2ee6ad' : '#a9b4c6'};">${k} meses</button>`;
+  return `<div class="card">
+    <div class="section-title">${cartao ? '💳 CARTÕES NOS PRÓXIMOS MESES' : '🗓️ CONTAS NOS PRÓXIMOS MESES'}</div>
+    <div style="display:flex;gap:6px;margin-bottom:12px;">${[3, 6, 12].map(chip).join('')}</div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
+      <span style="font-size:13px;color:#c8d4e8;">De ${curto(meses[0])} a ${curto(meses[n - 1])}</span>
+      <span style="font-size:20px;font-weight:800;white-space:nowrap;">${BRLo(total)}</span></div>
+    <div style="font-size:11px;color:#6b7a92;margin:2px 0 8px;">${cartao ? 'Parcelas lançadas e faturas que você informou. Compras novas entram conforme forem lançadas.' : 'Média de ' + BRLo(total / n) + ' por mês.'}</div>
+    ${porMes.map(x => `<details style="border-top:1px solid rgba(255,255,255,0.05);padding:8px 0;"><summary style="list-style:none;cursor:pointer;">
+      <div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;"><span>${MONTHS[parseInt(x.m.slice(5)) - 1]} ${x.m.slice(0, 4)} <span style="color:#4f9eff;font-size:11px;">ver ›</span></span><span style="font-weight:700;white-space:nowrap;">${BRLo(x.tot)}</span></div>
+      <div class="progress-track" style="height:5px;margin-top:6px;"><div class="progress-fill" style="width:${x.tot / maior * 100}%;background:${cartao ? '#4f9eff' : '#2ee6ad'};"></div></div></summary>
+      <div style="margin-top:6px;">${x.itens.length ? x.itens.map(i => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#a9b4c6;padding:3px 0;"><span>${escCli(i.nome)}</span><span style="white-space:nowrap;">${BRLo(i.v)}</span></div>`).join('') : '<div style="font-size:12px;color:#6b7a92;">Nada lançado para este mês.</div>'}</div></details>`).join('')}
+  </div>`;
+}
+
 // ── Contas no ano: quanto já foi pago e quanto falta ─────────────────
 function cartaoAnoContas(){
   const ano = state.month.slice(0, 4), real = mesAtualReal();
@@ -8414,7 +8475,7 @@ function renderPlanning(){
       </label>
       <button class="btn btn-primary" style="margin-top:2px;" onclick="addFixed()">+ Adicionar conta</button>
     </div>
-  </div>` + cartaoAnoContas(),
+  </div>` + blocoProximos('contas') + cartaoAnoContas(),
     cartoes: () => state.cartaoAberto ? renderCartaoDetalhe(state.cartaoAberto) : `
   <div class="card">
     <div class="section-title">💳 CARTÕES DE CRÉDITO</div>
@@ -8432,7 +8493,7 @@ function renderPlanning(){
       ${ehSolo() ? '' : `<div><div class="input-label">DE QUEM É O CARTÃO</div><select id="cdDono" class="input"><option value="eu">👑 Patrão</option><option value="esposa">👸 Patroa</option><option value="casal">💑 Dos dois</option></select></div>`}
       <button class="btn btn-primary" onclick="addCartao()">+ Adicionar cartão</button>
     </div>
-  </div>`,
+  </div>` + blocoProximos('cartoes'),
     parcelas: () => `
   <div class="card">
     <div class="section-title">📆 PARCELAS JÁ ASSUMIDAS</div>
@@ -10390,6 +10451,12 @@ function posicionarIndicador(){
 // Rotação de tela muda as larguras
 window.addEventListener('resize', posicionarIndicador);
 
+// Botão da barra de baixo: sempre volta para o começo daquela aba
+// (em Finanças, para a lista de opções, mesmo vindo de Contas a pagar ou de um cartão).
+function tocarNav(view){
+  if(view === 'planning'){ state.financa = null; state.orcCat = null; state.cartaoAberto = null; }
+  navigate(view); window.scrollTo(0, 0);
+}
 function navigate(view){document.getElementById('ffNicoBalao')?.remove();if(view!=='metas')state.metaAberta=null;state.view=view;state.lastResult=null;state.listening=false;render();salvarTela();}
 function navMonth(dir){const[y,m]=state.month.split('-').map(Number),dt=new Date(y,m-1+dir,1);state.month=getYM(dt);render();}
 function setMonthRef(val){state.month=val;render();}
@@ -11431,7 +11498,7 @@ function editFixed(idx){
   const f=state.settings.fixedExpenses[idx];if(!f) return;
   document.getElementById('efIdx').value=idx;
   document.getElementById('efName').value=f.name||'';
-  document.getElementById('efAmount').value=campoDinheiro(valorBaseConta(f, state.month));
+  document.getElementById('efAmount').value=campoDinheiro(f.fatura ? valorConta(f, state.month) : valorBaseConta(f, state.month));
   document.getElementById('efDay').value=f.dueDay||'';
   document.getElementById('efPayment').value=f.paymentMethod||'pix';
   { const cb=document.getElementById('efFatura'); if(cb) cb.checked=!!f.fatura; }
@@ -11466,6 +11533,15 @@ function saveEditFixed(){
     if(state.month < mesAtualReal() && !nf.mudancas.some(x => x.desde === prox)) nf.mudancas.push({ desde: prox, valor: depois });
     nf.mudancas.sort((a, b) => a.desde.localeCompare(b.desde));
     nf.amount = valorBaseConta(nf, mesAtualReal());
+  }
+  // A pessoa decidiu na mão se é fatura: o app não troca mais sozinho.
+  nf._faturaConferida = true;
+  if(!nf.fatura && f.fatura){ delete nf.cartao; delete nf.auto; if(!(Number(nf.amount) > 0)) nf.amount = amount; }
+  // Fatura de cartão não tem valor fixo: o valor digitado acerta a fatura deste mês.
+  if(nf.fatura && mudou){
+    const aj = (state.settings.faturaAjuste = state.settings.faturaAjuste || {});
+    (aj[state.month] = aj[state.month] || {})[f.id] = amount;
+    nf.amount = 0; delete nf.mudancas; delete nf.valorAntes;
   }
   state.settings.fixedExpenses[idx]=nf;
   // Conta já paga neste mês guarda o valor pago à parte, e ele vence o valor
