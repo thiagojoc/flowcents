@@ -35,6 +35,9 @@ FRASES = [
     ("gastei 25 com remédio na farmácia no débito", 25, "saude"),
     ("gastei 30 na barraca do zé", 30, "alimentacao"),   # local criado pela casa
 ]
+# Auditoria de categorias (20/12/2026): cada linha é "categoria|frase".
+# Gasto comum tem que cair na categoria certa, alimentação principalmente.
+CATEGORIAS = [tuple(l.strip().split('|', 1)) for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'categorias.txt'), encoding='utf-8') if '|' in l]
 DESCRICOES = [
     ("gastei 200 no cartão em 3x na loja de roupa", "Loja de Roupa"),
     ("gastei 100 no cartão nubank no mercado", "Mercado"),
@@ -87,6 +90,10 @@ async def rodar():
                 falhas.append(f"voz '{frase}': valor {v}, esperado {valor}")
             if cat and c != cat:
                 falhas.append(f"voz '{frase}': categoria {c}, esperado {cat}")
+        rc = await pg.evaluate("async fr=>{const o=[];for(const f of fr){try{const x=await callAI(f);o.push(x.category);}catch(e){o.push('ERRO '+e)}}return o}", [c[1] for c in CATEGORIAS])
+        for (esp, frase), c in zip(CATEGORIAS, rc):
+            if c != esp:
+                falhas.append(f"categoria '{frase}': {c}, esperado {esp}")
         for (frase, desc), (_, _, d) in zip(DESCRICOES, res[len(FRASES):]):
             if d != desc:
                 falhas.append(f"voz '{frase}': descrição '{d}', esperado '{desc}'")

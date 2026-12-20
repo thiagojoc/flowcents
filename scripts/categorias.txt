@@ -1,0 +1,285 @@
+alimentacao|gastei 5 no picolé
+alimentacao|sorvete 12
+alimentacao|açaí 18 no pix
+alimentacao|mercado 230
+alimentacao|supermercado 412,50
+alimentacao|feira 80
+alimentacao|padaria 15
+alimentacao|pão 8
+alimentacao|almoço 35
+alimentacao|jantar fora 120
+alimentacao|lanche 22
+alimentacao|ifood 54
+alimentacao|pizza 60
+alimentacao|hambúrguer 38
+alimentacao|cerveja 25
+alimentacao|refrigerante 9
+alimentacao|coca cola 10
+alimentacao|guaraná 7
+alimentacao|água mineral 4
+alimentacao|garrafa de água 3
+alimentacao|galão de água 15
+alimentacao|café 6
+alimentacao|cafezinho 4
+alimentacao|bolo 40
+alimentacao|salgado 7
+alimentacao|coxinha 6
+alimentacao|pastel 10
+alimentacao|tapioca 12
+alimentacao|cuscuz 5
+alimentacao|carne 90
+alimentacao|frango 30
+alimentacao|peixe 45
+alimentacao|camarão 60
+alimentacao|ovos 18
+alimentacao|leite 6
+alimentacao|queijo 25
+alimentacao|presunto 12
+alimentacao|manteiga 14
+alimentacao|margarina 8
+alimentacao|arroz 28
+alimentacao|feijão 9
+alimentacao|macarrão 6
+alimentacao|óleo de cozinha 9
+alimentacao|azeite 35
+alimentacao|açúcar 5
+alimentacao|sal 3
+alimentacao|farinha 6
+alimentacao|tempero 4
+alimentacao|molho de tomate 4
+alimentacao|fruta 20
+alimentacao|banana 6
+alimentacao|maçã 8
+alimentacao|laranja 7
+alimentacao|verdura 10
+alimentacao|tomate 6
+alimentacao|cebola 5
+alimentacao|batata 9
+alimentacao|hortifruti 40
+alimentacao|açougue 120
+alimentacao|restaurante 85
+alimentacao|marmita 20
+alimentacao|quentinha 18
+alimentacao|self service 32
+alimentacao|rodízio 89
+alimentacao|churrascaria 110
+alimentacao|sushi 70
+alimentacao|temaki 30
+alimentacao|esfiha 5
+alimentacao|cachorro quente 12
+alimentacao|x tudo 25
+alimentacao|sanduíche 15
+alimentacao|chocolate 10
+alimentacao|bombom 3
+alimentacao|bala 2
+alimentacao|biscoito 4
+alimentacao|bolacha 5
+alimentacao|salgadinho 7
+alimentacao|pipoca 10
+alimentacao|suco 8
+alimentacao|vitamina de banana 10
+alimentacao|milkshake 20
+alimentacao|iogurte 9
+alimentacao|cereal 14
+alimentacao|granola 15
+alimentacao|mel 20
+alimentacao|doce 6
+alimentacao|brigadeiro 3
+alimentacao|torta 45
+alimentacao|cerveja no bar 40
+alimentacao|vinho 50
+alimentacao|cachaça 25
+alimentacao|whisky 120
+alimentacao|energético 9
+alimentacao|água de coco 6
+alimentacao|caldo de cana 8
+alimentacao|espetinho 10
+alimentacao|delivery 45
+alimentacao|rappi 38
+alimentacao|mcdonalds 42
+alimentacao|burger king 35
+alimentacao|subway 30
+alimentacao|kfc 40
+alimentacao|habibs 28
+alimentacao|bobs 25
+alimentacao|outback 180
+alimentacao|assaí 300
+alimentacao|atacadão 450
+alimentacao|carrefour 260
+alimentacao|pão de açúcar 150
+alimentacao|conveniência 15
+alimentacao|lanchonete 18
+alimentacao|sorveteria 25
+alimentacao|cafeteria 16
+alimentacao|empório 40
+alimentacao|mercadinho 22
+alimentacao|compras do mês 650
+alimentacao|rancho 500
+alimentacao|feira do mês 300
+alimentacao|carne pro churrasco 150
+moradia|gás de cozinha 120
+transporte|gasolina 200
+transporte|abasteci 150
+transporte|etanol 100
+transporte|uber 25
+transporte|ônibus 5
+transporte|metrô 5
+transporte|passagem 4,40
+transporte|estacionamento 15
+transporte|pedágio 9
+transporte|mecânico 300
+transporte|pneu 400
+transporte|troca de óleo 180
+transporte|óleo do carro 90
+transporte|lavagem do carro 40
+transporte|lava jato 35
+transporte|ipva 1200
+transporte|licenciamento 160
+transporte|multa de trânsito 195
+transporte|seguro do carro 250
+transporte|parcela do carro 900
+transporte|moto taxi 8
+transporte|bicicleta 300
+transporte|patinete 12
+transporte|passagem de avião 800
+transporte|recarga do vem 50
+saude|farmácia 45
+saude|remédio 30
+saude|dipirona 8
+saude|consulta 250
+saude|dentista 200
+saude|exame de sangue 80
+saude|plano de saúde 412
+saude|hospital 300
+saude|academia 99
+saude|psicólogo 150
+saude|fisioterapia 120
+saude|vacina 90
+saude|óculos 400
+saude|lente de contato 120
+saude|vitamina 60
+saude|suplemento 140
+saude|whey 130
+saude|creatina 90
+saude|shampoo 18
+saude|sabonete 4
+saude|pasta de dente 7
+saude|escova de dente 9
+saude|desodorante 14
+saude|fralda 70
+saude|absorvente 12
+saude|protetor solar 45
+lazer|cinema 40
+lazer|show 150
+lazer|ingresso 80
+lazer|viagem 1500
+lazer|hotel 400
+lazer|pousada 300
+lazer|airbnb 600
+lazer|praia 50
+lazer|parque 60
+lazer|balada 100
+lazer|festa 80
+lazer|jogo do flamengo 120
+lazer|playstation 3000
+lazer|jogo na steam 60
+lazer|boliche 70
+lazer|teatro 90
+moradia|aluguel 1500
+moradia|condomínio 500
+moradia|conta de luz 214
+moradia|energia 180
+moradia|conta de água 90
+moradia|internet 99
+moradia|plano de internet 120
+moradia|iptu 300
+moradia|gás 120
+moradia|botijão 115
+moradia|material de limpeza 60
+moradia|detergente 4
+moradia|sabão em pó 25
+moradia|amaciante 15
+moradia|água sanitária 6
+moradia|papel higiênico 20
+moradia|vassoura 18
+moradia|lâmpada 12
+moradia|móveis 2000
+moradia|sofá 1800
+moradia|geladeira 3000
+moradia|reforma 800
+moradia|cimento 40
+moradia|tinta 150
+moradia|conta de celular 60
+moradia|recarga de celular 20
+moradia|financiamento da casa 1200
+servicos|diarista 150
+educacao|escola 780
+educacao|faculdade 900
+educacao|curso 200
+educacao|livro 50
+educacao|material escolar 300
+educacao|mensalidade da escola 780
+educacao|apostila 40
+educacao|curso de inglês 250
+educacao|caderno 15
+vestuario|roupa 120
+vestuario|tênis 300
+vestuario|sapato 200
+vestuario|camisa 80
+vestuario|calça 150
+vestuario|vestido 180
+vestuario|shein 150
+vestuario|renner 200
+vestuario|cueca 40
+vestuario|meia 20
+vestuario|biquíni 90
+vestuario|bolsa 150
+servicos|cabelo 50
+servicos|barbeiro 40
+servicos|manicure 35
+servicos|salão 80
+servicos|conserto da geladeira 200
+servicos|eletricista 150
+servicos|encanador 120
+servicos|lavanderia 60
+servicos|costureira 30
+servicos|cartório 80
+servicos|chaveiro 25
+pets|ração 150
+pets|veterinário 200
+pets|pet shop 80
+pets|banho e tosa 60
+pets|areia do gato 30
+pets|vacina do cachorro 90
+assinaturas|netflix 55
+assinaturas|spotify 22
+assinaturas|amazon prime 20
+assinaturas|disney plus 30
+assinaturas|youtube premium 25
+assinaturas|chatgpt 100
+assinaturas|globoplay 25
+trabalho|ferramenta 120
+trabalho|material de trabalho 300
+trabalho|coworking 400
+outros|mercado livre 120
+outros|shopee 80
+outros|presente 100
+outros|doação 50
+outros|dízimo 200
+transporte|conserto do carro 400
+servicos|conserto do celular 150
+lazer|meia entrada cinema 20
+vestuario|comprei meia 15
+alimentacao|sal grosso 6
+alimentacao|carvão 25
+lazer|churrasco com os amigos 80
+salario|recebi salário 3000
+saude|plano de saúde da família 800
+alimentacao|almoço no shopping 45
+alimentacao|cerveja no churrasco 60
+alimentacao|lanche da escola 10
+educacao|mensalidade do curso 200
+transporte|gasolina no posto 150
+alimentacao|conveniência do posto 20
+moradia|conta de energia 180
+outros|presente de aniversário 120
