@@ -431,6 +431,11 @@ async function fechamentoDoDia(){
   const [ano, mes, dia] = f.split('-'), mk = `${ano}-${mes}`;
   const ant = new Date(Number(ano), Number(mes) - 2, 1), mkAnt = ant.getFullYear() + '-' + String(ant.getMonth() + 1).padStart(2, '0');
   if(process.env.GITHUB_EVENT_NAME === 'schedule'){
+    // O GitHub chega a atrasar o agendamento em horas (já rodou 1h45 da
+    // manhã). Fora da janela das 20h às 22h59 de Brasília não avisa ninguém:
+    // aviso de madrugada acorda a pessoa e ainda conta o dia errado.
+    const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+    if(hora < 20 || hora > 22){ console.log(`Fora da janela (${hora}h em Brasília). Nada a fazer.`); return; }
     const ref = db.doc('ff_app/fechamento'), ja = await ref.get();
     if(ja.exists && (ja.data() || {}).dia === f){ console.log(`Fechamento de ${f} já enviado. Nada a fazer.`); return; }
     await ref.set({ dia: f, em: new Date().toISOString() }, { merge: true });

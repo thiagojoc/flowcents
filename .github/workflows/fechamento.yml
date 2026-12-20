@@ -1,11 +1,15 @@
 name: Fechamento do dia
 
-# Às 21h de Brasília (0h UTC) avisa quem não anotou nada no dia.
-# A segunda rodada é reserva: só envia se a primeira não tiver rodado.
+# Por volta das 20h40 de Brasília avisa quem não anotou nada no dia.
+# Fica longe da meia-noite UTC, horário em que o GitHub atrasava a rodada em
+# mais de 4 horas. As outras rodadas são reserva: só envia a primeira que cair
+# entre 20h e 22h59 de Brasília (o script confere a hora).
 on:
   schedule:
-    - cron: '7 0 * * *'
-    - cron: '41 0 * * *'
+    - cron: '37 23 * * *'
+    - cron: '53 23 * * *'
+    - cron: '23 0 * * *'
+    - cron: '47 0 * * *'
   workflow_dispatch:
 
 concurrency:

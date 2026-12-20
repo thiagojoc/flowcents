@@ -2505,7 +2505,7 @@ const AVISOS_ROTULO = [
   { k:'semUso', t:'Lembrete quando eu ficar dias sem abrir o app' },
   { k:'metas', t:'E-mail com o resumo das minhas metas' },
   { k:'metaLembrete', t:'Lembrete das metas no dia que eu escolhi' },
-  { k:'fechamento', t:'Às 21h, se eu não tiver anotado nada no dia' },
+  { k:'fechamento', t:'À noite, entre 20h e 23h, se eu não tiver anotado nada no dia' },
   { k:'aulas', t:'15 minutos antes de cada horário', pro:true }
 ];
 function avisosDesligados(){ return Array.isArray(state.settings.avisosOff) ? state.settings.avisosOff : []; }
@@ -2824,7 +2824,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261219151314';
+const VERSAO_APP = '20261220100919';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -6456,7 +6456,7 @@ const AJUDA_NICK = [
   { k:'desafio', re:/(desafio)/,
     t:'O DESAFIO DO CASAL aparece no Início quando a casa tem duas pessoas. Escolha um desafio de 7 dias e cada um toca em Cumpri hoje no dia que conseguiu. Os dois veem as marcas.', ir:['Abrir Início', () => navigate('dashboard')] },
   { k:'fechamento', re:/(21 ?h|fechamento do dia|aviso (da|de) noite)/,
-    t:'Às 21h, se ninguém anotou nada no dia, chega o aviso Fechamento do dia. Dá para desligar em Mais > Ajustes > O QUE O CELULAR AVISA.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+    t:'À noite, entre 20h e 23h, se ninguém anotou nada no dia, chega o aviso Fechamento do dia. Dá para desligar em Mais > Ajustes > O QUE O CELULAR AVISA.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
   { k:'retro', re:/(retrospectiva|meu ano|resumo do ano)/,
     t:'Mais > Retrospectiva: o seu ano em números, com o que entrou, o que sobrou, para onde o dinheiro foi, o melhor e o pior mês e as contas pagas em dia.', ir:['Abrir Retrospectiva', () => irDoMais('retro')] },
   { k:'ritmo', re:/(no ritmo|ritmo de hoje|como (o m[eê]s )?vai fechar|j[aá] come[cç]a com)/,
