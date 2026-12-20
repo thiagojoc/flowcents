@@ -283,3 +283,35 @@ transporte|gasolina no posto 150
 alimentacao|conveniência do posto 20
 moradia|conta de energia 180
 outros|presente de aniversário 120
+alimentacao|hamburgueria 45
+alimentacao|gastei 60 na hamburgueria
+alimentacao|pizzaria 70
+alimentacao|burger 35
+alimentacao|smash burger 32
+alimentacao|creperia 28
+alimentacao|temakeria 40
+alimentacao|choperia 90
+alimentacao|petiscaria 75
+alimentacao|peixaria 60
+alimentacao|esfiharia 30
+alimentacao|açaiteria 22
+alimentacao|tapiocaria 15
+alimentacao|boteco 50
+alimentacao|food truck 35
+alimentacao|quiosque da praia 40
+alimentacao|comida japonesa 90
+alimentacao|cacau show 30
+alimentacao|starbucks 25
+alimentacao|dominos 65
+alimentacao|zé delivery 80
+alimentacao|aiqfome 35
+alimentacao|mequi 30
+alimentacao|frutaria 25
+alimentacao|casa de carnes 140
+alimentacao|hamburgueria do bairro 40
+alimentacao|pizzaria nova 55
+alimentacao|lanchonete do zé 18
+alimentacao|sorveteria da praça 20
+alimentacao|cervejinha 15
+alimentacao|refeição 30
+outros|mercado livre fone 90
