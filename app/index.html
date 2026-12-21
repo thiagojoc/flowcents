@@ -1799,8 +1799,10 @@ function getCatTotals(txs){
 function budgetProgress(cat,total){
   const budget=state.settings.budgets[cat]||0;
   if(!budget) return null;
-  const pct=Math.min(200,Math.round(total/budget*100));
-  return{budget,pct,color:pct>=100?'#ff4d6d':pct>=80?'#f59e0b':'#00e09e'};
+  // pct vai até 200 (largura da barra); real é o percentual de verdade.
+  const real=Math.round(total/budget*100);
+  const pct=Math.min(200,real);
+  return{budget,pct,real,color:pct>=100?'#ff4d6d':pct>=80?'#f59e0b':'#00e09e'};
 }
 
 // ═══════════════════════════════════════════════════
@@ -2831,7 +2833,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261221010209';
+const VERSAO_APP = '20261221013500';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5054,7 +5056,7 @@ function renderDashboard(){
   alerts.forEach(c=>{
     const b=budgetProgress(c.name,c.value);
     html+=b.pct>=100
-      ?`<div class="budget-alert">🚨 ${c.icon} ${nomeCat(c.name)}: ${BRL(c.value)} de ${BRL(b.budget)} · estourou ${b.pct-100}%</div>`
+      ?`<div class="budget-alert">🚨 ${c.icon} ${nomeCat(c.name)}: ${BRL(c.value)} de ${BRL(b.budget)} · estourou ${b.real-100}%</div>`
       :`<div class="budget-warn">⚠️ ${c.icon} ${nomeCat(c.name)}: ${BRL(c.value)} de ${BRL(b.budget)} (${b.pct}%)</div>`;
   });
   if(alerts.length) html += `</div>`;
@@ -11814,7 +11816,7 @@ function checkBudgetAlertsPush(){
       if(thr !== maior) return;
       const icon = c.icon || '📊';
       const msg = thr >= 100
-        ? `${icon} ${nomeCat(c.name)} estourou o orçamento! ${BRL(c.value)} de ${BRL(b.budget)} (${b.pct}%)`
+        ? `${icon} ${nomeCat(c.name)} estourou o orçamento! ${BRL(c.value)} de ${BRL(b.budget)} (${b.real}%)`
         : `${icon} ${nomeCat(c.name)} atingiu ${b.pct}% do orçamento (${BRL(c.value)} de ${BRL(b.budget)})`;
       try{
         mostrarAviso(msg, thr >= 100 ? '#ff4d6d' : '#f59e0b', 6500);
@@ -13130,7 +13132,7 @@ function montarDemo(){
 
   state.settings = {
     person: 'patrão', scriptUrl: '',
-    budgets: { alimentacao:1400, transporte:600, saude:350, lazer:450, moradia:300, educacao:400, vestuario:250, servicos:200, outros:200 },
+    budgets: { alimentacao:1400, transporte:1300, saude:700, lazer:1500, moradia:2400, educacao:1300, vestuario:1000, servicos:300, outros:700 },
     cards: [ { nome:'Nubank', fechamento:28, vencimento:5 }, { nome:'Inter', fechamento:20, vencimento:27 } ],
     fixedExpenses: [
       { id:'d_aluguel',  name:'Aluguel',        category:'moradia',  amount:1650.00, dueDay:5,  paymentMethod:'pix',     active:true },

@@ -384,6 +384,77 @@
     .bento:not(:has(.larga))>.tile:nth-child(4n+3){grid-column:span 2}
     .bento:not(:has(.larga))>.tile:nth-child(4n+4){grid-column:span 4}
   }
+  footer .ico{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;box-shadow:0 0 0 1px #1d2830 inset;color:#9fb0ab}
+  footer .ico:hover{color:#2BC598;box-shadow:0 0 0 1px #2BC598 inset}
+  footer .links{align-items:center}
+  @media(max-width:999px){.hero .cena{height:590px}.hero .iphone{transform:translateX(-50%) scale(.8);transform-origin:top center}}
+  @media(max-width:380px){.hero .cena{height:545px}.hero .iphone{transform:translateX(-50%) scale(.74)}}
+  /* Seletor casa / prestador */
+  .modos{display:inline-flex;gap:4px;padding:5px;border-radius:999px;background:rgba(255,255,255,.04);box-shadow:0 0 0 1px #1d2830 inset;margin-bottom:6px}
+  .modos button{border:0;background:transparent;color:#9fb0ab;font:600 14px 'Geist',sans-serif;padding:10px 18px;border-radius:999px;cursor:pointer;transition:background .25s,color .25s}
+  .modos button[aria-selected="true"]{background:#2BC598;color:#03140e}
+  body:not(.pro) .so-pro{display:none!important}
+  body.pro .so-casa{display:none!important}
+  @media(max-width:420px){.modos button{padding:9px 12px;font-size:13px}}
+  /* Seção do modo profissional */
+  .pro-sec{background:radial-gradient(ellipse at 20% 0,rgba(43,197,152,.12),transparent 55%),#05080b;padding:110px 0}
+  .olho{display:inline-block;font:600 12px 'Geist Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:#2BC598;margin-bottom:18px}
+  .pro-sec h2 em{font-style:normal;color:#2BC598}
+  .pro-sec .lead{color:#8b9a96;font-size:19px;max-width:620px;margin-top:18px}
+  .pro-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px;align-items:center;margin-top:70px}
+  .pro-grid.inv{grid-template-columns:1.2fr .8fr}
+  .pro-fone{width:300px;margin:0 auto;border-radius:48px;padding:10px;background:#0b0b0c;box-shadow:0 0 0 1px #24313a,0 40px 90px -20px rgba(43,197,152,.35)}
+  .pro-fone img{width:100%;display:block;border-radius:38px}
+  .pro-lista{display:flex;flex-direction:column;gap:14px}
+  .pro-item{display:flex;gap:20px;padding:24px 26px;border-radius:24px;background:#0d1419;box-shadow:0 0 0 1px #1d2830 inset;transition:box-shadow .3s,transform .3s}
+  .pro-item:hover{box-shadow:0 0 0 1px #2BC598 inset;transform:translateX(4px)}
+  .pro-item .n{font:600 13px 'Geist Mono',monospace;color:#2BC598;padding-top:4px}
+  .pro-item h3{font-size:21px;font-weight:600;letter-spacing:-.02em;margin-bottom:6px}
+  .pro-item p{color:#8b9a96;font-size:15.5px;line-height:1.55}
+  .pro-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:56px}
+  @media(max-width:860px){.pro-grid,.pro-grid.inv{grid-template-columns:1fr;gap:34px}.pro-grid.inv .pro-fone{order:-1}.pro-fone{width:250px}}
+  /* Aparecer ao rolar */
+  .rv{opacity:0;transform:translateY(40px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+  .rv.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
+  /* Recursos em linhas: quadro de um lado, texto do outro, alternando */
+  .bento.linhas{display:flex;flex-direction:column;gap:90px;counter-reset:rec}
+  .bento.linhas>.tile{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center;counter-increment:rec}
+  .bento.linhas>.tile:nth-child(even) .quadro{order:2}
+  .bento.linhas .quadro{height:380px;clip-path:inset(12% 12% 12% 12% round 26px);transition:clip-path 1.1s cubic-bezier(.2,.7,.2,1)}
+  .bento.linhas .quadro>*{transform:scale(1.12);transition:transform 1.4s cubic-bezier(.2,.7,.2,1)}
+  .bento.linhas .tile.visto .quadro{clip-path:inset(0 0 0 0 round 26px)}
+  .bento.linhas .tile.visto .quadro>*{transform:none}
+  .bento.linhas .rot{margin-top:0}
+  .bento.linhas .rot:before{content:counter(rec,decimal-leading-zero);font:600 13px 'Geist Mono',ui-monospace,monospace;color:var(--verde);margin-right:6px}
+  .bento.linhas p{font-size:clamp(22px,2.4vw,30px);line-height:1.22;letter-spacing:-.025em}
+  .bento.linhas .tile.surge{transform:none}
+  @media(max-width:860px){.bento.linhas{gap:64px}.bento.linhas>.tile{grid-template-columns:1fr;gap:22px}.bento.linhas>.tile:nth-child(even) .quadro{order:0}.bento.linhas .quadro{height:320px}}
+  @media(max-width:760px){.bento{grid-template-columns:1fr}}
+  @media(prefers-reduced-motion:reduce){.bento.linhas .quadro{clip-path:none}.bento.linhas .quadro>*{transform:none}}
+  /* História com partículas: fica presa na tela enquanto as formas mudam */
+  .story{height:340vh;position:relative;background:#05080b}
+  .story-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+  #gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .story-txt{position:absolute;left:0;right:0;bottom:12vh;max-width:1180px;margin:0 auto;padding:0 24px;pointer-events:none}
+  .story-txt .c{position:absolute;left:24px;bottom:0;max-width:520px;opacity:0;transform:translateY(40px);transition:opacity .6s,transform .6s}
+  .story-txt .c.on{opacity:1;transform:none}
+  .story-txt h2{font-size:clamp(36px,5.4vw,72px);line-height:1;letter-spacing:-.045em;font-weight:600}
+  .story-txt h2 em{font-style:normal;color:#2BC598}
+  .story-txt p{color:#9fb0ab;font-size:18px;margin-top:14px;max-width:420px}
+  .story .prog{position:absolute;right:28px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+  .story .prog i{width:3px;height:34px;border-radius:3px;background:#1d2830;transition:background .4s}
+  .story .prog i.on{background:#2BC598}
+  @media(min-width:1000px){.story-txt{bottom:auto;top:50%;transform:translateY(-50%)}.story-txt .c{bottom:auto;top:0;transform:translateY(calc(-50% + 40px))}.story-txt .c.on{transform:translateY(-50%)}}
+  @media(max-width:999px){.story-txt p{font-size:16px}}
+  /* Palavras que acendem ao rolar */
+  .faixa .w{opacity:.14;transition:opacity .25s}
+  .faixa .w.on{opacity:1}
+  /* Cursor que acompanha o mouse */
+  .cur{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:1.5px solid rgba(43,197,152,.7);pointer-events:none;z-index:9999;transition:width .25s,height .25s,margin .25s,background .25s;mix-blend-mode:screen;opacity:0}
+  .cur.on{opacity:1}
+  .cur.grande{width:64px;height:64px;margin:-32px 0 0 -32px;background:rgba(43,197,152,.12)}
+  @media(hover:none),(pointer:coarse){.cur{display:none}}
 </style>
 </head>
 <body>
@@ -403,14 +474,20 @@
 
 <section class="hero" id="topo">
   <div class="wrap">
-    <h1>As contas da casa, organizadas <em>em um só lugar.</em></h1>
-    <p class="sub">Lance um gasto em 5 segundos, receba aviso antes de a conta vencer e veja quanto sobra de verdade. Pagamento único, sem mensalidade.</p>
+    <div class="modos" role="tablist" aria-label="Para quem é">
+      <button role="tab" aria-selected="true" data-modo="casa">Pra minha casa</button>
+      <button role="tab" aria-selected="false" data-modo="pro">Sou prestador de serviço</button>
+    </div>
+    <h1 class="so-casa">As contas da casa, organizadas <em>em um só lugar.</em></h1>
+    <h1 class="so-pro">Clientes, cobranças e horários <em>num lugar só.</em></h1>
+    <p class="sub so-casa">Lance um gasto em 5 segundos, receba aviso antes de a conta vencer e veja quanto sobra de verdade. Pagamento único, sem mensalidade.</p>
+    <p class="sub so-pro">Veja quem pagou e quem atrasou, cobre pelo WhatsApp com a mensagem pronta e não esqueça horário nem aniversário. E as contas da sua casa continuam no mesmo app.</p>
     <div class="acoes">
-      <a class="pill preta" href="#planos">Quero o meu · a partir de R$ 47</a>
+      <a class="pill preta" href="#planos">Quero o meu</a>
       <a class="pill clara" href="app/?demo=1" target="_blank" rel="noopener">Mexer na demonstração</a>
     </div>
     <p class="nota">Funciona no iPhone e no Android. Sem baixar nada de loja.</p>
-    <div class="numeros"><div><b>5 s</b><span>para lançar um gasto</span></div><div><b>R$ 47</b><span>uma vez, sem mensalidade</span></div><div><b>2</b><span>celulares no plano casal, a mesma casa</span></div></div>
+    <div class="numeros"><div><b>5 s</b><span>para lançar um gasto</span></div><div><b>0</b><span>senha de banco pedida, nunca</span></div><div><b>2</b><span>celulares no plano casal, a mesma casa</span></div></div>
 
     <div class="cena">
       <figure class="lado-fone esq"><div class="mini"><img src="lp/img/lancar.webp" alt="Tela de lançar um gasto" loading="lazy"></div><figcaption>Lança em 5 segundos</figcaption></figure>
@@ -424,6 +501,43 @@
 </section>
 
 <div class="faixa-mq" aria-hidden="true"><div><span>LANÇA POR VOZ ✦ TODOS OS CARTÕES NUM LUGAR ✦ AVISO ANTES DE VENCER ✦ SEM MENSALIDADE ✦ FEITO PRO CASAL ✦ LANÇA POR VOZ ✦ TODOS OS CARTÕES NUM LUGAR ✦ AVISO ANTES DE VENCER ✦ SEM MENSALIDADE ✦ FEITO PRO CASAL ✦ </span><span>LANÇA POR VOZ ✦ TODOS OS CARTÕES NUM LUGAR ✦ AVISO ANTES DE VENCER ✦ SEM MENSALIDADE ✦ FEITO PRO CASAL ✦ LANÇA POR VOZ ✦ TODOS OS CARTÕES NUM LUGAR ✦ AVISO ANTES DE VENCER ✦ SEM MENSALIDADE ✦ FEITO PRO CASAL ✦ </span></div></div>
+<section class="pro-sec so-pro" id="profissional" aria-label="Modo profissional">
+  <div class="wrap">
+    <span class="olho">Modo profissional · já vem nos dois planos</span>
+    <h2>Para quem atende gente <em>e cobra por mês.</em></h2>
+    <p class="lead">Personal, psicólogo, professor, manicure. Cada cliente tem valor e dia de vencimento, e o app cuida do resto.</p>
+    <div class="pro-grid">
+      <div class="pro-fone rv"><img src="lp/img/pro-financeiro.webp" alt="Tela do financeiro dos clientes: recebido, falta receber, atrasados e cobrança pelo WhatsApp" loading="lazy"></div>
+      <div class="pro-lista">
+        <div class="pro-item rv"><span class="n">01</span><div><h3>Quem pagou e quem atrasou</h3><p>Recebido, falta receber e atrasados do mês numa tela. O total em atraso aparece em vermelho, sem conta de cabeça.</p></div></div>
+        <div class="pro-item rv"><span class="n">02</span><div><h3>Cobrança pronta no WhatsApp</h3><p>Um toque em "Cobrar no WhatsApp" abre a conversa com o cliente e a mensagem já escrita. Para quem ainda não venceu, o botão vira "Lembrar".</p></div></div>
+        <div class="pro-item rv"><span class="n">03</span><div><h3>"Pagou" vira receita</h3><p>Marcou que o cliente pagou, o valor entra no financeiro do mês sozinho. Deu errado? Dá para desfazer.</p></div></div>
+        <div class="pro-item rv"><span class="n">04</span><div><h3>Aniversário de cliente</h3><p>O app avisa no dia e abre a mensagem de parabéns. Cliente lembrado é cliente que fica.</p></div></div>
+      </div>
+    </div>
+    <div class="pro-grid inv">
+      <div class="pro-lista">
+        <div class="pro-item rv"><span class="n">05</span><div><h3>Agenda de horários fixos</h3><p>Escolha cliente, dia e hora e repita toda semana. Cada horário tem "Concluir" e "Confirmar no WhatsApp".</p></div></div>
+        <div class="pro-item rv"><span class="n">06</span><div><h3>Clientes ativos, novos e o ano</h3><p>Quantos clientes entraram, quantos estão ativos e quanto você recebeu em cada ano.</p></div></div>
+        <div class="pro-item rv"><span class="n">07</span><div><h3>Planilha dos clientes</h3><p>Baixe a lista com a situação do mês e os horários para abrir no Excel ou no Google Planilhas.</p></div></div>
+        <div class="pro-item rv"><span class="n">08</span><div><h3>Casa e trabalho no mesmo app</h3><p>Ative o modo profissional nos ajustes e a aba Clientes aparece no menu. As contas da casa continuam onde estão.</p></div></div>
+      </div>
+      <div class="pro-fone rv"><img src="lp/img/pro-agenda.webp" alt="Tela da agenda da semana com os horários fixos dos clientes" loading="lazy"></div>
+    </div>
+    <div class="pro-cta"><a class="pill preta" href="#planos">Quero o meu</a><a class="pill clara" href="app/?demo=1" target="_blank" rel="noopener">Ver na demonstração</a></div>
+  </div>
+</section>
+<section class="story" id="story" aria-label="O que o FlowCents mostra">
+  <div class="story-pin">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div class="story-txt">
+      <div class="c"><span class="olho">01 · Entrou</span><h2>Todo dinheiro que <em>entra.</em></h2><p>Salário, freela, pix recebido. Lançado em segundos, por voz ou texto.</p></div>
+      <div class="c"><span class="olho">02 · Saiu</span><h2>Toda conta que <em>sai.</em></h2><p>Fixas, cartões, parcelas e o gasto do dia, cada um na sua categoria.</p></div>
+      <div class="c"><span class="olho">03 · Sobrou</span><h2>E o que <em>sobra</em>, de verdade.</h2><p>O app desconta o que já está comprometido e mostra o número real.</p></div>
+    </div>
+    <div class="prog" aria-hidden="true"><i></i><i></i><i></i></div>
+  </div>
+</section>
 <section class="reel-sec" aria-label="O app em 20 segundos">
   <div class="wrap">
     <div class="surge">
@@ -474,42 +588,54 @@
       <h2>Mais clareza em cada conta da casa.</h2>
       <p>Ferramentas para saber quanto entrou, quanto saiu e o que ainda vem pela frente.</p>
     </div>
-    <div class="bento arrasta">
+    <div class="bento linhas">
 
       <div class="tile surge">
         <div class="quadro"><div class="ui"><div style="display:flex;justify-content:space-between"><span class="t">Alimentação</span><span class="s">dezembro</span></div><div style="font-size:22px;font-weight:600;letter-spacing:-.03em;margin-top:8px">R$ 1.092 <span style="color:var(--fraco);font-weight:500">/ R$ 1.400</span></div><div class="barra"><i style="width:78%"></i></div><div class="s">Você usou 78% do orçamento. Faltam 23 dias.</div></div></div>
-        <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg></span>Orçamento</div>
-        <p><b>O limite avisa antes de estourar.</b> Defina quanto quer gastar por categoria e acompanhe o quanto já foi.</p>
+        <div class="txt">
+          <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg></span>Orçamento</div>
+          <p><b>O limite avisa antes de estourar.</b> Defina quanto quer gastar por categoria e acompanhe o quanto já foi.</p>
+        </div>
       </div>
 
       <div class="tile surge">
         <div class="quadro" style="flex-direction:column"><div class="fala">"Paguei 186 no mercado, no pix."</div><div class="onda"><i style="animation-delay:0s"></i><i style="animation-delay:.1s"></i><i style="animation-delay:.2s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.4s"></i><i style="animation-delay:.5s"></i><i style="animation-delay:.6s"></i><i style="animation-delay:.7s"></i><i style="animation-delay:.8s"></i><i style="animation-delay:.9s"></i><i style="animation-delay:1s"></i><i style="animation-delay:1.1s"></i></div></div>
-        <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/></svg></span>Lançamento por voz</div>
-        <p><b>Falou, registrou.</b> A despesa entra com valor, categoria e forma de pagamento, sem você digitar.</p>
+        <div class="txt">
+          <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/></svg></span>Lançamento por voz</div>
+          <p><b>Falou, registrou.</b> A despesa entra com valor, categoria e forma de pagamento, sem você digitar.</p>
+        </div>
       </div>
 
       <div class="tile surge">
         <div class="quadro foto"><img src="lp/img/quitado.webp" alt="Tela de parabéns por quitar todas as contas do mês" loading="lazy"></div>
-        <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.500 7 2.500 7h-17S6 15 6 9zM10 20a2 2 0 0 0 4 0"/></svg></span>Contas a pagar</div>
-        <p><b>Nunca mais juros por esquecimento.</b> O app lembra antes de vencer, guarda o comprovante e comemora quando o mês está quitado.</p>
+        <div class="txt">
+          <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.500 7 2.500 7h-17S6 15 6 9zM10 20a2 2 0 0 0 4 0"/></svg></span>Contas a pagar</div>
+          <p><b>Nunca mais juros por esquecimento.</b> O app lembra antes de vencer, guarda o comprovante e comemora quando o mês está quitado.</p>
+        </div>
       </div>
 
       <div class="tile surge">
         <div class="quadro" style="flex-direction:column;gap:30px"><div class="colunas"><div style="height:100%"><span>jan</span></div><div style="height:100%"><span>fev</span></div><div style="height:100%"><span>mar</span></div><div style="height:100%"><span>abr</span></div><div style="height:62%"><span>mai</span></div><div style="height:62%"><span>jun</span></div><div style="height:62%;opacity:.5"><span>jul</span></div><div style="height:62%;opacity:.5"><span>ago</span></div></div><div class="ui" style="max-width:290px;display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="s">Já comprometido</span><b>R$ 2.519,13</b></div></div>
-        <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10h18"/></svg></span>Cartão e parcelas</div>
-        <p><b>Veja hoje o que já está comprometido.</b> A compra pesa no mês da fatura, e as parcelas aparecem mês a mês, lá na frente.</p>
+        <div class="txt">
+          <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10h18"/></svg></span>Cartão e parcelas</div>
+          <p><b>Veja hoje o que já está comprometido.</b> A compra pesa no mês da fatura, e as parcelas aparecem mês a mês, lá na frente.</p>
+        </div>
       </div>
 
       <div class="tile surge">
         <div class="quadro"><div class="ui"><div class="s" style="margin-bottom:8px">Auditoria · dezembro</div><div class="item"><div class="bola" style="background:#fde8e8">↑</div><div><div class="t">Transporte subiu 110%</div><div class="s">R$ 465 a mais que no mês passado</div></div></div><div class="item"><div class="bola" style="background:rgba(251,191,36,.16);color:#fbbf24">!</div><div><div class="t">Contas comem 39% da renda</div><div class="s">R$ 3.362 em 7 contas</div></div></div><div class="item"><div class="bola" style="background:var(--verde-claro)">✓</div><div><div class="t">Sobrou 59% do que entrou</div><div class="s">R$ 5.056 de R$ 8.600</div></div></div></div></div>
-        <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span>Auditoria</div>
-        <p><b>Um relatório que fala a sua língua.</b> Em vez de gráfico para decifrar, o app escreve as conclusões, da mais importante para a menos.</p>
+        <div class="txt">
+          <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span>Auditoria</div>
+          <p><b>Um relatório que fala a sua língua.</b> Em vez de gráfico para decifrar, o app escreve as conclusões, da mais importante para a menos.</p>
+        </div>
       </div>
 
       <div class="tile surge">
         <div class="quadro"><div style="display:flex;gap:14px;align-items:center"><div class="ui" style="max-width:150px;text-align:center"><div style="font-size:26px">👤</div><div class="t" style="margin-top:6px">Você</div><div class="s">lançou mercado</div></div><div style="color:var(--verde);font-size:22px;font-weight:600">⇄</div><div class="ui" style="max-width:150px;text-align:center"><div style="font-size:26px">👤</div><div class="t" style="margin-top:6px">Seu par</div><div class="s">viu na hora</div></div></div></div>
-        <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><circle cx="17.5" cy="9.5" r="2.5"/><path d="M2.5 19c.6-3.200 3.200-5 6.500-5s5.900 1.800 6.500 5"/></svg></span>Plano casal</div>
-        <p><b>Duas pessoas, a mesma casa.</b> Cada um lança no seu celular e os dois veem os mesmos números e as mesmas contas.</p>
+        <div class="txt">
+          <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><circle cx="17.5" cy="9.5" r="2.5"/><path d="M2.5 19c.6-3.200 3.200-5 6.500-5s5.900 1.800 6.500 5"/></svg></span>Plano casal</div>
+          <p><b>Duas pessoas, a mesma casa.</b> Cada um lança no seu celular e os dois veem os mesmos números e as mesmas contas.</p>
+        </div>
       </div>
 
     </div>
@@ -549,7 +675,7 @@
       <h2>E vai além das contas.</h2>
       <p>O que entrou no app nas últimas versões, já incluído nos dois planos.</p>
     </div>
-    <div class="bento arrasta">
+    <div class="bento">
 
       <div class="tile larga surge">
         <div class="quadro">
@@ -587,8 +713,6 @@
       </div>
 
     </div>
-    <p class="dica-arrasta">Arraste para o lado para ver mais</p>
-    <p class="obs">Valores e nomes de exemplo.</p>
   </div>
 </section>
 
@@ -653,7 +777,8 @@
   </div>
 </section>
 
-<section style="padding-top:0">
+<!-- Vídeo de 1 minuto escondido até o novo, com narração, ficar pronto. -->
+<section style="padding-top:0" hidden>
   <div class="wrap">
     <div class="filme surge">
       <div class="txt">
@@ -688,7 +813,7 @@
     <div class="surge">
       <details open><summary>Preciso conectar minha conta do banco?</summary><p>Não. O FlowCents não se conecta a banco nenhum e nunca pede senha bancária. Você lança o que gastou, em segundos, e o app organiza.</p></details>
       <details><summary>Tem mensalidade ou alguma cobrança depois?</summary><p>Não. Você paga uma vez e usa. Não há renovação automática nem cobrança recorrente.</p></details>
-      <details><summary>Funciona no iPhone e no Android?</summary><p>Funciona nos dois. Ele abre pelo navegador e pode ser instalado na tela inicial como um aplicativo, sem passar por loja. No iPhone, pelo Safari: três tracinhos ao lado do endereço, Compartilhar, Ver mais e Adicionar à Tela de Início.</p></details>
+      
       <details><summary>As aulas são do FlowCents?</summary><p>Os vídeos são de canais de educação financeira do YouTube e tocam dentro do app. O FlowCents organiza as trilhas e escreve o resumo e a prática de cada aula. É conteúdo educativo, não recomendação de investimento.</p></details>
       <details><summary>O modo profissional custa a mais?</summary><p>Não. Ele já vem nos dois planos. É só ativar nos ajustes, e a aba Clientes aparece no menu.</p></details>
       <details><summary>Como recebo o acesso?</summary><p>Depois da compra você recebe por e-mail um código de acesso. É só criar sua conta no app e digitar o código.</p></details>
@@ -724,8 +849,8 @@
       <a href="app/">Entrar no app</a>
       <a href="termos.html">Termos de uso</a>
       <a href="privacidade.html">Privacidade</a>
-      <a href="https://www.instagram.com/flowcents.io/" target="_blank" rel="noopener">Instagram</a>
-      <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=suporte@flowcents.com.br&amp;su=Contato%20pelo%20site%20FlowCents" target="_blank" rel="noopener">suporte@flowcents.com.br</a>
+      <a class="ico" href="https://www.instagram.com/flowcents.io/" target="_blank" rel="noopener" aria-label="Instagram do FlowCents" title="Instagram"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg></a>
+      <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=suporte@flowcents.com.br&amp;su=Contato%20pelo%20site%20FlowCents" target="_blank" rel="noopener" class="ico" aria-label="E-mail do suporte: suporte@flowcents.com.br" title="suporte@flowcents.com.br"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></a>
     </div>
   </div>
 </footer>
@@ -783,5 +908,21 @@
   setTimeout(proxima, 2000);
 })();
 </script>
+<script>
+(function(){
+  const bts=document.querySelectorAll('.modos button');
+  function modo(m,rolar){document.body.classList.toggle('pro',m==='pro');bts.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.modo===m)));
+    try{history.replaceState(null,'',m==='pro'?'#profissional':location.pathname+location.search)}catch(e){}
+    if(window.ScrollTrigger)ScrollTrigger.refresh();
+    if(rolar&&m==='pro'){const el=document.getElementById('profissional');if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth'}),60)}}
+  bts.forEach(b=>b.addEventListener('click',()=>modo(b.dataset.modo,false)));
+  if(location.hash==='#profissional')modo('pro',true);
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
+  document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js" defer></script>
+<script src="lp/efeitos.js" defer></script>
 </body>
 </html>
