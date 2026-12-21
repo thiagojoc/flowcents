@@ -346,6 +346,44 @@
   .faixa-mq span{font-weight:700;font-size:clamp(16px,2vw,22px);letter-spacing:-.2px;padding-right:36px}
   @keyframes mq{to{transform:translateX(-50%)}}
   @media (prefers-reduced-motion:reduce){.faixa-mq div{animation:none}}
+
+  /* Layout novo (20/12): topo em duas colunas, títulos maiores e mais justos,
+     números grandes logo abaixo da chamada, recursos em blocos de tamanhos
+     diferentes. */
+  h1,h2{font-weight:600;letter-spacing:-.045em}
+  h2{font-size:clamp(36px,5.4vw,64px);line-height:1}
+  .hero h1{font-size:clamp(44px,5.6vw,78px);line-height:.96}
+  .numeros{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #1d2830;border-bottom:1px solid #1d2830;margin-top:40px;text-align:left}
+  .numeros div{padding:22px 0 22px 22px;border-left:1px solid #1d2830}.numeros div:first-child{border-left:0;padding-left:0}
+  .numeros b{display:block;font-size:clamp(26px,3.2vw,40px);font-weight:600;letter-spacing:-.04em;color:#fff;line-height:1.1}
+  .numeros span{font-size:13px;color:#8b9a96}
+  @media(min-width:1000px){
+    .hero{text-align:left;padding:150px 0 70px}
+    .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;column-gap:40px;align-items:start}
+    .hero .wrap>*:not(.cena){grid-column:1}
+    .hero h1{margin:40px 0 0;max-width:none}
+    .hero p.sub{margin:26px 0 0}
+    .hero .acoes{justify-content:flex-start}
+    .hero .cena{grid-column:2;grid-row:1/span 5;margin:0;height:740px;max-width:none;width:100%}
+    .hero .cena::before{content:"";position:absolute;left:50%;top:46%;width:620px;height:620px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(43,197,152,.28),transparent 62%);filter:blur(8px)}
+    .hero .lado-fone{display:none}
+    .hero .lado-fone .mini{height:410px}
+    .hero .lado-fone.esq{left:-30px;z-index:0}
+    .hero .lado-fone.dir{right:-30px;z-index:0}
+    .hero .iphone{z-index:1}
+    .hero .lado-fone figcaption{display:none}
+    .numeros{margin-top:56px}
+  }
+  @media(max-width:520px){.numeros div{padding-left:12px}.numeros span{font-size:11.5px}}
+  /* recursos: blocos de tamanhos diferentes no computador */
+  @media(min-width:900px){
+    .bento:not(:has(.larga)){grid-template-columns:repeat(6,1fr)}
+    .bento:not(:has(.larga))>.tile{grid-column:span 3}
+    .bento:not(:has(.larga))>.tile:nth-child(4n+1){grid-column:span 4}
+    .bento:not(:has(.larga))>.tile:nth-child(4n+2){grid-column:span 2}
+    .bento:not(:has(.larga))>.tile:nth-child(4n+3){grid-column:span 2}
+    .bento:not(:has(.larga))>.tile:nth-child(4n+4){grid-column:span 4}
+  }
 </style>
 </head>
 <body>
@@ -372,6 +410,7 @@
       <a class="pill clara" href="app/?demo=1" target="_blank" rel="noopener">Mexer na demonstração</a>
     </div>
     <p class="nota">Funciona no iPhone e no Android. Sem baixar nada de loja.</p>
+    <div class="numeros"><div><b>5 s</b><span>para lançar um gasto</span></div><div><b>R$ 47</b><span>uma vez, sem mensalidade</span></div><div><b>2</b><span>celulares no plano casal, a mesma casa</span></div></div>
 
     <div class="cena">
       <figure class="lado-fone esq"><div class="mini"><img src="lp/img/lancar.webp" alt="Tela de lançar um gasto" loading="lazy"></div><figcaption>Lança em 5 segundos</figcaption></figure>
@@ -515,9 +554,9 @@
       <div class="tile larga surge">
         <div class="quadro">
           <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#0f9f77,#2ee6ad)">▶</div><div class="t">Organizar o mês</div><div class="s">6 aulas</div></div>
-          <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#0e2a24,#1d5fa8)">▶</div><div class="t">Sair das dívidas</div><div class="s">5 aulas</div></div>
-          <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#e8590c,#ffc94d)">▶</div><div class="t">Reserva de emergência</div><div class="s">6 aulas</div></div>
-          <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#6c4cf1,#a48bff)">▶</div><div class="t">Dinheiro a dois</div><div class="s">5 aulas</div></div>
+          <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#0b2a22,#137a5c)">▶</div><div class="t">Sair das dívidas</div><div class="s">5 aulas</div></div>
+          <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#1c2a30,#2BC598)">▶</div><div class="t">Reserva de emergência</div><div class="s">6 aulas</div></div>
+          <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#123a2f,#5ff0c0)">▶</div><div class="t">Dinheiro a dois</div><div class="s">5 aulas</div></div>
         </div>
         <div class="rot"><span class="ic"></span>Aprender</div>
         <p><b>47 aulas em vídeo, dentro do app.</b> Nove trilhas, de organizar o mês e sair das dívidas a fazer uma renda extra e dar os primeiros passos para investir. Cada aula tem resumo do tema, uma prática para fazer no app e um caderno para as suas anotações.</p>
