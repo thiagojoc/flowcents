@@ -451,7 +451,7 @@
   .faixa .w{opacity:.14;transition:opacity .25s}
   .faixa .w.on{opacity:1}
   /* Cursor que acompanha o mouse */
-  .cur{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:1.5px solid rgba(43,197,152,.7);pointer-events:none;z-index:9999;transition:width .25s,height .25s,margin .25s,background .25s;mix-blend-mode:screen;opacity:0}
+  .cur{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:1.5px solid rgba(43,197,152,.7);pointer-events:none;z-index:9999;transition:width .25s,height .25s,margin .25s,background .25s,opacity .2s;opacity:0;will-change:transform}
   .cur.on{opacity:1}
   .cur.grande{width:64px;height:64px;margin:-32px 0 0 -32px;background:rgba(43,197,152,.12)}
   @media(hover:none),(pointer:coarse){.cur{display:none}}
@@ -920,7 +920,6 @@
 })();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js" defer></script>
 <script src="lp/efeitos.js" defer></script>
 </body>
 </html>
