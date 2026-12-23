@@ -2938,7 +2938,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261223184756';
+const VERSAO_APP = '20261223195524';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -11861,6 +11861,13 @@ function _ordenado(v){
 function _J(v){ return JSON.stringify(v === undefined ? null : _ordenado(v)); }
 function _ehObj(v){ return v !== null && typeof v === 'object' && !Array.isArray(v); }
 function _chaveItem(x){ if(!_ehObj(x)) return undefined; const k = x.id != null ? x.id : (x.nome != null ? x.nome : x.name); return k == null ? undefined : String(k); }
+// Aparelho que nunca leu esta casa (ou que ficou muito tempo sem abrir e não
+// tem a base guardada): o que está na nuvem é a verdade. O que só existe aqui
+// entra apenas quando a nuvem não tem nada naquele campo. Antes, a cópia
+// velha deste aparelho ganhava da nuvem e trazia de volta datas de cartão,
+// contas e avisos antigos.
+function _vazioCasa(v){ return v === undefined || v === null || (Array.isArray(v) && !v.length) || (_ehObj(v) && !Object.keys(v).length); }
+function juntarSemBase(local, nuvem){ return _vazioCasa(nuvem) ? (local === undefined ? nuvem : local) : nuvem; }
 function mesclar3(base, local, nuvem){
   if(_J(local) === _J(base)) return nuvem === undefined ? local : nuvem;   // nada mudou aqui
   if(nuvem === undefined || _J(nuvem) === _J(base)) return local;         // nada mudou lá
@@ -12631,7 +12638,7 @@ async function loadFixedFromFirestore(){
           // só entra o que este aparelho tinha e a casa ainda não.
           m = Object.assign({}, valorLocalCasa(f));
           Object.entries(cru[f]).forEach(([k, v]) => { if(Number(v) > 0 || !(Number(m[k]) > 0)) m[k] = v; });
-        } else m = mesclar3(baseL ? baseL[f] : undefined, valorLocalCasa(f), cru[f]);
+        } else m = baseL ? mesclar3(baseL[f], valorLocalCasa(f), cru[f]) : juntarSemBase(valorLocalCasa(f), cru[f]);
         if(_J(m) !== _J(cru[f])) pendenteL = true;
         d[f] = m;
       });
