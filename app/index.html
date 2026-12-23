@@ -2938,7 +2938,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261223200452';
+const VERSAO_APP = '20261223213104';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -11895,6 +11895,20 @@ function preferirLocal(local, nuvem){
   }
   return local;
 }
+// CÓPIA DE SEGURANÇA. Antes de aceitar o que vem da nuvem, este aparelho
+// guarda como os dados da casa estavam aqui: uma cópia por dia, 7 dias.
+// Se algum dia a nuvem trouxer coisa errada, dá para voltar.
+function guardarCopiaDaCasa(){
+  try{
+    const dia = todayStr(), chave = 'ff_copia_casa_' + dia;
+    if(localStorage.getItem(chave)) return;
+    const c = {}; CAMPOS_CASA.forEach(f => { if(f !== 'paidFixed') c[f] = valorLocalCasa(f); });
+    if(!(c.cards || []).length && !(c.fixedExpenses || []).length) return;
+    localStorage.setItem(chave, JSON.stringify({ em: Date.now(), casa: String(_casaId || ''), dados: c }));
+    const todas = []; for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i) || ''; if(k.indexOf('ff_copia_casa_') === 0) todas.push(k); }
+    todas.sort().slice(0, -7).forEach(k => localStorage.removeItem(k));
+  }catch(e){}
+}
 function juntarSemBase(local, nuvem){ return _vazioCasa(nuvem) ? (local === undefined ? nuvem : local) : nuvem; }
 function mesclar3(base, local, nuvem){
   if(_J(local) === _J(base)) return nuvem === undefined ? local : nuvem;   // nada mudou aqui
@@ -12652,6 +12666,7 @@ async function loadFixedFromFirestore(){
     if(snap.exists()){
       const cru = snap.data();
       const d = Object.assign({}, cru);
+      guardarCopiaDaCasa();
       const baseL = baseCasa();
       let pendenteL = false;
       const resgate = !!baseL && nuvemComCopiaVelha(cru, baseL);
