@@ -2938,7 +2938,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261223195524';
+const VERSAO_APP = '20261223200452';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -11867,6 +11867,34 @@ function _chaveItem(x){ if(!_ehObj(x)) return undefined; const k = x.id != null 
 // velha deste aparelho ganhava da nuvem e trazia de volta datas de cartão,
 // contas e avisos antigos.
 function _vazioCasa(v){ return v === undefined || v === null || (Array.isArray(v) && !v.length) || (_ehObj(v) && !Object.keys(v).length); }
+// RESGATE. Um aparelho com cópia velha chegou a gravar essa cópia na casa.
+// O sinal é inconfundível: um cartão que este aparelho já tinha com as datas
+// informadas aparece na nuvem de novo como "estimado" (nenhum caminho do app
+// faz isso de propósito). Quando acontece, este aparelho ainda tem a versão
+// boa: ela volta a valer, item por item, e o que só existe na nuvem é mantido.
+function nuvemComCopiaVelha(cru, base){
+  try{
+    const lc = state.settings.cards || [], bc = (base && base.cards) || [], nc = (cru && cru.cards) || [];
+    return nc.some(n => n && n.estimado && lc.some(l => l.nome === n.nome && !l.estimado && parseInt(l.fechamento) >= 1) && bc.some(b => b.nome === n.nome && !b.estimado));
+  }catch(e){ return false; }
+}
+function preferirLocal(local, nuvem){
+  if(nuvem === undefined || nuvem === null) return local;
+  if(local === undefined || local === null) return nuvem;
+  if(Array.isArray(local) && Array.isArray(nuvem)){
+    if(local.concat(nuvem).every(x => _chaveItem(x) !== undefined)){
+      const tem = new Set(local.map(_chaveItem));
+      return local.concat(nuvem.filter(x => !tem.has(_chaveItem(x))));
+    }
+    return local;
+  }
+  if(_ehObj(local) && _ehObj(nuvem)){
+    const out = {};
+    new Set(Object.keys(nuvem).concat(Object.keys(local))).forEach(k => { out[k] = (k in local) ? ((k in nuvem) ? preferirLocal(local[k], nuvem[k]) : local[k]) : nuvem[k]; });
+    return out;
+  }
+  return local;
+}
 function juntarSemBase(local, nuvem){ return _vazioCasa(nuvem) ? (local === undefined ? nuvem : local) : nuvem; }
 function mesclar3(base, local, nuvem){
   if(_J(local) === _J(base)) return nuvem === undefined ? local : nuvem;   // nada mudou aqui
@@ -12626,13 +12654,16 @@ async function loadFixedFromFirestore(){
       const d = Object.assign({}, cru);
       const baseL = baseCasa();
       let pendenteL = false;
+      const resgate = !!baseL && nuvemComCopiaVelha(cru, baseL);
+      if(resgate){ registrarErro('resgate da casa', new Error('nuvem com cópia velha: a versão deste aparelho volta a valer')); setTimeout(() => mostrarAviso('Seus dados foram restaurados a partir deste aparelho', '#2BC598', 5000), 1500); }
       // Sem base (primeira leitura neste aparelho ou casa trocada), junta as
       // duas listas em vez de deixar a da nuvem apagar o que só existe aqui.
       CAMPOS_CASA.forEach(f => {
         if(f === 'paidFixed' || cru[f] === undefined) return;
         if(!baseL && (cru[f] === null || typeof cru[f] !== 'object')){ d[f] = cru[f]; return; }
         let m;
-        if(!baseL && f === 'budgets' && cru[f] && typeof cru[f] === 'object'){
+        if(resgate) m = preferirLocal(valorLocalCasa(f), cru[f]);
+        else if(!baseL && f === 'budgets' && cru[f] && typeof cru[f] === 'object'){
           // Primeira vez deste aparelho na casa: os limites que a casa já tem
           // valem. O zero de quem acabou de chegar não apaga o limite de ninguém;
           // só entra o que este aparelho tinha e a casa ainda não.
