@@ -1755,6 +1755,7 @@ function animarReceita(valor){
 }
 // Gasto: uma moeda "cents" sai voando e some, com o valor em vermelho.
 function animarDespesa(valor){
+  if(_parcelasPerguntar){ const n = _parcelasPerguntar; _parcelasPerguntar = null; setTimeout(() => perguntarParcelasDoCartao(n), 3500); }
   try{
     const el = document.createElement('div');
     el.style.cssText = 'position:fixed;left:50%;top:48%;z-index:9999;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;';
@@ -1814,7 +1815,57 @@ function budgetProgress(cat,total){
 // ═══════════════════════════════════════════════════
 function destroyCharts(){Object.values(chartInstances).forEach(c=>c?.destroy());chartInstances={};}
 let _txHigienizadas = null, _txHigN = -1;
+// ── O MÊS DE CADA TELA ──────────────────────────────
+// Trocar o mês numa tela vale só para ela. As outras continuam no mês atual.
+// Depois de 10 minutos sem toque, ou ao sair do app e voltar, tudo volta
+// para o mês atual, com um aviso, para ninguém mexer no mês errado sem ver.
+const MES_VOLTA_MS = 10 * 60 * 1000;
+const _mesDaTela = {};
+let _telaDoMes = null, _mesVisto = null, _seguraMesAte = 0, _ultimoToqueMes = Date.now();
+function chaveDaTela(){ return state.view + (state.view === 'planning' ? ':' + (state.financa || '') : ''); }
+function mesDeCadaTela(){
+  if(['setup','login'].includes(state.view)) return;
+  const k = chaveDaTela(), real = mesAtualReal(), agora = Date.now();
+  if(_telaDoMes === null){ _telaDoMes = k; _mesVisto = state.month; return; }
+  if(k === _telaDoMes){ _mesVisto = state.month; return; }
+  if(_mesVisto && _mesVisto !== real) _mesDaTela[_telaDoMes] = { m: _mesVisto, t: agora }; else delete _mesDaTela[_telaDoMes];
+  // Quem mudou o mês de propósito ao trocar de tela (abrir um lançamento no mês dele) mantém o mês pedido.
+  if(state.month === _mesVisto){ const g = _mesDaTela[k]; state.month = g && agora - g.t < MES_VOLTA_MS ? g.m : real; }
+  delete _mesDaTela[k];
+  _telaDoMes = k; _mesVisto = state.month;
+}
+function temFolhaAberta(){
+  return [...document.body.children].some(el => {
+    if(el.id === 'app' || el.id === 'pinTela') return false;
+    const st = getComputedStyle(el); if(st.position !== 'fixed' || st.display === 'none' || st.visibility === 'hidden') return false;
+    const r = el.getBoundingClientRect();
+    return r.width >= window.innerWidth * 0.9 && r.height >= window.innerHeight * 0.6;
+  });
+}
+function voltarAoMesAtual(tudo){
+  try{
+    if(typeof state === 'undefined' || ['setup','login'].includes(state.view)) return;
+    const real = mesAtualReal(), agora = Date.now();
+    if(agora < _seguraMesAte) return;
+    const foco = document.activeElement;
+    if(foco && /^(INPUT|TEXTAREA|SELECT)$/.test(foco.tagName)) return;
+    if(temFolhaAberta()) return;
+    Object.keys(_mesDaTela).forEach(k => { if(tudo || agora - _mesDaTela[k].t >= MES_VOLTA_MS) delete _mesDaTela[k]; });
+    if(state.month !== real && (tudo || agora - _ultimoToqueMes >= MES_VOLTA_MS)){
+      state.month = real; _mesVisto = real;
+      render();
+      mostrarAviso('De volta a ' + MONTHS[parseInt(real.slice(5)) - 1].toLowerCase() + ', o mês atual', '#4f9eff');
+    }
+  }catch(e){}
+}
+['pointerdown','keydown'].forEach(ev => document.addEventListener(ev, () => { _ultimoToqueMes = Date.now(); }, true));
+// Escolher foto ou arquivo tira o app da frente por um instante: isso não conta como sair.
+document.addEventListener('click', e => { const a = e.target; if(a && a.tagName === 'INPUT' && a.type === 'file') _seguraMesAte = Date.now() + 3 * 60 * 1000; }, true);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) voltarAoMesAtual(true); });
+setInterval(() => voltarAoMesAtual(false), 20000);
+
 function render(){
+  try{ mesDeCadaTela(); }catch(e){}
   // Rede de segurança: nada chega à tela sem passar pela limpeza de textos,
   // venha de onde vier (aparelho, nuvem, importação).
   try{
@@ -2267,7 +2318,7 @@ function restaurarTela(){
   if(t.financa) state.financa = t.financa;
   if(t.metaAberta) state.metaAberta = t.metaAberta;
   if(t.orcCat) state.orcCat = t.orcCat;
-  if(/^\d{4}-\d{2}$/.test(t.month || '')) state.month = t.month;
+  // O mês não volta junto: quem sai e volta encontra o mês atual.
   // A rolagem só volta quando a página já tem altura para isso (os dados da
   // nuvem chegam depois da primeira tela).
   if(t.y > 0){
@@ -2837,7 +2888,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261223161343';
+const VERSAO_APP = '20261223181710';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3547,6 +3598,7 @@ function anexarComprovante(fid, mes, aoCancelar){
   input.type = 'file';
   input.accept = 'image/*';
   input.multiple = true;
+  _seguraMesAte = Date.now() + 3 * 60 * 1000;
   let escolheu = false, avisado = false;
   const cancelou = () => { if(escolheu || avisado) return; avisado = true; if(typeof aoCancelar === 'function') aoCancelar(); };
   input.addEventListener('cancel', cancelou);
@@ -7571,10 +7623,22 @@ function cartaoAnoContas(){
   </div>`;
 }
 
+// Logo depois de cadastrar um cartão: já tem parcela rolando nele?
+// "Não tenho" fica guardado no cartão e o convite não volta a aparecer.
+let _parcelasPerguntar = null;
+async function perguntarParcelasDoCartao(nome){
+  const c = cartaoPorNome(nome); if(!c) return;
+  if(c.semParcelasAntigas || Object.values(c.comprometido || {}).some(v => Number(v) > 0)) return;
+  const r = await escolherNaFolha('Já tem parcelas rolando no ' + c.nome + '?', 'Compras parceladas feitas antes do FlowCents. Com elas, as próximas faturas e o que sobra no mês aparecem certos desde já.', [
+    { v: 'sim', t: 'Sim, informar agora', cor: '#2ee6ad' }, { v: 'nao', t: 'Não tenho' } ]);
+  const i = (state.settings.cards || []).indexOf(c); if(i < 0) return;
+  if(r === 'sim') informarComprometido(i);
+  else if(r === 'nao'){ c.semParcelasAntigas = true; saveSettings(); salvarCartoesNaNuvem(); render(); }
+}
 // Botão para informar as parcelas que já existiam antes do app.
 function blocoComprometido(c, i){
   const tem = Object.values(c.comprometido || {}).some(v => Number(v) > 0);
-  if(tem) return `<button onclick="informarComprometido(${i})" style="width:100%;margin-bottom:14px;background:rgba(255,255,255,0.03);color:#c8d4e8;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:11px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;">Mudar as faturas que já vêm por aí</button>`;
+  if(tem || c.semParcelasAntigas) return `<button onclick="informarComprometido(${i})" style="width:100%;margin-bottom:14px;background:rgba(255,255,255,0.03);color:#c8d4e8;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:11px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;">${tem ? 'Mudar as faturas que já vêm por aí' : 'Informar parcelas antigas deste cartão'}</button>`;
   return `<div style="padding:12px 14px;border-radius:12px;background:rgba(46,230,173,0.07);border:1px dashed rgba(46,230,173,0.35);margin-bottom:14px;">
     <div style="font-size:13px;font-weight:700;color:#2ee6ad;">Já tem parcelas rolando neste cartão?</div>
     <div style="font-size:12px;color:#a9b4c6;margin:4px 0 10px;line-height:1.45;">Não precisa lançar uma por uma. Abra o app do banco, veja o total das próximas faturas e copie aqui.</div>
@@ -7616,7 +7680,7 @@ function informarComprometido(i){
     // Meses que já passaram ficam como estavam: o que foi informado continua no histórico.
     Object.entries(atual).forEach(([m, v]) => { if(m <= base) novo[m] = v; });
     t.querySelectorAll('input[data-mes]').forEach(inp => { const v = lerValor(inp.value); if(v > 0) novo[inp.dataset.mes] = Math.round(v * 100) / 100; });
-    if(Object.keys(novo).length) c.comprometido = novo; else delete c.comprometido;
+    if(Object.keys(novo).length){ c.comprometido = novo; delete c.semParcelasAntigas; } else delete c.comprometido;
     t.remove();
     saveSettings(); salvarCartoesNaNuvem();
     mostrarAviso('Faturas do ' + c.nome + ' atualizadas', '#00e09e');
@@ -7746,6 +7810,7 @@ function addCartao(){
   saveSettings(); salvarCartoesNaNuvem(); saveFixedToFirestore();
   mostrarAviso(nome + ' cadastrado', '#00e09e');
   render();
+  perguntarParcelasDoCartao(nome);
 }
 
 async function corrigirFechamento(i){
@@ -11015,7 +11080,7 @@ async function cadastrarCartaoRapido(nomeSugerido){
   state.settings.cards = state.settings.cards || [];
   const ja = cartaoPorNome(nome);
   if(ja){ ja.fechamento = fecha; ja.vencimento = vence; delete ja.estimado; }
-  else state.settings.cards.push({ nome, fechamento: fecha, vencimento: vence, fechamentoConferido: mesAtualReal() });
+  else { state.settings.cards.push({ nome, fechamento: fecha, vencimento: vence, fechamentoConferido: mesAtualReal() }); _parcelasPerguntar = nome; }
   prepararFaturas();
   saveSettings(); salvarCartoesNaNuvem(); saveFixedToFirestore();
   mostrarAviso(nome + ' cadastrado', '#00e09e');
