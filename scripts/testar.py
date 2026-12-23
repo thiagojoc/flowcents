@@ -166,6 +166,36 @@ async def rodar():
         if ordem[:3] != ['dashboard', 'launch', 'clients']:
             falhas.append(f"barra do modo profissional fora de ordem: {ordem}")
 
+        # 7. Dois aparelhos: cópia velha nunca ganha da nuvem. Foi o defeito de 23/12:
+        #    um aparelho antigo abria o app e sobrescrevia as datas dos cartões.
+        j = await pg.evaluate("""() => {
+            const boa = [{nome:'Inter',fechamento:31,vencimento:7,fechamentoConferido:'2026-12'},{nome:'Novo',fechamento:5,vencimento:12}];
+            const velha = [{nome:'Inter',fechamento:30,vencimento:7,estimado:true},{nome:'Apagado',fechamento:1,vencimento:8}];
+            const r = {};
+            // aparelho sem base, lendo e gravando: a nuvem vale inteira
+            r.lerSemBase = JSON.stringify(juntarSemBase(velha, boa)) === JSON.stringify(boa);
+            r.gravarSemBase = JSON.stringify(juntarParaGravar(null, 'cards', velha, boa)) === JSON.stringify(boa);
+            // casa nova (nuvem vazia): o que está no aparelho entra
+            r.casaNova = JSON.stringify(juntarParaGravar(null, 'cards', velha, undefined)) === JSON.stringify(velha) && JSON.stringify(juntarSemBase(velha, [])) === JSON.stringify(velha);
+            // aparelho com base: a mudança daqui e a mudança de lá convivem
+            const base = {cards:[{nome:'Inter',fechamento:30,vencimento:7}]};
+            const aqui = [{nome:'Inter',fechamento:30,vencimento:7,limite:500}], la = [{nome:'Inter',fechamento:31,vencimento:7},{nome:'Novo',fechamento:5,vencimento:12}];
+            const m = juntarParaGravar(base, 'cards', aqui, la), i = m.find(c => c.nome === 'Inter');
+            r.comBase = !!i && i.limite === 500 && i.fechamento === 31 && m.some(c => c.nome === 'Novo');
+            // aparelho com base e sem mudança local: fica o que veio de lá
+            r.semMudanca = JSON.stringify(juntarParaGravar(base, 'cards', base.cards, la)) === JSON.stringify(la);
+            // resgate: reconhece a nuvem com cópia velha e devolve a versão boa
+            const guarda = state.settings.cards; state.settings.cards = boa;
+            r.sinal = nuvemComCopiaVelha({cards: velha}, {cards: boa}) === true && nuvemComCopiaVelha({cards: boa}, {cards: boa}) === false;
+            const rest = preferirLocal(boa, velha); r.resgate = rest.find(c => c.nome === 'Inter').fechamento === 31 && !rest.find(c => c.nome === 'Inter').estimado;
+            state.settings.cards = guarda;
+            // limite do cartão: assinatura futura não ocupa limite; valor digitado soma compra nova
+            return r;
+        }""")
+        ruins = [k for k, v in j.items() if not v]
+        if ruins:
+            falhas.append(f"junção entre aparelhos com problema: {ruins}")
+
         for e in erros:
             msg = f"erro na página: {e}"
             if msg not in falhas:

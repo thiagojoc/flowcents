@@ -3022,7 +3022,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261223234244';
+const VERSAO_APP = '20261223234842';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -9388,6 +9388,7 @@ function renderSettings(){
     <p class="muted small" style="margin:10px 0 0;text-align:center;">Versão ${VERSAO_APP}</p>
   </div>
 
+  ${blocoCopiasDaCasa()}
   <div class="card">
     <div class="section-title">🔊 SOM DO APP</div>
     <p class="muted small" style="margin-bottom:14px;">Toca um aviso curto a cada lançamento e quando uma conta é paga.</p>
@@ -11996,8 +11997,46 @@ function guardarCopiaDaCasa(){
     if(!(c.cards || []).length && !(c.fixedExpenses || []).length) return;
     localStorage.setItem(chave, JSON.stringify({ em: Date.now(), casa: String(_casaId || ''), dados: c }));
     const todas = []; for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i) || ''; if(k.indexOf('ff_copia_casa_') === 0) todas.push(k); }
-    todas.sort().slice(0, -7).forEach(k => localStorage.removeItem(k));
+    todas.filter(k => /\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(0, -7).forEach(k => localStorage.removeItem(k));
   }catch(e){}
+}
+// Na hora de gravar: com a base, junta o que mudou aqui com o que mudou lá.
+// Sem a base (aparelho que ainda não leu a casa), a nuvem vale: este aparelho
+// não tem como provar que o que ele tem é mais novo. Era por aqui que uma
+// gravação automática na abertura do app sobrescrevia a casa com cópia velha.
+function juntarParaGravar(base, campo, local, nuvem){
+  return base ? mesclar3(base[campo], local, nuvem) : juntarSemBase(local, nuvem);
+}
+// S3: cópias de segurança deste aparelho, para a própria pessoa restaurar.
+function copiasDaCasa(){
+  const l = [];
+  try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i) || ''; if(k.indexOf('ff_copia_casa_') === 0){ const c = JSON.parse(localStorage.getItem(k) || 'null'); if(c && c.dados && (!c.casa || !_casaId || c.casa === String(_casaId))) l.push({ dia: k.slice(14), em: c.em, dados: c.dados }); } } }catch(e){}
+  return l.sort((a, b) => b.dia.localeCompare(a.dia));
+}
+async function restaurarCopiaDaCasa(dia){
+  const c = copiasDaCasa().find(x => x.dia === dia); if(!c) return;
+  const d = c.dados, quando = dia.split('-').reverse().join('/');
+  const resumo = (d.cards || []).length + ' cartões, ' + (d.fixedExpenses || []).length + ' contas, ' + (d.assinaturas || []).length + ' assinaturas';
+  if(!await confirmar('Restaurar a cópia de ' + quando + '?\nCartões, contas, assinaturas, metas, orçamento e ajustes voltam a ser como estavam neste aparelho nesse dia (' + resumo + '). Os lançamentos e as contas já marcadas como pagas não mudam.\nVale para todos os aparelhos da casa.', 'Restaurar', 'Cancelar')) return;
+  // Antes de restaurar, guarda como está agora: dá para desfazer.
+  try{ const agora = {}; CAMPOS_CASA.forEach(f => { if(f !== 'paidFixed') agora[f] = valorLocalCasa(f); }); localStorage.setItem('ff_copia_casa_antes-de-restaurar', JSON.stringify({ em: Date.now(), casa: String(_casaId || ''), dados: agora })); }catch(e){}
+  CAMPOS_CASA.forEach(f => { if(f !== 'paidFixed' && d[f] !== undefined) aplicarCampoCasa(f, JSON.parse(JSON.stringify(d[f]))); });
+  saveSettings();
+  try{ await saveFixedToFirestore(); mostrarAviso('Cópia de ' + quando + ' restaurada', '#2BC598', 4000); }catch(e){ mostrarAviso('Restaurou aqui, mas não conseguiu enviar para a nuvem', '#f59e0b', 5000); }
+  render();
+}
+function blocoCopiasDaCasa(){
+  if(MODO_DEMO) return '';
+  const l = copiasDaCasa();
+  return `<div class="card">
+    <div class="section-title">🗓 CÓPIAS DE SEGURANÇA</div>
+    <p class="muted small" style="line-height:1.5;margin-bottom:10px;">Todo dia este aparelho guarda uma cópia dos cartões, contas e ajustes da casa. Ficam os últimos 7 dias.</p>
+    ${l.length ? l.map(c => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,0.05);">
+      <div><div style="font-size:14px;font-weight:600;">${c.dia === 'antes-de-restaurar' ? 'Antes da última restauração' : c.dia.split('-').reverse().join('/')}</div>
+      <div style="font-size:12px;color:#8892a4;margin-top:2px;">${(c.dados.cards || []).length} cartões · ${(c.dados.fixedExpenses || []).length} contas</div></div>
+      <button class="btn btn-secondary btn-sm" onclick="restaurarCopiaDaCasa('${c.dia}')">Restaurar</button></div>`).join('')
+    : `<p class="muted small">A primeira cópia é guardada na próxima vez que o app abrir com internet.</p>`}
+  </div>`;
 }
 function juntarSemBase(local, nuvem){ return _vazioCasa(nuvem) ? (local === undefined ? nuvem : local) : nuvem; }
 function mesclar3(base, local, nuvem){
@@ -12098,7 +12137,7 @@ async function _salvarCasaAgora(rotulo){
       const snap = await tr.get(ref);
       const nuvem = snap.exists() ? snap.data() : {};
       const out = {};
-      CAMPOS_CASA.forEach(f => { out[f] = mesclar3(base ? base[f] : undefined, local[f], nuvem[f]); });
+      CAMPOS_CASA.forEach(f => { out[f] = juntarParaGravar(base, f, local[f], nuvem[f]); });
       tr.set(ref, out, { merge: true });
       return out;
     });
