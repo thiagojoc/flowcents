@@ -822,6 +822,22 @@ function loadState(){
     if(state.settings.person) state.view='dashboard';
   }catch(e){}
 }
+// Aparelho sem espaço: gravar no aparelho nunca pode derrubar a ação da pessoa
+// (antes, o erro interrompia tudo e a gravação na nuvem nem chegava a ser feita).
+(function(){
+  const orig = Storage.prototype.setItem; let avisou = false;
+  Storage.prototype.setItem = function(k, v){
+    try{ return orig.call(this, k, v); }catch(e){
+      try{ // abre espaço apagando as cópias de segurança mais antigas e tenta de novo
+        const cop = []; for(let i = 0; i < this.length; i++){ const n = this.key(i) || ''; if(n.indexOf('ff_copia_casa_') === 0) cop.push(n); }
+        cop.sort().slice(0, Math.max(0, cop.length - 1)).forEach(n => this.removeItem(n));
+        return orig.call(this, k, v);
+      }catch(e2){
+        if(!avisou){ avisou = true; setTimeout(() => { try{ mostrarAviso('Seu aparelho está sem espaço. Seus dados seguem salvos na nuvem.', '#f59e0b', 6000); }catch(e3){} }, 50); }
+      }
+    }
+  };
+})();
 function saveSettings(){higienizar(state.settings);localStorage.setItem('ff_settings',JSON.stringify(state.settings));}
 function saveTxLocally(){higienizar(state.transactions);localStorage.setItem('ff_transactions',JSON.stringify(state.transactions));}
 
@@ -3022,7 +3038,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261223234842';
+const VERSAO_APP = '20261223235425';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -12010,7 +12026,7 @@ function juntarParaGravar(base, campo, local, nuvem){
 // S3: cópias de segurança deste aparelho, para a própria pessoa restaurar.
 function copiasDaCasa(){
   const l = [];
-  try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i) || ''; if(k.indexOf('ff_copia_casa_') === 0){ const c = JSON.parse(localStorage.getItem(k) || 'null'); if(c && c.dados && (!c.casa || !_casaId || c.casa === String(_casaId))) l.push({ dia: k.slice(14), em: c.em, dados: c.dados }); } } }catch(e){}
+  try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i) || ''; if(k.indexOf('ff_copia_casa_') === 0){ const c = JSON.parse(localStorage.getItem(k) || 'null'); if(c && c.dados && c.casa && c.casa === String(_casaId || '')) l.push({ dia: k.slice(14), em: c.em, dados: c.dados }); } } }catch(e){}
   return l.sort((a, b) => b.dia.localeCompare(a.dia));
 }
 async function restaurarCopiaDaCasa(dia){
@@ -13404,7 +13420,7 @@ const CHAVES_DO_APARELHO = ['ff_som', 'ff_instalar_depois', 'ff_instalado', 'ff_
 function limparDadosDaConta(){
   try{
     const apagar = [];
-    for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i) || ''; if(k.indexOf('ff_') === 0 && !CHAVES_DO_APARELHO.includes(k)) apagar.push(k); }
+    for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i) || ''; if(k.indexOf('ff_') === 0 && !CHAVES_DO_APARELHO.includes(k) && k.indexOf('ff_copia_casa_') !== 0) apagar.push(k); }
     apagar.forEach(k => localStorage.removeItem(k));
     localStorage.removeItem('ff_dono');
   }catch(e){}
