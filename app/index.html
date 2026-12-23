@@ -201,7 +201,7 @@
     /* ── Chips ── */
     .chips-wrap{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
     .chip{padding:9px 14px;border-radius:99px;border:1px solid rgba(255,255,255,0.1);background:#0d1525;color:#8892a4;font-size:13px;font-weight:600;cursor:pointer;transition:all .18s;white-space:nowrap;font-family:'Sora',sans-serif;}
-    .chip:active{transform:scale(.95);}
+    .chip:active{scale:.95;}
     .chip.selected{background:rgba(0,224,158,0.12);border-color:#00e09e;color:#00e09e;}
     .chip.pay-selected{background:rgba(79,158,255,0.18);border-color:#4f9eff;color:#4f9eff;}
 
@@ -370,8 +370,12 @@
    botão) e o que demora mostra que está carregando. Nada aqui muda o tamanho
    ou a posição dos elementos. */
 button, .btn, [onclick], [role=button], label.btn { -webkit-tap-highlight-color: transparent; }
-button, .btn, label.btn { transition: transform .12s ease, filter .12s ease, box-shadow .25s ease; }
-button:active, .btn:active, label.btn:active { transform: scale(.96); filter: brightness(1.12); }
+/* O aperto usa a propriedade scale, e não transform: vários botões já usam
+   transform para se posicionar (o Registrar fixo no rodapé, o olho da senha).
+   Com transform no :active o botão pulava de lugar debaixo do dedo e o toque
+   se perdia. */
+button, .btn, label.btn { transition: scale .12s ease, filter .12s ease, box-shadow .25s ease; }
+button:active, .btn:active, label.btn:active { scale: .96; filter: brightness(1.12); }
 [onclick]:not(button):active { filter: brightness(1.15); }
 .ff-toque { animation: ffToque .45s ease-out; }
 /* Ícones e abas sem fundo (olho, menu de baixo): o brilho segue o desenho
@@ -2833,7 +2837,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261221013500';
+const VERSAO_APP = '20261223161343';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5481,7 +5485,7 @@ async function handleQuickSubmit(){
   const amountEl = document.getElementById('qAmount');
   if(state.processing) return;
   const value = parseMaskedMoney(amountEl?.value);
-  if(!value || value <= 0){ amountEl?.focus(); return; }
+  if(!value || value <= 0){ mostrarAviso('Digite o valor primeiro', '#ff4d6d'); amountEl?.focus(); return; }
   if(value > 99999999){ alert('Esse valor é alto demais. Confira os números.'); amountEl?.focus(); return; }
   const obs = (document.getElementById('qObs')?.value || '').trim() || null;
 
@@ -8996,7 +9000,7 @@ function abrirTecladoPin(modo){
   t.id = 'pinTela';
   t.style.cssText = 'position:fixed;inset:0;z-index:100000;background:radial-gradient(120% 70% at 50% 0%,rgba(43,197,152,.22),rgba(79,158,255,.07) 45%,rgba(7,11,18,0) 70%),#070b12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font-family:Sora,sans-serif;color:#fff;';
   const tecla = n => `<button onclick="teclaPin('${n}')" class="pin-tecla">${n}</button>`;
-  if(!document.getElementById('pinCss')){ const st = document.createElement('style'); st.id = 'pinCss'; st.textContent = '.pin-tecla{width:72px;height:72px;border-radius:50%;border:1px solid rgba(43,197,152,.28);background:rgba(43,197,152,.06);color:#fff;font:600 24px Sora,sans-serif;cursor:pointer;transition:background .12s,transform .12s;-webkit-tap-highlight-color:transparent;}.pin-tecla:active{background:rgba(43,197,152,.32);transform:scale(.94);}'; document.head.appendChild(st); }
+  if(!document.getElementById('pinCss')){ const st = document.createElement('style'); st.id = 'pinCss'; st.textContent = '.pin-tecla{width:72px;height:72px;border-radius:50%;border:1px solid rgba(43,197,152,.28);background:rgba(43,197,152,.06);color:#fff;font:600 24px Sora,sans-serif;cursor:pointer;transition:background .12s,transform .12s;-webkit-tap-highlight-color:transparent;}.pin-tecla:active{background:rgba(43,197,152,.32);scale:.94;}'; document.head.appendChild(st); }
   t.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:4px;">
       <img src="icon-192.png" alt="" style="width:64px;height:64px;border-radius:18px;box-shadow:0 10px 30px rgba(43,197,152,.25);">
       <div style="font-size:22px;font-weight:800;letter-spacing:-.3px;">Flow<span style="color:#2ee6ad;">Cents</span></div>
@@ -11039,7 +11043,8 @@ async function cartaoDaFrase(texto){
 async function handleTextSubmit(){
   const input=document.getElementById('cmdInput');
   const text=input?.value?.trim();
-  if(!text || state.processing) return;
+  if(state.processing) return;
+  if(!text){ mostrarAviso('Escreva ou fale o gasto primeiro', '#ff4d6d'); input?.focus(); return; }
   state.processing=true;state.lastResult=null;render();
   try{
     const parsed=await callAI(text);
