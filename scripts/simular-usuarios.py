@@ -25,7 +25,7 @@ window.__resp = []; window.__simulador = true; window.open = () => { window.__ab
 window.__pv = window.pedirValor;
 window.pedirValor = async (msg, ini, tipo) => { window.__ultimaPergunta = msg; const r = window.__resp.length ? window.__resp.shift() : null; return r; };
 window.escolherNaFolha = async (t, s, ops) => { if(/já foi lançado/.test(t)) return window.__duplicado || null; const r = window.__resp.length ? window.__resp.shift() : (ops[0] && ops[0].v); return r; };
-window.confirm = () => true; window.alert = m => { (window.__alertas = window.__alertas || []).push(String(m)); };
+window.confirm = () => true; window.confirmar = async () => true; window.alert = m => { (window.__alertas = window.__alertas || []).push(String(m)); };
 window.__soma = (mes) => { const l = getMonthTx(mes || state.month); const e = l.filter(t => t.type === 'expense').reduce((a, t) => a + (+t.value || 0), 0); const r = l.filter(t => t.type === 'income').reduce((a, t) => a + (+t.value || 0), 0); return { e: Math.round(e * 100) / 100, r: Math.round(r * 100) / 100 }; };
 window.__zerar = () => { state.transactions = []; state.settings.fixedExpenses = []; state.settings.cards = []; state.settings.paidValores = {}; state.settings.paidFixed = {}; state.settings.objetivos = []; state.settings.budgets = {...DEFAULT_BUDGETS}; try{ localStorage.removeItem('ff_paid_fixed'); }catch(e){} saveTxLocally(); saveSettings(); render(); };
 window.__textoRuim = () => { const t = (document.getElementById('content') || document.body).innerText; const m = t.match(/.{0,30}(NaN|undefined|\[object|Infinity)(?![a-z]).{0,30}/); return m ? m[0].replace(/\n/g, ' ') : ''; };
