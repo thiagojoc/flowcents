@@ -2938,7 +2938,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261223213104';
+const VERSAO_APP = '20261223214845';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4225,9 +4225,9 @@ function mostrarMesQuitado(){
   const [, m] = state.month.split('-').map(Number);
   const el = document.createElement('div');
   el.id = 'mesQuitado';
-  el.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:28px;background:rgba(4,8,14,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transition:opacity .35s;';
+  el.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;overflow-y:auto;padding:28px;background:rgba(4,8,14,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transition:opacity .35s;';
   el.innerHTML = `
-    <div style="width:100%;max-width:340px;text-align:center;background:linear-gradient(160deg,#0f1b2e,#0a1424);border:1px solid rgba(43,197,152,.35);border-radius:28px;padding:34px 26px 26px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 90px rgba(43,197,152,.14);transform:scale(.92);transition:transform .45s cubic-bezier(.2,1.3,.4,1);" id="mesQuitadoCartao">
+    <div style="width:100%;max-width:340px;margin:auto;text-align:center;background:linear-gradient(160deg,#0f1b2e,#0a1424);border:1px solid rgba(43,197,152,.35);border-radius:28px;padding:34px 26px 26px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 90px rgba(43,197,152,.14);transform:scale(.92);transition:transform .45s cubic-bezier(.2,1.3,.4,1);" id="mesQuitadoCartao">
       <div style="font-size:64px;line-height:1;margin-bottom:14px;">🏆</div>
       <div style="font-size:12px;letter-spacing:2px;color:#2BC598;font-weight:700;margin-bottom:8px;">${MONTHS[m-1].toUpperCase()} QUITADO</div>
       <div style="font-size:26px;font-weight:800;line-height:1.15;margin-bottom:12px;">Parabéns!<br>Todas as contas pagas.</div>
