@@ -85,6 +85,7 @@
     .card-hero{position:relative;background:linear-gradient(150deg,rgba(43,197,152,0.14),rgba(79,158,255,0.07) 55%,rgba(255,255,255,0.02));backdrop-filter:blur(26px) saturate(190%);-webkit-backdrop-filter:blur(26px) saturate(190%);border-radius:24px;padding:24px;margin-bottom:14px;border:1px solid rgba(255,255,255,0.06);box-shadow:0 10px 34px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.08);}
     .big-num{font-size:36px;font-weight:800;letter-spacing:-1px;}
     .green{color:#2BC598;} .red{color:#ff4d6d;} .blue{color:#4f9eff;} .muted{color:#7c8aa3;} .small{font-size:12px;}
+    .nota-chave{color:#ffd9b0 !important;background:rgba(255,138,92,.09);border-left:3px solid #ff8a5c;border-radius:0 10px 10px 0;padding:10px 12px;font-size:14px !important;line-height:1.5;}
     .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
     .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
     .stat-box{background:rgba(0,0,0,0.2);border-radius:10px;padding:10px 12px;}
@@ -1532,7 +1533,7 @@ function renderAssinaturas(){
       <button onclick="mudarValorAssinatura(${idx(a)})" style="background:none;border:none;color:#e8edf5;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;border-bottom:1px dashed rgba(255,255,255,.25);padding:2px 0;">${BRLo(a.valor)}</button>
       <button onclick="cancelarAssinatura(${idx(a)})" style="background:rgba(255,77,109,.1);color:#ff4d6d;border:1px solid rgba(255,77,109,.25);border-radius:9px;padding:6px 9px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;">Cancelei</button>
     </div>`).join('')}
-    <p class="muted small" style="margin-top:8px;line-height:1.5;">No dia da cobrança o app lança a compra no cartão, e ela cai na fatura certa. Não precisa marcar como paga: você paga a fatura.</p>`
+    <p class="muted small nota-chave" style="margin-top:8px;line-height:1.5;">No dia da cobrança o app lança a compra no cartão, e ela cai na fatura certa. Não precisa marcar como paga: você paga a fatura.</p>`
     : `<p class="muted small" style="line-height:1.5;">Streaming, música, aplicativo, academia: o que é cobrado todo mês no cartão. O app lança sozinho no dia da cobrança e já mostra nas faturas dos próximos meses.</p>`}
     ${form}
   </div>`;
@@ -1599,13 +1600,38 @@ function valorBaseConta(f, mes){
   l.forEach(x => { if(x.desde <= mes) v = x.valor; });
   return Number(v) || 0;
 }
+// Valor da fatura digitado à mão. Ele vale como o total da fatura NAQUELE
+// momento: toda compra lançada depois soma em cima. A base (quanto havia de
+// compras lançadas quando a pessoa digitou) fica em faturaAjusteBase.
+// Ajuste antigo, sem base: só dá para saber com certeza quando o valor
+// digitado é exatamente o das parcelas antigas informadas (não havia compra
+// nenhuma na hora). Nos outros casos fica o valor digitado, como sempre foi.
+function ajusteDaFatura(f, mes){
+  const s = state.settings, bruto = ((s.faturaAjuste || {})[mes] || {})[f.id];
+  if(bruto === undefined) return undefined;
+  const v = Number(bruto) || 0;
+  if(!f.cartao) return v;
+  const lancado = faturaDoCartao(f.cartao, mes).itens.reduce((t, x) => t + x.value, 0);
+  const b = ((s.faturaAjusteBase || {})[mes] || {})[f.id];
+  let base;
+  if(b !== undefined) base = Number(b) || 0;
+  else if(v > 0 && Math.abs(v - comprometidoDoCartao(f.cartao, mes)) < 0.005) base = 0;
+  else return v;
+  return Math.round((v + lancado - base) * 100) / 100;
+}
+function guardarAjusteFatura(f, mes, v){
+  const s = state.settings, aj = s.faturaAjuste = s.faturaAjuste || {}, bs = s.faturaAjusteBase = s.faturaAjusteBase || {};
+  if(v === null){ if(aj[mes]) delete aj[mes][f.id]; if(bs[mes]) delete bs[mes][f.id]; return; }
+  (aj[mes] = aj[mes] || {})[f.id] = v;
+  (bs[mes] = bs[mes] || {})[f.id] = f.cartao ? Math.round(faturaDoCartao(f.cartao, mes).itens.reduce((t, x) => t + x.value, 0) * 100) / 100 : 0;
+}
 function valorConta(f, mes){
   mes = mes || state.month;
   const pago = ((state.settings.paidValores||{})[mes]||{})[f.id];
   if(pago !== undefined && pagosDoMes(mes).includes(f.id)) return Number(pago) || 0;
   if(f.fatura){
-    const aj = ((state.settings.faturaAjuste||{})[mes]||{})[f.id];
-    if(aj !== undefined) return Number(aj) || 0;
+    const aj = ajusteDaFatura(f, mes);
+    if(aj !== undefined) return aj;
     // Fatura de cartão é a soma do que cai nela. Nunca repete um valor fixo
     // nos outros meses (era assim que uma fatura cadastrada à mão se replicava).
     if(f.cartao) return faturaDoCartao(f.cartao, mes).total;
@@ -1747,11 +1773,11 @@ async function ajustarFatura(fixedId){
   const aj = state.settings.faturaAjuste = state.settings.faturaAjuste || {};
   aj[state.month] = aj[state.month] || {};
   const limpo = txt.trim();
-  if(!limpo) delete aj[state.month][fixedId];
+  if(!limpo) guardarAjusteFatura(f, state.month, null);
   else {
     const v = parseFloat(limpo.replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'));
     if(!(v >= 0)){ alert('Não entendi o valor.'); return; }
-    aj[state.month][fixedId] = v;
+    guardarAjusteFatura(f, state.month, v);
     const pv = (state.settings.paidValores||{})[state.month];
     if(pv && pv[fixedId] !== undefined) pv[fixedId] = v;
   }
@@ -1860,8 +1886,61 @@ function mesDeCadaTela(){
   // Quem mudou o mês de propósito ao trocar de tela (abrir um lançamento no mês dele) mantém o mês pedido.
   if(state.month === _mesVisto){ const g = _mesDaTela[k]; state.month = g && agora - g.t < MES_VOLTA_MS ? g.m : real; }
   delete _mesDaTela[k];
+  if(_voltandoTela) _voltandoTela = false; else { _pilhaTelas.push(_telaDoMes); if(_pilhaTelas.length > 30) _pilhaTelas.shift(); }
   _telaDoMes = k; _mesVisto = state.month;
 }
+// ── VOLTAR DESLIZANDO ───────────────────────────────
+// Deslizar da borda esquerda para a direita volta para a tela anterior,
+// como no iPhone. O app guarda o caminho das telas por onde a pessoa passou.
+const _pilhaTelas = []; let _voltandoTela = false;
+function voltarUmaTela(){
+  if(['setup','login'].includes(state.view)) return false;
+  if(state.view === 'planning' && state.cartaoAberto !== null && state.cartaoAberto !== undefined){ state.cartaoAberto = null; render(); window.scrollTo(0, 0); return true; }
+  if(state.view === 'planning' && state.orcCat){ state.orcCat = null; render(); return true; }
+  if(state.view === 'metas' && state.metaAberta){ state.metaAberta = null; render(); return true; }
+  const atual = chaveDaTela();
+  let alvo = _pilhaTelas.pop();
+  while(alvo !== undefined && alvo === atual) alvo = _pilhaTelas.pop();
+  if(alvo === undefined){ if(state.view === 'planning' && state.financa) alvo = 'planning:'; else if(state.view !== 'dashboard') alvo = 'dashboard'; else return false; }
+  const [v, fin] = alvo.split(':');
+  _voltandoTela = true;
+  state.financa = v === 'planning' ? (fin || null) : state.financa; state.orcCat = null; state.cartaoAberto = null;
+  if(v === state.view){ render(); salvarTela(); } else navigate(v);
+  window.scrollTo(0, 0);
+  return true;
+}
+(() => {
+  let ini = null, seta = null;
+  const some = () => { if(seta){ seta.remove(); seta = null; } };
+  document.addEventListener('touchstart', e => {
+    ini = null;
+    if(e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if(t.clientX > 26 || temFolhaAberta() || document.getElementById('login-screen')?.style.display === 'flex') return;
+    ini = { x: t.clientX, y: t.clientY, em: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if(!ini) return;
+    const t = e.touches[0], dx = t.clientX - ini.x, dy = Math.abs(t.clientY - ini.y);
+    if(dy > 60 && dy > dx){ ini = null; some(); return; }
+    if(dx < 12) return;
+    if(!seta){
+      seta = document.createElement('div');
+      seta.style.cssText = 'position:fixed;left:0;z-index:9997;pointer-events:none;width:38px;height:38px;border-radius:50%;background:#101a2c;border:1px solid rgba(43,197,152,.5);color:#2BC598;display:flex;align-items:center;justify-content:center;font:700 22px Sora,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.4);';
+      seta.textContent = '‹'; document.body.appendChild(seta);
+    }
+    seta.style.top = (ini.y - 19) + 'px';
+    seta.style.transform = 'translateX(' + Math.min(70, dx * .6 - 30) + 'px)';
+    seta.style.opacity = String(Math.min(1, dx / 70));
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if(!ini) return;
+    const t = e.changedTouches[0], dx = t.clientX - ini.x, dy = Math.abs(t.clientY - ini.y), rapido = Date.now() - ini.em < 700;
+    ini = null; some();
+    if(dx > 70 && dy < 70 && rapido){ vibrar(10); voltarUmaTela(); }
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { ini = null; some(); }, { passive: true });
+})();
 function temFolhaAberta(){
   return [...document.body.children].some(el => {
     if(el.id === 'app' || el.id === 'pinTela') return false;
@@ -2701,7 +2780,8 @@ function tocarNotas(notas){
   try{
     if(!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     // iOS suspende o contexto até um gesto do usuário
-    if(_audioCtx.state === 'suspended') _audioCtx.resume();
+    if(_audioCtx.state !== 'running'){ try{ _audioCtx.resume(); }catch(e){} }
+    if(_audioCtx.state !== 'running') return;
     const t0 = _audioCtx.currentTime;
     notas.forEach(n => {
       const o = _audioCtx.createOscillator();
@@ -2809,7 +2889,11 @@ async function tocarArquivo(arquivo, vol){
   try{
     const ctx = _ctxAudio();
     const buf = await _carregarSom(arquivo);
-    if(ctx.state !== 'running'){ try{ await ctx.resume(); }catch(e){} }
+    // Áudio parado pelo sistema (voltou de outro app): tenta acordar por um
+    // instante. Se não acordar, o som não toca: tocar atrasado, quando a
+    // pessoa já saiu da tela, é pior que ficar em silêncio.
+    if(ctx.state !== 'running'){ try{ await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 350))]); }catch(e){} }
+    if(ctx.state !== 'running') return;
     const src = ctx.createBufferSource();
     const g = ctx.createGain();
     g.gain.value = (vol === undefined ? 0.8 : vol);
@@ -2938,7 +3022,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261223214845';
+const VERSAO_APP = '20261223234244';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4228,7 +4312,7 @@ function mostrarMesQuitado(){
   el.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;overflow-y:auto;padding:28px;background:rgba(4,8,14,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transition:opacity .35s;';
   el.innerHTML = `
     <div style="width:100%;max-width:340px;margin:auto;text-align:center;background:linear-gradient(160deg,#0f1b2e,#0a1424);border:1px solid rgba(43,197,152,.35);border-radius:28px;padding:34px 26px 26px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 90px rgba(43,197,152,.14);transform:scale(.92);transition:transform .45s cubic-bezier(.2,1.3,.4,1);" id="mesQuitadoCartao">
-      <div style="font-size:64px;line-height:1;margin-bottom:14px;">🏆</div>
+      <div style="font-size:64px;line-height:1;margin-bottom:14px;color:#2BC598;display:flex;justify-content:center;">🏆</div>
       <div style="font-size:12px;letter-spacing:2px;color:#2BC598;font-weight:700;margin-bottom:8px;">${MONTHS[m-1].toUpperCase()} QUITADO</div>
       <div style="font-size:26px;font-weight:800;line-height:1.15;margin-bottom:12px;">Parabéns!<br>Todas as contas pagas.</div>
       <div style="font-size:14px;color:#9fb0c8;line-height:1.5;margin-bottom:22px;">${ativas.length} contas, <strong style="color:#fff;">${BRL(total)}</strong> em dia.<br>Sem juros, sem multa, sem susto.</div>
@@ -7576,7 +7660,11 @@ function limiteDoCartao(c){
   for(let k = 0; k < 30; k++){
     const m = somarMes(ini, k);
     if(fat && pagosDoMes(m).includes(fat.id)) continue;
-    usado += fat ? valorConta(fat, m) : faturaDoCartao(c.nome, m).total;
+    // Assinatura que ainda vai ser cobrada não ocupa limite: o banco só
+    // desconta do limite no dia da cobrança. Sem isso, uma assinatura de
+    // R$ 94,80 contava 30 meses para a frente e o limite ficava negativo.
+    const fc = faturaDoCartao(c.nome, m), aCobrar = fc.previstas.reduce((t, x) => t + x.valor, 0);
+    usado += fat ? (ajusteDaFatura(fat, m) !== undefined ? valorConta(fat, m) : valorConta(fat, m) - aCobrar) : fc.total - aCobrar;
   }
   usado = Math.round(usado * 100) / 100;
   return { limite: lim, usado, disponivel: Math.round((lim - usado) * 100) / 100, pct: Math.min(100, usado / lim * 100) };
@@ -7915,7 +8003,7 @@ function renderCartaoDetalhe(nome){
     ${blocoComprometido(c, i)}
     <div class="input-label" style="margin-bottom:8px;">FATURAS</div>
     ${meses.map((x, k) => bloco(x, k === 0)).join('')}
-    <p class="muted small" style="margin-top:6px;">A compra entra na fatura do mês em que ela vence: comprou depois do fechamento, cai na fatura seguinte.</p>
+    <p class="muted small nota-chave" style="margin-top:6px;">A compra entra na fatura do mês em que ela vence: comprou depois do fechamento, cai na fatura seguinte.</p>
   </div>`;
 }
 
@@ -8307,13 +8395,15 @@ const ICONES = {
   lapis:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   luz:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
   maleta:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12h18M11 12v2h2v-2"/>',
+  troca:'<path d="M4 8h15l-3.5-3.5"/><path d="M20 16H5l3.5 3.5"/><circle cx="7" cy="8" r=".01"/>',
+  trofeu:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z"/>',
   repete:'<path d="M17 2.5l3 3-3 3"/><path d="M4 11V9.5a4 4 0 0 1 4-4h12"/><path d="M7 21.5l-3-3 3-3"/><path d="M20 13v1.5a4 4 0 0 1-4 4H4"/>'
 };
 const EMOJI_ICONE = {
   '🏠':'casa','🏡':'casa','🎤':'mic','🎙':'mic','🎯':'alvo','💼':'carteira','☰':'menu','👥':'pessoas','🧾':'recibo','💳':'cartao',
   '📆':'calendario','📅':'calendario','🗓':'calendario','📊':'barras','📈':'sobe','🧮':'calc','💚':'guardar','💰':'carteira','🛒':'carrinho','🚗':'carro',
   '💊':'pilula','🎮':'controle','📚':'livro','👕':'camisa','🔧':'chave','🐾':'pata','📦':'caixa','💻':'notebook','📋':'lista',
-  '🎓':'capelo','⚙':'engrenagem','🔔':'sino','📷':'camera','📸':'camera','📎':'clipe','🗑':'lixo','✏':'lapis','💡':'luz','🔁':'repete','🧰':'maleta'
+  '🎓':'capelo','⚙':'engrenagem','🔔':'sino','📷':'camera','📸':'camera','📎':'clipe','🗑':'lixo','✏':'lapis','💡':'luz','🔁':'repete','🧰':'maleta','🤝':'troca','🏆':'trofeu'
 };
 function svgIcone(nome, tam){
   const p = ICONES[nome]; if(!p) return '';
@@ -8341,7 +8431,7 @@ function limparEmojis(raiz){
     // Emoji sozinho no elemento: vira ícone de traço.
     if(pai.childNodes.length === 1 && icone && so.length <= 4){
       const t = parseFloat(getComputedStyle(pai).fontSize) || 20;
-      pai.innerHTML = svgIcone(icone, Math.round(Math.min(34, Math.max(16, t * 1.05))));
+      pai.innerHTML = svgIcone(icone, Math.round(Math.min(t >= 50 ? 56 : 34, Math.max(16, t * 1.05))));
       pai.classList.add('ic-traco');
       return;
     }
@@ -11848,7 +11938,7 @@ async function setupPushNotifications(){
 // compara três versões: a última que este aparelho viu na nuvem (base), a
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
-const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidDesconto','paidJuros','budgets','dividas','desafio'];
+const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','faturaAjusteBase','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidDesconto','paidJuros','budgets','dividas','desafio'];
 // Comparação pelo conteúdo, com as chaves sempre na mesma ordem. A nuvem
 // devolve os campos em ordem alfabética; antes, a mesma conta com as chaves
 // em outra ordem parecia "mexida lá", e por isso a conta apagada voltava e o
@@ -11965,7 +12055,7 @@ function mesclar3(base, local, nuvem){
   return local;   // valor simples mudou dos dois lados: vale o deste aparelho
 }
 
-const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidDesconto:{}, paidJuros:{}, budgets:{}, dividas:[], desafio:{}, assinaturas:[] };
+const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, faturaAjusteBase:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidDesconto:{}, paidJuros:{}, budgets:{}, dividas:[], desafio:{}, assinaturas:[] };
 function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
@@ -12348,8 +12438,7 @@ function saveEditFixed(){
   if(!nf.fatura && f.fatura){ delete nf.cartao; delete nf.auto; if(!(Number(nf.amount) > 0)) nf.amount = amount; }
   // Fatura de cartão não tem valor fixo: o valor digitado acerta a fatura deste mês.
   if(nf.fatura && mudou){
-    const aj = (state.settings.faturaAjuste = state.settings.faturaAjuste || {});
-    (aj[state.month] = aj[state.month] || {})[f.id] = amount;
+    guardarAjusteFatura(nf, state.month, amount);
     nf.amount = 0; delete nf.mudancas; delete nf.valorAntes;
   }
   state.settings.fixedExpenses[idx]=nf;
@@ -12727,6 +12816,7 @@ async function loadFixedFromFirestore(){
       setTimeout(lembrarClientesHoje, 1500);
       if(d.metas && typeof d.metas === 'object'){ state.settings.metas = d.metas; }
       if(d.faturaAjuste && typeof d.faturaAjuste === 'object'){ state.settings.faturaAjuste = d.faturaAjuste; }
+      if(d.faturaAjusteBase && typeof d.faturaAjusteBase === 'object'){ state.settings.faturaAjusteBase = d.faturaAjusteBase; }
       { try{ lancarAssinaturas(); }catch(e){ registrarErro('assinaturas', e); } }
       { const a = marcarFaturasProvaveis(), b = prepararFaturas(); if(a || b){ saveSettings(); saveFixedToFirestore(); salvarCartoesNaNuvem(); } else saveSettings(); }
       render();
