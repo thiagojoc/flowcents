@@ -133,6 +133,8 @@
     }, { rootMargin: '100px 0px' }).observe(story);
   }
 
+  addEventListener('three-pronto', function(){ if(visivel){ inicia(); liga(); } });
+
   // Lê a rolagem no máximo uma vez por quadro
   var atual = -1, pend = false;
   function rolou(){

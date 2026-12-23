@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /escritorio/
+Disallow: /firebase/
+Disallow: /greenn/
+Disallow: /scripts/
+Disallow: /insta/
+Disallow: /icon-options/
+
+Sitemap: https://flowcents.com.br/sitemap.xml

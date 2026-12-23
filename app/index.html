@@ -2938,7 +2938,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261223184034';
+const VERSAO_APP = '20261223184756';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -12986,7 +12986,7 @@ async function doLogin(){
     // onAuthStateChanged cuida do resto
   } catch(e){
     btn.disabled=false; btn.textContent = criando ? 'Criar conta' : 'Entrar';
-    if(criando && /email|password/.test(String(e.code || ''))){ _passoCad = 2; mostrarPassoCadastro(); }
+    if(criando && /email|password/.test(String(e.code || ''))){ _passoCad = 1; mostrarPassoCadastro(); }
     _showLoginErr(_authErrMsg(e.code));
   }
 }
@@ -13043,15 +13043,15 @@ function alternarModoLogin(){
 // O que foi digitado fica guardado neste aparelho (menos a senha e o código).
 let _passoCad = 1;
 const PASSOS_CAD = [
+  { t: 'Criar sua conta', s: 'Seu e-mail e uma senha. É com eles que você vai entrar no app.' },
   { t: 'Seu código de acesso', s: 'É o código que chegou no seu e-mail depois da compra.' },
-  { t: 'E-mail e senha', s: 'É com eles que você vai entrar no app.' },
   { t: 'Como podemos te chamar?', s: 'Seu nome e um celular para contato.' },
   { t: 'Onde você está?', s: 'Data de nascimento, estado e cidade.' },
   { t: 'Para terminar', s: 'Estes dois são opcionais. Pode pular.' }
 ];
 function camposDoPasso(n){
   const w = document.getElementById('loginCadastroWrap').children, g = id => document.getElementById(id).closest('.login-input-wrap');
-  return [[document.getElementById('loginCodigoWrap')], [g('loginEmail'), g('loginPassword')], [w[0], w[2]], [w[1], w[3]], [w[4], w[5]]][n - 1];
+  return [[g('loginEmail'), g('loginPassword')], [document.getElementById('loginCodigoWrap')], [w[0], w[2]], [w[1], w[3]], [w[4], w[5]]][n - 1];
 }
 function mostrarPassoCadastro(){
   const criar = _modoLogin === 'criar', card = document.getElementById('loginCard');
@@ -13079,8 +13079,8 @@ function mostrarPassoCadastro(){
 }
 function erroDoPasso(n){
   const v = id => (document.getElementById(id)?.value || '').trim();
-  if(n === 1 && !normalizarCodigo(v('loginCodigo'))) return 'Digite o código que você recebeu.';
-  if(n === 2){
+  if(n === 2 && !normalizarCodigo(v('loginCodigo'))) return 'Digite o código que você recebeu.';
+  if(n === 1){
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('loginEmail'))) return 'Confira o e-mail.';
     if((document.getElementById('loginPassword').value || '').length < 6) return 'A senha precisa de pelo menos 6 caracteres.';
   }
