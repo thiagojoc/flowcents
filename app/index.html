@@ -1594,7 +1594,7 @@ function renderAssinaturas(){
     <div style="font-size:12px;color:#ff8fa3;margin:2px 0 10px;">${BRLo(tot * 12)} por ano</div>
     ${Object.keys(porCartao).length > 1 ? `<div style="font-size:12px;color:#7c8aa3;margin-bottom:8px;">${Object.entries(porCartao).map(([c, v]) => escCli(c) + ' ' + BRLo(v)).join(' · ')}</div>` : ''}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
-    ${lista.map(a => { const ab = _assAberta === a.id, prox = proximaCobranca(a); return `<div ${ab ? '' : `role="button" tabindex="0" onclick="abrirAssinatura('${a.id}')"`} style="${ab ? 'grid-column:1 / -1;' : 'cursor:pointer;min-height:84px;'}background:linear-gradient(155deg,rgba(255,255,255,0.05),rgba(255,255,255,0.015));border:1px solid ${ab ? 'rgba(43,197,152,.45)' : 'rgba(255,255,255,0.08)'};border-radius:16px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+    ${lista.map(a => { const ab = _assAberta === a.id, prox = proximaCobranca(a); return `<div role="button" tabindex="0" onclick="${ab ? `if(!event.target.closest('button')) abrirAssinatura(null)` : `abrirAssinatura('${a.id}')`}"  style="${ab ? 'grid-column:1 / -1;cursor:pointer;' : 'cursor:pointer;min-height:84px;'}background:linear-gradient(155deg,rgba(255,255,255,0.05),rgba(255,255,255,0.015));border:1px solid ${ab ? 'rgba(43,197,152,.45)' : 'rgba(255,255,255,0.08)'};border-radius:16px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <div style="font-size:16px;font-weight:800;line-height:1.2;word-break:break-word;">${escCli(a.nome)}</div>
         ${ab ? `<button onclick="abrirAssinatura(null)" aria-label="Fechar" style="background:none;border:none;color:#8892a4;font-size:26px;line-height:.8;cursor:pointer;padding:0;">×</button>` : ''}
@@ -1893,7 +1893,7 @@ function animarLancamento(valor, tipo){
       { opacity: 1, transform: p1 + ' scale(1)', offset: .58, easing: 'ease-out' },
       { opacity: 1, transform: p1 + ' scale(1)', offset: .86 },
       { opacity: 0, transform: `translate(${cx}px,${topo - 14}px) scale(.96)` }
-    ], { duration: 1200, easing: 'cubic-bezier(.3,.7,.2,1)' });
+    ], { duration: 2600, easing: 'cubic-bezier(.3,.7,.2,1)' });
     a.onfinish = () => el.remove();
     setTimeout(() => el.remove(), 1600);
   }catch(e){}
@@ -3101,7 +3101,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224004657';
+const VERSAO_APP = '20261224005639';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -8580,6 +8580,9 @@ function aplicarMinimizar(){
     card.appendChild(b);
     if(mins.includes(chave)) card.classList.add('minimizado');
     card.addEventListener('click', e => { if(e.target !== b && card.classList.contains('minimizado')){ e.stopPropagation(); e.preventDefault(); b.click(); } }, true);
+    // Aberto: tocar de novo no título fecha (não só na seta).
+    topo.style.cursor = 'pointer';
+    topo.addEventListener('click', e => { if(e.target === b || card.classList.contains('minimizado')) return; const alvo = e.target.closest('button,a,input,select,textarea,[onclick]'); if(alvo && alvo !== topo && topo.contains(alvo)) return; e.stopPropagation(); b.click(); });
     ajustar();
   });
 }
