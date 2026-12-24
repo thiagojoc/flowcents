@@ -3038,7 +3038,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261223235425';
+const VERSAO_APP = '20261224000509';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -13705,7 +13705,12 @@ function montarDemo(){
   state.settings = {
     person: 'patrão', scriptUrl: '',
     budgets: { alimentacao:1400, transporte:1300, saude:700, lazer:1500, moradia:2400, educacao:1300, vestuario:1000, servicos:300, outros:700 },
-    cards: [ { nome:'Nubank', fechamento:28, vencimento:5 }, { nome:'Inter', fechamento:20, vencimento:27 } ],
+    cards: [ { nome:'Nubank', fechamento:28, vencimento:5, limite:8000 }, { nome:'Inter', fechamento:20, vencimento:27, limite:4000 } ],
+    assinaturas: [
+      { id:'d_as1', nome:'Netflix',  valor:44.90, cartao:'Nubank', dia:5,  category:'assinaturas', desde:mesAtual },
+      { id:'d_as2', nome:'Spotify',  valor:23.90, cartao:'Nubank', dia:12, category:'assinaturas', desde:mesAtual },
+      { id:'d_as3', nome:'Disney+',  valor:27.90, cartao:'Inter',  dia:18, category:'assinaturas', desde:mesAtual }
+    ],
     fixedExpenses: [
       { id:'d_aluguel',  name:'Aluguel',        category:'moradia',  amount:1650.00, dueDay:5,  paymentMethod:'pix',     active:true },
       { id:'d_luz',      name:'Energia',        category:'moradia',  amount:214.37,  dueDay:diaHoje, paymentMethod:'pix', active:true },  // sempre vence hoje
