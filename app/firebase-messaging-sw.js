@@ -63,8 +63,14 @@ function getFunnyReminder(estado){
 // no payload o navegador exibe sozinho E este handler exibe outra, e o
 // aparelho mostra duas notificacoes identicas. So com dados, quem exibe e
 // este handler, uma unica vez.
-messaging.onBackgroundMessage((payload) => {
-  const d = payload.data || {};
+messaging.onBackgroundMessage((payload) => mostrarNotificacao(payload.data || {}));
+// Com o app aberto o Firebase entrega o aviso à página, e o celular não mostra
+// nada. A página devolve o aviso para cá e ele aparece do mesmo jeito.
+self.addEventListener('message', (e) => {
+  if(e.data && e.data.tipo === 'mostrar-aviso' && e.data.aviso) e.waitUntil(mostrarNotificacao(e.data.aviso));
+});
+
+function mostrarNotificacao(d){
   const titulo = d.titulo || 'FlowCents';
   let corpo = d.engracado === '1' ? getFunnyReminder(d.estado) : (d.corpo || '');
   // Chama a pessoa pelo nome ou apelido que ela escolheu no app.
@@ -83,7 +89,7 @@ messaging.onBackgroundMessage((payload) => {
   if (d.fixedId) opcoes.actions = [{ action: 'paid', title: '\u2705 Paguei' }];
 
   return self.registration.showNotification(titulo, opcoes);
-});
+}
 
 // Clicar na notificação (ou na action "Paguei") abre o app.
 // Se clicou em "Paguei", passa o índice do fixo via URL para o app processar.

@@ -2133,7 +2133,7 @@ function render(){
       <button class="nav-btn ${navAtivo(n.id)?'active':''}" data-nav="${n.id}" onclick="${n.id==='mais'?'abrirMais()':(n.id==='planning'?'abrirPainelFinancas()':`tocarNav('${n.id}')`)}">
         <span>${n.icon==='☰'?svgIcone('menu',19):n.icon}</span><span>${n.label}</span>
       </button>`).join('')}</nav>`;
-  posicionarIndicador();
+  { const folha = document.getElementById('painelMais'); if(folha) marcarNav(folha.dataset.aba); else posicionarIndicador(); }
   try{ botaoMascote(); }catch(e){}
   try{ aplicarMinimizar(); }catch(e){}
   try{ olhoNaTela(); }catch(e){}
@@ -3145,7 +3145,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224231230';
+const VERSAO_APP = '20261224234940';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5329,7 +5329,7 @@ function renderDashboard(){
   // A escolha de mês fica no título do topo (toque em "Dezembro 2026" para ir a qualquer mês).
   html+=`<div class="card-hero">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-      <div style="font-size:12px;color:#7c8aa3;font-weight:700;letter-spacing:.5px;">SALDO DO MÊS</div>
+      <div data-sobra="saldo" style="font-size:12px;color:#7c8aa3;font-weight:700;letter-spacing:.5px;">SALDO DO MÊS</div>
       ${olhoBtn()}
     </div>
     <div class="big-num ${balance>=0?'green':''}" ${balance>=0?'':'style="color:#f59e0b;"'}>${BRLo(balance)}</div>
@@ -5345,7 +5345,7 @@ function renderDashboard(){
       </div>
     </div>
     ${aPagar>0?(()=>{ const sobra = balance - aPagar, ok = sobra >= 0, cor = ok ? '#2BC598' : '#ff4d6d';
-      return `<div onclick="abrirFinancas('contas')" style="margin-top:12px;padding:12px 14px;border-radius:12px;cursor:pointer;background:${ok?'rgba(43,197,152,.07)':'rgba(255,77,109,.07)'};border:1px solid ${ok?'rgba(43,197,152,.22)':'rgba(255,77,109,.25)'};">
+      return `<div data-sobra="contas" data-ok="${ok ? 1 : 0}" onclick="abrirFinancas('contas')" style="margin-top:12px;padding:12px 14px;border-radius:12px;cursor:pointer;background:${ok?'rgba(43,197,152,.07)':'rgba(255,77,109,.07)'};border:1px solid ${ok?'rgba(43,197,152,.22)':'rgba(255,77,109,.25)'};">
       <div style="font-size:12px;color:${cor};font-weight:700;letter-spacing:.4px;">DEPOIS DAS CONTAS</div>
       <div style="font-weight:700;font-size:20px;line-height:1.2;margin-top:3px;color:${cor};">${ok?'':'− '}${BRLo(Math.abs(sobra))}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.06);font-size:12px;color:#8892a4;"><span>Falta pagar este mês</span><span style="color:#f59e0b;font-weight:700;">${BRLo(aPagar)} ›</span></div>
@@ -8040,7 +8040,7 @@ function rotularCampos(){
 }
 function fixarAcoesDasFolhas(){
   [...document.body.children].forEach(ov => {
-    if(ov.id === 'app') return;
+    if(ov.id === 'app' || ov.id === 'painelMais') return; // nesses painéis a barra de baixo já fica fixa
     const st = getComputedStyle(ov); if(st.position !== 'fixed' || st.display === 'none') return;
     const rol = [ov, ...ov.querySelectorAll('*')].filter(e => { const s = getComputedStyle(e); return /(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 2; });
     rol.forEach(sc => {
@@ -10153,10 +10153,15 @@ function conviteInstalar(){
   </div>`;
 }
 
-function fecharMais(){ const p = document.getElementById('painelMais'); if(p) p.remove(); }
+function fecharMais(){ const p = document.getElementById('painelMais'); if(p){ p.remove(); document.body.classList.remove('com-painel'); marcarNav(null); } }
+// Com Finanças ou Mais abertos, a barra de baixo continua à mão e marca a aba certa.
+function marcarNav(id){ document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', id ? b.dataset.nav === id : navAtivo(b.dataset.nav))); posicionarIndicador(); }
+function abrirFolha(p, id){ p.dataset.aba = id; document.body.appendChild(p); document.body.classList.add('com-painel'); marcarNav(id); }
+function folhaAberta(id){ const p = document.getElementById('painelMais'); return !!p && p.dataset.aba === id; }
 function irDoMais(v){ fecharMais(); if(v === 'aprender') _aulaAberta = null; navigate(v); try{ document.getElementById('content').scrollTop = 0; window.scrollTo(0, 0); }catch(e){} }
 // Finanças abre como o Mais: uma folha que sobe de baixo com os atalhos.
 function abrirPainelFinancas(){
+  if(folhaAberta('planning')) return fecharMais(); // segundo toque na aba fecha
   fecharMais();
   const p = document.createElement('div'); p.id = 'painelMais';
   p.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;';
@@ -10173,10 +10178,11 @@ function abrirPainelFinancas(){
       </button>`; }).join('')}
     </div>
   </div>`;
-  document.body.appendChild(p);
+  abrirFolha(p, 'planning');
   limparEmojis(p);
 }
 function abrirMais(){
+  if(folhaAberta('mais')) return fecharMais();
   fecharMais();
   const ap = progressoAprender(), cp = (state.settings.compras || []).filter(i => !i.ok).length;
   const blocos = [
@@ -10184,7 +10190,7 @@ function abrirMais(){
     { v:'aprender', i:'🎓', t:'Aprender', s: ap.feitas ? ap.feitas + ' de ' + ap.total + ' aulas' : ap.total + ' aulas em vídeo' },
     { v:'compras',  i:'🛒', t:'Lista de compras', s: cp ? cp + (cp > 1 ? ' itens' : ' item') + ' na lista' : 'Nada na lista' },
     { v:'charts',   i:'📊', t:'Gráficos', s:'Para onde o dinheiro foi' },
-    { v:'retro',    i:'🎉', t:'Retrospectiva ' + anoDaRetro(), s:'O seu ano em números' },
+    { v:'retro',    i:'📅', t:'Retrospectiva ' + anoDaRetro(), s:'O seu ano em números' },
     { v:'settings', i:'⚙️', t:'Ajustes', s:'Lembretes, som, senha, casa' },
   ];
   const p = document.createElement('div'); p.id = 'painelMais';
@@ -10206,7 +10212,7 @@ function abrirMais(){
     ${MODO_DEMO ? '' : `<button onclick="fecharMais();indicarAmigo()" style="width:100%;margin-top:10px;background:none;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px;color:#c8d4e8;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;">💚 Indicar o FlowCents para um amigo</button>`}
     <button onclick="fecharMais();contarProblema()" style="width:100%;margin-top:10px;background:none;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px;color:#c8d4e8;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;">💬 Contar um problema ou ideia</button>
   </div>`;
-  document.body.appendChild(p);
+  abrirFolha(p, 'mais');
 }
 
 // Busca geral: acha uma área do app pelo nome e responde "como faço" com a
@@ -11432,7 +11438,7 @@ function tocarNav(view){
   if(view === 'planning'){ state.financa = null; state.orcCat = null; state.cartaoAberto = null; }
   navigate(view); window.scrollTo(0, 0);
 }
-function navigate(view){document.getElementById('ffNicoBalao')?.remove();if(view!=='metas')state.metaAberta=null;state.view=view;state.lastResult=null;state.listening=false;render();salvarTela();}
+function navigate(view){fecharMais();document.getElementById('ffNicoBalao')?.remove();if(view!=='metas')state.metaAberta=null;state.view=view;state.lastResult=null;state.listening=false;render();salvarTela();}
 function navMonth(dir){const[y,m]=state.month.split('-').map(Number),dt=new Date(y,m-1+dir,1);state.month=getYM(dt);render();}
 function setMonthRef(val){state.month=val;render();}
 // Toque no nome do mês: abre o seletor de mês do próprio aparelho.
@@ -11805,6 +11811,7 @@ async function resolverCasa(){
     const cid = snap.exists() ? snap.data().casaId : null;
     sincronizarFoto(snap.exists() ? snap.data() : null);
     // O apelido fica guardado na conta: celular novo, app reinstalado ou dados apagados não perguntam de novo.
+    try{ window._nascimento = snap.exists() ? String(snap.data().nascimento || '') : ''; if(window.verFesta) verFesta(); }catch(e){}
     try{ const ap = snap.exists() ? String(snap.data().apelido || '').trim() : ''; if(ap && !apelidoUsuario()){ state.settings.apelido = ap; saveSettings(); } }catch(e){}
     try{ const pes = snap.exists() ? snap.data().pessoa : ''; if(!state.settings.person && (pes === 'patrão' || pes === 'patroa')){ state.settings.person = pes; saveSettings(); if(state.view === 'setup') state.view = 'dashboard'; } }catch(e){}
     if(!cid){ _casaEstado = 'sem'; _casaId = null; return null; }
@@ -12087,6 +12094,8 @@ async function setupPushNotifications(){
       const d = payload.data || {}, n = payload.notification || {};
       const titulo = d.titulo || n.title || 'FlowCents', corpo = d.engracado === '1' ? '' : (d.corpo || n.body || '');
       mostrarAviso(titulo + (corpo ? ' · ' + corpo : ''), '#4f9eff', 7000);
+      // Só a faixa passava despercebida: a notificação do celular aparece também.
+      navigator.serviceWorker.ready.then(sw => sw.active && sw.active.postMessage({ tipo: 'mostrar-aviso', aviso: d })).catch(() => {});
       try{ render(); }catch(e){}
     });
     _pushSetupDone = true;
@@ -14154,45 +14163,101 @@ if(MODO_DEMO){
   }, { passive: true });
 })();
 </script>
+<style id="barraFixa">body.com-painel .nav{z-index:9001}body.com-painel:has(#buscaApp:focus) .nav{visibility:hidden}
+#painelMais>.edit-modal{padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))!important;max-height:92vh!important;overflow-y:auto}
+#painelMais>.edit-modal>div[style*="grid"]{gap:8px!important}#painelMais>.edit-modal>div[style*="grid"]>button{padding:11px 14px!important}</style>
 <script id="festa">
 /* Data especial: na primeira abertura do dia, um efeito curto com a mensagem do
    dia. Só na tela de início e só com nada por cima (abertura, PIN, janela). */
 (function(){
   const TEXTOS = {
-    natal: ['Feliz Natal', 'O que mais vale na vida nunca vai aparecer num extrato. Que esta noite você tenha tudo isso por perto.']
+    natal: ['Feliz Natal', 'O que mais vale na vida nunca vai aparecer num extrato. Que esta noite você tenha tudo isso por perto.'],
+    anonovo: ['Feliz Ano\u00a0Novo', 'Você chegou até aqui, e só você sabe o que custou. Que ANO venha com paz, saúde e dinheiro em abundância. A gente segue com você.'],
+    pascoa: ['Feliz Páscoa', 'Que hoje seja dia de recomeço, de casa em paz e de gente querida por perto.'],
+    namorados: ['Feliz Dia dos Namorados', 'Hoje vale dividir a conta e a sobremesa com quem se ama.'],
+    saojoao: ['Bom São\u00a0João', 'Que não falte milho na mesa, forró na sala e gente boa em volta da fogueira.'],
+    blackfriday: ['Amanhã é Black\u00a0Friday', 'Antes de comprar, olha quanto ainda sobra no seu mês.'],
+    aniversario: ['Hoje é o seu\u00a0dia', 'O mundo ficou melhor no dia em que você chegou. Que nunca te falte saúde, amor e um bom motivo para sorrir.']
   };
   const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  function festaDoDia(){ const md = hoje().slice(5); return md === '12-24' || md === '12-25' ? 'natal' : ''; }
-  const vista = () => { try{ return localStorage.getItem('ff_festa') === hoje(); }catch(e){ return true; } };
-  const marcar = () => { try{ localStorage.setItem('ff_festa', hoje()); }catch(e){} };
+  // As mesmas contas de scripts/check-and-notify.mjs: mudou lá, muda aqui.
+  function domingoDePascoa(a){
+    const g = a % 19, c = Math.floor(a / 100), h = (c - Math.floor(c / 4) - Math.floor((8 * c + 13) / 25) + 19 * g + 15) % 30;
+    const i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - g) / 11));
+    const j = (a + Math.floor(a / 4) + i + 2 - c + Math.floor(c / 4)) % 7, l = i - j, m = 3 + Math.floor((l + 40) / 44);
+    return String(m).padStart(2, '0') + '-' + String(l + 28 - 31 * Math.floor(m / 4)).padStart(2, '0');
+  }
+  function niver(){
+    const n = /^\d{4}-(\d{2}-\d{2})$/.exec(window._nascimento || ''); if(!n) return false;
+    const f = hoje(), a = +f.slice(0, 4), bissexto = new Date(a, 1, 29).getMonth() === 1;
+    return n[1] === f.slice(5) || (n[1] === '02-29' && !bissexto && f.slice(5) === '02-28');
+  }
+  function dataDeHoje(){
+    const f = hoje(), a = +f.slice(0, 4), md = f.slice(5);
+    const fixas = { '12-24': 'natal', '12-25': 'natal', '12-31': 'anonovo', '01-01': 'anonovo', '06-23': 'saojoao', '06-24': 'saojoao' };
+    if(fixas[md]) return fixas[md];
+    if(md === '06-12') return ((_casaDoc && _casaDoc.membros) || []).length >= 2 ? 'namorados' : '';
+    if(md === domingoDePascoa(a)) return 'pascoa';
+    if(md === '11-' + (22 + (11 - new Date(a, 10, 1).getDay()) % 7)) return state.transactions.length ? 'blackfriday' : '';
+    return '';
+  }
+  const chave = tipo => tipo === 'aniversario' ? 'ff_festa_niver' : 'ff_festa';
+  const vista = tipo => { try{ return localStorage.getItem(chave(tipo)) === hoje(); }catch(e){ return true; } };
+  const marcar = tipo => { try{ localStorage.setItem(chave(tipo), hoje()); }catch(e){} };
+  function festaDoDia(){ if(niver() && !vista('aniversario')) return 'aniversario'; const t = dataDeHoje(); return t && !vista(t) ? t : ''; }
+  // Black Friday acende o que ainda sobra: "Depois das contas" ou, sem conta a pagar, o saldo.
+  function alvoSobra(){
+    let e = document.querySelector('[data-sobra=contas]'), ok = e ? e.dataset.ok === '1' : true;
+    if(!e){ e = document.querySelector('[data-sobra=saldo]'); if(!e) return null; e = e.parentElement; const n = e.nextElementSibling; ok = n.classList.contains('green');
+      const a = e.getBoundingClientRect(), b = n.getBoundingClientRect(); return { ok, r: [a.left, a.top, a.width, b.bottom - a.top] }; }
+    const r = e.getBoundingClientRect(); return { ok, r: [r.left, r.top, r.width, r.height] };
+  }
   function livre(){
     if(document.visibilityState !== 'visible' || state.view !== 'dashboard') return false;
     const f = document.activeElement; if(f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return false;
     const w = innerWidth, h = innerHeight, app = document.getElementById('app');
     return [[.5, .5], [.5, .12], [.12, .4], [.5, .8]].every(([x, y]) => { const e = document.elementFromPoint(w * x, h * y); return e && (e === document.body || e === document.documentElement || app.contains(e)); });
   }
-  let relogio = null, tentando = false;
+  let relogio = null, tentando = false, ocupado = false;
   function tentar(){
-    const tipo = festaDoDia(); if(!tipo || vista() || tentando || document.querySelector('.festa')) return;
+    if(tentando || ocupado || document.querySelector('.festa')) return;
     tentando = true; let voltas = 0, calmas = 0;
-    clearInterval(relogio);
     relogio = setInterval(() => {
       if(++voltas > 80){ clearInterval(relogio); tentando = false; return; }
+      // Conferido a cada volta: a casa e o nascimento chegam do servidor depois.
+      const tipo = festaDoDia(); if(!tipo) return;
       calmas = livre() ? calmas + 1 : 0;
       if(calmas < 2) return;
       clearInterval(relogio); tentando = false; abrir(tipo);
     }, 400);
   }
   function abrir(tipo){
-    const tocar = () => {
-      if(vista() || !livre() || document.querySelector('.festa')) return;
-      const nome = apelidoUsuario(), t = TEXTOS[tipo];
-      marcar();
-      FESTA.tocar(document.body, tipo, { titulo: t[0] + (nome ? ', ' + nome : '') + '!', texto: t[1], semMovimento: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tocar = video => {
+      ocupado = false;
+      if(vista(tipo) || !livre() || document.querySelector('.festa')) return;
+      const nome = apelidoUsuario(), f = hoje(), bf = tipo === 'blackfriday'; let [titulo, texto] = TEXTOS[tipo], alvo = null;
+      if(tipo === 'anonovo') texto = texto.replace('ANO', +f.slice(0, 4) + (f.slice(5) === '12-31' ? 1 : 0));
+      if(bf){
+        alvo = alvoSobra(); if(!alvo) return;
+        const passa = alvo.r[1] + alvo.r[3] - (innerHeight - 110); if(passa > 0){ window.scrollBy(0, passa); alvo = alvoSobra(); }
+        if(!alvo.ok) texto = 'Antes de comprar, olha como está o seu mês.';
+      }
+      marcar(tipo);
+      FESTA.tocar(document.body, tipo, { titulo: bf ? titulo : titulo + (nome ? ', ' + nome : '') + '!', texto, alvo: alvo && alvo.r, semMovimento: parado, video });
     };
-    if(window.FESTA) return tocar();
-    const s = document.createElement('script'); s.src = 'festa.js?v=1'; s.onload = tocar; document.head.appendChild(s);
+    // O vídeo só é baixado no dia. Internet lenta ou economia de dados: vai sem ele.
+    const baixar = () => {
+      const c = navigator.connection || {};
+      if(parado || c.saveData || /2g/.test(c.effectiveType || '')) return Promise.resolve(null);
+      const corta = new AbortController(), t = setTimeout(() => corta.abort(), 7000);
+      return fetch('festa/' + tipo + '.mp4?v=1', { signal: corta.signal }).then(r => r.ok ? r.blob() : null).then(b => b && URL.createObjectURL(new Blob([b], { type: 'video/mp4' }))).catch(() => null).finally(() => clearTimeout(t));
+    };
+    const motor = window.FESTA ? Promise.resolve() : new Promise((ok, falha) => { const s = document.createElement('script'); s.src = 'festa.js?v=3'; s.onload = ok; s.onerror = falha; document.head.appendChild(s); });
+    ocupado = true;
+    Promise.all([motor, baixar()]).then(([, v]) => tocar(v)).catch(() => { ocupado = false; });
   }
+  window.verFesta = tentar;
   window.addEventListener('load', tentar);
   document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') tentar(); });
 })();
