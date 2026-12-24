@@ -2259,6 +2259,7 @@ async function loadPaidFixedFromFirestore(){
   try{
     const uid = _currentUser?.uid;
     if(!uid) return;
+    await _leituraCasa.catch(() => {});
     const fb = await _fbInit();
     const ref = refCompartilhado(fb);
     if(!ref) return;
@@ -2291,6 +2292,7 @@ async function loadPaidFixedFromFirestore(){
     console.warn('[FlowCents] Não carregou os pagos do Firestore:', e);
   }
 }
+let _ultimoPago = { id: '', em: 0 };
 async function toggleFixedPaid(fixedId){
   // Aceita posição numérica vinda de código antigo, por segurança
   if(typeof fixedId === 'number'){
@@ -2298,6 +2300,9 @@ async function toggleFixedPaid(fixedId){
     if(!f) return;
     fixedId = f.id;
   }
+  // Toque duplo sem querer: o segundo desmarcava a conta que acabou de ser paga.
+  if(_ultimoPago.id === String(fixedId) && Date.now() - _ultimoPago.em < 400) return;
+  _ultimoPago = { id: String(fixedId), em: Date.now() };
   if(!fixedId) return;
   const paid = getPaidFixed();
   const pos = paid.indexOf(fixedId);
@@ -3108,7 +3113,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224025056';
+const VERSAO_APP = '20261224035956';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -9063,15 +9068,18 @@ function parseValorExtrato(s){
   if(s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g,'').replace(',','.') : s.replace(/,/g,'');
   else if(s.includes(',')) s = s.replace(',','.');
   const v = parseFloat(s);
-  return isNaN(v) ? NaN : (neg ? -v : v);
+  return !isFinite(v) || v >= 1e9 ? NaN : (neg ? -v : v);
 }
+// Só devolve data que existe no calendário (31/02 ou mês 13 vira null e a linha fica de fora).
 function parseDataExtrato(s){
   s = String(s||'').trim().replace(/"/g,'');
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return `${m[1]}-${m[2]}-${m[3]}`;
-  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/); if(m) return `${m[3]}-${m[2]}-${m[1]}`;
-  m = s.match(/^(\d{2})\/(\d{2})\/(\d{2})$/); if(m) return `20${m[3]}-${m[2]}-${m[1]}`;
-  m = s.match(/^(\d{4})(\d{2})(\d{2})/); if(m) return `${m[1]}-${m[2]}-${m[3]}`;
-  return null;
+  let m, d = null;
+  if((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) d = [m[1], m[2], m[3]];
+  else if((m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/))) d = [m[3], m[2], m[1]];
+  else if((m = s.match(/^(\d{2})\/(\d{2})\/(\d{2})$/))) d = ['20' + m[3], m[2], m[1]];
+  else if((m = s.match(/^(\d{4})(\d{2})(\d{2})/))) d = [m[1], m[2], m[3]];
+  if(!d || +d[0] < 2000 || +d[0] > 2100 || +d[1] < 1 || +d[1] > 12 || +d[2] < 1 || +d[2] > new Date(+d[0], +d[1], 0).getDate()) return null;
+  return d.join('-');
 }
 function lerOFX(txt){
   return txt.split(/<STMTTRN>/i).slice(1).map(b => {
@@ -12245,15 +12253,25 @@ function aplicarCampoCasa(f, v){ if(f === 'paidFixed') _paidFixedCloud = v; else
 function baseCasa(){
   try{
     if(localStorage.getItem('ff_base_casa_id') !== String(_casaId || ('u_' + (_currentUser?.uid || '')))) return null;
+    if(!mesmoCarimbo(localStorage.getItem('ff_base_carimbo'), state.settings._carimbo)) return null;
     return JSON.parse(localStorage.getItem('ff_base_casa') || 'null');
   }catch(e){ return null; }
 }
+// A base só serve para comparar com os dados que nasceram junto com ela. Os
+// dois levam o mesmo carimbo. Se os dados do aparelho são outros (sobra de
+// teste, de outra conta, ou apagados pelo navegador), comparar faria o app
+// achar que a pessoa excluiu tudo o que não está aqui: foi assim que uma casa
+// inteira foi apagada em 23/12. Carimbo diferente: a base não vale e a nuvem manda.
+function mesmoCarimbo(daBase, doAparelho){ return (daBase || '') === (doAparelho || ''); }
 function atualizarBaseCasa(campos){
   try{
     const b = baseCasa() || {};
     Object.keys(campos).forEach(f => { if(CAMPOS_CASA.includes(f) && campos[f] !== undefined) b[f] = campos[f]; });
+    let selo = localStorage.getItem('ff_base_carimbo');
+    if(!selo){ selo = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('ff_base_carimbo', selo); }
     localStorage.setItem('ff_base_casa', JSON.stringify(b));
     localStorage.setItem('ff_base_casa_id', String(_casaId || ('u_' + (_currentUser?.uid || ''))));
+    if(state.settings._carimbo !== selo){ state.settings._carimbo = selo; saveSettings(); }
   }catch(e){}
 }
 // Uma gravação por vez, cada uma lendo a nuvem na hora, numa transação.
@@ -12929,7 +12947,11 @@ restaurarTela();
 retryPending().catch(()=>{});
 
 // Recupera gastos fixos do Firestore (fonte de verdade) e sobrescreve o localStorage
-async function loadFixedFromFirestore(){
+// As contas pagas esperam a leitura da casa: as duas corriam juntas, e a dos
+// pagos podia criar a base antes da hora, com o aparelho ainda por conferir.
+let _leituraCasa = Promise.resolve();
+function loadFixedFromFirestore(){ _leituraCasa = _lerCasaDaNuvem(); return _leituraCasa; }
+async function _lerCasaDaNuvem(){
   try{
     const uid = _currentUser?.uid;
     if(!uid) return;

@@ -191,6 +191,15 @@ async def rodar():
             state.settings.cards = guarda;
             // trava contra apagão (defeito de 23/12 à noite: navegador com dados de outra casa zerou cartões e contas)
             const C = n => Array.from({length:n}, (_, i) => ({nome:'c'+i})), F = n => Array.from({length:n}, (_, i) => ({id:'f'+i}));
+            // base de uma casa e dados de outra: a base nao vale e a nuvem manda (apagao de 23/12, 22:41)
+            { const g = k => localStorage.getItem(k), antes = ['ff_base_casa','ff_base_casa_id','ff_base_carimbo','ff_settings'].map(k => [k, g(k)]), cs = state.settings._carimbo, cid = _casaId;
+              _casaId = 'casa_teste'; localStorage.removeItem('ff_base_carimbo'); delete state.settings._carimbo;
+              atualizarBaseCasa({cards:boa}); r.carimboIgual = !!baseCasa();
+              state.settings._carimbo = undefined; r.carimboFalta = baseCasa() === null;
+              state.settings._carimbo = 'outro'; r.carimboOutro = baseCasa() === null;
+              r.carimboNuvem = JSON.stringify(juntarParaGravar(baseCasa(), 'cards', [], boa)) === JSON.stringify(boa);
+              _casaId = cid; state.settings._carimbo = cs; antes.forEach(([k, v]) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); }
+            r.extratoRuim = lerCSV('Data;Descricao;Valor\\n99/99/2026;A;50\\n31/02/2026;B;5\\n10/12/2026;C;1e999\\n11/12/2026;D;-20,50').length === 1;
             r.travaZerou = !!gravacaoApagaDemais({cards:C(7), fixedExpenses:F(25)}, {cards:[], fixedExpenses:[{id:'x'}]});
             r.travaTres = !!gravacaoApagaDemais({cards:C(7)}, {cards:C(4)});
             r.travaPagos = !!gravacaoApagaDemais({paidFixed:{'2026-12':['a','b','c','d','e']}}, {paidFixed:{'2026-12':['z']}});
