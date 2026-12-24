@@ -3145,7 +3145,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224125019';
+const VERSAO_APP = '20261224231230';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -14152,6 +14152,49 @@ if(MODO_DEMO){
     n.classList.add('ff-rolando'); clearTimeout(tRolar);
     tRolar = setTimeout(() => n.classList.remove('ff-rolando'), 900);
   }, { passive: true });
+})();
+</script>
+<script id="festa">
+/* Data especial: na primeira abertura do dia, um efeito curto com a mensagem do
+   dia. Só na tela de início e só com nada por cima (abertura, PIN, janela). */
+(function(){
+  const TEXTOS = {
+    natal: ['Feliz Natal', 'O que mais vale na vida nunca vai aparecer num extrato. Que esta noite você tenha tudo isso por perto.']
+  };
+  const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  function festaDoDia(){ const md = hoje().slice(5); return md === '12-24' || md === '12-25' ? 'natal' : ''; }
+  const vista = () => { try{ return localStorage.getItem('ff_festa') === hoje(); }catch(e){ return true; } };
+  const marcar = () => { try{ localStorage.setItem('ff_festa', hoje()); }catch(e){} };
+  function livre(){
+    if(document.visibilityState !== 'visible' || state.view !== 'dashboard') return false;
+    const f = document.activeElement; if(f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return false;
+    const w = innerWidth, h = innerHeight, app = document.getElementById('app');
+    return [[.5, .5], [.5, .12], [.12, .4], [.5, .8]].every(([x, y]) => { const e = document.elementFromPoint(w * x, h * y); return e && (e === document.body || e === document.documentElement || app.contains(e)); });
+  }
+  let relogio = null, tentando = false;
+  function tentar(){
+    const tipo = festaDoDia(); if(!tipo || vista() || tentando || document.querySelector('.festa')) return;
+    tentando = true; let voltas = 0, calmas = 0;
+    clearInterval(relogio);
+    relogio = setInterval(() => {
+      if(++voltas > 80){ clearInterval(relogio); tentando = false; return; }
+      calmas = livre() ? calmas + 1 : 0;
+      if(calmas < 2) return;
+      clearInterval(relogio); tentando = false; abrir(tipo);
+    }, 400);
+  }
+  function abrir(tipo){
+    const tocar = () => {
+      if(vista() || !livre() || document.querySelector('.festa')) return;
+      const nome = apelidoUsuario(), t = TEXTOS[tipo];
+      marcar();
+      FESTA.tocar(document.body, tipo, { titulo: t[0] + (nome ? ', ' + nome : '') + '!', texto: t[1], semMovimento: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    };
+    if(window.FESTA) return tocar();
+    const s = document.createElement('script'); s.src = 'festa.js?v=1'; s.onload = tocar; document.head.appendChild(s);
+  }
+  window.addEventListener('load', tentar);
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') tentar(); });
 })();
 </script>
 </body>

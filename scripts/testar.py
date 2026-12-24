@@ -62,6 +62,7 @@ async def rodar():
         erros = []
         pg.on('pageerror', lambda e: erros.append(str(e)))
         await pg.goto(f'http://127.0.0.1:{PORTA}/app/?demo=1&limpo=1')
+        await pg.evaluate("localStorage.setItem('ff_festa', todayStr())")  # o efeito de data especial tem teste próprio (testar-festa.py)
         await pg.wait_for_timeout(2500)
 
         # 1. Toda tela abre sem erro
