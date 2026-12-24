@@ -433,6 +433,8 @@ html,body,#app,.content{background:#07090C!important;background-image:none!impor
 #content .progress-fill[style*="#4f9eff"],#content [style*="background:#4f9eff"]{background:#2BC598!important;background-image:none!important}
 #content input[type=checkbox]{accent-color:#2BC598}
 </style>
+<style id="natal">.natal .login-logo{--gl:35px;--gt:-30px;--gw:72px;--gh:60px}.natal .logo{position:relative}.natal .logo::before{content:"";position:absolute;left:13px;top:-11px;width:27px;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(14deg);pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}.natal .login-logo{position:relative}.natal .login-logo::before{content:"";position:absolute;left:var(--gl);top:var(--gt);width:var(--gw);height:var(--gh);background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(14deg);pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}</style>
+<script>/* Gorro de Natal na logo: só em dezembro, sai sozinho em janeiro. */try{if(new Date().getMonth()===11)document.documentElement.classList.add("natal")}catch(e){}</script>
 </head>
 <body>
 <div id="splash">
@@ -3105,7 +3107,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224011447';
+const VERSAO_APP = '20261224014010';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
