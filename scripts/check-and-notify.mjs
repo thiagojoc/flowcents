@@ -426,6 +426,10 @@ const FRASES_FECHAMENTO = [
   'Fechamento do dia: zero anotado. Foi milagre ou esquecimento?',
   'Antes de dormir: teve gasto hoje? Fala que eu anoto.'
 ];
+const NATAL = {
+  titulo: '🎄 Feliz Natal',
+  corpo: 'O que mais vale na vida nunca vai aparecer num extrato. Que esta noite você tenha tudo isso por perto.'
+};
 async function fechamentoDoDia(){
   const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const [ano, mes, dia] = f.split('-'), mk = `${ano}-${mes}`;
@@ -439,6 +443,25 @@ async function fechamentoDoDia(){
     const ref = db.doc('ff_app/fechamento'), ja = await ref.get();
     if(ja.exists && (ja.data() || {}).dia === f){ console.log(`Fechamento de ${f} já enviado. Nada a fazer.`); return; }
     await ref.set({ dia: f, em: new Date().toISOString() }, { merge: true });
+  }
+  // Natal: na véspera a cobrança do dia dá lugar a uma mensagem de Feliz Natal
+  // para todo mundo; no dia 25 ninguém é cutucado por não ter anotado.
+  if(mes === '12' && (dia === '24' || dia === '25')){
+    if(dia === '25'){ console.log('Natal: sem fechamento hoje.'); return; }
+    let e = 0; const vistos = new Set();
+    for(const u of (await db.collection('users').get()).docs){
+      const ud = u.data() || {}, label = u.id.slice(0, 6);
+      const tokens = (Array.isArray(ud.fcmTokens) ? ud.fcmTokens : []).filter(t => !vistos.has(t));
+      if(!tokens.length || (ud.avisosOff || []).includes('fechamento')) continue;
+      tokens.forEach(t => vistos.add(t));
+      const nome = String(ud.apelido || '').trim().slice(0, 30);
+      try{
+        const inval = await sendPush(tokens, { titulo: NATAL.titulo + (nome ? ', ' + nome : '') + '!', corpo: NATAL.corpo, tag: 'natal_' + ano }, label);
+        await removeInvalidTokens(u.id, inval); e++;
+      }catch(err){ console.error(`  [${label}] erro:`, err && err.message || err); }
+    }
+    console.log(`Feliz Natal ${ano}: ${e} pessoa(s).`);
+    return;
   }
   const casas = await db.collection('casas').get();
   const frase = FRASES_FECHAMENTO[Number(dia) % FRASES_FECHAMENTO.length];
