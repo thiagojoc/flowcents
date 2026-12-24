@@ -3101,7 +3101,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224100429';
+const VERSAO_APP = '20261224110730';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7231,16 +7231,17 @@ function abrirFiltrosHist(){
   const d = document.createElement('div'); d.id = 'folhaFiltros';
   d.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;';
   const desenhar = () => {
-    const ch = (grupo, v, txt) => `<button data-g="${grupo}" data-v="${escCli(v)}" style="min-height:44px;padding:0 14px;border-radius:22px;border:1px solid ${f[grupo] === v ? '#2BC598' : 'rgba(255,255,255,.12)'};background:${f[grupo] === v ? 'rgba(43,197,152,.14)' : 'rgba(255,255,255,.03)'};color:${f[grupo] === v ? '#2BC598' : '#c8d4e8'};font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;">${escCli(txt)}</button>`;
-    const bloco = (titulo, html) => `<div style="font-size:12px;font-weight:700;color:#8892a4;letter-spacing:.5px;margin:16px 0 8px;">${titulo}</div><div style="display:flex;flex-wrap:wrap;gap:8px;">${html}</div>`;
+    // Uma caixa seletora por filtro. A que está filtrando fica com a borda verde.
+    const padrao = { pag: '', cat: '', quem: '', per: 'month' };
+    const caixa = (grupo, titulo, ops) => { const usa = f[grupo] !== padrao[grupo]; return `<label style="display:block;margin-top:14px;"><span style="display:block;font-size:14px;font-weight:600;color:#A6AFBC;margin:0 0 7px;">${titulo}</span><span style="display:block;position:relative;"><select data-g="${grupo}" aria-label="${titulo}" style="appearance:none;-webkit-appearance:none;width:100%;height:52px;padding:0 44px 0 16px;border-radius:14px;border:1px solid ${usa ? '#2BC598' : 'rgba(255,255,255,.12)'};background:#171C23;color:${usa ? '#2BC598' : '#E8EDF5'};font-size:16px;font-weight:600;font-family:inherit;cursor:pointer;">${ops.map(([v, t]) => `<option value="${escCli(v)}"${f[grupo] === v ? ' selected' : ''} style="color:#E8EDF5;background:#171C23;">${escCli(t)}</option>`).join('')}</select><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${usa ? '#2BC598' : '#A6AFBC'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:16px;top:17px;pointer-events:none;"><path d="M6 9l6 6 6-6"/></svg></span></label>`; };
     const n = (_histListaAtual || []).length;
-    d.innerHTML = `<div style="width:100%;max-width:520px;max-height:88vh;max-height:88dvh;display:flex;flex-direction:column;background:#0d1525;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;color:#e8edf5;font-family:Sora,sans-serif;overflow:hidden;">
+    d.innerHTML = `<div style="width:100%;max-width:520px;max-height:88vh;max-height:88dvh;display:flex;flex-direction:column;background:#0F1318;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;color:#e8edf5;font-family:Sora,sans-serif;overflow:hidden;">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:18px 18px 4px;"><div style="font-size:16px;font-weight:800;">Filtrar lançamentos</div><button id="ffFechar" aria-label="Fechar" style="background:none;border:none;color:#8892a4;font-size:26px;line-height:1;cursor:pointer;width:44px;height:44px;">×</button></div>
       <div style="flex:1;overflow-y:auto;padding:0 18px 12px;">
-        ${bloco('PAGAMENTO', ch('pag', '', 'Todos') + pags.map(p => ch('pag', p, ROT_PAG[p] || p)).join(''))}
-        ${bloco('CATEGORIA', ch('cat', '', 'Todas') + cats.map(c => ch('cat', c, (CATS[c]?.icon || '📦') + ' ' + (CATS[c]?.label || c))).join(''))}
-        ${ehSolo() ? '' : bloco('QUEM', ch('quem', '', 'Os dois') + ch('quem', 'eu', 'Patrão') + ch('quem', 'esposa', 'Patroa'))}
-        ${bloco('PERÍODO', Object.keys(ROT_PERIODO).map(k => ch('per', k, ROT_PERIODO[k])).join(''))}
+        ${caixa('pag', 'Pagamento', [['', 'Todos'], ...pags.map(p => [p, ROT_PAG[p] || p])])}
+        ${caixa('cat', 'Categoria', [['', 'Todas'], ...cats.map(c => [c, CATS[c]?.label || c])])}
+        ${ehSolo() ? '' : caixa('quem', 'Quem', [['', 'Os dois'], ['eu', 'Patrão'], ['esposa', 'Patroa']])}
+        ${caixa('per', 'Período', Object.keys(ROT_PERIODO).map(k => [k, ROT_PERIODO[k]]))}
         ${f.per === 'period' ? `<div style="display:flex;gap:8px;align-items:center;margin-top:10px;">
           <input type="date" id="ffDe" class="input" aria-label="Data inicial" value="${escCli(f.de)}" style="flex:1;min-width:0;">
           <span style="color:#8892a4;font-size:14px;">até</span>
@@ -7248,10 +7249,10 @@ function abrirFiltrosHist(){
         ${n ? `<button id="ffExportar" style="margin-top:18px;background:none;border:none;color:#4f9eff;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;min-height:44px;padding:0;">⬇ Exportar os ${n} ${n === 1 ? 'lançamento' : 'lançamentos'} da tela (planilha)</button>` : ''}
         <div style="height:6px;"></div>
       </div>
-      <div style="display:flex;gap:8px;padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.08);background:#0d1525;">
+      <div style="display:flex;gap:8px;padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.08);background:#0F1318;">
         <button id="ffLimpar" class="btn btn-secondary" style="flex:1;">Limpar</button><button id="ffAplicar" class="btn btn-primary" style="flex:1;">Aplicar</button></div></div>`;
     const guardaDatas = () => { const a = d.querySelector('#ffDe'), b = d.querySelector('#ffAte'); if(a) f.de = a.value; if(b) f.ate = b.value; };
-    d.querySelectorAll('button[data-g]').forEach(b => b.onclick = () => { guardaDatas(); f[b.dataset.g] = b.dataset.v; const sc = d.querySelector('div > div:nth-child(2)'), y = sc ? sc.scrollTop : 0; desenhar(); const s2 = d.querySelector('div > div:nth-child(2)'); if(s2) s2.scrollTop = y; });
+    d.querySelectorAll('select[data-g]').forEach(b => b.onchange = () => { guardaDatas(); f[b.dataset.g] = b.value; const g = b.dataset.g, sc = d.querySelector('div > div:nth-child(2)'), y = sc ? sc.scrollTop : 0; desenhar(); const s2 = d.querySelector('div > div:nth-child(2)'); if(s2) s2.scrollTop = g === 'per' && f.per === 'period' ? 9999 : y; });
     d.querySelector('#ffFechar').onclick = () => d.remove();
     d.querySelector('#ffLimpar').onclick = () => { f.pag = f.cat = f.quem = ''; f.per = 'month'; f.de = f.ate = ''; desenhar(); };
     d.querySelector('#ffAplicar').onclick = () => {
