@@ -189,7 +189,13 @@ async def rodar():
             r.sinal = nuvemComCopiaVelha({cards: velha}, {cards: boa}) === true && nuvemComCopiaVelha({cards: boa}, {cards: boa}) === false;
             const rest = preferirLocal(boa, velha); r.resgate = rest.find(c => c.nome === 'Inter').fechamento === 31 && !rest.find(c => c.nome === 'Inter').estimado;
             state.settings.cards = guarda;
-            // limite do cartão: assinatura futura não ocupa limite; valor digitado soma compra nova
+            // trava contra apagão (defeito de 23/12 à noite: navegador com dados de outra casa zerou cartões e contas)
+            const C = n => Array.from({length:n}, (_, i) => ({nome:'c'+i})), F = n => Array.from({length:n}, (_, i) => ({id:'f'+i}));
+            r.travaZerou = !!gravacaoApagaDemais({cards:C(7), fixedExpenses:F(25)}, {cards:[], fixedExpenses:[{id:'x'}]});
+            r.travaTres = !!gravacaoApagaDemais({cards:C(7)}, {cards:C(4)});
+            r.travaPagos = !!gravacaoApagaDemais({paidFixed:{'2026-12':['a','b','c','d','e']}}, {paidFixed:{'2026-12':['z']}});
+            r.usoNormal = gravacaoApagaDemais({cards:C(7), fixedExpenses:F(25), paidFixed:{'2026-12':['a','b','c','d','e']}}, {cards:C(6), fixedExpenses:F(24).concat([{id:'novo'}]), paidFixed:{'2026-12':['a','b','c','d']}}) === null;
+            r.casaNovaLivre = gravacaoApagaDemais({}, {cards:C(2)}) === null && gravacaoApagaDemais({cards:C(1)}, {cards:[]}) === null;
             return r;
         }""")
         ruins = [k for k, v in j.items() if not v]

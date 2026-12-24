@@ -1566,6 +1566,7 @@ function lancarAssinaturas(){
   if(n){ state.transactions.sort((x, y) => (y.date || '').localeCompare(x.date || '') || (y.timestamp || 0) - (x.timestamp || 0)); saveTxLocally(); }
   return n;
 }
+let _restaurando = false;   // restauração pedida pela pessoa: a trava contra apagão não se aplica
 let _assAberta = null;
 function abrirAssinatura(id){ _assAberta = id; render(); }
 // Dia em que a assinatura é cobrada da próxima vez (hoje conta).
@@ -3107,7 +3108,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224014010';
+const VERSAO_APP = '20261224015937';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -12077,11 +12078,15 @@ function preferirLocal(local, nuvem){
 // CÓPIA DE SEGURANÇA. Antes de aceitar o que vem da nuvem, este aparelho
 // guarda como os dados da casa estavam aqui: uma cópia por dia, 7 dias.
 // Se algum dia a nuvem trouxer coisa errada, dá para voltar.
-function guardarCopiaDaCasa(){
+// A cópia é do que está NA NUVEM na primeira leitura do dia (a verdade da
+// casa antes de este aparelho juntar qualquer coisa), com as contas pagas.
+// Antes ela guardava o que estava neste aparelho: se o aparelho estivesse com
+// dados errados, a cópia saía errada também.
+function guardarCopiaDaCasa(daNuvem){
   try{
     const dia = todayStr(), chave = 'ff_copia_casa_' + dia;
     if(localStorage.getItem(chave)) return;
-    const c = {}; CAMPOS_CASA.forEach(f => { if(f !== 'paidFixed') c[f] = valorLocalCasa(f); });
+    const c = {}; CAMPOS_CASA.forEach(f => { c[f] = (daNuvem && daNuvem[f] !== undefined) ? daNuvem[f] : (daNuvem ? undefined : valorLocalCasa(f)); if(c[f] === undefined) delete c[f]; });
     if(!(c.cards || []).length && !(c.fixedExpenses || []).length) return;
     localStorage.setItem(chave, JSON.stringify({ em: Date.now(), casa: String(_casaId || ''), dados: c }));
     const todas = []; for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i) || ''; if(k.indexOf('ff_copia_casa_') === 0) todas.push(k); }
@@ -12092,6 +12097,30 @@ function guardarCopiaDaCasa(){
 // Sem a base (aparelho que ainda não leu a casa), a nuvem vale: este aparelho
 // não tem como provar que o que ele tem é mais novo. Era por aqui que uma
 // gravação automática na abertura do app sobrescrevia a casa com cópia velha.
+// Diz se uma gravação tiraria coisas demais da casa de uma vez só. Devolve um
+// texto com o que sumiria, ou null. Pelo app, cada exclusão é uma gravação;
+// três ou mais itens sumindo juntos (ou a lista inteira) não é uso normal.
+function gravacaoApagaDemais(nuvem, out){
+  const motivos = [];
+  const perdeu = (antes, depois) => {
+    if(!Array.isArray(antes) || antes.length < 2) return 0;
+    const ch = x => _ehObj(x) ? _chaveItem(x) : _J(x);
+    const fica = new Set((Array.isArray(depois) ? depois : []).map(ch));
+    const n = antes.filter(x => !fica.has(ch(x))).length;
+    return (n >= 3 || n === antes.length) ? n : 0;
+  };
+  ['cards', 'fixedExpenses', 'assinaturas', 'metas', 'investimentos', 'compras'].forEach(f => {
+    const n = perdeu((nuvem || {})[f], (out || {})[f]); if(n) motivos.push(n + ' de ' + nuvem[f].length + ' em ' + f);
+  });
+  const pn = (nuvem || {}).paidFixed, po = (out || {}).paidFixed || {};
+  if(_ehObj(pn)) Object.keys(pn).forEach(m => {
+    const antes = pn[m]; if(!Array.isArray(antes) || antes.length < 4) return;
+    const fica = new Set((Array.isArray(po[m]) ? po[m] : []).map(String));
+    const n = antes.filter(x => !fica.has(String(x))).length;
+    if(n >= 4) motivos.push(n + ' contas pagas de ' + m);
+  });
+  return motivos.length ? motivos.join(', ') : null;
+}
 function juntarParaGravar(base, campo, local, nuvem){
   return base ? mesclar3(base[campo], local, nuvem) : juntarSemBase(local, nuvem);
 }
@@ -12105,12 +12134,15 @@ async function restaurarCopiaDaCasa(dia){
   const c = copiasDaCasa().find(x => x.dia === dia); if(!c) return;
   const d = c.dados, quando = dia.split('-').reverse().join('/');
   const resumo = (d.cards || []).length + ' cartões, ' + (d.fixedExpenses || []).length + ' contas, ' + (d.assinaturas || []).length + ' assinaturas';
-  if(!await confirmar('Restaurar a cópia de ' + quando + '?\nCartões, contas, assinaturas, metas, orçamento e ajustes voltam a ser como estavam neste aparelho nesse dia (' + resumo + '). Os lançamentos e as contas já marcadas como pagas não mudam.\nVale para todos os aparelhos da casa.', 'Restaurar', 'Cancelar')) return;
+  if(!await confirmar('Restaurar a cópia de ' + quando + '?\nCartões, contas, assinaturas, metas, orçamento e ajustes voltam a ser como estavam neste aparelho nesse dia (' + resumo + '). As contas marcadas como pagas voltam junto. Os lançamentos não mudam.\nVale para todos os aparelhos da casa.', 'Restaurar', 'Cancelar')) return;
   // Antes de restaurar, guarda como está agora: dá para desfazer.
   try{ const agora = {}; CAMPOS_CASA.forEach(f => { if(f !== 'paidFixed') agora[f] = valorLocalCasa(f); }); localStorage.setItem('ff_copia_casa_antes-de-restaurar', JSON.stringify({ em: Date.now(), casa: String(_casaId || ''), dados: agora })); }catch(e){}
-  CAMPOS_CASA.forEach(f => { if(f !== 'paidFixed' && d[f] !== undefined) aplicarCampoCasa(f, JSON.parse(JSON.stringify(d[f]))); });
+  CAMPOS_CASA.forEach(f => { if(d[f] !== undefined) aplicarCampoCasa(f, JSON.parse(JSON.stringify(d[f]))); });
+  if(d.paidFixed){ try{ Object.keys(d.paidFixed).forEach(m => localStorage.setItem('ff_paidfixed_' + m, JSON.stringify(d.paidFixed[m]))); }catch(e){} }
+  _restaurando = true;
   saveSettings();
   try{ await saveFixedToFirestore(); mostrarAviso('Cópia de ' + quando + ' restaurada', '#2BC598', 4000); }catch(e){ mostrarAviso('Restaurou aqui, mas não conseguiu enviar para a nuvem', '#f59e0b', 5000); }
+  _restaurando = false;
   render();
 }
 function blocoCopiasDaCasa(){
@@ -12221,18 +12253,34 @@ async function _salvarCasaAgora(rotulo){
     const local = {};
     CAMPOS_CASA.forEach(f => { local[f] = JSON.parse(JSON.stringify(valorLocalCasa(f))); });
     const base = baseCasa();
+    let travou = null;
     const final = await fb.runTransaction(fb.db, async tr => {
+      travou = null;
       const snap = await tr.get(ref);
       const nuvem = snap.exists() ? snap.data() : {};
       const out = {};
       CAMPOS_CASA.forEach(f => { out[f] = juntarParaGravar(base, f, local[f], nuvem[f]); });
+      // TRAVA CONTRA APAGÃO. Se esta gravação fosse tirar da casa vários
+      // cartões, contas, assinaturas ou marcações de pago de uma vez, ela não
+      // acontece: o app não tem botão que faça isso, então só pode ser um
+      // aparelho com dados que não são desta casa. Fica o que está na nuvem.
+      const sumiu = _restaurando ? null : gravacaoApagaDemais(nuvem, out);
+      if(sumiu){
+        travou = sumiu;
+        CAMPOS_CASA.forEach(f => { out[f] = nuvem[f] === undefined ? out[f] : nuvem[f]; });
+        if(!CAMPOS_CASA.some(f => nuvem[f] !== undefined)) return out;
+      }
       tr.set(ref, out, { merge: true });
       return out;
     });
+    if(travou){
+      registrarErro('trava contra apagão', new Error('gravação barrada: tiraria de uma vez ' + travou));
+      setTimeout(() => mostrarAviso('Este aparelho estava com dados diferentes dos da sua casa. Ficou valendo o que está salvo na nuvem.', '#f59e0b', 7000), 600);
+    }
     // Só troca na tela o que ninguém mexeu aqui enquanto a nuvem respondia.
     let veioDeLa = false;
     CAMPOS_CASA.forEach(f => {
-      if(_J(valorLocalCasa(f)) !== _J(local[f])) return;
+      if(!travou && _J(valorLocalCasa(f)) !== _J(local[f])) return;
       if(_J(final[f]) !== _J(local[f])){ veioDeLa = true; aplicarCampoCasa(f, final[f]); }
     });
     atualizarBaseCasa(final);
@@ -12882,7 +12930,7 @@ async function loadFixedFromFirestore(){
     if(snap.exists()){
       const cru = snap.data();
       const d = Object.assign({}, cru);
-      guardarCopiaDaCasa();
+      guardarCopiaDaCasa(cru);
       const baseL = baseCasa();
       let pendenteL = false;
       const resgate = !!baseL && nuvemComCopiaVelha(cru, baseL);
