@@ -84,6 +84,7 @@ function doPost(e) {
   // Relato vindo do app ("Contar um problema"): não usa a chave das vendas e
   // só sabe mandar e-mail para o próprio suporte.
   if (e && e.parameter && e.parameter.acao === 'relato') return receberRelato(e);
+  if (e && e.parameter && e.parameter.acao === 'sair') return confirmarSaida(e);
   if (e && e.parameter && e.parameter.acao === 'senha') return pedirNovaSenha(e);
   if (e && e.parameter && e.parameter.acao === 'nfce') return lerNotaCompra(e);
   if (e && e.parameter && e.parameter.acao === 'casa') return boasVindasCasa(e);
@@ -179,6 +180,7 @@ function doPost(e) {
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.acao === 'taxas') return taxasInvestimento();
+  if (e && e.parameter && e.parameter.acao === 'sair') return paginaSair(e);
   return resposta('FlowCents no ar');
 }
 // Taxas oficiais do Banco Central para o simulador do app. Guarda por 6 horas
@@ -518,6 +520,61 @@ function linhaDaVenda(aba, venda, email) {
   return 0;
 }
 
+// ── Parar de receber ─────────────────────────────────────────────────────
+// Os e-mails de dicas têm um link "parar de receber". O link abre uma página
+// com um botão (leitores de e-mail abrem links sozinhos, então abrir não pode
+// valer como pedido) e o botão anota o endereço na aba "Sairam". Quem está na
+// aba não recebe mais cadência, saudade, metas nem newsletter. Quem responder
+// "sair" por e-mail: escreva o endereço nessa aba.
+var URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbzQCPQNXc1YBpPBIJXjyJO_p2OCCw1K2aRLEOjFG2SxLt6Lak_7owKbaYo26f8bLK8_/exec';
+function _abaSairam() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var aba = ss.getSheetByName('Sairam') || ss.insertSheet('Sairam');
+  if (aba.getLastRow() === 0) { aba.appendRow(['E-mail', 'Quando']); aba.setFrozenRows(1); }
+  return aba;
+}
+function _quemSaiu() {
+  var fora = {};
+  _abaSairam().getDataRange().getValues().slice(1).forEach(function (l) { var m = String(l[0] || '').trim().toLowerCase(); if (m) fora[m] = true; });
+  return fora;
+}
+function _senhaSair(email) {
+  var chave = PropertiesService.getScriptProperties().getProperty('CHAVE');
+  if (!chave) throw new Error('Falta CHAVE nas propriedades do script');
+  var b = Utilities.computeHmacSha256Signature('sair:' + String(email).trim().toLowerCase(), chave);
+  return Utilities.base64EncodeWebSafe(b).replace(/=+$/, '').slice(0, 24);
+}
+function _linkSair(email) {
+  email = String(email).trim().toLowerCase();
+  return URL_SCRIPT + '?acao=sair&e=' + encodeURIComponent(email) + '&s=' + _senhaSair(email);
+}
+function _rodapeSair(motivo, email) {
+  return motivo + ' <a href="' + _esc(_linkSair(email)) + '" style="color:' + COR.apoio + '">Parar de receber</a>.';
+}
+function _paginaSimples(miolo) {
+  return HtmlService.createHtmlOutput('<div style="max-width:420px;margin:48px auto;padding:0 20px;font-family:Arial,Helvetica,sans-serif;font-size:17px;line-height:1.5;color:#16211c;text-align:center">' +
+    '<img src="' + SITE + '/icon-192.png" width="64" height="64" alt="FlowCents" style="border-radius:15px">' + miolo + '</div>')
+    .setTitle('FlowCents').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+function _pedidoSairValido(e) {
+  var email = String((e.parameter && e.parameter.e) || '').trim().toLowerCase();
+  return email && String(e.parameter.s || '') === _senhaSair(email) ? email : '';
+}
+function paginaSair(e) {
+  var email = _pedidoSairValido(e);
+  if (!email) return _paginaSimples('<p>Este link não está completo. Responda o e-mail com a palavra sair que a gente resolve.</p>');
+  return _paginaSimples('<p>Parar de receber os e-mails de dicas em <b>' + _esc(email) + '</b>?</p>' +
+    '<form method="post" target="_top" action="' + _esc(_linkSair(email)) + '"><button style="border:0;border-radius:999px;background:#2BC598;color:#080c14;font-size:17px;font-weight:bold;padding:15px 28px;cursor:pointer">Parar de receber</button></form>' +
+    '<p style="font-size:14px;color:#5d6b64">Você continua recebendo só o necessário: código de acesso e troca de senha.</p>');
+}
+function confirmarSaida(e) {
+  var email = _pedidoSairValido(e);
+  if (!email) return paginaSair(e);
+  var trava = LockService.getScriptLock(); trava.waitLock(20000);
+  try { if (!_quemSaiu()[email]) _abaSairam().appendRow([email, new Date()]); } finally { trava.releaseLock(); }
+  return _paginaSimples('<p><b>Pronto.</b> Você não recebe mais os e-mails de dicas do FlowCents.</p>');
+}
+
 // Sem 0, O, 1 e I para ninguém errar ao digitar.
 function novoCodigo() {
   var letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', c = 'FC';
@@ -722,7 +779,7 @@ function emailSumido(email, nome, dias) {
       listaNumerada(['Abra o app e lance só o que você lembra. Não precisa ser perfeito.', 'Confira em <b>Finanças</b> o que vence nos próximos dias.', 'Olhe o <b>saldo do mês</b>: em 2 minutos você sabe onde está pisando.']),
       'Se parou porque algo travou ou ficou confuso, responda este e-mail com uma linha. A gente lê e resolve.'
     ]),
-    rodape: 'Você recebe este e-mail porque tem conta no FlowCents. Se não quiser mais receber, é só responder com a palavra sair.'
+    rodape: _rodapeSair('Você recebe este e-mail porque tem conta no FlowCents.', email)
   }) });
 }
 function emailAniversarioCadastro(email, nome, anos) {
@@ -735,7 +792,7 @@ function emailAniversarioCadastro(email, nome, anos) {
       'Um bom jeito de comemorar: abra a tela de <b>Gráficos</b> e compare este mês com o mesmo mês do ano passado. Às vezes a gente só percebe o quanto melhorou quando olha para trás.',
       'Se o app te ajudou, conte para alguém que vive esquecendo boleto. Se algo te irrita nele, responda este e-mail. As duas coisas ajudam muito.'
     ]),
-    rodape: 'Você recebe este e-mail porque tem conta no FlowCents. Se não quiser mais receber, é só responder com a palavra sair.'
+    rodape: _rodapeSair('Você recebe este e-mail porque tem conta no FlowCents.', email)
   }) });
 }
 // Newsletter: na aba "Newsletter", cada linha é uma edição (Data, Assunto,
@@ -843,7 +900,7 @@ function rotinaMetas(users, hoje) {
         corpo: oi + paragrafos(['Mês novo, hora de conferir. Somando tudo, você tem ' + _brlEmail(total) + ' guardados nas metas.']) + linhas + paragrafos(['Abra Metas, dentro de Mais, para ver a previsão de cada uma e onde dá para apertar um pouco.'])
       };
       enviarParaCliente({ to: u.email, subject: o.assunto, htmlBody: moldura({ selo: o.selo, titulo: o.titulo, previa: o.previa, corpo: o.corpo, botao: 'Abrir minhas metas',
-        rodape: 'Você recebe este e-mail porque tem metas no FlowCents. Para não receber mais, desligue em Ajustes > Lembretes ou responda com a palavra sair.' }) });
+        rodape: _rodapeSair('Você recebe este e-mail porque tem metas no FlowCents.', u.email) }) });
       _marcarUsuario(u.uid, 'metasEmail', chave); enviados++;
     } catch (err) { console.warn('metas ' + u.uid + ': ' + err); }
   });
@@ -852,6 +909,8 @@ function rotinaMetas(users, hoje) {
 function rotinaRelacionamento() {
   var hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
   var users = _usuariosFirestore(['email', 'nome', 'ultimoAcesso', 'criadoEm', 'sumidoEmail', 'cadastroParabens', 'sairEmails', 'casaId', 'metasEmail']);
+  var fora = _quemSaiu();
+  users = users.filter(function (u) { return !fora[String(u.email || '').trim().toLowerCase()]; });
   var enviados = 0, LIMITE = 80;
   try { enviados += rotinaMetas(users, hoje); } catch (err) { console.warn('metas: ' + err); }
   users.forEach(function (u) {
@@ -880,7 +939,7 @@ function rotinaRelacionamento() {
         enviarParaCliente({ to: u.email, subject: String(v[i][1]), htmlBody: moldura({
           selo: 'FlowCents News', titulo: String(v[i][2] || v[i][1]), previa: String(v[i][3]).split('\n')[0].slice(0, 90),
           corpo: '<p style="margin:0 0 16px">' + ((u.nome || '').split(' ')[0] ? 'Oi, ' + _esc((u.nome || '').split(' ')[0]) + ', tudo bem?' : 'Oi, tudo bem?') + '</p>' + paragrafos(String(v[i][3]).split('\n').filter(String)),
-          botao: 'Abrir o FlowCents', rodape: 'Você recebe esta newsletter porque tem conta no FlowCents. Se não quiser mais receber, é só responder com a palavra sair.'
+          botao: 'Abrir o FlowCents', rodape: _rodapeSair('Você recebe esta newsletter porque tem conta no FlowCents.', u.email)
         }) });
         ja.push(u.uid); enviados++;
       } catch (err) { console.warn('newsletter ' + u.uid + ': ' + err); }
@@ -1133,12 +1192,16 @@ var CADENCIA = [
     'Queremos te pedir duas coisas, e as duas cabem em 30 segundos:',
     listaNumerada(['Responda este e-mail contando o que mudou nas suas contas desde que começou. Uma frase já ajuda. Se a gente puder mostrar para outras pessoas, avise na resposta.', 'Conhece alguém que vive esquecendo boleto? Mande para essa pessoa: <a href="' + SITE + '" style="color:#0f9f77;font-weight:bold">flowcents.com.br</a>']),
     'O FlowCents é feito por pouca gente e cresce no boca a boca. A sua indicação pesa de verdade.',
-    'Obrigado por estar aqui desde o começo.'
+    'Obrigado por estar aqui.'
   ]); } }
 ];
 function instalarCadencia() {
+  // Só liga se o link de parar de receber já estiver no ar.
+  var teste = UrlFetchApp.fetch(URL_SCRIPT + '?acao=sair', { muteHttpExceptions: true }).getContentText();
+  if (teste.indexOf('palavra sair') < 0) throw new Error('Falta implantar a nova versão: Implantar > Gerenciar implantações > lápis > Nova versão > Implantar. Depois rode de novo.');
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cadencia') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('cadencia').timeBased().everyDays(1).atHour(9).inTimezone('America/Sao_Paulo').create();
+  Logger.log('PRONTO: os 4 e-mails estão ligados e saem todo dia às 9h.');
 }
 function desligarCadencia() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cadencia') ScriptApp.deleteTrigger(t); });
@@ -1146,10 +1209,10 @@ function desligarCadencia() {
 function cadencia() {
   var aba = abaVendas();
   var v = aba.getDataRange().getValues();
-  var agora = Date.now(), enviados = 0, jaHoje = {};
+  var agora = Date.now(), enviados = 0, jaHoje = {}, fora = _quemSaiu();
   for (var i = 1; i < v.length && enviados < 80; i++) {
     var quando = v[i][0], status = String(v[i][2]), email = String(v[i][5] || '').trim().toLowerCase(), codigo = v[i][7];
-    if (status !== 'paga' || !email || !codigo || !(quando instanceof Date) || jaHoje[email]) continue;
+    if (status !== 'paga' || !email || !codigo || !(quando instanceof Date) || jaHoje[email] || fora[email]) continue;
     var feito = Number(v[i][10]) || 0;
     if (feito >= CADENCIA.length) continue;
     var passo = CADENCIA[feito];
@@ -1171,7 +1234,7 @@ function enviarCadencia(email, nome, passo) {
   var oi = '<p style="margin:0 0 16px">' + (primeiro ? 'Oi, ' + primeiro + ', tudo bem?' : 'Oi, tudo bem?') + '</p>';
   var html = moldura({
     selo: passo.selo, titulo: passo.titulo, previa: passo.assunto, corpo: oi + passo.corpo(), botao: passo.botao,
-    rodape: 'Você recebe este e-mail porque comprou o FlowCents. Se não quiser mais receber, é só responder com a palavra sair.'
+    rodape: _rodapeSair('Você recebe este e-mail porque comprou o FlowCents.', email)
   });
   enviarParaCliente({ to: email, subject: passo.assunto, htmlBody: html });
 }
