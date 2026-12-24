@@ -431,6 +431,13 @@ html,body,#app,.content{background:#07090C!important;background-image:none!impor
 #content .btn{border-radius:999px!important}
 .header-badge{background:#11151B!important;border:0!important}
 #content .progress-fill[style*="#4f9eff"],#content [style*="background:#4f9eff"]{background:#2BC598!important;background-image:none!important}
+/* Com a aba Clientes o menu tem 6 botões: letra menor para nenhum nome sair cortado. */
+.nav:has(.nav-btn:nth-of-type(6)) .nav-btn span:last-child{font-size:10.5px!important;letter-spacing:-.2px}
+/* Botão escolhido continua parecendo escolhido (o visual novo deixava todos iguais). */
+#content button:is([onclick*="selectQTipo"],[onclick*="selectQPlace"],[onclick*="escolherAtalho"],[onclick*="_cliFiltro"],[onclick*="_agDia"],[onclick*="_proAba"],[onclick*="alternarDiaAula"],[onclick*="abrirFiltrosHist"],[onclick*="escolherProximos"],[onclick*="simPrazo"],[onclick*="escolherTipoMeta"],[onclick*="definirPagamento"],[onclick*="_divDir"],[onclick*="filtroHist"])[style*="background:rgba(43,197,152"],#content button[onclick*="_divDir"][style*="background:rgba(79,158,255"]{background:rgba(43,197,152,.18)!important;color:#2BC598!important;border-color:rgba(43,197,152,.55)!important}
+#content button[onclick*="selectQTipo"][style*="background:rgba(255,77,109"]{background:rgba(255,77,109,.16)!important;color:#ff6b86!important;border-color:rgba(255,77,109,.5)!important}
+#content input.amount-big{background:transparent!important;border-radius:0!important;border-bottom:1px solid rgba(255,255,255,.14)!important}
+#content input.amount-big::placeholder{color:#4B5563}
 #content input[type=checkbox]{accent-color:#2BC598}
 </style>
 <style id="natal">.natal .login-logo{--gl:35px;--gt:-30px;--gw:72px;--gh:60px}.natal .logo{position:relative}.natal .logo::before{content:"";position:absolute;left:13px;top:-11px;width:27px;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(14deg);pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}.natal .login-logo{position:relative}.natal .login-logo::before{content:"";position:absolute;left:var(--gl);top:var(--gt);width:var(--gw);height:var(--gh);background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(14deg);pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}</style>
@@ -3113,7 +3120,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224035956';
+const VERSAO_APP = '20261224040830';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7821,7 +7828,7 @@ function resumoCartoes(){
   return `<div style="border-radius:14px;background:rgba(79,158,255,0.07);border:1px solid rgba(79,158,255,0.2);padding:14px;margin-bottom:14px;">
     <div style="font-size:12px;font-weight:700;letter-spacing:.6px;color:#8fc0ff;">TODOS OS CARTÕES</div>
     <details style="margin-top:8px;"><summary style="list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
-      <span style="font-size:14px;color:#c8d4e8;">Faturas de ${nomeMes} <span style="color:#4f9eff;">ver ›</span></span><span style="font-size:20px;font-weight:800;white-space:nowrap;">${BRLo(totMes)}</span></summary>
+      <span style="font-size:14px;color:#c8d4e8;">Faturas de ${nomeMes} <span style="color:#4f9eff;white-space:nowrap;">ver ›</span></span><span style="font-size:20px;font-weight:800;white-space:nowrap;">${BRLo(totMes)}</span></summary>
       <div style="margin-top:6px;">${linhas.map(x => linha(escCli(x.c.nome), BRLo(x.doMes), x.pagoMes ? 'paga' : 'a pagar')).join('')}${porDono ? `<div style="font-size:12px;font-weight:700;letter-spacing:.6px;color:#8fc0ff;margin:10px 0 2px;">POR DONO</div>${porDono}` : ''}</div></details>
     ${comLim.length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px;"><span style="font-size:14px;color:#c8d4e8;">Limite disponível somado</span><span style="font-size:16px;font-weight:800;color:${dispTot < 0 ? '#ff4d6d' : '#2BC598'};">${BRLo(dispTot)}</span></div>
       <div style="font-size:12px;color:#7c8aa3;margin-top:2px;">de ${BRLo(limTot)} em ${comLim.length} ${comLim.length > 1 ? 'cartões' : 'cartão'}</div>` : ''}
