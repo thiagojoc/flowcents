@@ -2089,7 +2089,7 @@ function render(){
     </div>
     <div class="content" id="content">${renderView()}</div>
     <nav class="nav"><div class="nav-ind" id="navInd"></div>${navItens().map(n=>`
-      <button class="nav-btn ${navAtivo(n.id)?'active':''}" data-nav="${n.id}" onclick="${n.id==='mais'?'abrirMais()':`tocarNav('${n.id}')`}">
+      <button class="nav-btn ${navAtivo(n.id)?'active':''}" data-nav="${n.id}" onclick="${n.id==='mais'?'abrirMais()':(n.id==='planning'?'abrirPainelFinancas()':`tocarNav('${n.id}')`)}">
         <span>${n.icon==='☰'?svgIcone('menu',19):n.icon}</span><span>${n.label}</span>
       </button>`).join('')}</nav>`;
   posicionarIndicador();
@@ -3108,7 +3108,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224015937';
+const VERSAO_APP = '20261224025056';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -9326,7 +9326,7 @@ function renderPlanning(){
     // redesenho (salvar, apagar, sincronizar) e a tela parecia tremer.
     const entra = _finAnimada !== aberta; _finAnimada = aberta;
     return `<div class="${entra ? 'fin-aberta' : ''}">
-  <button class="fin-voltar" onclick="state.financa=null;state.orcCat=null;state.cartaoAberto=null;render();window.scrollTo(0,0)"><span>‹</span> Finanças</button>
+  <button class="fin-voltar" onclick="abrirPainelFinancas()"><span>‹</span> Finanças</button>
   <div class="fin-topo"><div class="fin-ic">${d.i}</div><div style="flex:1;min-width:0;"><div class="fin-tit">${d.t}</div><div class="fin-sub">${sub}</div></div>${state.cartaoAberto || state.financa === 'devendo' ? olhoBtn() : ''}</div>
   ${['contas', 'parcelas', 'orcamento'].includes(aberta) ? (([y, m]) => `<div class="month-nav fin-mes" style="margin:4px 0 14px;"><button onclick="navMonth(-1)" aria-label="Mês anterior">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m - 1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2><button onclick="navMonth(1)" aria-label="Próximo mês">›</button></div>`)(state.month.split('-').map(Number)) : ''}
   ${aberta === 'contas' ? cartaoVenceHoje() : ''}
@@ -10100,6 +10100,27 @@ function conviteInstalar(){
 
 function fecharMais(){ const p = document.getElementById('painelMais'); if(p) p.remove(); }
 function irDoMais(v){ fecharMais(); if(v === 'aprender') _aulaAberta = null; navigate(v); try{ document.getElementById('content').scrollTop = 0; window.scrollTo(0, 0); }catch(e){} }
+// Finanças abre como o Mais: uma folha que sobe de baixo com os atalhos.
+function abrirPainelFinancas(){
+  fecharMais();
+  const p = document.createElement('div'); p.id = 'painelMais';
+  p.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;';
+  p.addEventListener('click', e => { if(e.target === p) fecharMais(); });
+  const aberta = state.view === 'planning' ? state.financa : null;
+  p.innerHTML = `<div class="edit-modal" role="dialog" aria-label="Finanças" style="width:100%;max-width:520px;background:#0d1525;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:86vh;overflow-y:auto;">
+    <div style="width:40px;height:4px;border-radius:4px;background:rgba(255,255,255,.18);margin:0 auto 14px;"></div>
+    <div style="font-size:16px;font-weight:800;margin:0 2px 12px;">Finanças</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      ${SECOES_FIN.map(x => { let sub = ''; try{ sub = x.s(); }catch(e){} return `<button onclick="fecharMais();abrirFinancas('${x.k}')" style="text-align:left;background:${aberta === x.k ? 'rgba(43,197,152,.10)' : 'rgba(255,255,255,.04)'};border:1px solid ${aberta === x.k ? 'rgba(43,197,152,.4)' : 'rgba(255,255,255,.08)'};border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;">
+        <div style="font-size:26px;line-height:1;margin-bottom:8px;">${x.i}</div>
+        <div style="font-size:14px;font-weight:700;">${x.t}</div>
+        <div style="font-size:12px;color:#8892a4;margin-top:3px;line-height:1.35;">${sub}</div>
+      </button>`; }).join('')}
+    </div>
+  </div>`;
+  document.body.appendChild(p);
+  limparEmojis(p);
+}
 function abrirMais(){
   fecharMais();
   const ap = progressoAprender(), cp = (state.settings.compras || []).filter(i => !i.ok).length;
