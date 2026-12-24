@@ -434,7 +434,7 @@ async function fechamentoDoDia(){
   const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const [ano, mes, dia] = f.split('-'), mk = `${ano}-${mes}`;
   const ant = new Date(Number(ano), Number(mes) - 2, 1), mkAnt = ant.getFullYear() + '-' + String(ant.getMonth() + 1).padStart(2, '0');
-  if(process.env.GITHUB_EVENT_NAME === 'schedule'){
+  if(process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch'){
     // O GitHub chega a atrasar o agendamento em horas (já rodou 1h45 da
     // manhã). Fora da janela das 20h às 22h59 de Brasília não avisa ninguém:
     // aviso de madrugada acorda a pessoa e ainda conta o dia errado.
@@ -448,6 +448,9 @@ async function fechamentoDoDia(){
   // para todo mundo; no dia 25 ninguém é cutucado por não ter anotado.
   if(mes === '12' && (dia === '24' || dia === '25')){
     if(dia === '25'){ console.log('Natal: sem fechamento hoje.'); return; }
+    // create() falha se já existir: duas rodadas juntas nunca mandam em dobro.
+    try{ await db.doc('ff_app/natal' + ano).create({ em: new Date().toISOString() }); }
+    catch(err){ if(err && (err.code === 6 || err.code === 'already-exists')){ console.log('Natal já enviado. Nada a fazer.'); return; } throw err; }
     let e = 0; const vistos = new Set();
     for(const u of (await db.collection('users').get()).docs){
       const ud = u.data() || {}, label = u.id.slice(0, 6);
