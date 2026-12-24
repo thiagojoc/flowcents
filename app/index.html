@@ -1871,6 +1871,9 @@ function moedaCents(tam){
 // Receita: o valor sobe na tela e cai uma chuva de moedas "cents".
 // Lançou: um visto nasce no ponto do toque, sobe com o valor e pousa no alto
 // da tela. Dura 1,2 s e não cobre o resultado. Receita em verde, gasto em vermelho.
+// Duração do efeito ao lançar. A remoção de segurança usa o mesmo número:
+// antes ela era fixa em 1,6 s e cortava o efeito no meio.
+const DUR_LANC = 3400;
 function animarLancamento(valor, tipo){
   try{
     const cor = tipo === 'income' ? '#2BC598' : '#ff4d6d', sinal = tipo === 'income' ? '+ ' : '- ';
@@ -1887,20 +1890,21 @@ function animarLancamento(valor, tipo){
     const a = el.animate(parado ? [
       { opacity: 0, transform: p1 }, { opacity: 1, transform: p1, offset: .15 }, { opacity: 1, transform: p1, offset: .8 }, { opacity: 0, transform: p1 }
     ] : [
-      { opacity: 0, transform: p0 + ' scale(.5)' },
-      { opacity: 1, transform: p0 + ' scale(1.08)', offset: .14 },
-      { opacity: 1, transform: p0 + ' scale(1)', offset: .22 },
-      { opacity: 1, transform: p1 + ' scale(1)', offset: .58, easing: 'ease-out' },
-      { opacity: 1, transform: p1 + ' scale(1)', offset: .86 },
+      { opacity: 0, transform: p0 + ' scale(.5)', easing: 'ease-out' },
+      { opacity: 1, transform: p0 + ' scale(1.08)', offset: .07 },
+      { opacity: 1, transform: p0 + ' scale(1)', offset: .11 },
+      { opacity: 1, transform: p0 + ' scale(1)', offset: .27, easing: 'cubic-bezier(.45,0,.2,1)' },
+      { opacity: 1, transform: p1 + ' scale(1)', offset: .56 },
+      { opacity: 1, transform: p1 + ' scale(1)', offset: .88, easing: 'ease-in' },
       { opacity: 0, transform: `translate(${cx}px,${topo - 14}px) scale(.96)` }
-    ], { duration: 2600, easing: 'cubic-bezier(.3,.7,.2,1)' });
+    ], { duration: DUR_LANC, easing: 'linear' });
     a.onfinish = () => el.remove();
-    setTimeout(() => el.remove(), 1600);
+    setTimeout(() => el.remove(), DUR_LANC + 500);
   }catch(e){}
 }
 function animarReceita(valor){ animarLancamento(valor, 'income'); }
 function animarDespesa(valor){
-  if(_parcelasPerguntar){ const n = _parcelasPerguntar; _parcelasPerguntar = null; setTimeout(() => perguntarParcelasDoCartao(n), 1500); }
+  if(_parcelasPerguntar){ const n = _parcelasPerguntar; _parcelasPerguntar = null; setTimeout(() => perguntarParcelasDoCartao(n), DUR_LANC + 200); }
   animarLancamento(valor, 'expense');
 }
 
@@ -3101,7 +3105,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224005639';
+const VERSAO_APP = '20261224011447';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
