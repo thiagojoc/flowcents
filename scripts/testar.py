@@ -173,7 +173,7 @@ async def rodar():
 
         # 7. Dois aparelhos: cópia velha nunca ganha da nuvem. Foi o defeito de 23/12:
         #    um aparelho antigo abria o app e sobrescrevia as datas dos cartões.
-        j = await pg.evaluate("""() => {
+        j = await pg.evaluate("""async () => {
             const boa = [{nome:'Inter',fechamento:31,vencimento:7,fechamentoConferido:'2026-12'},{nome:'Novo',fechamento:5,vencimento:12}];
             const velha = [{nome:'Inter',fechamento:30,vencimento:7,estimado:true},{nome:'Apagado',fechamento:1,vencimento:8}];
             const r = {};
@@ -205,6 +205,9 @@ async def rodar():
               r.carimboNuvem = JSON.stringify(juntarParaGravar(baseCasa(), 'cards', [], boa)) === JSON.stringify(boa);
               _casaId = cid; state.settings._carimbo = cs; antes.forEach(([k, v]) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); }
             r.extratoRuim = lerCSV('Data;Descricao;Valor\\n99/99/2026;A;50\\n31/02/2026;B;5\\n10/12/2026;C;1e999\\n11/12/2026;D;-20,50').length === 1;
+            // campo de data vazio precisa mostrar onde tocar (no iPhone ele aparece em branco)
+            { const h = document.createElement('div'); h.innerHTML = '<input type="date" class="input"><input type="time" class="input" value="08:00">'; document.body.appendChild(h); await new Promise(x => setTimeout(x, 60));
+              const v = [...h.querySelectorAll('.cdata')].map(x => getComputedStyle(x.querySelector('.dica')).display + x.querySelector('.dica').textContent); r.dataComDica = v.length === 2 && v[0] === 'blockEscolher data' && v[1].startsWith('none'); h.remove(); }
             r.travaZerou = !!gravacaoApagaDemais({cards:C(7), fixedExpenses:F(25)}, {cards:[], fixedExpenses:[{id:'x'}]});
             r.travaTres = !!gravacaoApagaDemais({cards:C(7)}, {cards:C(4)});
             r.travaPagos = !!gravacaoApagaDemais({paidFixed:{'2026-12':['a','b','c','d','e']}}, {paidFixed:{'2026-12':['z']}});
