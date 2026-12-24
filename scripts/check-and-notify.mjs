@@ -93,8 +93,20 @@ async function sendPush(tokens, dados, label){
     }
     console.warn(`  [${label}] falha no token ...${tokens[i].slice(-8)}: ${code || (r.error && r.error.message)}`);
   });
-  console.log(`  [${label}] "${dados.titulo}": ${res.successCount}/${tokens.length} entregues.`);
+  // O registro do GitHub é público: nunca imprimir título, nome ou conta.
+  console.log(`  [${label}] aviso aceito em ${res.successCount} de ${tokens.length} aparelho(s).`);
   return invalid;
+}
+
+// Em transação: duas rodadas que acordam no mesmo segundo, só uma envia.
+async function primeiraDoDia(caminho, dia){
+  const ref = db.doc(caminho);
+  return db.runTransaction(async t => {
+    const ja = await t.get(ref);
+    if(ja.exists && (ja.data() || {}).dia === dia) return false;
+    t.set(ref, { dia, em: new Date().toISOString() }, { merge: true });
+    return true;
+  });
 }
 
 async function removeInvalidTokens(uid, invalid){
@@ -184,11 +196,12 @@ async function processUser(uid, data, now){
   const off = new Set(Array.isArray(data.avisosOff) ? data.avisosOff : []);
 
   // Aniversário de quem usa o app.
-  if(!off.has('aniversario') && typeof data.nascimento === 'string' && data.nascimento.slice(5) === `${mesBR}-${diaBR}`){
-    const nome = String(data.nome || '').trim().split(/\s+/)[0];
+  if(!off.has('aniversario') && fazAniversario(data.nascimento, br)){
+    const nome = String(data.apelido || '').trim().slice(0, 30) || String(data.nome || '').trim().split(/\s+/)[0];
     (await sendPush(tokens, {
-      titulo: `🎂 Feliz aniversário${nome ? ', ' + nome : ''}!`,
-      corpo: 'Que o novo ano venha com as contas em dia e muita coisa boa para comemorar.'
+      titulo: `🎂 Hoje é o seu dia${nome ? ', ' + nome : ''}!`,
+      corpo: 'O mundo ficou melhor no dia em que você chegou. Que nunca te falte saúde, amor e um bom motivo para sorrir.',
+      tag: 'aniversario_' + anoBR
     }, label)).forEach(t => extras.add(t));
   }
 
@@ -426,10 +439,71 @@ const FRASES_FECHAMENTO = [
   'Fechamento do dia: zero anotado. Foi milagre ou esquecimento?',
   'Antes de dormir: teve gasto hoje? Fala que eu anoto.'
 ];
-const NATAL = {
-  titulo: '🎄 Feliz Natal',
-  corpo: 'O que mais vale na vida nunca vai aparecer num extrato. Que esta noite você tenha tudo isso por perto.'
+// Datas especiais: no dia, a mensagem entra no lugar da cobrança da noite.
+// `casal` só vai para casa com duas pessoas. Textos aprovados pelo dono.
+const DATAS = {
+  natal: { titulo: '🎄 Feliz Natal', corpo: 'O que mais vale na vida nunca vai aparecer num extrato. Que esta noite você tenha tudo isso por perto.' },
+  anonovo: { titulo: '🎆 Feliz Ano Novo', corpo: a => `Você chegou até aqui, e só você sabe o que custou. Que ${a + 1} venha com paz, saúde e dinheiro em abundância. A gente segue com você.` },
+  pascoa: { titulo: '🐣 Feliz Páscoa', corpo: 'Que hoje seja dia de recomeço, de casa em paz e de gente querida por perto.' },
+  namorados: { titulo: '❤️ Feliz Dia dos Namorados', corpo: 'Hoje vale dividir a conta e a sobremesa com quem se ama.', casal: true },
+  saojoao: { titulo: '🔥 Bom São João', corpo: 'Que não falte milho na mesa, forró na sala e gente boa em volta da fogueira.' },
+  blackfriday: { titulo: '🛒 Amanhã é Black Friday', corpo: 'Antes de comprar, olha quanto ainda sobra no seu mês.', semNome: true }
 };
+function domingoDePascoa(a){
+  const g = a % 19, c = Math.floor(a / 100), h = (c - Math.floor(c / 4) - Math.floor((8 * c + 13) / 25) + 19 * g + 15) % 30;
+  const i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - g) / 11));
+  const j = (a + Math.floor(a / 4) + i + 2 - c + Math.floor(c / 4)) % 7, l = i - j;
+  const m = 3 + Math.floor((l + 40) / 44), d = l + 28 - 31 * Math.floor(m / 4);
+  return String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+function dataEspecial(f){
+  const a = Number(f.slice(0, 4)), md = f.slice(5);
+  const fixas = { '12-24': 'natal', '12-31': 'anonovo', '06-12': 'namorados', '06-23': 'saojoao' };
+  if(fixas[md]) return fixas[md];
+  if(md === domingoDePascoa(a)) return 'pascoa';
+  // Véspera da Black Friday: a quarta quinta-feira de novembro.
+  const sem1 = new Date(Date.UTC(a, 10, 1)).getUTCDay();
+  if(md === '11-' + (1 + (11 - sem1) % 7 + 21)) return 'blackfriday';
+  return '';
+}
+function fazAniversario(nasc, f){
+  const n = /^\d{4}-(\d{2}-\d{2})$/.exec(String(nasc || ''));
+  if(!n) return false;
+  const a = Number(f.slice(0, 4)), bissexto = new Date(Date.UTC(a, 1, 29)).getUTCMonth() === 1;
+  return n[1] === f.slice(5) || (n[1] === '02-29' && !bissexto && f.slice(5) === '02-28');
+}
+// Devolve quem já recebeu mensagem hoje, para a cobrança não ir junto.
+async function mensagensDoDia(f){
+  const ano = Number(f.slice(0, 4)), dataHoje = dataEspecial(f), avisados = new Set(), vistos = new Set(); let enviados = 0;
+  const todos = (await db.collection('users').get()).docs;
+  const porCasa = new Map();
+  if(dataHoje && DATAS[dataHoje].casal) for(const u of todos){
+    const c = (u.data() || {}).casaId;
+    if(c && await ehMembro(c, u.id)) porCasa.set(c, (porCasa.get(c) || 0) + 1);
+  }
+  for(const u of todos){
+    const ud = u.data() || {}, label = u.id.slice(0, 6), chave = dataHoje;
+    // Aniversário tem mensagem própria, de manhã: à noite não se cobra a pessoa.
+    if(fazAniversario(ud.nascimento, f)) avisados.add(u.id);
+    if(!chave || (ud.avisosOff || []).includes('fechamento')) continue;
+    const msg = DATAS[chave];
+    if(msg.casal && (porCasa.get(ud.casaId) || 0) < 2) continue;
+    const tokens = (Array.isArray(ud.fcmTokens) ? ud.fcmTokens : []).filter(t => !vistos.has(t));
+    if(!tokens.length) continue;
+    tokens.forEach(t => vistos.add(t));
+    // create() falha se já existir: duas rodadas juntas nunca mandam em dobro.
+    try{ await db.doc(`ff_app/data_${f}_${u.id}`).create({ em: new Date().toISOString() }); }
+    catch(err){ avisados.add(u.id); if(err && (err.code === 6 || err.code === 'already-exists')) continue; throw err; }
+    const nome = msg.semNome ? '' : String(ud.apelido || '').trim().slice(0, 30);
+    avisados.add(u.id); enviados++;
+    try{
+      const inval = await sendPush(tokens, { titulo: msg.titulo + (nome ? ', ' + nome : '') + (msg.semNome ? '' : '!'), corpo: typeof msg.corpo === 'function' ? msg.corpo(ano) : msg.corpo, tag: chave + '_' + ano }, label);
+      await removeInvalidTokens(u.id, inval);
+    }catch(err){ console.error(`  [${label}] erro:`, err && err.message || err); }
+  }
+  console.log(`Mensagens de ${f} (${dataHoje || 'dia comum'}): ${enviados} pessoa(s).`);
+  return { avisados, dataHoje };
+}
 async function fechamentoDoDia(){
   const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const [ano, mes, dia] = f.split('-'), mk = `${ano}-${mes}`;
@@ -440,32 +514,11 @@ async function fechamentoDoDia(){
     // aviso de madrugada acorda a pessoa e ainda conta o dia errado.
     const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
     if(hora < 20 || hora > 22){ console.log(`Fora da janela (${hora}h em Brasília). Nada a fazer.`); return; }
-    const ref = db.doc('ff_app/fechamento'), ja = await ref.get();
-    if(ja.exists && (ja.data() || {}).dia === f){ console.log(`Fechamento de ${f} já enviado. Nada a fazer.`); return; }
-    await ref.set({ dia: f, em: new Date().toISOString() }, { merge: true });
+    if(!(await primeiraDoDia('ff_app/fechamento', f))){ console.log(`Fechamento de ${f} já enviado. Nada a fazer.`); return; }
   }
-  // Natal: na véspera a cobrança do dia dá lugar a uma mensagem de Feliz Natal
-  // para todo mundo; no dia 25 ninguém é cutucado por não ter anotado.
-  if(mes === '12' && (dia === '24' || dia === '25')){
-    if(dia === '25'){ console.log('Natal: sem fechamento hoje.'); return; }
-    // create() falha se já existir: duas rodadas juntas nunca mandam em dobro.
-    try{ await db.doc('ff_app/natal' + ano).create({ em: new Date().toISOString() }); }
-    catch(err){ if(err && (err.code === 6 || err.code === 'already-exists')){ console.log('Natal já enviado. Nada a fazer.'); return; } throw err; }
-    let e = 0; const vistos = new Set();
-    for(const u of (await db.collection('users').get()).docs){
-      const ud = u.data() || {}, label = u.id.slice(0, 6);
-      const tokens = (Array.isArray(ud.fcmTokens) ? ud.fcmTokens : []).filter(t => !vistos.has(t));
-      if(!tokens.length || (ud.avisosOff || []).includes('fechamento')) continue;
-      tokens.forEach(t => vistos.add(t));
-      const nome = String(ud.apelido || '').trim().slice(0, 30);
-      try{
-        const inval = await sendPush(tokens, { titulo: NATAL.titulo + (nome ? ', ' + nome : '') + '!', corpo: NATAL.corpo, tag: 'natal_' + ano }, label);
-        await removeInvalidTokens(u.id, inval); e++;
-      }catch(err){ console.error(`  [${label}] erro:`, err && err.message || err); }
-    }
-    console.log(`Feliz Natal ${ano}: ${e} pessoa(s).`);
-    return;
-  }
+  const { avisados, dataHoje } = await mensagensDoDia(f);
+  // Em data especial, no Natal e no dia 1º ninguém é cobrado por não anotar.
+  if(dataHoje || f.endsWith('-12-25') || f.endsWith('-01-01')){ console.log('Sem fechamento hoje.'); return; }
   const casas = await db.collection('casas').get();
   const frase = FRASES_FECHAMENTO[Number(dia) % FRASES_FECHAMENTO.length];
   let n = 0;
@@ -483,6 +536,7 @@ async function fechamentoDoDia(){
       for(const u of membros.docs){
         const ud = u.data() || {};
         const tokens = Array.isArray(ud.fcmTokens) ? ud.fcmTokens : [];
+        if(avisados.has(u.id)) continue;
         if(!tokens.length || (ud.avisosOff || []).includes('fechamento')) continue;
         if(!(await ehMembro(doc.id, u.id))) continue;
         const inval = await sendPush(tokens, { titulo: '🌙 Fechamento do dia', corpo: frase, tag: 'fechamento_' + f, abrir: 'lancar' }, label);
@@ -571,13 +625,12 @@ async function main(){
   // tentativas por dia e só a primeira que rodar envia.
   if(process.env.GITHUB_EVENT_NAME === 'schedule'){
     const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    const ref = db.doc('ff_app/lembretes');
-    const ja = await ref.get();
-    if(ja.exists && (ja.data() || {}).dia === dia){
+    // Lembrete de madrugada acorda a pessoa: cedo demais ou tarde demais, não envia.
+    if(now.getHours() < 7 || now.getHours() > 21){ console.log(`Fora da janela (${now.getHours()}h em Brasília). Nada a fazer.`); return; }
+    if(!(await primeiraDoDia('ff_app/lembretes', dia))){
       console.log(`Lembretes de ${dia} já enviados por uma rodada anterior. Nada a fazer.`);
       return;
     }
-    await ref.set({ dia, em: new Date().toISOString() }, { merge: true });
   }
 
   // Cada usuário em paralelo: o intervalo entre os avisos de um não atrasa os do outro.

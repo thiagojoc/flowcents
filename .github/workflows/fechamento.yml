@@ -1,25 +1,20 @@
 name: Fechamento do dia
 
-# Por volta das 20h40 de Brasília avisa quem não anotou nada no dia.
-# Fica longe da meia-noite UTC, horário em que o GitHub atrasava a rodada em
-# mais de 4 horas. As outras rodadas são reserva: só envia a primeira que cair
-# entre 20h e 22h59 de Brasília (o script confere a hora).
+# Às 20h37 de Brasília: mensagem de data especial ou aviso a quem não anotou
+# nada no dia. O GitHub atrasa o agendamento em horas, então a rodada começa à
+# tarde e espera. A segunda é reserva: só uma envia (trava no script), e fora
+# de 20h a 22h59 ninguém é avisado.
 on:
   schedule:
-    - cron: '37 23 * * *'
-    - cron: '53 23 * * *'
-    - cron: '23 0 * * *'
-    - cron: '47 0 * * *'
+    - cron: '7 18 * * *'
+    - cron: '7 20 * * *'
   workflow_dispatch:
 
-concurrency:
-  group: fechamento
-  cancel-in-progress: false
 
 jobs:
   fechamento:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +23,12 @@ jobs:
       - name: Instala dependências
         working-directory: scripts
         run: npm install --no-audit --no-fund
+      - name: Espera a hora certa
+        if: github.event_name == 'schedule'
+        run: |
+          falta=$(( $(date -u -d "$(date -u +%Y-%m-%d)T23:37:00Z" +%s) - $(date -u +%s) ))
+          echo "Faltam $falta segundos"
+          if [ "$falta" -gt 0 ] && [ "$falta" -lt 20400 ]; then sleep "$falta"; fi
       - name: Avisa quem não anotou nada hoje
         working-directory: scripts
         env:

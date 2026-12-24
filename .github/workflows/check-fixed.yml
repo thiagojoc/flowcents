@@ -7,12 +7,12 @@ name: Lembretes de gastos fixos
 # FIREBASE_SERVICE_ACCOUNT para o projeto flowfinance-e25d8.
 on:
   schedule:
-    # 8h07 de Brasília, fora do minuto cheio, que é quando o GitHub mais pula
-    # agendamentos. As duas seguintes são reserva: só enviam se a primeira
-    # não tiver rodado no dia.
+    # Sai às 8h07 de Brasília. O GitHub atrasa o agendamento em horas, então a
+    # rodada começa de madrugada e espera. As outras são reserva: só a primeira
+    # do dia envia, e antes das 7h o script não manda nada.
+    - cron: '37 5 * * *'
+    - cron: '37 7 * * *'
     - cron: '7 11 * * *'
-    - cron: '37 12 * * *'
-    - cron: '7 15 * * *'
   workflow_dispatch:
     inputs:
       modo:
@@ -41,7 +41,7 @@ on:
 jobs:
   notify:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 355
     steps:
       - name: Baixa o repositório
         uses: actions/checkout@v4
@@ -54,6 +54,13 @@ jobs:
       - name: Instala dependências
         working-directory: scripts
         run: npm install --no-audit --no-fund
+
+      - name: Espera a hora certa
+        if: github.event_name == 'schedule'
+        run: |
+          falta=$(( $(date -u -d "$(date -u +%Y-%m-%d)T11:07:00Z" +%s) - $(date -u +%s) ))
+          echo "Faltam $falta segundos"
+          if [ "$falta" -gt 0 ] && [ "$falta" -lt 20400 ]; then sleep "$falta"; fi
 
       - name: Verifica gastos fixos vencendo e notifica
         working-directory: scripts
