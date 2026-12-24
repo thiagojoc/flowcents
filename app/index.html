@@ -391,6 +391,48 @@ button:active, .btn:active, label.btn:active { scale: .96; filter: brightness(1.
 @keyframes ffCarrega { 0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(43,197,152,.45); } 50% { opacity: .6; box-shadow: 0 0 0 8px rgba(43,197,152,0); } }
 @keyframes calSobe{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 </style>
+<style id="temaLimpo">
+/* TEMA LIMPO (dez/26): fundo único, seções sem moldura, um destaque só, linhas no lugar de caixas. */
+html,body,#app,.content{background:#07090C!important;background-image:none!important}
+.header{background:#07090C!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+#content .card,#content .card-hero{background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;padding-left:6px!important;padding-right:6px!important;border-radius:0!important;margin-bottom:10px!important}
+#content .card::before,#content .card::after,#content .card-hero::before,#content .card-hero::after{display:none!important}
+/* uma superfície suave, sem borda, para o que precisa de grupo */
+#content .card [style*="border:1px solid"],#content .card-hero [style*="border:1px solid"],#content .card-hero .grid2>div,#content .card>div[style*="background:rgba"],#content .card-hero>div[style*="background:rgba"],#content>div[style*="linear-gradient"],#content .card[style*="aspect"]{border-color:transparent!important;background:#11151B!important;background-image:none!important;border-radius:18px!important;box-shadow:none!important}
+#content>div[style*="linear-gradient"]{border:0!important;padding:18px!important}
+#content [style*="border-top:1px solid"],#content [style*="border-bottom:1px solid"]{border-top-color:rgba(255,255,255,.045)!important;border-bottom-color:rgba(255,255,255,.045)!important}
+#content [style*="border-left:3px solid"],#content [style*="border-left: 3px solid"]{border-left:0!important}
+.section-title{text-transform:none!important;letter-spacing:0!important;font-size:14px!important;font-weight:500!important;color:#8B93A1!important}
+#content .big-num{font-size:46px!important;letter-spacing:-1.5px!important;color:#F2F4F7!important;line-height:1.1!important}
+#content .card.minimizado{padding-top:10px!important;padding-bottom:10px!important;margin-bottom:0!important}
+#content .card.minimizado .section-title{color:#C9CFD9!important;font-size:15px!important}
+.btn-min,.topo-min button{background:transparent!important;border:0!important}
+.tx-item{background:transparent!important;border:0!important;box-shadow:none!important;padding-left:4px!important;padding-right:4px!important;border-radius:0!important;margin-bottom:0!important}
+.tx-icon{background:#11151B!important;border:0!important;border-radius:50%!important}
+.nav{background:rgba(17,21,27,.96)!important;border:0!important;border-radius:999px!important;box-shadow:0 10px 40px rgba(0,0,0,.6)!important}
+.nav-ind{background:rgba(255,255,255,.07)!important;border:0!important;border-radius:999px!important;box-shadow:none!important}
+.nav-btn{background:transparent!important}
+.nav-btn.active,.nav-btn.active *{color:#F2F4F7!important}
+#content input,#content select,#content textarea,.input{background:#11151B!important;border-color:transparent!important;border-radius:14px!important}
+#content .btn-secondary,#content button[style*="border:1px solid"]{border-color:transparent!important;background:#171C24!important;color:#E6E9EE!important}
+#content .progress-track{background:#171C24!important;height:4px!important}
+#content .month-nav{margin-bottom:6px!important}
+#content .muted{color:#8B93A1!important}
+.section-title{text-transform:lowercase!important}.section-title::first-letter{text-transform:uppercase!important}
+.btn-primary,[style*="linear-gradient(135deg,#2BC598,#4f9eff)"]{background:#2BC598!important;background-image:none!important;color:#06120E!important;border-radius:999px!important}
+#content [style*="#4f9eff"]:not(button){color:#8B93A1!important}
+#content button[style*="#4f9eff"]{color:#E6E9EE!important}
+#content .fixed-card,#content .fin-topo{background:transparent!important;border:0!important;box-shadow:none!important}
+#content .fixed-card{border-bottom:1px solid rgba(255,255,255,.045)!important;border-radius:0!important;margin-bottom:0!important}
+#content [style*="background:rgba(43,197,152,0.06)"],#content [style*="background:rgba(255,77,109,0.06)"]{background:#11151B!important;border:0!important;border-radius:18px!important}
+.launch-tabs{background:#11151B!important;border:0!important;border-radius:999px!important}
+.launch-tabs button,.launch-tabs>*{border-radius:999px!important;border:0!important}
+.textarea{background:#11151B!important;border-color:transparent!important;border-radius:18px!important}
+#content .btn{border-radius:999px!important}
+.header-badge{background:#11151B!important;border:0!important}
+#content .progress-fill[style*="#4f9eff"],#content [style*="background:#4f9eff"]{background:#2BC598!important;background-image:none!important}
+#content input[type=checkbox]{accent-color:#2BC598}
+</style>
 </head>
 <body>
 <div id="splash">
@@ -1522,6 +1564,14 @@ function lancarAssinaturas(){
   if(n){ state.transactions.sort((x, y) => (y.date || '').localeCompare(x.date || '') || (y.timestamp || 0) - (x.timestamp || 0)); saveTxLocally(); }
   return n;
 }
+let _assAberta = null;
+function abrirAssinatura(id){ _assAberta = id; render(); }
+// Dia em que a assinatura é cobrada da próxima vez (hoje conta).
+function proximaCobranca(a){
+  const hoje = todayStr();
+  for(let k = 0; k < 14; k++){ const m = somarMes(mesAtualReal(), k); if(!assinaturaNoMes(a, m)) continue; const d = diaDaCobranca(a, m); if(d >= hoje) return d; }
+  return null;
+}
 function totalAssinaturas(){ return (state.settings.assinaturas || []).filter(a => a.ativa !== false && !(a.ate && a.ate < mesAtualReal())).reduce((s, a) => s + (Number(a.valor) || 0), 0); }
 function renderAssinaturas(){
   const cs = state.settings.cards || [], lista = (state.settings.assinaturas || []).filter(a => a.ativa !== false && !(a.ate && a.ate < mesAtualReal()));
@@ -1543,12 +1593,25 @@ function renderAssinaturas(){
     ${lista.length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;"><span style="font-size:14px;color:#c8d4e8;">Por mês</span><span style="font-size:20px;font-weight:800;">${BRLo(tot)}</span></div>
     <div style="font-size:12px;color:#ff8fa3;margin:2px 0 10px;">${BRLo(tot * 12)} por ano</div>
     ${Object.keys(porCartao).length > 1 ? `<div style="font-size:12px;color:#7c8aa3;margin-bottom:8px;">${Object.entries(porCartao).map(([c, v]) => escCli(c) + ' ' + BRLo(v)).join(' · ')}</div>` : ''}
-    ${lista.map(a => `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,0.05);">
-      <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(a.nome)}</div>
-        <div style="font-size:12px;color:#7c8aa3;margin-top:2px;">dia ${a.dia} · ${escCli(a.cartao)}${a.desde > mesAtualReal() ? ' · começa em ' + MONTHS[parseInt(a.desde.slice(5)) - 1].toLowerCase() : ''}</div></div>
-      <button onclick="mudarValorAssinatura(${idx(a)})" style="background:none;border:none;color:#e8edf5;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;border-bottom:1px dashed rgba(255,255,255,.25);padding:2px 0;">${BRLo(a.valor)}</button>
-      <button onclick="cancelarAssinatura(${idx(a)})" style="background:rgba(255,77,109,.1);color:#ff4d6d;border:1px solid rgba(255,77,109,.25);border-radius:9px;padding:6px 9px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;">Cancelei</button>
-    </div>`).join('')}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+    ${lista.map(a => { const ab = _assAberta === a.id, prox = proximaCobranca(a); return `<div ${ab ? '' : `role="button" tabindex="0" onclick="abrirAssinatura('${a.id}')"`} style="${ab ? 'grid-column:1 / -1;' : 'cursor:pointer;min-height:84px;'}background:linear-gradient(155deg,rgba(255,255,255,0.05),rgba(255,255,255,0.015));border:1px solid ${ab ? 'rgba(43,197,152,.45)' : 'rgba(255,255,255,0.08)'};border-radius:16px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div style="font-size:16px;font-weight:800;line-height:1.2;word-break:break-word;">${escCli(a.nome)}</div>
+        ${ab ? `<button onclick="abrirAssinatura(null)" aria-label="Fechar" style="background:none;border:none;color:#8892a4;font-size:26px;line-height:.8;cursor:pointer;padding:0;">×</button>` : ''}
+      </div>
+      <div style="font-size:${ab ? 20 : 15}px;font-weight:${ab ? 700 : 500};color:${ab ? '#fff' : '#8892a4'};">${BRLo(a.valor)}${ab ? '<span style="font-size:12px;font-weight:500;color:#8892a4;"> por mês</span>' : ''}</div>
+      ${ab ? `<div style="border-top:1px solid rgba(255,255,255,.07);padding-top:10px;display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:14px;">
+        <span style="color:#8892a4;">Pagamento</span><span style="text-align:right;font-weight:600;">Crédito, no ${escCli(a.cartao)}</span>
+        <span style="color:#8892a4;">Cobra todo dia</span><span style="text-align:right;font-weight:600;">${a.dia}</span>
+        <span style="color:#8892a4;">Próxima cobrança</span><span style="text-align:right;font-weight:600;">${prox ? prox.split('-').reverse().join('/') : 'sem data'}</span>
+        <span style="color:#8892a4;">Por ano</span><span style="text-align:right;font-weight:600;">${BRLo((Number(a.valor) || 0) * 12)}</span>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="mudarValorAssinatura(${idx(a)})">Mudar valor</button>
+        <button class="btn btn-sm" style="flex:1;background:rgba(255,77,109,.1);color:#ff4d6d;border:1px solid rgba(255,77,109,.3);" onclick="cancelarAssinatura(${idx(a)})">Cancelei</button>
+      </div>` : ''}
+    </div>`; }).join('')}
+    </div>
     <p class="muted small nota-chave" style="margin-top:8px;line-height:1.5;">No dia da cobrança o app lança a compra no cartão, e ela cai na fatura certa. Não precisa marcar como paga: você paga a fatura.</p>`
     : `<p class="muted small" style="line-height:1.5;">Streaming, música, aplicativo, academia: o que é cobrado todo mês no cartão. O app lança sozinho no dia da cobrança e já mostra nas faturas dos próximos meses.</p>`}
     ${form}
@@ -3038,7 +3101,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224000509';
+const VERSAO_APP = '20261224004657';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
