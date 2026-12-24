@@ -225,9 +225,9 @@
     #splash{position:fixed;inset:0;z-index:100000;background:#080c14;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .45s ease;}
     #splash.saindo{opacity:0;pointer-events:none;}
     #splash .marca{display:flex;flex-direction:column;align-items:center;gap:14px;}
-    #splash .nome{display:flex;gap:9px;font-size:36px;line-height:1;opacity:0;animation:splashNome .7s ease .35s forwards;}
+    #splash .nome{display:flex;letter-spacing:-.5px;font-size:36px;line-height:1;opacity:0;animation:splashNome .7s ease .35s forwards;}
     #splash .nome b{font-weight:800;color:#fff;}
-    #splash .nome i{font-weight:300;font-style:normal;color:#2BC598;}
+    #splash .nome i{font-weight:800;font-style:normal;color:#2BC598;}
     #splash .barra{width:116px;height:3px;border-radius:3px;background:rgba(255,255,255,0.07);overflow:hidden;}
     #splash .barra span{display:block;height:100%;width:40%;border-radius:3px;background:linear-gradient(90deg,transparent,#2BC598,transparent);animation:splashBarra 1.25s ease-in-out infinite;}
     @keyframes splashNome{to{opacity:1;}}
@@ -248,10 +248,10 @@
       #splash .onda,#splash .onda .faixa,#splash .barra span,#splash .nome{animation-duration:.01ms;animation-iteration-count:1;}
       #splash .onda{transform:translateY(-6px);} #splash .nome{opacity:1;}
     }
-    .login-logo-icon{width:92px;height:92px;}
-    .login-logo-text{display:flex;flex-direction:column;line-height:1.1;}
-    .login-logo-text span:first-child{font-size:36px;font-weight:800;color:#fff;}
-    .login-logo-text span:last-child{font-size:36px;font-weight:300;color:#2BC598;}
+    /* Marca oficial: sempre o arquivo do ícone e o nome junto, em 800, Cents em #2BC598. Nunca redesenhar. */
+    .login-logo-icon{width:76px;height:76px;border-radius:20px;display:block;}
+    .login-logo-text{font-size:32px;font-weight:800;color:#fff;letter-spacing:-.5px;line-height:1.1;}
+    .login-logo-text b{color:#2BC598;font-weight:800;}
     .login-card{width:100%;max-width:360px;background:#0d1525;border-radius:24px;padding:28px;border:1px solid rgba(255,255,255,0.08);}
     .login-title{font-size:20px;font-weight:700;color:#fff;margin-bottom:6px;text-align:center;}
     .login-sub{font-size:14px;color:#7c8aa3;margin-bottom:24px;text-align:center;}
@@ -440,7 +440,7 @@ html,body,#app,.content{background:#07090C!important;background-image:none!impor
 #content input.amount-big::placeholder{color:#4B5563}
 #content input[type=checkbox]{accent-color:#2BC598}
 </style>
-<style id="natal">.natal .login-logo{--gl:35px;--gt:-30px;--gw:72px;--gh:60px}.natal .logo{position:relative}.natal .logo::before{content:"";position:absolute;left:13px;top:-11px;width:27px;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(14deg);pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}.natal .login-logo{position:relative}.natal .login-logo::before{content:"";position:absolute;left:var(--gl);top:var(--gt);width:var(--gw);height:var(--gh);background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(14deg);pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}</style>
+<style id="natal">.natal .login-logo{--gl:29px;--gt:-25px;--gw:60px;--gh:50px}.natal .logo{position:relative}.natal .logo::before{content:"";position:absolute;left:13px;top:-11px;width:27px;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(14deg);pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}.natal .login-logo{position:relative}.natal .login-logo::before{content:"";position:absolute;left:var(--gl);top:var(--gt);width:var(--gw);height:var(--gh);background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(14deg);pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}</style>
 <script>/* Gorro de Natal na logo: só em dezembro, sai sozinho em janeiro. */try{if(new Date().getMonth()===11)document.documentElement.classList.add("natal")}catch(e){}</script>
 </head>
 <body>
@@ -488,18 +488,8 @@ html,body,#app,.content{background:#07090C!important;background-image:none!impor
 <!-- ══ TELA DE LOGIN ══ -->
 <div id="login-screen">
   <div class="login-logo">
-    <svg class="login-logo-icon" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
-      <rect width="120" height="120" rx="26" fill="#0B1F33"/>
-      <circle cx="60" cy="60" r="45" fill="none" stroke="#ffffff" stroke-width="6.5"/>
-      <clipPath id="lc"><circle cx="60" cy="60" r="41.75"/></clipPath>
-      <g clip-path="url(#lc)">
-        <path d="M18 65 C 36 48,52 80,70 62 S 102 48,118 60 L118 118 L18 118 Z" fill="#2BC598"/>
-      </g>
-    </svg>
-    <div class="login-logo-text">
-      <span>Flow</span>
-      <span>Cents</span>
-    </div>
+    <img class="login-logo-icon" src="icon-512.png" alt="" width="76" height="76">
+    <div class="login-logo-text">Flow<b>Cents</b></div>
   </div>
   <div class="slogan login-slogan"><span>Cada centavo no lugar certo.</span><span>Sua vida financeira <u class="giro-slogan">organizada.</u></span></div>
 
@@ -2679,17 +2669,8 @@ function mostrarTrava(){
   el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#080c14;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:28px;';
   el.innerHTML = `
     <div style="display:flex;flex-direction:column;align-items:center;gap:13px;">
-      <svg width="76" height="76" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
-        <rect width="120" height="120" rx="26" fill="#0B1F33"/>
-        <circle cx="60" cy="60" r="45" fill="none" stroke="#fff" stroke-width="6.5"/>
-        <clipPath id="tv"><circle cx="60" cy="60" r="41.75"/></clipPath>
-        <g clip-path="url(#tv)">
-          <path d="M18 65 C 36 48,52 80,70 62 S 102 48,118 60 L118 118 L18 118 Z" fill="#2BC598"/>
-        </g>
-      </svg>
-      <div style="display:flex;gap:7px;font-size:26px;line-height:1;">
-        <b style="font-weight:800;color:#fff;">Flow</b><span style="font-weight:300;color:#2BC598;">Cents</span>
-      </div>
+      <img src="icon-512.png" alt="" width="76" height="76" style="border-radius:20px;display:block;">
+      <div style="font-size:26px;font-weight:800;letter-spacing:-.4px;line-height:1;color:#fff;">Flow<span style="color:#2BC598;">Cents</span></div>
     </div>
     <div id="travaMsg" style="font-size:14px;color:#7c8aa3;text-align:center;min-height:18px;"></div>
     <button id="travaBtn" onclick="tentarDesbloquear()" style="display:none;background:linear-gradient(135deg,#2BC598,#4f9eff);color:#070b12;border:none;border-radius:14px;padding:15px 34px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;align-items:center;gap:9px;">
@@ -3120,7 +3101,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224040830';
+const VERSAO_APP = '20261224100429';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a

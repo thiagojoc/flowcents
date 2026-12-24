@@ -4,6 +4,11 @@ a cada envio. Se qualquer coisa falhar, sai com erro e lista o que quebrou.
 
 Uso: python3 scripts/testar.py   (sobe um servidor local sozinho)
 """
+# Marca: a logo e sempre o arquivo do icone. Desenho refeito a mao ja saiu errado no login, no Face ID e em 8 reels (24/12).
+import os as _os, sys as _sys
+_app = open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'app', 'index.html'), encoding='utf-8').read()
+if '52 80,70 62' in _app or 'class="login-logo-icon" src="icon-512.png"' not in _app or 'login-logo-text">Flow<b>Cents</b>' not in _app:
+    print('FALHOU: logo fora do padrao da marca'); _sys.exit(1)
 import asyncio, json, subprocess, sys, time, os, socket
 from playwright.async_api import async_playwright
 
