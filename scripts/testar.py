@@ -171,6 +171,14 @@ async def rodar():
         if ordem[:3] != ['dashboard', 'launch', 'clients']:
             falhas.append(f"barra do modo profissional fora de ordem: {ordem}")
 
+        # Compra no dia do fechamento: cada cartão diz se entra na fatura que fecha ou na próxima
+        v = await pg.evaluate("""() => { const g = state.settings.cards; state.settings.cards = [{nome:'A',fechamento:20,vencimento:27},{nome:'B',fechamento:20,vencimento:27,viraNoDia:true},{nome:'C',fechamento:28,vencimento:5,viraNoDia:true},{nome:'D',fechamento:28,vencimento:5}];
+            const mes = todayStr().slice(0,7), f = (n, d) => { const c = state.settings.cards.find(x => x.nome === n), dia = String(diaQueFechaNoMes(c, mes) + d).padStart(2,'0'); return mesDaFatura({type:'expense',paymentMethod:'crédito',cardName:n,date:mes+'-'+dia}); };
+            const p = k => somarMes(mes, k), r = [f('A',-1)===p(0), f('A',0)===p(0), f('A',1)===p(1), f('B',-1)===p(0), f('B',0)===p(1), f('B',1)===p(1), f('D',0)===p(1), f('C',-1)===p(1), f('C',0)===p(2)];
+            state.settings.cards = g; return r; }""")
+        if not all(v):
+            falhas.append(f"dia do fechamento na fatura errada: {v}")
+
         # 7. Dois aparelhos: cópia velha nunca ganha da nuvem. Foi o defeito de 23/12:
         #    um aparelho antigo abria o app e sobrescrevia as datas dos cartões.
         j = await pg.evaluate("""async () => {
