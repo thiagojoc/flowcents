@@ -39,7 +39,12 @@ async def rodar():
             await pg.touchscreen.tap(195, 700); await pg.wait_for_timeout(1500)
             ok(await pg.locator('.festa').count() == 0, 'toque fecha')
             ok(await pg.evaluate("JSON.stringify([state.transactions,state.settings,state.view])") == antes, 'dados e tela intactos')
-            await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); ok(not await espera(pg, 4), 'não repete ao voltar para o app'); await c.close()
+            await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); ok(not await espera(pg, 4), 'não repete logo em seguida')
+            for n, quer in ((2, 1), (3, 1), (4, 0)):
+                await pg.evaluate("{const k='ff_festa',v=localStorage.getItem(k).split('|');v[2]=Date.now()-3*3600000-1000;localStorage.setItem(k,v.join('|'));verFesta()}")
+                v = await espera(pg, 6); ok(v == bool(quer), f'{n}ª vez, 3 horas depois: ' + ('aparece' if quer else 'não aparece'))
+                if v: await pg.wait_for_timeout(600); await pg.touchscreen.tap(195, 700); await pg.wait_for_timeout(1500)
+            await pg.evaluate("localStorage.setItem('ff_festa', todayStr());verFesta()"); ok(await espera(pg, 6), 'quem viu na versão anterior vê de novo'); await c.close()
             c, pg = await abrir(b, '2026-12-24'); await espera(pg); await pg.wait_for_timeout(9200); ok(await pg.locator('.festa').count() == 0, 'some sozinho'); await c.close()
             c, pg = await abrir(b, '2026-12-24', reduz=True); await espera(pg); await pg.wait_for_timeout(300)
             ok(await pg.evaluate("+document.querySelector('.festa-txt').style.opacity") == 1, 'sem animação: mostra a mensagem'); await pg.touchscreen.tap(195, 700); await pg.wait_for_timeout(200); ok(await pg.locator('.festa').count() == 0, 'sem animação: toque fecha'); await c.close()

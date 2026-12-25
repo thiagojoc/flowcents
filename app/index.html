@@ -3145,7 +3145,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261224234940';
+const VERSAO_APP = '20261225000006';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -14167,7 +14167,7 @@ if(MODO_DEMO){
 #painelMais>.edit-modal{padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))!important;max-height:92vh!important;overflow-y:auto}
 #painelMais>.edit-modal>div[style*="grid"]{gap:8px!important}#painelMais>.edit-modal>div[style*="grid"]>button{padding:11px 14px!important}</style>
 <script id="festa">
-/* Data especial: na primeira abertura do dia, um efeito curto com a mensagem do
+/* Data especial: ao abrir o app, até 3 vezes no dia, um efeito curto com a mensagem do
    dia. Só na tela de início e só com nada por cima (abertura, PIN, janela). */
 (function(){
   const TEXTOS = {
@@ -14202,8 +14202,11 @@ if(MODO_DEMO){
     return '';
   }
   const chave = tipo => tipo === 'aniversario' ? 'ff_festa_niver' : 'ff_festa';
-  const vista = tipo => { try{ return localStorage.getItem(chave(tipo)) === hoje(); }catch(e){ return true; } };
-  const marcar = tipo => { try{ localStorage.setItem(chave(tipo), hoje()); }catch(e){} };
+  // Até 3 vezes por dia, com 3 horas entre uma e outra. Guardado como dia|vezes|hora.
+  const VEZES = 3, INTERVALO = 3 * 3600000;
+  function lida(tipo){ const [dia, n, em] = String(localStorage.getItem(chave(tipo)) || '').split('|'); return dia === hoje() ? { n: +n || 1, em: +em || 0 } : { n: 0, em: 0 }; }
+  const vista = tipo => { try{ const v = lida(tipo); return v.n >= VEZES || Date.now() - v.em < INTERVALO; }catch(e){ return true; } };
+  const marcar = tipo => { try{ localStorage.setItem(chave(tipo), hoje() + '|' + (lida(tipo).n + 1) + '|' + Date.now()); }catch(e){} };
   function festaDoDia(){ if(niver() && !vista('aniversario')) return 'aniversario'; const t = dataDeHoje(); return t && !vista(t) ? t : ''; }
   // Black Friday acende o que ainda sobra: "Depois das contas" ou, sem conta a pagar, o saldo.
   function alvoSobra(){

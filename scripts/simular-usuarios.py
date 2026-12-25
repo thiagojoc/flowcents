@@ -56,7 +56,7 @@ class Pessoa:
         self.pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
         self.pg.on('filechooser', lambda f: asyncio.ensure_future(self.pg.evaluate('window.__arquivo = (window.__arquivo || 0) + 1')))
         await self.pg.goto(URL)
-        await self.pg.evaluate("localStorage.setItem('ff_festa', todayStr())")  # o efeito de data especial tem teste próprio (testar-festa.py)
+        await self.pg.evaluate("localStorage.setItem('ff_festa', todayStr() + '|3|0')")  # o efeito de data especial tem teste próprio (testar-festa.py)
         await self.pg.wait_for_timeout(2600)
         await self.pg.evaluate(AJUDA)
 
