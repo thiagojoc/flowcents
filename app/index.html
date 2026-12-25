@@ -2280,6 +2280,7 @@ function setPaidFixed(arr){
   try{ localStorage.setItem(getPaidFixedKey(), JSON.stringify(arr)); }catch(e){}
   if(!_paidFixedCloud) _paidFixedCloud = {};
   _paidFixedCloud[state.month] = arr;
+  guardarPagosLocal();
   savePaidFixedToFirestore();
 }
 
@@ -2328,6 +2329,7 @@ async function loadPaidFixedFromFirestore(){
     }catch(e){}
 
     _paidFixedCloud = cloud;
+    guardarPagosLocal();
     if(migrou || pendentePg) await savePaidFixedToFirestore();
   }catch(e){
     console.warn('[FlowCents] Não carregou os pagos do Firestore:', e);
@@ -2576,8 +2578,8 @@ let _salvarTelaTimer = null;
 window.addEventListener('scroll', () => { clearTimeout(_salvarTelaTimer); _salvarTelaTimer = setTimeout(salvarTela, 600); }, { passive: true });
 
 // Voltando para a mesma tela, a abertura animada é só um piscar.
-const _splashHoje = (() => { try{ const d = new Date().toISOString().slice(0, 10), ja = localStorage.getItem('ff_splash_dia') === d; localStorage.setItem('ff_splash_dia', d); return ja; }catch(e){ return false; } })();
-const SPLASH_MIN_MS = _telaSalva ? 500 : _splashHoje ? 900 : 3000;
+const _splashHoje = (() => { try{ const d = todayStr(), ja = localStorage.getItem('ff_splash_dia') === d; localStorage.setItem('ff_splash_dia', d); return ja; }catch(e){ return false; } })();
+const SPLASH_MIN_MS = _telaSalva ? 500 : _splashHoje ? 700 : 2000;
 const _splashNasceuEm = Date.now();
 let _splashSumiu = false;
 
@@ -3145,7 +3147,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261225000006';
+const VERSAO_APP = '20261225013005';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3172,7 +3174,9 @@ async function conferirVersaoNova(){
     location.replace(location.pathname + '?' + q.toString());
   }catch(e){}
 }
-setTimeout(conferirVersaoNova, 4000);
+// Com a cópia guardada ativa, a versão nova já é trocada antes de a página
+// abrir; recarregar aqui faria a pessoa esperar a abertura duas vezes.
+setTimeout(() => { if(!(navigator.serviceWorker && navigator.serviceWorker.controller)) conferirVersaoNova(); }, 4000);
 document.addEventListener('visibilitychange', () => { if(!document.hidden) conferirVersaoNova(); });
 let _erros = [];
 try{ _erros = JSON.parse(localStorage.getItem('ff_erros') || '[]') || []; }catch(e){ _erros = []; }
@@ -3736,6 +3740,7 @@ async function salvarIndiceComprovantes(){
   const ref = refCompartilhado(fb);
   if(!ref) return;
   await fb.setDoc(ref, { comprovantesIndex: _comprovantesIndex || {} }, { merge: true });
+  guardarIndiceLocal();
 }
 
 // Onde mora um comprovante: na casa, ou ainda no login que o gravou.
@@ -3790,6 +3795,7 @@ async function salvarComprovante(fid, mes, dataUrl){
     setTimeout(() => mostrarAviso('Na demonstração o comprovante fica só nesta tela. No seu app ele fica guardado na sua conta.', '#4f9eff', 5500), 2700);
     return docId;
   }
+  if(_abriuRapido && !_nuvemPronta) await _esperaNuvem;   // a lista da nuvem vem antes, para não apagar comprovante da outra pessoa
   const uid = _currentUser?.uid;
   if(!uid) throw new Error('sem login');
   const grupo = grupoComprovante(fid, mes);
@@ -3833,6 +3839,7 @@ async function apagarComprovanteDoc(fid, mes, docId){
     if(resto.length) _comprovantesIndex[grupo] = resto; else delete _comprovantesIndex[grupo];
     return;
   }
+  if(_abriuRapido && !_nuvemPronta) await _esperaNuvem;
   const uid = _currentUser?.uid;
   if(!uid) return;
   const fb = await _fbInit();
@@ -9776,10 +9783,10 @@ async function sincronizarLancamentos(forcar){
 let _ultimaLeituraCasa = 0;
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState !== 'visible' || !_casaId) return;
-  sincronizarLancamentos(false).then(mudou => { if(mudou) render(); }).catch(()=>{});
+  sincronizarLancamentos(false).then(mudou => { if(mudou) renderDaNuvem(); }).catch(()=>{});
   if(Date.now() - _ultimaLeituraCasa > 30000){
     _ultimaLeituraCasa = Date.now();
-    Promise.all([loadFixedFromFirestore().catch(()=>{}), loadPaidFixedFromFirestore().catch(()=>{})]).then(() => render()).catch(()=>{});
+    Promise.all([loadFixedFromFirestore().catch(()=>{}), loadPaidFixedFromFirestore().catch(()=>{})]).then(() => renderDaNuvem()).catch(()=>{});
   }
 });
 
@@ -10839,7 +10846,7 @@ function storiesDoDia(){
     const p = progressoAprender();
     if(p.proxima) lista.push({ id: 'aula', rot: 'Aula de hoje', ic: 'aula', titulo: 'Aula de hoje', slide: () => ({ sub: (p.feitas ? 'Aula ' + (p.feitas + 1) + ' de ' + p.total : 'Comece pela primeira'), corpo: `<div style="width:100%;aspect-ratio:16/9;border-radius:16px;background:#171C23 url('${miniatura(p.proxima.id)}') center/cover;"></div><div class="st-num" style="font-size:26px;">${escCli(p.proxima.t)}</div><div class="st-txt">Poucos minutos, com resumo e uma tarefa para fazer no app.</div>`, botao: ['Assistir agora', `fecharStories();abrirAula('${p.proxima.id}')`] }) });
     const dq = getDailyQuote();
-    lista.push({ id: 'frase', rot: 'Frase do dia', ic: 'frase', titulo: 'Frase do dia', slide: () => ({ sub: '', corpo: `<div style="font-size:64px;color:#2BC598;line-height:.5;font-family:Georgia,serif;">“</div><div class="st-num" style="font-size:26px;line-height:1.3;">${escCli(dq.q)}</div>${dq.a ? `<div class="st-txt" style="margin-top:0;">${escCli(dq.a)}</div>` : ''}`, botao: ['Postar no meu story', 'postarFraseDoDia()'], nota: 'Começa o dia de alguém com isso também.' }) });
+    lista.push({ id: 'frase', rot: 'Frase do dia', ic: 'frase', titulo: 'Frase do dia', slide: () => ({ sub: '', corpo: `<div style="font-size:64px;color:#2BC598;line-height:.5;font-family:Georgia,serif;">“</div><div class="st-num" style="font-size:26px;line-height:1.3;">${escCli(dq.q)}</div>${dq.a ? `<div class="st-txt" style="margin-top:0;">${escCli(dq.a)}</div>` : ''}`, botao: ['Postar no meu story', 'postarFraseDoDia()'] }) });
   }
   { const real = mesAtualReal(), pagos = pagosDoMes(real), dHoje = hoje.getDate(), ult = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
     const cs = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, real) && !fixedPago(f, pagos))
@@ -11732,6 +11739,8 @@ let _fbApp = null, _fbDb = null, _pushSetupDone = false;
 
 async function _fbInit(){
   if(MODO_DEMO) throw new Error('demonstração: sem banco de dados');
+  // Abriu com o que está guardado: toda leitura e gravação espera o login de verdade.
+  if(_abriuRapido && !_loginConfirmado) await _esperaLogin;
   if(_fbDb) return _fbDb;
   const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
   const { getFirestore, doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, collection, getDocs, deleteField, runTransaction } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
@@ -11818,7 +11827,8 @@ async function resolverCasa(){
     _casaId = cid;
     try{ localStorage.setItem('ff_casa_' + uid, cid); }catch(e){}
     // Conserta sozinho o caso de a carteirinha ter se perdido.
-    try{ await fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() }, { merge: true }); }catch(e){}
+    const cart = fb.setDoc(fb.doc(fb.db, 'casas', cid, 'membros', uid), { desde: new Date().toISOString() }, { merge: true }).catch(() => {});
+    if(guardada !== cid) await cart;   // já era desta casa: não precisa esperar
     await carregarCasa().catch(()=>{});
     _casaEstado = 'ok';
     conferirReembolso();
@@ -12304,7 +12314,7 @@ function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
 }
-function aplicarCampoCasa(f, v){ if(f === 'paidFixed') _paidFixedCloud = v; else state.settings[f] = v; }
+function aplicarCampoCasa(f, v){ if(f === 'paidFixed'){ _paidFixedCloud = v; guardarPagosLocal(); } else state.settings[f] = v; }
 // A base é a última versão da nuvem que este aparelho viu, por casa.
 function baseCasa(){
   try{
@@ -12339,6 +12349,7 @@ function salvarCasa(rotulo){
   return p;
 }
 async function _salvarCasaAgora(rotulo){
+  if(_abriuRapido && !_loginConfirmado) await _esperaLogin;
   const uid = _currentUser?.uid;
   if(!uid) return;
   try{
@@ -12375,13 +12386,15 @@ async function _salvarCasaAgora(rotulo){
     // Só troca na tela o que ninguém mexeu aqui enquanto a nuvem respondia.
     let veioDeLa = false;
     CAMPOS_CASA.forEach(f => {
-      if(!travou && _J(valorLocalCasa(f)) !== _J(local[f])) return;
+      // Mexeram aqui enquanto a nuvem respondia: junta as duas coisas. Antes só
+      // pulava, e o que a outra pessoa tinha feito parecia apagado por este aparelho.
+      if(!travou && _J(valorLocalCasa(f)) !== _J(local[f])){ aplicarCampoCasa(f, mesclar3(local[f], valorLocalCasa(f), final[f])); veioDeLa = true; return; }
       if(_J(final[f]) !== _J(local[f])){ veioDeLa = true; aplicarCampoCasa(f, final[f]); }
     });
     atualizarBaseCasa(final);
     saveSettings();
     salvouOk();
-    if(veioDeLa){ try{ render(); }catch(e){} }
+    if(veioDeLa){ try{ renderDaNuvem(); }catch(e){} }
   }catch(e){
     falhaAoSalvar(e, rotulo || 'contas e ajustes');
     console.warn('[FlowCents] Não salvou os dados da casa:', e);
@@ -13093,7 +13106,7 @@ async function _lerCasaDaNuvem(){
       if(d.faturaAjusteBase && typeof d.faturaAjusteBase === 'object'){ state.settings.faturaAjusteBase = d.faturaAjusteBase; }
       { try{ lancarAssinaturas(); }catch(e){ registrarErro('assinaturas', e); } }
       { const a = marcarFaturasProvaveis(), b = prepararFaturas(); if(a || b){ saveSettings(); saveFixedToFirestore(); salvarCartoesNaNuvem(); } else saveSettings(); }
-      render();
+      renderDaNuvem();
       if(typeof d.scriptUrl === 'string'){
         state.settings.scriptUrl = d.scriptUrl;
         saveSettings();
@@ -13152,6 +13165,80 @@ setTimeout(()=>{
 // ═══════════════════════════════════════════════════
 let _fbAuth = null;
 let _currentUser = null;
+
+// ── ABRIR NA HORA ──────────────────────────────────────────────────
+// Quem já entrou neste aparelho vê os seus dados guardados na mesma hora, e a
+// nuvem confere por trás. O que a pessoa fizer nesse meio-tempo fica no
+// aparelho e espera na fila: sobe depois do login, juntando com o que a outra
+// pessoa mudou (as mesmas três versões de sempre: base, aqui e nuvem).
+let _abriuRapido = false, _loginConfirmado = false, _nuvemPronta = false, _soltarLogin = null, _soltarNuvem = null;
+const _esperaLogin = new Promise(ok => { _soltarLogin = ok; });
+const _esperaNuvem = new Promise(ok => { _soltarNuvem = ok; });
+function abrirComOGuardado(){
+  try{
+    if(MODO_DEMO || /[?&](acao|convite)=/.test(location.search)) return false;
+    const uid = localStorage.getItem('ff_dono'); if(!uid || localStorage.getItem('ff_abriu_ok') !== uid) return false;
+    const casa = localStorage.getItem('ff_casa_' + uid), doc = JSON.parse(localStorage.getItem('ff_casa_doc') || 'null');
+    if(!casa || !doc || doc.casa !== casa || !state.settings.person || state.view === 'setup') return false;
+    _casaId = casa;
+    const base = baseCasa();   // sem a base não dá para juntar com segurança: espera a nuvem
+    if(!base){ _casaId = null; return false; }
+    _casaDoc = { plano: doc.plano, membros: doc.membros, codigo: doc.codigo };
+    _currentUser = { uid, email: doc.email || '', displayName: doc.nome || '', photoURL: '', getIdToken: () => _esperaLogin.then(() => _currentUser.getIdToken()) };
+    const pg = JSON.parse(localStorage.getItem('ff_pagos_local') || 'null');
+    _paidFixedCloud = JSON.parse(JSON.stringify((pg && pg.casa === casa && pg.selo === localStorage.getItem('ff_base_carimbo') ? pg.meses : base.paidFixed) || {}));
+    const idx = JSON.parse(localStorage.getItem('ff_comprovantes_idx') || 'null');
+    if(idx && idx.casa === casa) _comprovantesIndex = idx.v || {};
+    _abriuRapido = true;
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('app').style.display = '';
+    _populateProfileUI(_currentUser);
+    atalhoDaAbertura();
+    if(faceIdLigado()) mostrarTrava();
+    render();
+    esconderSplash();
+    setTimeout(() => { if(!_nuvemPronta) faixaAtualizando('Atualizando seus dados...'); }, 1800);
+    setTimeout(() => { if(!_nuvemPronta) faixaAtualizando('Internet lenta. Mostrando o que está salvo neste celular.'); }, 15000);
+    return true;
+  }catch(e){ registrarErro('abrir com o guardado', e); _abriuRapido = false; _casaId = null; _casaDoc = null; _currentUser = null; _paidFixedCloud = null; _comprovantesIndex = null; return false; }
+}
+function faixaAtualizando(t){
+  let f = document.getElementById('faixaAtualizando');
+  if(!t){ if(f) f.remove(); return; }
+  if(!f){ f = document.createElement('div'); f.id = 'faixaAtualizando'; f.setAttribute('role', 'status');
+    f.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top,0px));z-index:9400;max-width:calc(100% - 40px);background:#171C23;border:1px solid rgba(255,255,255,.12);color:#cfd6e2;border-radius:999px;padding:8px 16px;font:600 12px Sora,sans-serif;pointer-events:none;text-align:center;'; document.body.appendChild(f); }
+  f.textContent = t;
+}
+// Guarda o que a próxima abertura precisa para ser imediata.
+function guardarParaAbrir(){
+  try{
+    if(MODO_DEMO || _casaEstado !== 'ok' || !_casaId || !_casaDoc || !_currentUser) return;
+    localStorage.setItem('ff_casa_doc', JSON.stringify({ casa: _casaId, plano: _casaDoc.plano, membros: _casaDoc.membros, codigo: _casaDoc.codigo, email: _currentUser.email || '', nome: _currentUser.displayName || '' }));
+    guardarPagosLocal(); guardarIndiceLocal();
+    localStorage.setItem('ff_abriu_ok', _currentUser.uid);
+  }catch(e){}
+}
+function guardarPagosLocal(){ try{ if(!MODO_DEMO && _casaId && _paidFixedCloud) localStorage.setItem('ff_pagos_local', JSON.stringify({ casa: _casaId, selo: localStorage.getItem('ff_base_carimbo'), meses: _paidFixedCloud })); }catch(e){} }
+function guardarIndiceLocal(){ try{ if(!MODO_DEMO && _casaId && _comprovantesIndex) localStorage.setItem('ff_comprovantes_idx', JSON.stringify({ casa: _casaId, v: _comprovantesIndex })); }catch(e){} }
+// Atalho do ícone do app ou da notificação: abre direto na tela pedida.
+function atalhoDaAbertura(){
+  const q = new URLSearchParams(location.search), ab = q.get('abrir'); if(!ab) return;
+const mapa = { lancar: () => { state.view = 'launch'; _launchTab = 'quick'; }, voz: () => { state.view = 'launch'; _launchTab = 'text'; }, contas: () => { state.view = 'planning'; state.financa = 'contas'; }, historico: () => { state.view = 'history'; } };
+  try{ (mapa[ab] || (() => {}))(); }catch(e){}
+  history.replaceState({}, '', location.pathname);
+}
+// A nuvem respondeu: redesenha, mas nunca por cima do que a pessoa está
+// escrevendo. Com campo em uso, espera ela terminar.
+let _desenhoPendente = null;
+function emUso(){
+  const a = document.activeElement; if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+  if(state.listening || state.processing) return true;
+  return [...document.querySelectorAll('#content input,#content textarea')].some(e => !/^(checkbox|radio|range|hidden|button|file|search)$/.test(e.type) && e.value !== e.defaultValue);
+}
+function renderDaNuvem(){
+  if(!emUso()){ clearInterval(_desenhoPendente); _desenhoPendente = null; render(); return; }
+  if(!_desenhoPendente) _desenhoPendente = setInterval(() => { if(!emUso()) renderDaNuvem(); }, 700);
+}
 let _editModalType = null;
 
 async function _getAuth(){
@@ -13241,6 +13328,7 @@ async function initAuth(){
     const appEl   = document.getElementById('app');
     if(user){
       if(!MODO_DEMO && conferirDonoDoAparelho(user.uid)) return;
+      _loginConfirmado = true; _soltarLogin();
       carregarNotifLidas();
       loginEl.classList.add('hidden');
       appEl.style.display = '';
@@ -13277,24 +13365,21 @@ async function initAuth(){
           const cleanUrl = window.location.pathname;
           window.history.replaceState({}, '', cleanUrl);
         }
-        // Atalho do ícone do app (segurar o ícone): abre direto na tela pedida.
-        { const ab = urlParams.get('abrir');
-          if(ab){ const mapa = { lancar: () => { state.view = 'launch'; _launchTab = 'quick'; }, voz: () => { state.view = 'launch'; _launchTab = 'text'; }, contas: () => { state.view = 'planning'; state.financa = 'contas'; }, historico: () => { state.view = 'history'; } };
-            try{ (mapa[ab] || (() => {}))(); }catch(e){}
-            window.history.replaceState({}, '', window.location.pathname); } }
+        atalhoDaAbertura();
+        _nuvemPronta = true; _soltarNuvem(); faixaAtualizando(null); guardarParaAbrir();
         if(state.settings.person && state.settings.scriptUrl && !state.settings.scriptUrl.includes('SEU_SCRIPT')){
-          render();
+          renderDaNuvem();
           state.syncStatus='syncing';
-          fetchFromSheets().then(()=>render()).catch(()=>{ state.syncStatus='error'; render(); });
+          fetchFromSheets().then(()=>renderDaNuvem()).catch(()=>{ state.syncStatus='error'; renderDaNuvem(); });
         } else {
-          render();
-          sincronizarLancamentos(true).then(mudou => { if(mudou) render(); }).catch(()=>{})
+          renderDaNuvem();
+          sincronizarLancamentos(true).then(mudou => { if(mudou) renderDaNuvem(); }).catch(()=>{})
             .finally(() => { setTimeout(() => { try{ if(precisaConfigurar()) configurarCasa(); }catch(e){} }, 900); });
         }
         // Só agora, com o login resolvido, o token FCM tem um dono para ser
         // gravado em users/{uid}. Registrar antes disso perdia o token.
         esconderSplash();
-        if(faceIdLigado()) mostrarTrava();
+        if(faceIdLigado() && !_abriuRapido) mostrarTrava();
         try{ initNotifications(); }catch(e){}
         try{ verificarValidadeComprovantes(); }catch(e){}
         setTimeout(() => { try{ convitePendente(); }catch(e){} }, 1500);
@@ -13313,6 +13398,7 @@ async function initAuth(){
       const lb = document.getElementById('loginBtn');
       if(lb){ lb.disabled = false; lb.textContent = _modoLogin === 'criar' ? 'Criar conta' : 'Entrar'; }
       _casaId = null; _casaDoc = null; _casaEstado = 'erro';
+      faixaAtualizando(null);
       esconderSplash();
     }
   });
@@ -13783,7 +13869,7 @@ function sincronizarFoto(dados){
         localStorage.setItem('ff_avatar', daNuvem);
         localStorage.setItem('ff_avatar_em', dados.fotoEm || '');
         localStorage.setItem('ff_avatar_nuvem', '1');
-        setTimeout(() => { try{ render(); }catch(e){} }, 0);
+        setTimeout(() => { try{ renderDaNuvem(); }catch(e){} }, 0);
       }
     } else {
       const origem = local || (_currentUser && _currentUser.photoURL);
@@ -14045,6 +14131,7 @@ if(MODO_DEMO){
 } else {
   // Inicia Auth — NÃO renderiza o app diretamente, onAuthStateChanged faz isso
   document.getElementById('app').style.display='none';
+  abrirComOGuardado();
   initAuth().catch(e=>console.warn('[Auth]',e));
 }
 

@@ -122,14 +122,21 @@ self.addEventListener('notificationclick', (event) => {
 
 // ── Abrir sem internet ─────────────────────────────────────────────
 // O app promete guardar o que a pessoa lança sem conexão, então ele também
-// precisa abrir sem conexão. Páginas e arquivos do próprio site: tenta a
-// rede primeiro (para a versão nova chegar na hora) e cai na cópia guardada
-// se a rede falhar ou demorar. Bibliotecas do Firebase e fontes têm versão
+// precisa abrir sem conexão. A página do app abre da cópia guardada, na hora:
+// antes ela confere só o arquivo de versão, que tem 20 bytes. Há versão nova?
+// Baixa por inteiro e só então troca; demorou, abre a guardada e a nova fica
+// para a próxima abertura. Outros arquivos do site: rede primeiro e a cópia
+// guardada se a rede falhar ou demorar. Bibliotecas do Firebase e fontes têm versão
 // no endereço e não mudam: vêm da cópia guardada quando existe.
 const CACHE_APP = 'flowcents-app-v1';
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE_APP).then(c => c.addAll(['./', './index.html', './manifest.json'])).catch(() => {}));
+  // Só baixa a página se ainda não há cópia boa: aqui podia entrar uma versão
+  // mais velha, do cache do navegador, por cima da nova.
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE_APP); c.add('./manifest.json').catch(() => {});
+    const g = await c.match(PAGINA); if(!g || !_versaoDe(await g.text())) await _baixarPagina();
+  })().catch(() => {}));
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
@@ -141,6 +148,38 @@ function _redeComPrazo(req, ms){
     const t = setTimeout(() => falha(new Error('demorou')), ms);
     fetch(req).then(r => { clearTimeout(t); ok(r); }, e => { clearTimeout(t); falha(e); });
   });
+}
+
+const PAGINA = './index.html';
+function _ehPaginaDoApp(url){ const b = new URL('./', self.location.href).pathname; return url.pathname === b || url.pathname === b + 'index.html'; }
+function _prazo(p, ms){ return new Promise((ok, falha) => { const t = setTimeout(() => falha(new Error('demorou')), ms); p.then(v => { clearTimeout(t); ok(v); }, x => { clearTimeout(t); falha(x); }); }); }
+function _versaoDe(html){ const m = /VERSAO_APP = '([^']*)'/.exec(html); return m ? m[1] : ''; }
+function _pagina(html){ return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }); }
+// Baixa a página inteira antes de guardar: cópia pela metade nunca entra.
+async function _baixarPagina(v){
+  const r = await fetch('./?v=' + encodeURIComponent(v || Date.now()), { cache: 'no-store' });
+  if(!r.ok) throw new Error('resposta ' + r.status);
+  const html = await r.text();
+  if(!/<\/html>\s*$/.test(html) || !_versaoDe(html)) throw new Error('página incompleta');
+  const c = await caches.open(CACHE_APP); await c.put(PAGINA, _pagina(html));
+  return html;
+}
+function _abrirApp(){
+  let fim; const resto = new Promise(r => { fim = r; });
+  const resposta = (async () => {
+    const guardada = await (await caches.open(CACHE_APP)).match(PAGINA), html = guardada ? await guardada.text() : '';
+    if(!_versaoDe(html)){ try{ return _pagina(await _baixarPagina()); }catch(x){ return html ? _pagina(html) : fetch('./').catch(() => Response.error()); }finally{ fim(); } }
+    const conferir = fetch('versao.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => String((j && j.v) || ''));
+    const nova = conferir.then(v => v && v !== _versaoDe(html) ? _baixarPagina(v) : null);
+    nova.then(fim, fim);
+    try{
+      const v = await _prazo(conferir, 1200);
+      if(!v || v === _versaoDe(html)) return _pagina(html);
+      return _pagina(await _prazo(nova, 3500) || html);
+    }catch(x){ return _pagina(html); }
+  })();
+  resposta.catch(fim);
+  return { resposta, resto };
 }
 
 self.addEventListener('fetch', (e) => {
@@ -158,6 +197,16 @@ self.addEventListener('fetch', (e) => {
       if(r && (r.ok || r.type === 'opaque')){ const cp = r.clone(); caches.open(CACHE_APP).then(ca => ca.put(req, cp)); }
       return r;
     })));
+    return;
+  }
+
+  if(req.mode === 'navigate' && mesmoSite && _ehPaginaDoApp(url)){ const { resposta, resto } = _abrirApp(); e.respondWith(resposta); e.waitUntil(resto); return; }
+
+  // A folha das fontes segura o desenho da página: vem da cópia, e a cópia se renova depois.
+  if(fontesCss){
+    const nova = fetch(req).then(r => { if(r && (r.ok || r.type === 'opaque')){ const cp = r.clone(); caches.open(CACHE_APP).then(ca => ca.put(req, cp)); } return r; });
+    nova.catch(() => {});
+    e.respondWith(caches.match(req).then(c => c || nova).catch(() => Response.error()));
     return;
   }
 
