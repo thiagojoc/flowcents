@@ -169,9 +169,15 @@ function doPost(e) {
     var enviado = 'sim';
     try { enviarEmail(email, nome, codigo, plano); } catch (err) { enviado = 'FALHOU: ' + err; }
     aba.appendRow([new Date(), venda, 'paga', plano, nome, email, fone, codigo, enviado, bruto.slice(0, 4000)]);
+    // Pagou e o e-mail não saiu: o suporte precisa saber na hora, com o código.
+    if (enviado !== 'sim') {
+      try { MailApp.sendEmail(SUPORTE, 'URGENTE FlowCents: cliente pagou e não recebeu o código', 'O e-mail de entrega falhou. Mande o código à mão.\n\nNome: ' + nome + '\nE-mail: ' + email + '\nTelefone: ' + fone + '\nPlano: ' + plano + '\nVenda: ' + venda + '\nCódigo: ' + codigo + '\n\nMotivo: ' + enviado); } catch (e3) { console.error('aviso de entrega: ' + e3); }
+    }
     return resposta('ok');
   } catch (err) {
-    try { MailApp.sendEmail(SUPORTE, 'FlowCents: erro na entrega da licença', String(err && err.stack || err)); } catch (e2) {}
+    // Sem código na linha, um novo aviso da Greenn para a mesma venda ainda entrega.
+    try { if (aba && !(pago && codigo && linhaDaVenda(aba, venda, email))) aba.appendRow([new Date(), venda, 'ERRO: ' + (status || 'sem status'), plano, nome, email, fone, '', '', String(bruto || '').slice(0, 4000)]); } catch (e4) { console.error('linha de erro: ' + e4); }
+    try { MailApp.sendEmail(SUPORTE, 'URGENTE FlowCents: erro ao processar uma venda', 'Situação: ' + status + '\nNome: ' + nome + '\nE-mail: ' + email + '\nTelefone: ' + fone + '\nPlano: ' + plano + '\nVenda: ' + venda + '\n\n' + String(err && err.stack || err)); } catch (e2) {}
     return resposta('erro');
   } finally {
     trava.releaseLock();
