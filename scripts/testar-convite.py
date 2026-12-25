@@ -15,7 +15,7 @@ async def nova(br, dia, perm='default', resp='granted', ua=None, contas=None, pr
     await c.route('https://www.gstatic.com/**', rota); await c.route('**/festa/*.mp4*', lambda r: asyncio.ensure_future(r.abort())); await c.expose_function('__srv', b)
     pg = await c.new_page(); pg.erros = []; pg.b = b; pg.on('pageerror', lambda e: pg.erros.append(str(e))); pg.on('dialog', lambda d: (pg.erros.append('alerta: ' + d.message), asyncio.ensure_future(d.dismiss())))
     await pg.add_init_script("{const D=Date,z=D.now(),a=new D('%s:00-03:00').getTime();window.Date=class extends D{constructor(...x){x.length?super(...x):super(a+D.now()-z)}static now(){return a+D.now()-z}}}" % dia)
-    await pg.add_init_script(notif(perm, resp)); await pg.add_init_script("try{const d=new Date();localStorage.setItem('ff_festa',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'|3|0')}catch(e){}" + prep)
+    await pg.add_init_script(notif(perm, resp)); await pg.add_init_script("try{const d=new Date();localStorage.setItem('ff_festa',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'|3|0|*')}catch(e){}" + prep)
     await pg.goto(f'http://localhost:{PORTA}/app/' + ('?demo=1&limpo=1' if demo else '')); await pg.wait_for_function(VISTO, timeout=30000, polling=50); await pg.wait_for_timeout(1200); return c, pg
 async def cadastra(pg, nome, dia, quando='sempre'):
     await pg.evaluate("abrirFinancas('contas')"); await pg.wait_for_timeout(300)
@@ -52,6 +52,10 @@ async def rodar():
             c, pg = await nova(br, '2027-01-10T10:00', perm='granted', contas=tres); ok(await pg.locator('#cartaoAviso').count() == 0, 'avisos ligados, sem cartão'); await c.close()
             c, pg = await nova(br, '2027-01-10T10:00', perm='denied', contas=tres); await pg.click('#cartaoAviso button >> nth=0'); ok('bloqueando' in await folha(pg), 'bloqueado: ensina a liberar'); await c.close()
             c, pg = await nova(br, '2027-01-10T10:00', w=320, h=568); await cadastra(pg, 'Mensalidade da escola do Nicolas e do Thomas', 28); r = await pg.evaluate("(()=>{const f=document.querySelector('#folhaAviso>div'),b=f.querySelector('[data-b=\"2\"]').getBoundingClientRect();f.scrollTop=9999;const b2=f.querySelector('[data-b=\"2\"]').getBoundingClientRect();return [b2.bottom<=innerHeight,f.scrollWidth<=f.clientWidth]})()"); ok(r == [True, True], f'cabe no celular pequeno {r}'); await foto(pg, f'{nome}_5pequeno'); await c.close()
+            c, pg = await nova(br, '2026-12-25T10:00', prep=";localStorage.removeItem('ff_festa')")
+            try: await pg.wait_for_selector('.festa', timeout=12000); v = await pg.inner_text('.festa-txt')
+            except Exception: v = ''
+            ok('Hoje nasceu Jesus' in v, f'com login de verdade o Natal aparece {v!r}'); await c.close()
             c, pg = await nova(br, '2027-01-10T10:00', demo=True); await cadastra(pg, 'Escola', 28); ok('Quer que eu te avise' in await folha(pg), 'aparece na demonstração'); await pg.click('#folhaAviso [data-b="1"]'); await pg.wait_for_timeout(300); ok(await pg.evaluate("window.__pedidos") == 0 and 'demonstração' in await pg.inner_text('body'), 'e lá não pede permissão de verdade'); await c.close()
             await br.close()
 srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA)], cwd=RAIZ, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)

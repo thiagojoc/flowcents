@@ -40,6 +40,10 @@ async def rodar():
             ok(await pg.locator('.festa').count() == 0, 'toque fecha')
             ok(await pg.evaluate("JSON.stringify([state.transactions,state.settings,state.view])") == antes, 'dados e tela intactos')
             await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); ok(not await espera(pg, 4), 'não repete logo em seguida')
+            await pg.evaluate("localStorage.setItem('ff_festa',todayStr()+'|3|'+Date.now());verFesta()"); v = await espera(pg, 6); ok(v, 'quem já viu o desenho antigo hoje vê o novo na hora')
+            if v: await pg.wait_for_timeout(600); await pg.touchscreen.tap(195, 700); await pg.wait_for_timeout(1500)
+            await pg.evaluate("document.body.insertAdjacentHTML('beforeend','<div id=ffNicoBalao style=\"position:fixed;inset:0;z-index:901\"></div>');localStorage.removeItem('ff_festa');verFesta()"); v = await espera(pg, 6); ok(v, 'balão do Nick não segura o efeito'); await pg.evaluate("document.getElementById('ffNicoBalao').remove()")
+            if v: await pg.wait_for_timeout(600); await pg.touchscreen.tap(195, 700); await pg.wait_for_timeout(1500)
             for n, quer in ((2, 1), (3, 1), (4, 0)):
                 await pg.evaluate("{const k='ff_festa',v=localStorage.getItem(k).split('|');v[2]=Date.now()-3*3600000-1000;localStorage.setItem(k,v.join('|'));verFesta()}")
                 v = await espera(pg, 6); ok(v == bool(quer), f'{n}ª vez, 3 horas depois: ' + ('aparece' if quer else 'não aparece'))

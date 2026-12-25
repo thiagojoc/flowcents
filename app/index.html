@@ -3147,7 +3147,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261225125712';
+const VERSAO_APP = '20261225133113';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -14372,9 +14372,11 @@ if(MODO_DEMO){
   const chave = tipo => tipo === 'aniversario' ? 'ff_festa_niver' : 'ff_festa';
   // Até 3 vezes por dia, com 3 horas entre uma e outra. Guardado como dia|vezes|hora.
   const VEZES = 3, INTERVALO = 3 * 3600000;
-  function lida(tipo){ const [dia, n, em] = String(localStorage.getItem(chave(tipo)) || '').split('|'); return dia === hoje() ? { n: +n || 1, em: +em || 0 } : { n: 0, em: 0 }; }
+  // Desenho novo conta do zero: quem viu o antigo hoje ainda não viu este.
+  const ARTE = { natal: '2' };
+  function lida(tipo){ const [dia, n, em, arte] = String(localStorage.getItem(chave(tipo)) || '').split('|'); return dia === hoje() && (arte === '*' || (arte || '1') === (ARTE[tipo] || '1')) ? { n: +n || 1, em: +em || 0 } : { n: 0, em: 0 }; }
   const vista = tipo => { try{ const v = lida(tipo); return v.n >= VEZES || Date.now() - v.em < INTERVALO; }catch(e){ return true; } };
-  const marcar = tipo => { try{ localStorage.setItem(chave(tipo), hoje() + '|' + (lida(tipo).n + 1) + '|' + Date.now()); }catch(e){} };
+  const marcar = tipo => { try{ localStorage.setItem(chave(tipo), hoje() + '|' + (lida(tipo).n + 1) + '|' + Date.now() + '|' + (ARTE[tipo] || '1')); }catch(e){} };
   function festaDoDia(){ if(niver() && !vista('aniversario')) return 'aniversario'; const t = dataDeHoje(); return t && !vista(t) ? t : ''; }
   // Black Friday acende o que ainda sobra: "Depois das contas" ou, sem conta a pagar, o saldo.
   function alvoSobra(){
@@ -14387,7 +14389,7 @@ if(MODO_DEMO){
     if(document.visibilityState !== 'visible' || state.view !== 'dashboard') return false;
     const f = document.activeElement; if(f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return false;
     const w = innerWidth, h = innerHeight, app = document.getElementById('app');
-    return [[.5, .5], [.5, .12], [.12, .4], [.5, .8]].every(([x, y]) => { const e = document.elementFromPoint(w * x, h * y); return e && (e === document.body || e === document.documentElement || app.contains(e)); });
+    return [[.5, .5], [.5, .12], [.12, .4], [.5, .8]].every(([x, y]) => { const e = document.elementFromPoint(w * x, h * y); return e && (e === document.body || e === document.documentElement || app.contains(e) || e.closest('#nicoBotao,#ffNicoBalao')); });
   }
   let relogio = null, tentando = false, ocupado = false;
   function tentar(){

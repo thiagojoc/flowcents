@@ -12,7 +12,7 @@ async def rodar():
             b = await B.launch()
             for w, h in ((390, 844), (360, 640), (1280, 800)):
                 pg = await b.new_page(viewport={'width': w, 'height': h}); erros = []; pg.on('pageerror', lambda e: erros.append(str(e)))
-                await pg.goto(f'http://127.0.0.1:{PORTA}/app/?demo=1&limpo=1'); await pg.evaluate("localStorage.setItem('ff_festa',todayStr()+'|3|0')"); await pg.wait_for_timeout(3500)
+                await pg.goto(f'http://127.0.0.1:{PORTA}/app/?demo=1&limpo=1'); await pg.evaluate("localStorage.setItem('ff_festa',todayStr()+'|3|0|*')"); await pg.wait_for_timeout(3500)
                 print(nome, w, h)
                 for aba in ('planning', 'mais'):
                     await pg.click(f'.nav-btn[data-nav={aba}]'); await pg.wait_for_timeout(1000)
