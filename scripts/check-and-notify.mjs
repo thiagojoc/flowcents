@@ -442,7 +442,7 @@ const FRASES_FECHAMENTO = [
 // Datas especiais: no dia, a mensagem entra no lugar da cobrança da noite.
 // `casal` só vai para casa com duas pessoas. Textos aprovados pelo dono.
 const DATAS = {
-  natal: { titulo: '🎄 Feliz Natal', corpo: 'O que mais vale na vida nunca vai aparecer num extrato. Que esta noite você tenha tudo isso por perto.' },
+  natal: { titulo: '🎄 Feliz Natal', corpo: 'Nesta noite nasceu Jesus. Que a paz que Ele trouxe ao mundo esteja com você e com a sua família.' },
   anonovo: { titulo: '🎆 Feliz Ano Novo', corpo: a => `Você chegou até aqui, e só você sabe o que custou. Que ${a + 1} venha com paz, saúde e dinheiro em abundância. A gente segue com você.` },
   pascoa: { titulo: '🐣 Feliz Páscoa', corpo: 'Que hoje seja dia de recomeço, de casa em paz e de gente querida por perto.' },
   namorados: { titulo: '❤️ Feliz Dia dos Namorados', corpo: 'Hoje vale dividir a conta e a sobremesa com quem se ama.', casal: true },

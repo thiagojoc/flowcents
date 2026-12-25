@@ -4,7 +4,7 @@ import asyncio, datetime, os, subprocess, sys, time
 from playwright.async_api import async_playwright
 PORTA = 8811
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TXT = 'O que mais vale na vida nunca vai aparecer num extrato. Que esta noite você tenha tudo isso por perto.'
+TXT = 'Nesta noite nasceu Jesus. Que a paz que Ele trouxe ao mundo esteja com você e com a sua família.'
 FOTOS = os.environ.get('FOTOS')
 falhas = []
 def ok(c, nome):
@@ -52,7 +52,7 @@ async def rodar():
             ok(not await espera(pg, 7), 'espera quando há janela por cima (PIN)'); await pg.evaluate("document.getElementById('cap').remove()"); ok(await espera(pg, 5), 'aparece depois que a janela fecha'); await c.close()
             c, pg = await abrir(b, '2026-12-24'); await pg.wait_for_timeout(300); await pg.evaluate("navigate('history')"); ok(not await espera(pg, 7), 'não atrapalha quem está em outra tela'); await c.close()
             # As outras datas: (dia, preparo, título, trecho do texto) ou None quando não pode aparecer
-            CASOS = [('2026-12-31', '', 'Feliz Ano\u00a0Novo, Zé!', 'Que 2027 venha'), ('2027-01-01', '', 'Feliz Ano\u00a0Novo, Zé!', 'Que 2027 venha'), ('2027-01-02', '', None, ''),
+            CASOS = [('2026-12-25', '', 'Feliz Natal, Zé!', 'Hoje nasceu Jesus'), ('2026-12-31', '', 'Feliz Ano\u00a0Novo, Zé!', 'Que 2027 venha'), ('2027-01-01', '', 'Feliz Ano\u00a0Novo, Zé!', 'Que 2027 venha'), ('2027-01-02', '', None, ''),
                 ('2027-03-28', '', 'Feliz Páscoa, Zé!', 'recomeço'), ('2028-04-16', '', 'Feliz Páscoa, Zé!', 'recomeço'), ('2027-06-12', '', 'Feliz Dia dos Namorados, Zé!', 'quem se ama'),
                 ('2027-06-12', "_casaDoc.membros=['a']", None, ''), ('2027-06-24', '', 'Bom São\u00a0João, Zé!', 'fogueira'), ('2027-11-25', '', 'Amanhã é Black\u00a0Friday', 'quanto ainda sobra'),
                 ('2027-11-26', '', None, ''), ('2027-11-25', "state.transactions.unshift(higienizar({id:'x9',type:'expense',value:90000,description:'x',category:'outros',paymentMethod:'débito',date:todayStr(),valid:true,person:'eu',timestamp:Date.now()}));render()", 'Amanhã é Black\u00a0Friday', None),

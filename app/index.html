@@ -3147,7 +3147,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261225121223';
+const VERSAO_APP = '20261225123440';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -14353,7 +14353,7 @@ if(MODO_DEMO){
    dia. Só na tela de início e só com nada por cima (abertura, PIN, janela). */
 (function(){
   const TEXTOS = {
-    natal: ['Feliz Natal', 'O que mais vale na vida nunca vai aparecer num extrato. Que esta noite você tenha tudo isso por perto.'],
+    natal: ['Feliz Natal', 'QUANDO nasceu Jesus. Que a paz que Ele trouxe ao mundo esteja com você e com a sua família.'],
     anonovo: ['Feliz Ano\u00a0Novo', 'Você chegou até aqui, e só você sabe o que custou. Que ANO venha com paz, saúde e dinheiro em abundância. A gente segue com você.'],
     pascoa: ['Feliz Páscoa', 'Que hoje seja dia de recomeço, de casa em paz e de gente querida por perto.'],
     namorados: ['Feliz Dia dos Namorados', 'Hoje vale dividir a conta e a sobremesa com quem se ama.'],
@@ -14422,6 +14422,7 @@ if(MODO_DEMO){
       ocupado = false;
       if(vista(tipo) || !livre() || document.querySelector('.festa')) return;
       const nome = apelidoUsuario(), f = hoje(), bf = tipo === 'blackfriday'; let [titulo, texto] = TEXTOS[tipo], alvo = null;
+      if(tipo === 'natal') texto = texto.replace('QUANDO', f.slice(5) === '12-24' ? 'Nesta noite' : 'Hoje');
       if(tipo === 'anonovo') texto = texto.replace('ANO', +f.slice(0, 4) + (f.slice(5) === '12-31' ? 1 : 0));
       if(bf){
         alvo = alvoSobra(); if(!alvo) return;
@@ -14434,11 +14435,11 @@ if(MODO_DEMO){
     // O vídeo só é baixado no dia. Internet lenta ou economia de dados: vai sem ele.
     const baixar = () => {
       const c = navigator.connection || {};
-      if(parado || c.saveData || /2g/.test(c.effectiveType || '')) return Promise.resolve(null);
+      if(tipo === 'natal' || parado || c.saveData || /2g/.test(c.effectiveType || '')) return Promise.resolve(null);
       const corta = new AbortController(), t = setTimeout(() => corta.abort(), 7000);
       return fetch('festa/' + tipo + '.mp4?v=1', { signal: corta.signal }).then(r => r.ok ? r.blob() : null).then(b => b && URL.createObjectURL(new Blob([b], { type: 'video/mp4' }))).catch(() => null).finally(() => clearTimeout(t));
     };
-    const motor = window.FESTA ? Promise.resolve() : new Promise((ok, falha) => { const s = document.createElement('script'); s.src = 'festa.js?v=3'; s.onload = ok; s.onerror = falha; document.head.appendChild(s); });
+    const motor = window.FESTA ? Promise.resolve() : new Promise((ok, falha) => { const s = document.createElement('script'); s.src = 'festa.js?v=4'; s.onload = ok; s.onerror = falha; document.head.appendChild(s); });
     ocupado = true;
     Promise.all([motor, baixar()]).then(([, v]) => tocar(v)).catch(() => { ocupado = false; });
   }
