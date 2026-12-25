@@ -73,6 +73,9 @@ async def ctx(br, bco):
         corpo = APP if 'firebase-app.js' in u else AUTH if 'firebase-auth.js' in u else FS if 'firebase-firestore.js' in u else 'export const isSupported=async()=>false;'
         await asyncio.sleep(0.05); await r.fulfill(content_type='text/javascript', body=corpo)
     await c.route('https://www.gstatic.com/**', rota)
+    # O tocador de vídeo do navegador de teste (Linux) fecha sozinho às vezes, até
+    # numa página só com um vídeo. Aqui se testa a abertura: vai sem ele.
+    await c.route('**/festa/*.mp4*', lambda r: asyncio.ensure_future(r.abort()))
     await c.route('https://script.google.com/**', lambda r: asyncio.ensure_future(r.abort()))
     await c.expose_function('__srv', bco); return c
 async def abrir(c, q=''):

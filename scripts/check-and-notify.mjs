@@ -508,12 +508,12 @@ async function fechamentoDoDia(){
   const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const [ano, mes, dia] = f.split('-'), mk = `${ano}-${mes}`;
   const ant = new Date(Number(ano), Number(mes) - 2, 1), mkAnt = ant.getFullYear() + '-' + String(ant.getMonth() + 1).padStart(2, '0');
-  if(process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch'){
+  {
     // O GitHub chega a atrasar o agendamento em horas (já rodou 1h45 da
     // manhã). Fora da janela das 20h às 22h59 de Brasília não avisa ninguém:
     // aviso de madrugada acorda a pessoa e ainda conta o dia errado.
     const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-    if(hora < 20 || hora > 22){ console.log(`Fora da janela (${hora}h em Brasília). Nada a fazer.`); return; }
+    if(process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' && (hora < 20 || hora > 22)){ console.log(`Fora da janela (${hora}h em Brasília). Nada a fazer.`); return; }
     if(!(await primeiraDoDia('ff_app/fechamento', f))){ console.log(`Fechamento de ${f} já enviado. Nada a fazer.`); return; }
   }
   const { avisados, dataHoje } = await mensagensDoDia(f);
@@ -621,12 +621,13 @@ async function main(){
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
   console.log(`${snap.size} usuário(s) · ${now.toLocaleDateString('pt-BR')}`);
 
-  // Rodadas agendadas de reserva: o GitHub às vezes pula um horário. Há três
-  // tentativas por dia e só a primeira que rodar envia.
-  if(process.env.GITHUB_EVENT_NAME === 'schedule'){
+  // Quem manda rodar é o Apps Script, às 8h02 (workflow_dispatch); as rodadas
+  // agendadas do GitHub são reserva. A primeira do dia envia, venha de onde vier:
+  // antes só a reserva marcava o dia, e o aviso das 8h saía de novo à tarde.
+  {
     const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     // Lembrete de madrugada acorda a pessoa: cedo demais ou tarde demais, não envia.
-    if(now.getHours() < 7 || now.getHours() > 21){ console.log(`Fora da janela (${now.getHours()}h em Brasília). Nada a fazer.`); return; }
+    if(process.env.GITHUB_EVENT_NAME === 'schedule' && (now.getHours() < 7 || now.getHours() > 21)){ console.log(`Fora da janela (${now.getHours()}h em Brasília). Nada a fazer.`); return; }
     if(!(await primeiraDoDia('ff_app/lembretes', dia))){
       console.log(`Lembretes de ${dia} já enviados por uma rodada anterior. Nada a fazer.`);
       return;

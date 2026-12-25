@@ -3147,7 +3147,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261225013005';
+const VERSAO_APP = '20261225121223';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5061,6 +5061,7 @@ function virarConta(k){
   saveSettings(); saveFixedToFirestore();
   mostrarAviso(x.nome + ' virou conta' + (x.jaEsteMes ? ', a partir do mês que vem' : ''), '#2BC598', 3500);
   render();
+  convidarAviso(state.settings.fixedExpenses[state.settings.fixedExpenses.length - 1]);
 }
 
 // ── CALENDÁRIO DE VENCIMENTOS ──────────────────────
@@ -5312,7 +5313,7 @@ function renderDashboard(){
     }
   }
 
-  html += conviteInstalar();
+  html += cartaoLigarAviso() || conviteInstalar();   // um convite de cada vez
   html += renderPendenciasCasa();
   html += renderPrimeirosPassos();
   // o cartão de Entrou e Saiu saiu do topo: os mesmos números estão em "Saldo do mês"
@@ -12041,7 +12042,98 @@ function renderNotifStatus(){
   return '<span style="color:#f59e0b;font-size:12px;">⏳ Permissão não concedida ainda</span>';
 }
 
+// ── CONVITE PARA LIGAR OS AVISOS ───────────────────────────────────
+// Pedido na hora em que faz sentido: logo depois de cadastrar uma conta.
+// Estados: 'pedir' (nunca respondeu), 'instalar' (iPhone fora da tela de
+// início, onde o sistema não deixa avisar), 'bloqueado', 'ligado' e 'sem'.
+function estadoAviso(){
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent) && !ehAppInstaladoIOS()) return 'instalar';
+  if(!('Notification' in window)) return 'sem';
+  return { granted: 'ligado', denied: 'bloqueado' }[Notification.permission] || 'pedir';
+}
+function fecharFolhaAviso(){ const f = document.getElementById('folhaAviso'); if(f) f.remove(); }
+function folhaAviso(nick, titulo, corpo, botao, acao, segundo){
+  fecharFolhaAviso();
+  const d = document.createElement('div'); d.id = 'folhaAviso';
+  d.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;';
+  d.innerHTML = `<div role="dialog" aria-label="${escCli(titulo)}" style="width:100%;max-width:520px;max-height:94vh;overflow:auto;box-sizing:border-box;background:#0F1318;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;padding:22px 20px calc(18px + env(safe-area-inset-bottom,0px));text-align:center;">
+    <img src="nick/${nick}.webp" alt="" style="width:108px;height:108px;border-radius:50%;border:2px solid rgba(43,197,152,.5);display:block;margin:0 auto 14px;">
+    <div style="font-size:22px;font-weight:800;line-height:1.25;letter-spacing:-.01em;text-wrap:balance;">${escCli(titulo)}</div>${corpo}
+    <button data-b="1" style="width:100%;min-height:52px;border:0;border-radius:14px;background:#2BC598;color:#04140d;font:800 16px Sora,sans-serif;margin-top:18px;cursor:pointer;">${botao}</button>
+    ${segundo ? `<button data-b="2" style="width:100%;min-height:46px;border:0;background:none;color:#8892a4;font:600 14px Sora,sans-serif;margin-top:4px;cursor:pointer;">${segundo}</button>` : ''}</div>`;
+  d.querySelector('[data-b="1"]').onclick = acao;
+  const n = d.querySelector('[data-b="2"]'); if(n) n.onclick = fecharFolhaAviso;
+  d.onclick = e => { if(e.target === d) fecharFolhaAviso(); };
+  document.body.appendChild(d);
+}
+const _txtAviso = t => `<p style="font-size:15px;line-height:1.5;color:#b4bccb;margin:8px 0 0;text-wrap:pretty;">${t}</p>`;
+const _passoAviso = (n, t) => `<div style="display:flex;gap:12px;align-items:center;text-align:left;background:#171C23;border-radius:14px;padding:12px 14px;margin-top:8px;font-size:15px;line-height:1.4;"><span style="flex:none;width:28px;height:28px;border-radius:50%;background:rgba(43,197,152,.16);color:#2BC598;font-weight:800;display:grid;place-items:center;">${n}</span><span>${t}</span></div>`;
+// Próximo vencimento de uma conta que ainda não foi paga, a partir de hoje.
+function proximoVencimento(f, hoje){
+  hoje = hoje || new Date(); const h0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  for(let i = 0; i < 24; i++){
+    const b = new Date(h0.getFullYear(), h0.getMonth() + i, 1), mk = b.getFullYear() + '-' + String(b.getMonth() + 1).padStart(2, '0');
+    if(!contaNoMes(f, mk) || fixedPago(f, pagosDoMes(mk))) continue;
+    const d = new Date(b.getFullYear(), b.getMonth(), Math.min(parseInt(f.dueDay) || 1, new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate()));
+    if(d >= h0) return d;
+  }
+  return null;
+}
+function _diaAviso(d, hoje){ return d.getMonth() === hoje.getMonth() && d.getFullYear() === hoje.getFullYear() ? 'dia ' + d.getDate() : 'dia ' + d.getDate() + '/' + String(d.getMonth() + 1).padStart(2, '0'); }
+// Quando o aviso chega de verdade: na véspera e no dia, por volta das 8h.
+function quandoAvisa(f, hoje){
+  hoje = hoje || new Date(); const v = proximoVencimento(f, hoje); if(!v) return null;
+  const vesp = new Date(v.getFullYear(), v.getMonth(), v.getDate() - 1), oito = d => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 8);
+  const nome = escCli(f.name), dv = _diaAviso(v, hoje);
+  if(oito(vesp) > hoje) return { texto: `${nome} vence ${dv}. Eu te aviso no ${_diaAviso(vesp, hoje)} e, se ainda não estiver paga, no ${dv} também.`, primeiro: _diaAviso(vesp, hoje), amanha: true };
+  if(oito(v) > hoje) return { texto: `${nome} vence ${dv}. Eu te aviso nesse dia, às 8h, se ainda não estiver paga.`, primeiro: dv, amanha: false };
+  return { texto: `${nome} vence hoje. Das próximas vezes, eu te aviso na véspera e no dia.`, primeiro: null, amanha: true };
+}
+// No máximo três convites, com uma semana entre um e outro.
+function podeConvidarAviso(){
+  const e = estadoAviso(); if(e !== 'pedir' && e !== 'instalar') return false;
+  try{ const [n, em] = String(localStorage.getItem('ff_convite_aviso') || '0|0').split('|').map(Number); return n < 3 && Date.now() - em > 7 * 86400000; }catch(x){ return false; }
+}
+function convidarAviso(f){
+  if(!podeConvidarAviso()) return false;
+  const q = quandoAvisa(f); if(!q) return false;
+  try{ const n = Number(String(localStorage.getItem('ff_convite_aviso') || '0').split('|')[0]) || 0; localStorage.setItem('ff_convite_aviso', (n + 1) + '|' + Date.now()); }catch(e){}
+  const mostra = `<div style="display:flex;gap:12px;align-items:center;text-align:left;background:#1d232d;border-radius:18px;padding:12px 14px;margin-top:16px;"><img src="icon-192.png" alt="" style="width:38px;height:38px;border-radius:9px;flex:none;"><div style="flex:1;min-width:0;"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;">${escCli(f.name)} vence ${q.amanha ? 'amanhã' : 'hoje'}</span><span style="color:#7c8aa3;font-size:12px;font-weight:500;flex:none;">8h02</span></div><div style="font-size:14px;color:#b4bccb;margin-top:2px;line-height:1.4;">${q.amanha ? 'Ela chega amanhã. Quem paga hoje chega antes dela.' : 'É hoje. Paga e risca da lista.'}</div></div></div>`;
+  folhaAviso('explicando', 'Quer que eu te avise antes de ela vencer?', _txtAviso(q.texto) + mostra, 'Sim, me avise', () => ligarAvisos(f), 'Agora não');
+  return true;
+}
+// Chamado direto no toque: o iPhone só abre o pedido se vier do dedo da pessoa.
+async function ligarAvisos(f){
+  const e = estadoAviso();
+  if(MODO_DEMO){ fecharFolhaAviso(); mostrarAviso('Na demonstração os avisos não são ligados. No seu app é só tocar em permitir.', '#4f9eff', 5000); return; }
+  if(e === 'instalar') return folhaAviso('acenando', 'Falta um passo no iPhone', _txtAviso('O iPhone só deixa avisar quando o FlowCents está na tela de início.') + '<div style="margin-top:14px;">' + _passoAviso(1, 'Toque em <b>Compartilhar</b>, no navegador') + _passoAviso(2, 'Escolha <b>Adicionar à Tela de Início</b>') + _passoAviso(3, 'Abra o FlowCents por lá e ligue em <b>Mais > Ajustes</b>') + '</div>', 'Entendi', fecharFolhaAviso);
+  if(e === 'bloqueado') return folhaAviso('preocupado', 'O celular está bloqueando os avisos', _txtAviso('Só dá para liberar nos ajustes do aparelho.') + '<div style="margin-top:14px;">' + (/iPhone|iPad|iPod/.test(navigator.userAgent) ? _passoAviso(1, 'Abra os <b>Ajustes</b> do iPhone') + _passoAviso(2, 'Toque em <b>Notificações</b> e depois em <b>FlowCents</b>') + _passoAviso(3, 'Ligue <b>Permitir Notificações</b>') : _passoAviso(1, 'Segure o ícone do FlowCents e toque em <b>Informações</b>') + _passoAviso(2, 'Entre em <b>Notificações</b>') + _passoAviso(3, 'Ligue a permissão')) + '</div>', 'Entendi', fecharFolhaAviso);
+  if(e === 'sem'){ fecharFolhaAviso(); mostrarAviso('Este navegador não mostra avisos. Abra o FlowCents no celular para ligar.', '#f59e0b', 5000); return; }
+  const r = e === 'ligado' ? 'granted' : await Notification.requestPermission();
+  if(r !== 'granted'){ fecharFolhaAviso(); mostrarAviso('Sem problema. Dá para ligar depois em Mais > Ajustes.', '#4f9eff', 4500); render(); return; }
+  try{ localStorage.setItem('ff_lembretes_ok', '1'); }catch(x){}
+  const b = document.querySelector('#folhaAviso [data-b="1"]'); if(b){ b.disabled = true; b.textContent = 'Ligando...'; }
+  // Só diz "Combinado" se este aparelho ficou mesmo registrado para receber.
+  const certo = await Promise.race([setupPushNotifications(), new Promise(ok => setTimeout(() => ok(false), 15000))]);
+  const el = document.getElementById('notifStatus'); if(el) el.innerHTML = renderNotifStatus();
+  if(!certo) folhaAviso('preocupado', 'Permitido, mas ainda não terminou', _txtAviso('Você liberou os avisos, só que não consegui concluir agora. Pode ser a internet. Eu tento de novo sozinho na próxima vez que você abrir o app.'), 'Entendi', fecharFolhaAviso);
+  else { const q = f && quandoAvisa(f); folhaAviso('feliz', 'Combinado!', _txtAviso((q && q.primeiro ? `O primeiro aviso de ${escCli(f.name)} chega no ${q.primeiro}, às 8h. ` : 'Antes de cada conta vencer, eu te aviso às 8h. ') + 'As próximas contas que você cadastrar já entram sozinhas.'), 'Fechar', fecharFolhaAviso); }
+  render();
+}
+// Início: só para quem tem conta vencendo nos próximos dias e avisos desligados.
+function cartaoLigarAviso(){
+  if(MODO_DEMO || state.month !== mesAtualReal()) return '';
+  const e = estadoAviso(); if(e === 'ligado' || e === 'sem' || (e === 'instalar' && conviteInstalar())) return '';
+  try{ if(Date.now() - Number(localStorage.getItem('ff_cartao_aviso') || 0) < 7 * 86400000) return ''; }catch(x){}
+  const hoje = new Date(), h0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  const dias = (state.settings.fixedExpenses || []).map(f => proximoVencimento(f, hoje)).filter(Boolean).map(d => Math.round((d - h0) / 86400000)).filter(n => n <= 3);
+  if(!dias.length) return '';
+  const n = dias.length, quando = dias.every(d => d === 0) ? 'hoje' : dias.every(d => d === 1) ? 'amanhã' : 'até ' + ['hoje', 'amanhã', 'depois de amanhã', 'daqui a 3 dias'][Math.max(...dias)];
+  return `<div id="cartaoAviso" style="display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,rgba(43,197,152,.16),rgba(43,197,152,.05));border:1px solid rgba(43,197,152,.35);border-radius:18px;padding:14px;margin:0 0 14px;"><div style="font-size:24px;line-height:1;flex:none;">🔔</div><div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:15px;line-height:1.3;">${n === 1 ? '1 conta vence' : n + ' contas vencem'} ${quando}</div><div style="font-size:14px;color:#b4bccb;margin-top:3px;line-height:1.4;">Seus avisos estão desligados neste celular.</div></div><button onclick="ligarAvisos()" style="flex:none;min-height:44px;border:0;border-radius:12px;background:#2BC598;color:#04140d;font:800 14px Sora,sans-serif;padding:0 14px;cursor:pointer;">Ligar</button><button onclick="try{localStorage.setItem('ff_cartao_aviso',Date.now())}catch(e){};render()" aria-label="Agora não" style="flex:none;min-width:32px;min-height:44px;background:none;border:0;color:#8892a4;font-size:20px;cursor:pointer;padding:0;">×</button></div>`;
+}
+
 async function requestNotifPermission(){
+  if(!MODO_DEMO && ['instalar', 'bloqueado'].includes(estadoAviso())) return ligarAvisos();
   if(!('Notification' in window)){ alert('Seu navegador não suporta notificações.'); return; }
   if(Notification.permission==='denied'){ alert('Permissão bloqueada. Libere nas configurações do seu navegador.'); return; }
   const result = await Notification.requestPermission();
@@ -12065,12 +12157,12 @@ async function requestNotifPermission(){
 // percorre os usuários de manhã e manda, para cada um, só os gastos fixos
 // dele. Nenhum token é compartilhado entre contas.
 async function setupPushNotifications(){
-  if(_pushSetupDone) return;
-  if(!('serviceWorker' in navigator)) return;
+  if(_pushSetupDone) return true;
+  if(!('serviceWorker' in navigator)) return false;
   try{
     const { isSupported } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js');
     const supported = await isSupported();
-    if(!supported) return;
+    if(!supported) return false;
 
     const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
     const { getMessaging, getToken, onMessage } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js');
@@ -12100,15 +12192,16 @@ async function setupPushNotifications(){
     // Notificação chegando com o app aberto em primeiro plano
     // Aviso do servidor com o app aberto: o servidor manda só dados (titulo,
     // corpo), então aparece na faixa do app, não como notificação em branco.
-    onMessage(messaging, (payload) => {
+    if(!window._ouvindoAvisos){ window._ouvindoAvisos = true; onMessage(messaging, (payload) => {
       const d = payload.data || {}, n = payload.notification || {};
       const titulo = d.titulo || n.title || 'FlowCents', corpo = d.engracado === '1' ? '' : (d.corpo || n.body || '');
       mostrarAviso(titulo + (corpo ? ' · ' + corpo : ''), '#4f9eff', 7000);
       // Só a faixa passava despercebida: a notificação do celular aparece também.
       navigator.serviceWorker.ready.then(sw => sw.active && sw.active.postMessage({ tipo: 'mostrar-aviso', aviso: d })).catch(() => {});
       try{ render(); }catch(e){}
-    });
-    _pushSetupDone = true;
+    }); }
+    _pushSetupDone = !!(token && uid);
+    return _pushSetupDone;
   }catch(err){
     console.warn('[FlowCents] Push não disponível neste navegador:', err && (err.code || err.message) || err);
   }
@@ -12622,12 +12715,14 @@ async function addFixed(){
       ate = somarMes(desde, Math.min(n, 120) - 1); vezes = Math.min(n, 120);
     }
   }
-  state.settings.fixedExpenses.push({id:novoFixedId(),name,category:cat,amount,dueDay,paymentMethod:payment,active:true,desde,fatura:ehFatura,...(ate ? {ate, vezes} : {})});
+  const nova = {id:novoFixedId(),name,category:cat,amount,dueDay,paymentMethod:payment,active:true,desde,fatura:ehFatura,...(ate ? {ate, vezes} : {})};
+  state.settings.fixedExpenses.push(nova);
   if(prepararFaturas()) salvarCartoesNaNuvem();
   { const cb=document.getElementById('fFatura'); if(cb) cb.checked=false; }
   saveSettings();{ const el = document.getElementById('fixedList'); if(el) el.innerHTML=renderFixedList(); }
   ['fName','fAmount','fDay'].forEach(id=>{const el=document.getElementById(id);if(el) el.value='';});
   saveFixedToFirestore();
+  convidarAviso(state.settings.fixedExpenses.find(f => f.id === nova.id) || nova);
 }
 
 // Conta que já foi paga em algum mês não some do histórico: ela é
