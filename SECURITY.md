@@ -1,21 +1,9 @@
-# Security Policy
+# Segurança do FlowCents
 
-## Supported Versions
+Achou uma falha de segurança? Escreva para suporte@flowcents.com.br com o assunto "Segurança".
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+- Conte o que aconteceu, em qual tela e como repetir.
+- Não mande senha, código de acesso nem dados de outras pessoas.
+- Não publique a falha antes de ela ser corrigida.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
-
-## Reporting a Vulnerability
-
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Só a versão publicada em flowcents.com.br recebe correções. Ela se atualiza sozinha.

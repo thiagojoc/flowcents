@@ -65,6 +65,14 @@
   .menu nav{display:flex;gap:26px;font-size:14px;font-weight:500;color:#9fb0ab}
   .menu nav a:hover{color:#fff}
   .menu .pill{padding:11px 18px;font-size:14px}
+  .menu .entrar{margin-left:auto;margin-right:2px;padding:12px 10px;font-size:14px;font-weight:600;color:#e8f2ee;white-space:nowrap}
+  .menu .entrar:hover{color:#fff}
+  .ja-comprei{display:none}
+  .aba{min-width:0;max-width:calc(100vw - 48px)}
+  @media(max-width:360px){.aba{font-size:15px;padding:10px 14px;left:14px;white-space:normal}}
+  @media(max-width:1130px) and (min-width:981px){.menu .lema{display:none}.menu nav{margin-left:28px}}
+  @media(max-width:520px){.menu .entrar{display:none}.ja-comprei{display:inline-block;margin-top:6px;padding:12px;font-size:14px;color:#9fb0ab}.ja-comprei b{color:#fff;font-weight:600}}
+  .plano .avista{font-size:13px;line-height:1.45;opacity:.72;margin:8px 0 0}
   @media(max-width:720px){.menu nav{display:none}}
 
   /* primeira dobra */
@@ -504,6 +512,7 @@
       <a href="#planos">Planos</a>
       <a href="#duvidas">Dúvidas</a>
     </nav>
+    <a class="entrar" href="app/">Entrar</a>
     <a class="pill preta" href="#planos">Quero o meu</a>
   </div>
 </header>
@@ -521,6 +530,7 @@
       <a class="pill preta" href="#planos">Quero o meu</a>
       <a class="pill clara" href="app/?demo=1" target="_blank" rel="noopener">Mexer na demonstração</a>
     </div>
+    <a class="ja-comprei" href="app/">Já comprou? <b>Entrar no app</b></a>
     <div class="numeros"><div><b>5 s</b><span>para lançar um gasto</span></div><div><b>0</b><span>senha de banco pedida, nunca</span></div><div><b>2</b><span>celulares no plano casal, a mesma casa</span></div></div>
 
     <div class="cena">
@@ -625,6 +635,7 @@
         <p class="pra">Para quem cuida das próprias finanças.</p>
         <div class="preco"><small>R$</small>47</div>
         <div class="vez">pagamento único</div>
+        <p class="avista">Este é o valor no Pix ou em 1x no cartão. Parcelado tem juros, e o total aparece antes de você pagar.</p>
         <ul><li>Todos os recursos do app</li><li>Lançamentos e contas sem limite</li><li>Dados salvos na nuvem</li><li>Atualizações incluídas</li></ul>
         <a class="pill preta" data-compra="individual" href="#">Quero o individual</a>
         <p class="mini-garantia">7 dias para desistir e receber o dinheiro de volta. O app nunca pede senha de banco.</p>
@@ -635,6 +646,7 @@
         <p class="pra">Duas pessoas, a mesma casa, cada uma no seu celular.</p>
         <div class="preco"><small>R$</small>57</div>
         <div class="vez">pagamento único</div>
+        <p class="avista">Este é o valor no Pix ou em 1x no cartão. Parcelado tem juros, e o total aparece antes de você pagar.</p>
         <ul><li>Tudo do plano individual</li><li>A segunda pessoa entra com um código</li><li>Os dois veem os mesmos lançamentos e contas</li><li>Divisão de gastos entre os dois</li></ul>
         <a class="pill" data-compra="casal" href="#">Quero o casal</a>
         <p class="mini-garantia">7 dias para desistir e receber o dinheiro de volta. O app nunca pede senha de banco.</p>
@@ -886,7 +898,7 @@
       <a href="termos.html">Termos de uso</a>
       <a href="privacidade.html">Privacidade</a>
       <a class="ico" href="https://www.instagram.com/flowcents.io/" target="_blank" rel="noopener" aria-label="Instagram do FlowCents" title="Instagram"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg></a>
-      <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=suporte@flowcents.com.br&amp;su=Contato%20pelo%20site%20FlowCents" target="_blank" rel="noopener" class="ico" aria-label="E-mail do suporte: suporte@flowcents.com.br" title="suporte@flowcents.com.br"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></a>
+      <a href="mailto:suporte@flowcents.com.br?subject=Contato%20pelo%20site%20FlowCents" class="ico" aria-label="E-mail do suporte: suporte@flowcents.com.br" title="suporte@flowcents.com.br"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></a>
     </div>
   </div>
 </footer>
