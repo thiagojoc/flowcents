@@ -278,6 +278,44 @@
     .login-success.show{display:block;}
     .login-footer{margin-top:32px;color:rgba(255,255,255,0.18);font-size:12px;text-align:center;letter-spacing:.3px;}
 
+    /* ── PRIMEIRO ACESSO: instalar, código, boas-vindas e a casa ── */
+    #cfgCasa,.cfgSai{position:fixed;inset:0;z-index:2147483100;background:#070b12;color:#f2f5f8;display:flex;flex-direction:column;align-items:center;font-family:'Sora',sans-serif;overflow:hidden;--d:1}
+    .cfgSai{animation:cfgSome .45s ease forwards;pointer-events:none}@keyframes cfgSome{to{opacity:0;transform:scale(1.04)}}
+    #cfgCasa>*{width:100%;max-width:520px}#cfgCasa button,#telaInst button{font-family:inherit;position:relative;overflow:hidden}
+    #cfgCasa .ceu,.cfgSai .ceu{position:relative;flex:none;height:44%;margin-top:env(safe-area-inset-top);transition:height .6s cubic-bezier(.2,.8,.2,1)}#cfgCasa.form .ceu{height:34%}#cfgCasa.tecl .ceu{height:18%}
+    #cfgCasa .ceu img,#cfgCasa .ceu video{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:100%;width:auto;max-width:100%;aspect-ratio:6/5;object-fit:contain;object-position:50% 100%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+    #cfgCasa .ceu video{opacity:0}#cfgCasa.viu .ceu video{opacity:1}#cfgCasa.viu .ceu img{opacity:0}
+    #cfgCasa .ceu::after{content:"";position:absolute;left:0;right:0;bottom:0;height:30px;background:linear-gradient(transparent,#070b12)}
+    #cfgCasa .bar{position:absolute;top:12px;left:20px;right:20px;display:flex;gap:6px;z-index:2}#cfgCasa .bar i{flex:1;height:4px;border-radius:9px;background:rgba(255,255,255,.16);overflow:hidden}#cfgCasa .bar i::after{content:"";display:block;height:100%;border-radius:9px;background:#2BC598;transform:scaleX(0);transform-origin:left;transition:transform .6s cubic-bezier(.2,.8,.3,1)}#cfgCasa .bar i.on::after{transform:none}
+    #cfgCasa .pal{position:relative;flex:1;min-height:0;overflow:hidden}#cfgCasa .cp,#cfgCasa .vai{position:absolute;inset:0;overflow-y:auto;padding:16px 20px 14px;-webkit-overflow-scrolling:touch}
+    #cfgCasa .vai{pointer-events:none;animation:cfgVai .2s ease-in forwards}@keyframes cfgVai{to{opacity:0;transform:translateX(calc(var(--d)*-70px))}}
+    #cfgCasa .cp>*,#telaInst .cp>*{animation:cfgVem .5s .14s cubic-bezier(.2,.8,.3,1) backwards}#cfgCasa .cp>*:nth-child(2),#telaInst .cp>*:nth-child(2){animation-delay:.2s}#cfgCasa .cp>*:nth-child(3),#telaInst .cp>*:nth-child(3){animation-delay:.26s}#cfgCasa .cp>*:nth-child(n+4),#telaInst .cp>*:nth-child(n+4){animation-delay:.32s}#cfgCasa .cp.q>*{animation:none}@keyframes cfgVem{from{opacity:0;transform:translateX(calc(var(--d,1)*56px))}}
+    #cfgCasa h1,#telaInst h1{font-size:26px;line-height:1.18;letter-spacing:-.02em;margin:0;text-wrap:balance}#cfgCasa h2{font-size:21px;line-height:1.24;letter-spacing:-.015em;margin:0;text-wrap:balance}#cfgCasa p,#telaInst p{color:#a5b0bf;font-size:14px;line-height:1.5;margin:8px 0 0}
+    #cfgCasa .it{margin-top:14px}#cfgCasa .it div{display:flex;align-items:center;gap:12px;min-height:46px;border-top:1px solid #1a222d;font-weight:600;font-size:14px;color:#2BC598}#cfgCasa .it span{color:#f2f5f8}
+    #cfgCasa .ch{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}#cfgCasa .ch button{font-weight:600;font-size:14px;color:#e4e9ef;background:#121924;border:1.5px solid #222c3a;border-radius:99px;padding:10px 15px;min-height:44px;cursor:pointer;transition:transform .15s,background .2s,border-color .2s}#cfgCasa .ch button:active{transform:scale(.94)}#cfgCasa .ch button.on{background:rgba(43,197,152,.1);border-color:#2BC598;color:#fff}
+    #cfgCasa .ch button.on::before{content:"";display:inline-block;width:5px;height:10px;border:solid #2BC598;border-width:0 2.4px 2.4px 0;transform:rotate(42deg);margin:0 9px 2px 2px}#cfgCasa .ch button.pop{animation:cfgPop .4s cubic-bezier(.2,.8,.2,1)}@keyframes cfgPop{0%{transform:scale(.86)}60%{transform:scale(1.07)}}
+    #cfgCasa .li{background:#101722;border-radius:14px;padding:12px 14px;margin-top:9px}#cfgCasa .li.nv{animation:cfgAbre .42s cubic-bezier(.2,.8,.2,1)!important}@keyframes cfgAbre{from{opacity:0;transform:translateY(-14px) scale(.96)}}#cfgCasa .nm{font-weight:700;font-size:14px;margin-bottom:8px}#cfgCasa .cs{display:flex;flex-wrap:wrap;gap:8px}
+    #cfgCasa .input{margin:0;min-width:0}#cfgCasa .cx{flex:1 1 90px;min-width:0}#cfgCasa .cx.din2{flex:1.6 1 130px}#cfgCasa .cx small{display:block;font-size:12px;color:#8a96a6;margin:0 0 4px 2px}#cfgCasa .din{display:flex;align-items:center;gap:7px}#cfgCasa .din span{color:#8a96a6;font-weight:700}#cfgCasa .din input{flex:1;min-width:0;width:100%;background:none;border:0;outline:none;padding:0;color:inherit;font:inherit}#cfgCasa .din:focus-within{border-color:#2BC598}#cfgCasa .dia{width:100%}#cfgCasa .cs select{flex:1 1 100%}
+    #cfgCasa .pg{flex:1 1 100%;display:flex;align-items:center;gap:10px;min-height:40px;font-size:14px;color:#c8d2de;cursor:pointer}#cfgCasa .pg input{width:20px;height:20px;accent-color:#2BC598;margin:0}
+    #cfgCasa .ou{display:flex;gap:8px;margin-top:10px}#cfgCasa .ou input{flex:1}#cfgCasa .ou button{flex:none;width:52px;border:1px solid #222c3a;border-radius:12px;background:#121924;color:#2BC598;font-size:22px;cursor:pointer}
+    #cfgCasa .res{background:#0f151e;border:1px solid #1f2a36;border-radius:20px;padding:18px;margin-top:14px}#cfgCasa .res small{color:#b6c1cf;font-size:14px}#cfgCasa .res b{display:block;font-size:34px;letter-spacing:-.03em;color:#2ee6ad;font-variant-numeric:tabular-nums;margin-top:4px}#cfgCasa .res b.neg{color:#ff4d6d}
+    #cfgCasa .bt,#telaInst .bt{display:flex;gap:10px;padding:10px 20px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}#cfgCasa .bt button,#telaInst .bt button{font-weight:700;font-size:16px;border:0;border-radius:99px;min-height:52px;cursor:pointer;padding:0 18px;transition:transform .18s cubic-bezier(.2,.8,.2,1)}#cfgCasa .bt button:active,#telaInst .bt button:active,.login-btn:active{transform:scale(.97)}#cfgCasa .a{flex:1;background:#141b26;color:#a9b4c2}#cfgCasa .b,#telaInst .b{flex:2;background:#2BC598;color:#04110d}
+    .cfgLink,#cfgCasa .sd,#telaInst .sd{display:block;margin:14px auto 0;background:none;border:0;color:#8a96a6;font:500 14px 'Sora',sans-serif;min-height:44px;padding:0 12px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+    #cfgCasa button:focus-visible,#telaInst button:focus-visible{outline:3px solid #2ee6ad;outline-offset:2px}
+    .gira{display:inline-block;width:22px;height:22px;border:3px solid #04110d;border-right-color:transparent;border-radius:50%;animation:girar .7s linear infinite;vertical-align:middle}
+    .onda-toque{position:absolute;border-radius:50%;background:rgba(255,255,255,.4);width:20px;height:20px;margin:-10px 0 0 -10px;animation:ondaToque .6s ease-out forwards;pointer-events:none}@keyframes ondaToque{from{transform:scale(0)}to{transform:scale(32);opacity:0}}
+    @media(max-height:700px){#cfgCasa .ceu{height:38%}#cfgCasa.form .ceu{height:28%}#cfgCasa h1,#telaInst h1{font-size:22px}#cfgCasa h2{font-size:18px}#cfgCasa .cp{padding:10px 20px}#cfgCasa .it div{min-height:38px}#cfgCasa .bt button,#telaInst .bt button{min-height:48px}}
+    @media(max-height:600px){#cfgCasa .ceu{height:32%}#cfgCasa.form .ceu{height:24%}}
+    #ffBoas{position:fixed;inset:0;z-index:2147483200;background:#060a10;color:#f2f5f8;font-family:'Sora',sans-serif;cursor:pointer;animation:cfgEntra .5s ease}#ffBoas.sai{opacity:0;transition:opacity 1.2s;pointer-events:none}@keyframes cfgEntra{from{opacity:0}}
+    #ffBoas video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#ffBoas .so{position:absolute;inset:0;background:linear-gradient(rgba(5,7,12,.5),rgba(5,7,12,.08) 22%,rgba(5,7,12,.12) 42%,rgba(5,7,12,.78) 66%,rgba(5,7,12,.95))}
+    .cfgMarca{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.3px}.cfgMarca img{width:34px;border-radius:9px}.cfgMarca b{color:#2BC598;font-weight:800}#ffBoas .cfgMarca{position:absolute;top:calc(28px + env(safe-area-inset-top));left:0;right:0;justify-content:center}
+    #ffBoas .tx{position:absolute;left:28px;right:28px;top:62%;text-align:center;opacity:0;text-wrap:balance;text-shadow:0 2px 16px rgba(0,0,0,.8);font-weight:700;font-size:24px;line-height:1.3}#ffBoas .tx strong{font-size:30px;line-height:1.16;font-weight:800;letter-spacing:-.02em}#ffBoas .tx i{font-style:normal;color:#2ee6ad}
+    #telaInst{position:fixed;inset:0;z-index:99990;background:#070b12;color:#f2f5f8;display:flex;flex-direction:column;align-items:center;font-family:'Sora',sans-serif}#telaInst>*{width:100%;max-width:520px;box-sizing:border-box}#telaInst .cp{flex:1;min-height:0;overflow-y:auto;padding:calc(28px + env(safe-area-inset-top)) 20px 12px}#telaInst .cfgMarca{margin-bottom:26px}
+    #telaInst ol{list-style:none;padding:0;margin:20px 0 0;counter-reset:p}#telaInst li{counter-increment:p;display:grid;grid-template-columns:30px 1fr;gap:12px;padding:14px 0;border-top:1px solid #1a222d;font-size:14px;line-height:1.5;color:#cfd7e0}#telaInst li::before{content:counter(p);width:26px;height:26px;border-radius:50%;border:1.5px solid #2BC598;color:#2ee6ad;font-weight:700;font-size:14px;display:grid;place-items:center}#telaInst li b{color:#fff}
+    #telaInst .cv{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#101722;border-radius:14px;padding:12px 14px;margin-top:16px;font-size:14px;color:#c8d2de}#telaInst .cv b{display:block;color:#fff;font-size:18px;letter-spacing:2px;margin-top:2px}#telaInst .cv button{flex:none;border:1px solid rgba(43,197,152,.4);background:none;color:#2BC598;border-radius:99px;min-height:40px;padding:0 14px;font-weight:700;font-size:14px;cursor:pointer}
+    .cxCod{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:7px}.cxCod i{font-style:normal;font-weight:700;font-size:20px;color:#fff;display:grid;place-items:center;height:50px;border-radius:12px;background:#171C23;border:1.5px solid rgba(255,255,255,.1);transition:border-color .2s,transform .2s}.cxCod i.ch{transform:none;animation:cfgPop .3s ease}.cxCod:focus-within i.at{border-color:#2BC598;background:rgba(43,197,152,.08)}.cxCod .login-input{position:absolute;inset:0;width:100%;height:100%;opacity:.01;padding:0;letter-spacing:0!important;color:transparent;caret-color:transparent}
+    #loginCard .passo{animation:cfgVem .42s cubic-bezier(.2,.8,.3,1) backwards}
+    @media(prefers-reduced-motion:reduce){#cfgCasa *,#telaInst *,#ffBoas,#loginCard .passo,.cxCod i{animation-duration:.01ms!important;transition-duration:.01ms!important}}
     /* ── PERFIL ── */
     #profile-screen{position:fixed;inset:0;z-index:9000;background:#080c14;overflow-y:auto;padding-top:env(safe-area-inset-top,0px);}
     #profile-screen.hidden{display:none;}
@@ -609,11 +647,11 @@ select.input,select.login-input,#content select{-webkit-appearance:none!importan
     <button class="login-forgot" id="loginForgotBtn" onclick="doForgotPassword()">Esqueci minha senha</button>
     <button class="login-forgot" id="loginModoBtn" onclick="alternarModoLogin()" style="color:#2BC598;margin-top:6px;">Criar conta</button>
   </div>
-  <button id="btnInstalarLogin" onclick="instalarApp()" style="display:none;width:100%;max-width:380px;margin:16px auto 0;background:rgba(43,197,152,.12);border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:13px;color:#2BC598;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;">📲 Instalar o app</button>
+  <button id="btnInstalarLogin" onclick="instalarApp()" style="display:none;width:100%;max-width:380px;margin:16px auto 0;background:rgba(43,197,152,.12);border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:13px;color:#2BC598;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;">Instalar o app</button>
 
   <div class="login-card" id="ativarCard" style="display:none;">
     <div class="login-title">Ative seu acesso</div>
-    <div class="login-sub">Digite o código que chegou no seu e-mail depois da compra. Se alguém da sua casa já usa o app, peça a essa pessoa o código de convite.</div>
+    <div class="login-sub">Digite o código que chegou no seu e-mail depois da compra. Não achou? Olhe no spam. Se alguém da sua casa já usa o app, peça a essa pessoa o código de convite.</div>
     <div id="ativarError" class="login-error"></div>
     <div class="login-input-wrap">
       <input id="ativarCodigo" class="login-input" type="text" placeholder="Código" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:3px;text-align:center;">
@@ -2221,8 +2259,9 @@ function render(){
   const avatarUrl = (_currentUser && _currentUser.photoURL) || localStorage.getItem('ff_avatar') || '';
   const avatarHtml = avatarUrl
     ? `<img src="${avatarUrl}" style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #2BC598;cursor:pointer;" onclick="openProfile()">`
-    : `<button class="header-badge" onclick="openProfile()" style="display:flex;align-items:center;gap:6px;">
-        <span style="font-size:16px;">👤</span><span style="font-size:12px;">${personLabel}</span>
+    : `<button id="semFoto" onclick="openProfile();setTimeout(triggerAvatarUpload,400)" aria-label="Falta a sua foto. Toque para colocar" style="position:relative;width:44px;height:44px;margin:-7px -5px -7px 0;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer;">
+        <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true"><circle cx="15" cy="15" r="13.8" fill="#141b26" stroke="#5b6675" stroke-width="2" stroke-dasharray="3.6 3"/><circle cx="15" cy="12" r="4.200" fill="#a9b4c2"/><path d="M7.200 23.200c1.400-4 4.300-5.600 7.800-5.600s6.400 1.600 7.800 5.600" fill="#a9b4c2"/></svg>
+        <svg width="20" height="19" viewBox="0 0 20 19" style="position:absolute;right:1px;top:1px;" aria-hidden="true"><path d="M10 2.200 18 16.500H2z" fill="#FFB020" stroke="#070b12" stroke-width="2.600" stroke-linejoin="round" paint-order="stroke"/><path d="M10 7.200v4.200" stroke="#231500" stroke-width="1.900" stroke-linecap="round"/><circle cx="10" cy="14" r="1.100" fill="#231500"/></svg>
        </button>`;
   const naoLidas = contarNaoLidas();
   const sinoHtml = `<button onclick="abrirNotificacoes()" style="position:relative;background:none;border:none;cursor:pointer;padding:4px 4px;line-height:1;color:#c8d4e8;display:flex;" aria-label="Notificações">
@@ -3255,7 +3294,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261226123851';
+const VERSAO_APP = '20261226131929';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4716,152 +4755,218 @@ function passosIniciais(){
   ].filter(Boolean);
 }
 
-// ── Configuração guiada do primeiro acesso ─────────────────────────────
-// Quem abre o app pela primeira vez cai numa tela vazia e não sabe por onde
-// começar. Em quatro passos a casa fica montada: contas do mês, cartões, o
-// que entrou e os lembretes. No fim, a tela inicial já mostra o que sobra.
+// ── Primeiro acesso: boas-vindas e a casa que se constrói ──────────────
+// Quem abre o app pela primeira vez vê o vídeo de boas-vindas e responde
+// quatro perguntas: contas, cartões, assinaturas e o que já entrou. A cada
+// resposta uma parte da casa é construída na tela. No fim, o número mostrado
+// é o mesmo da tela inicial, lido dela.
 const CFG_CONTAS = [
-  ['Aluguel', 'moradia', '🏠'], ['Condomínio', 'moradia', '🏢'], ['Energia', 'moradia', '💡'], ['Água', 'moradia', '🚿'],
-  ['Internet', 'servicos', '📶'], ['Celular', 'servicos', '📱'], ['Escola', 'educacao', '🎒'], ['Plano de saúde', 'saude', '🩺'],
-  ['Academia', 'saude', '🏋️'], ['Streaming', 'lazer', '📺'], ['Financiamento', 'outros', '🚗'], ['Gás', 'moradia', '🔥']
+  ['Aluguel', 'moradia'], ['Energia', 'moradia'], ['Água', 'moradia'], ['Internet', 'servicos'], ['Celular', 'servicos'], ['Condomínio', 'moradia'],
+  ['Escola', 'educacao'], ['Plano de saúde', 'saude'], ['Academia', 'saude'], ['Financiamento', 'dividas'], ['Gás', 'moradia']
 ];
 const CFG_CARTOES = ['Nubank', 'Inter', 'Itaú', 'Bradesco', 'Santander', 'Banco do Brasil', 'Caixa', 'C6', 'Mercado Pago', 'PicPay'];
-let _cfg = null;
+const CFG_ASS = ['Netflix', 'Spotify', 'YouTube Premium', 'Prime Video', 'Globoplay', 'HBO Max', 'Disney+', 'iCloud', 'Google One', 'ChatGPT'];
+const CFG_ENTRADAS = [['Salário', 'salario'], ['Freela', 'freelance'], ['Benefício', 'beneficio'], ['Aluguel recebido', 'outros'], ['Outra entrada', 'outros']];
+// Quadros da construção em que está tudo assentado: início e 1, 2 ou 3 respostas de cada etapa.
+const CFG_QUADROS = [[1, 1, 1, 1], [1, 29, 57, 85], [85, 111, 137, 169], [169, 189, 209, 229], [229, 255, 285, 325], [325, 325, 325, 325]];
+const CASA_V = '1';
+let _cfg = null, _casaArq = {}, _cfgLaco = 0, _cfgAlvo = 1;
+// Vídeos baixados uma vez, só por quem está criando a conta. Internet lenta ou economia de dados: ficam as fotos.
+function arquivoDaCasa(nome){
+  if(_casaArq[nome]) return _casaArq[nome];
+  const c = navigator.connection || {}; if(c.saveData || /2g/.test(c.effectiveType || '')) return Promise.resolve(null);
+  return _casaArq[nome] = fetch('casa/' + nome + '.mp4?v=' + CASA_V).then(r => r.ok ? r.blob() : null).then(b => b && URL.createObjectURL(new Blob([b], { type: 'video/mp4' }))).catch(() => null).then(u => { if(!u) delete _casaArq[nome]; return u; });
+}
+function prepararCasa(){ arquivoDaCasa('boasvindas'); arquivoDaCasa('obra'); [0, 1, 2, 3, 4].forEach(i => { new Image().src = 'casa/etapa' + i + '.jpg?v=' + CASA_V; }); new Image().src = 'casa/capa.jpg?v=' + CASA_V; }
 function precisaConfigurar(){
-  if(MODO_DEMO || !_casaId || document.getElementById('cfgCasa')) return false;
+  if(MODO_DEMO || !_casaId || document.getElementById('cfgCasa') || document.getElementById('ffBoas')) return false;
   try{ if(localStorage.getItem('ff_config_feita') === '1') return false; }catch(e){}
   return !(state.settings.fixedExpenses || []).length && !(state.transactions || []).length && !(state.settings.cards || []).length;
 }
-function configurarCasa(){
-  _cfg = { passo: 0, contas: {}, outras: [], cartoes: {}, entrada: '' };
+function primeiroAcesso(){ let r = null; try{ r = JSON.parse(localStorage.getItem('ff_cfg_rascunho') || 'null'); }catch(e){} if(r && r.passo > 0) return configurarCasa(r); boasVindas(configurarCasa); }
+async function boasVindas(depois){
+  document.getElementById('ffBoas')?.remove();
+  const nome = apelidoUsuario() || primeiroNome(state.settings.nome || (_currentUser && _currentUser.displayName) || '');
+  const t = document.createElement('div'); t.id = 'ffBoas'; t.setAttribute('role', 'button'); t.setAttribute('aria-label', 'Boas-vindas ao FlowCents. Toque para continuar');
+  t.innerHTML = `<video muted playsinline preload="auto" poster="casa/capa.jpg?v=${CASA_V}"></video><div class="so"></div><div class="cfgMarca"><img src="icon-192.png" alt=""><span>Flow<b>Cents</b></span></div>
+    <div class="tx"><strong>Boas-vindas ao <i>FlowCents</i>${nome ? ', ' + escCli(nome) : ''}.</strong></div><div class="tx">Você deu o primeiro passo.<br>O próximo a gente dá junto.</div><div class="tx">A partir de hoje, você sabe para onde vai <i>cada centavo.</i></div>`;
+  document.body.appendChild(t); arquivoDaCasa('obra');
+  const v = t.querySelector('video'), tx = [...t.querySelectorAll('.tx')], J = [[.5, 2.9], [3.2, 5.8], [6.1, 8.7]], L = x => Math.max(0, Math.min(1, x));
+  const url = await Promise.race([arquivoDaCasa('boasvindas'), new Promise(r => setTimeout(() => r(null), 3000))]);
+  if(url){ v.src = url; v.play().catch(() => {}); }
+  await new Promise(ok => {
+    let t0 = null, fim = false, laco = 0; const sai = () => { if(fim) return; fim = true; clearTimeout(rede); cancelAnimationFrame(laco); ok(); };
+    const rede = setTimeout(sai, 12000); t.onclick = sai;
+    laco = requestAnimationFrame(function f(ts){ if(fim) return; if(t0 === null) t0 = ts; const s = (ts - t0) / 1000;
+      tx.forEach((e, i) => { const [a, b] = J[i], q = 1 - Math.pow(1 - L((s - a) / .7), 3); e.style.opacity = q * L((b - s) / .4); e.style.transform = `translateY(${(1 - q) * 18}px)`; });
+      v.style.opacity = 1 - L((s - 8.1) / .9); if(s > 9.1) return sai(); laco = requestAnimationFrame(f); });
+  });
+  depois(); t.classList.add('sai'); setTimeout(() => { v.pause(); t.remove(); }, 1300);
+}
+function configurarCasa(rasc){
+  _cfg = { passo: 0, contas: {}, cartoes: {}, ass: {}, ent: {}, outras: [], outrasAss: [] };
+  if(rasc && rasc.contas) Object.assign(_cfg, rasc);
   document.getElementById('cfgCasa')?.remove();
   const t = document.createElement('div'); t.id = 'cfgCasa';
-  t.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:#070b12;color:#e8edf5;display:flex;flex-direction:column;font-family:inherit;';
+  t.innerHTML = `<div class="ceu"><div class="bar">${'<i></i>'.repeat(5)}</div><img alt="" src="casa/etapa0.jpg?v=${CASA_V}"><video muted playsinline preload="auto"></video></div><div class="pal"><div class="cp"></div></div><div class="bt"></div>`;
   document.body.appendChild(t);
-  desenharConfig();
+  const v = t.querySelector('video'), viu = () => t.classList.add('viu');
+  // O iPhone só desenha o vídeo depois que ele toca. Até lá aparece a foto da etapa, por baixo.
+  v.addEventListener('loadeddata', () => { if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(viu); else v.addEventListener('playing', viu, { once: true }); cfgObra(_cfgAlvo); });
+  arquivoDaCasa('obra').then(u => { if(u && v.isConnected) v.src = u; });
+  // Com o teclado aberto a tela encolhe e a casa fica menor, para o campo não sumir atrás dele.
+  const vv = window.visualViewport; if(vv){ const aj = () => { if(!t.isConnected){ vv.removeEventListener('resize', aj); return; } const tec = vv.height < innerHeight * .78; t.style.height = tec ? vv.height + 'px' : ''; t.classList.toggle('tecl', tec); if(tec) document.activeElement?.scrollIntoView?.({ block: 'center' }); }; vv.addEventListener('resize', aj); }
+  t.addEventListener('input', () => { cfgLerCampos(); cfgGuardar(); });
+  desenharConfig(1);
+}
+function cfgGuardar(){ try{ if(_cfg && _cfg.passo < 5) localStorage.setItem('ff_cfg_rascunho', JSON.stringify(_cfg)); }catch(e){} }
+// A construção anda até o quadro pedido, para a frente ou para trás.
+function cfgObra(q){
+  _cfgAlvo = q; cancelAnimationFrame(_cfgLaco);
+  const t = document.getElementById('cfgCasa'), v = t && t.querySelector('video'); if(!v) return;
+  const et = q >= 325 ? 4 : q >= 229 ? 3 : q >= 169 ? 2 : q >= 85 ? 1 : 0, img = t.querySelector('.ceu img'), src = 'casa/etapa' + et + '.jpg?v=' + CASA_V;
+  if(!img.src.endsWith(src)) img.src = src;
+  if(v.readyState < 2) return;
+  const T = (q - .5) / 24, d = T - v.currentTime;
+  if(Math.abs(d) < .03){ v.pause(); return; }
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){ v.pause(); v.currentTime = T; return; }
+  if(d > 0){
+    v.playbackRate = d > 2.4 ? 2 : 1.15; v.play().catch(() => { v.currentTime = T; });
+    (function f(){ if(v.currentTime >= T - .02){ v.pause(); v.currentTime = T; } else _cfgLaco = requestAnimationFrame(f); })();
+  } else {
+    v.pause(); const t0 = performance.now(), c0 = v.currentTime;
+    _cfgLaco = requestAnimationFrame(function f(ts){ const c = Math.max(T, c0 - (ts - t0) / 1000 * 1.8); if(!v.seeking || c === T) v.currentTime = Math.min(c0, c); if(c > T) _cfgLaco = requestAnimationFrame(f); });
+  }
 }
 function _cfgNum(v){ const n = parseFloat(String(v || '').replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return n > 0 ? n : 0; }
 function _cfgDia(v){ const n = parseInt(v); return n >= 1 && n <= 31 ? n : 0; }
+const _cfgHoje = () => parseInt(todayStr().slice(8));
+const CFG_TIPOS = { conta: 'contas', cartao: 'cartoes', ass: 'ass', ent: 'ent' };
+const _cfgGrupo = p => [null, _cfg.contas, _cfg.cartoes, _cfg.ass, _cfg.ent, null][p];
 function cfgLerCampos(){
-  document.querySelectorAll('#cfgCasa [data-c]').forEach(el => { const [nome, campo] = el.dataset.c.split('|'); if(_cfg.contas[nome]) _cfg.contas[nome][campo] = el.value; });
-  document.querySelectorAll('#cfgCasa [data-k]').forEach(el => { const [nome, campo] = el.dataset.k.split('|'); if(_cfg.cartoes[nome]) _cfg.cartoes[nome][campo] = el.value; });
-  const e = document.getElementById('cfgEntrada'); if(e) _cfg.entrada = e.value;
+  if(!_cfg) return;
+  [['c', 'contas'], ['k', 'cartoes'], ['a', 'ass'], ['e', 'ent']].forEach(([d, g]) => document.querySelectorAll(`#cfgCasa .cp [data-${d}]`).forEach(el => { const [nome, campo] = el.dataset[d].split('|'); if(_cfg[g][nome]) _cfg[g][nome][campo] = el.type === 'checkbox' ? el.checked : el.value; }));
+  // "Já paguei" só existe para vencimento que já chegou neste mês.
+  document.querySelectorAll('#cfgCasa .cp [data-paga]').forEach(el => { const d = _cfgDia(_cfg.contas[el.dataset.paga]?.dia); el.style.display = d && d <= _cfgHoje() ? '' : 'none'; });
 }
 function cfgAlterna(tipo, nome){
   cfgLerCampos();
-  const alvo = tipo === 'conta' ? _cfg.contas : _cfg.cartoes;
-  if(alvo[nome]) delete alvo[nome]; else alvo[nome] = tipo === 'conta' ? { valor: '', dia: '' } : { fecha: '', vence: '' };
-  desenharConfig();
-  setTimeout(() => { const el = document.querySelector(`#cfgCasa [data-${tipo === 'conta' ? 'c' : 'k'}="${nome}|${tipo === 'conta' ? 'valor' : 'fecha'}"]`); if(el) el.focus(); }, 30);
+  const alvo = _cfg[CFG_TIPOS[tipo]], novo = !alvo[nome];
+  if(!novo) delete alvo[nome];
+  else alvo[nome] = tipo === 'cartao' ? { fecha: '', vence: '' } : tipo === 'ent' ? { valor: '', dia: String(_cfgHoje()) } : tipo === 'ass' ? { valor: '', dia: '', cartao: Object.keys(_cfg.cartoes)[0] || '' } : { valor: '', dia: '' };
+  desenharConfig(0, novo ? nome : '');
 }
-function cfgOutraConta(){
+function cfgOutra(tipo){
   cfgLerCampos();
-  const el = document.getElementById('cfgOutra'); const n = (el?.value || '').trim().slice(0, 40);
-  if(!n || _cfg.contas[n]) return;
-  _cfg.outras.push(n); _cfg.contas[n] = { valor: '', dia: '' };
-  desenharConfig();
+  const n = (document.getElementById('cfgOutra')?.value || '').trim().replace(/[|"<>]/g, '').slice(0, 40), g = _cfg[CFG_TIPOS[tipo]];
+  if(!n || g[n]) return;
+  if(!(tipo === 'conta' ? CFG_CONTAS.map(c => c[0]) : CFG_ASS).includes(n)) (tipo === 'conta' ? _cfg.outras : _cfg.outrasAss).push(n);
+  g[n] = tipo === 'conta' ? { valor: '', dia: '' } : { valor: '', dia: '', cartao: Object.keys(_cfg.cartoes)[0] || '' };
+  desenharConfig(0, n);
 }
-function cfgIr(d){
+function cfgFalta(p){
+  const acha = (g, f) => Object.entries(g).find(([, c]) => !f(c));
+  let x;
+  if(p === 1 && (x = acha(_cfg.contas, c => _cfgNum(c.valor) && _cfgDia(c.dia)))) return 'Falta o valor ou o dia de vencimento de ' + x[0];
+  if(p === 2 && (x = acha(_cfg.cartoes, c => _cfgDia(c.fecha) && _cfgDia(c.vence)))) return 'Falta o dia de fechamento ou de vencimento do ' + x[0];
+  if(p === 3 && (x = acha(_cfg.ass, c => _cfgNum(c.valor) && _cfgDia(c.dia)))) return 'Falta o valor ou o dia da cobrança de ' + x[0];
+  if(p === 4 && (x = acha(_cfg.ent, c => _cfgNum(c.valor) && _cfgDia(c.dia)))) return 'Falta o valor ou o dia de ' + x[0];
+  if(p === 4 && (x = acha(_cfg.ent, c => _cfgDia(c.dia) <= _cfgHoje()))) return x[0] + ': esse dia ainda não chegou. Coloque só o que já caiu';
+  return '';
+}
+let _cfgSalvando = false;
+async function cfgIr(d){
+  if(_cfgSalvando) return;
   cfgLerCampos();
-  if(d > 0 && _cfg.passo === 2){
-    const falta = Object.entries(_cfg.contas).find(([n, c]) => !_cfgNum(c.valor) || !_cfgDia(c.dia));
-    if(falta){ mostrarAviso('Falta o valor ou o dia de vencimento de ' + falta[0], '#f59e0b', 4000); return; }
+  if(d > 0){ const f = cfgFalta(_cfg.passo); if(f){ mostrarAviso(f, '#f59e0b', 4000); return; } }
+  document.activeElement?.blur?.();
+  if(d > 0 && _cfg.passo === 4){
+    _cfgSalvando = true; const b = document.querySelector('#cfgCasa .bt .b'); if(b) b.innerHTML = '<span class="gira"></span>';
+    try{ await cfgSalvar(); } finally { _cfgSalvando = false; }
   }
-  if(d > 0 && _cfg.passo === 3){
-    const falta = Object.entries(_cfg.cartoes).find(([n, c]) => !_cfgDia(c.fecha) || !_cfgDia(c.vence));
-    if(falta){ mostrarAviso('Falta o dia de fechamento ou de vencimento do ' + falta[0], '#f59e0b', 4000); return; }
-  }
-  _cfg.passo = Math.max(0, Math.min(4, _cfg.passo + d));
-  desenharConfig();
+  if(!_cfg) return;
+  _cfg.passo = Math.max(0, Math.min(5, _cfg.passo + d)); cfgGuardar();
+  desenharConfig(d);
 }
-function desenharConfig(){
+// dir: 1 avança, -1 volta, 0 só atualiza a etapa em que já está.
+function desenharConfig(dir, novo){
   const t = document.getElementById('cfgCasa'); if(!t || !_cfg) return;
-  const p = _cfg.passo;
-  const chip = (on, oc, txt) => `<button onclick="${oc}" style="border:1px solid ${on ? '#2BC598' : 'rgba(255,255,255,.12)'};background:${on ? 'rgba(43,197,152,.12)' : '#111a29'};color:${on ? '#2BC598' : '#cfd6e2'};border-radius:999px;padding:9px 14px;font:600 14px inherit;font-family:inherit;cursor:pointer;">${txt}</button>`;
-  const campo = (attr, ph, val, modo) => `<input ${attr} class="input" inputmode="${modo}" placeholder="${ph}" value="${escCli(val || '')}" style="flex:1;min-width:0;">`;
-  const total = Object.values(_cfg.contas).reduce((s, c) => s + _cfgNum(c.valor), 0);
-  let corpo = '';
-  if(p === 0){
-    corpo = `<div style="font-size:44px;margin-bottom:10px;">🏡</div>
-      <h2 style="font-size:26px;line-height:1.2;margin:0 0 12px;">Vamos montar a sua casa no FlowCents</h2>
-      <p style="color:#8892a4;font-size:16px;line-height:1.55;margin:0 0 18px;">Leva menos de 1 minuto. São três perguntas, e no fim o app já mostra quanto sobra depois de pagar tudo.</p>
-      <div style="display:flex;flex-direction:column;gap:10px;color:#cfd6e2;font-size:14px;">
-        <div>1. Quanto entra</div><div>2. As 3 maiores contas</div><div>3. O cartão de crédito</div>
-      </div>`;
-  } else if(p === 2){
-    const nomes = CFG_CONTAS.map(c => c[0]).concat(_cfg.outras);
-    corpo = `<div style="font-size:12px;color:#2BC598;font-weight:700;letter-spacing:1px;">PASSO 2 DE 3</div>
-      <h2 style="font-size:20px;margin:6px 0 6px;">Quais são as 3 maiores contas do mês?</h2>
-      <p style="color:#8892a4;font-size:14px;margin:0 0 14px;">Toque nelas e diga o valor e o dia em que vence. O valor muda todo mês? Use o da última que chegou. As outras você põe depois, em Finanças.</p>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">${nomes.map(n => { const c = CFG_CONTAS.find(x => x[0] === n); return chip(!!_cfg.contas[n], `cfgAlterna('conta','${n.replace(/'/g, "\\'")}')`, (c ? c[2] + ' ' : '') + escCli(n)); }).join('')}</div>
-      ${Object.keys(_cfg.contas).map(n => `<div style="background:#0F1318;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px;margin-bottom:8px;">
-        <div style="font-weight:700;font-size:14px;margin-bottom:8px;">${escCli(n)}</div>
-        <div style="display:flex;gap:8px;"><label class="input" style="flex:1.4;min-width:0;display:flex;align-items:center;gap:7px;"><span style="color:#7c8aa3;font-weight:700;">R$</span><input data-c="${escCli(n)}|valor" inputmode="numeric" placeholder="0,00" aria-label="Valor de ${escCli(n)}" value="${campoDinheiro(_cfgNum(_cfg.contas[n].valor))}" oninput="maskMoney(this)" style="flex:1;min-width:0;width:100%;background:none;border:0;outline:none;padding:0;color:inherit;font:inherit;"></label>${campo(`data-c="${escCli(n)}|dia"`, 'Vence dia', _cfg.contas[n].dia, 'numeric')}</div></div>`).join('')}
-      <div style="display:flex;gap:8px;margin-top:6px;"><input id="cfgOutra" class="input" placeholder="Outra conta (ex.: mensalidade)" maxlength="40" style="flex:1;" onkeydown="if(event.key==='Enter')cfgOutraConta()"><button class="btn btn-secondary" style="width:auto;padding:0 16px;" onclick="cfgOutraConta()">+</button></div>
-      ${total ? `<p style="margin:14px 0 0;color:#cfd6e2;font-size:14px;">Total das contas: <b>${BRL(total)}</b> por mês</p>` : ''}`;
-  } else if(p === 3){
-    corpo = `<div style="font-size:12px;color:#2BC598;font-weight:700;letter-spacing:1px;">PASSO 3 DE 3</div>
-      <h2 style="font-size:20px;margin:6px 0 6px;">Usa cartão de crédito?</h2>
-      <p style="color:#8892a4;font-size:14px;margin:0 0 14px;">Marque os seus. O app soma cada compra na fatura certa e lembra antes de vencer. Não usa? Pode pular.</p>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">${CFG_CARTOES.map(n => chip(!!_cfg.cartoes[n], `cfgAlterna('cartao','${n}')`, '💳 ' + n)).join('')}</div>
-      ${Object.keys(_cfg.cartoes).map(n => `<div style="background:#0F1318;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px;margin-bottom:8px;">
-        <div style="font-weight:700;font-size:14px;margin-bottom:8px;">${escCli(n)}</div>
-        <div style="display:flex;gap:8px;">${campo(`data-k="${n}|fecha"`, 'Fecha dia', _cfg.cartoes[n].fecha, 'numeric')}${campo(`data-k="${n}|vence"`, 'Vence dia', _cfg.cartoes[n].vence, 'numeric')}</div></div>`).join('')}`;
-  } else if(p === 1){
-    corpo = `<div style="font-size:12px;color:#2BC598;font-weight:700;letter-spacing:1px;">PASSO 1 DE 3</div>
-      <h2 style="font-size:20px;margin:6px 0 6px;">Quanto entra na casa por mês?</h2>
-      <p style="color:#8892a4;font-size:14px;margin:0 0 14px;">Salário, renda, o que for, somando todo mundo da casa. Com isso o app calcula o que sobra depois das contas. Dá para pular e lançar depois.</p>
-      <div style="display:flex;align-items:center;gap:8px;background:#171C23;border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:6px 14px;">
-        <span style="color:#7c8aa3;font-weight:700;">R$</span><input id="cfgEntrada" inputmode="numeric" placeholder="0,00" value="${campoDinheiro(_cfgNum(_cfg.entrada))}" oninput="maskMoney(this)" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 26px Sora,sans-serif;padding:8px 0;">
-      </div>
-      ${total ? `<p style="margin:14px 0 0;color:#8892a4;font-size:14px;">Suas contas do mês somam ${BRL(total)}.</p>` : ''}`;
-  } else {
-    const ent = _cfgNum(_cfg.entrada), sobra = ent - total;
-    corpo = `<div style="font-size:12px;color:#2BC598;font-weight:700;letter-spacing:1px;">PRONTO</div>
-      <h2 style="font-size:20px;margin:6px 0 6px;">Sua casa está montada.</h2>
-      ${ent ? `<div style="background:#0F1318;border:1px solid rgba(43,197,152,.25);border-radius:16px;padding:16px;margin:12px 0 16px;">
-        <div style="font-size:12px;color:#8892a4;">Entrou ${BRL(ent)} · contas ${BRL(total)}</div>
-        <div style="font-size:14px;color:#cfd6e2;margin-top:8px;">Depois das contas</div>
-        <div style="font-size:26px;font-weight:800;color:${sobra >= 0 ? '#2BC598' : '#ff4d6d'};">${BRL(sobra)}</div>
-        <div style="font-size:12px;color:#8892a4;margin-top:6px;">${sobra >= 0 ? 'Cada gasto que você lançar sai daqui.' : 'As contas passam do que entrou. Vale olhar o que dá para cortar.'}</div></div>` : ''}
-      <p style="color:#8892a4;font-size:14px;margin:0 0 14px;">Ligue os lembretes para o celular avisar antes de cada conta vencer, mesmo com o app fechado.</p>
-      <button class="btn btn-secondary" onclick="requestNotifPermission()">🔔 Ligar os lembretes</button>`;
+  const p = _cfg.passo, J = n => "'" + String(n).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+  const chips = (tipo, nomes) => `<div class="ch">${nomes.map(n => { const on = !!_cfg[CFG_TIPOS[tipo]][n]; return `<button type="button" aria-pressed="${on}" class="${on ? 'on' : ''}${n === novo ? ' pop' : ''}" onclick="cfgAlterna('${tipo}',${escCli(J(n))})">${escCli(n)}</button>`; }).join('')}</div>`;
+  const din = (d, n, v) => `<div class="cx din2"><small>Valor</small><label class="input din"><span>R$</span><input data-${d}="${escCli(n)}|valor" inputmode="numeric" placeholder="0,00" aria-label="Valor de ${escCli(n)}" value="${campoDinheiro(_cfgNum(v))}" oninput="maskMoney(this)"></label></div>`;
+  const dia = (d, n, campo, ph, v) => `<div class="cx"><small>${ph}</small><input class="input dia" data-${d}="${escCli(n)}|${campo}" inputmode="numeric" maxlength="2" placeholder="dia" aria-label="${ph}, ${escCli(n)}" value="${escCli(v || '')}"></div>`;
+  const linhas = (g, f) => Object.keys(g).reverse().map(n => `<div class="li${n === novo ? ' nv' : ''}"><div class="nm">${escCli(n)}</div><div class="cs">${f(n, g[n])}</div></div>`).join('');
+  const outra = (tipo, ph) => `<div class="ou"><input id="cfgOutra" class="input" placeholder="${ph}" maxlength="40" enterkeyhint="done" onkeydown="if(event.key==='Enter')cfgOutra('${tipo}')"><button type="button" onclick="cfgOutra('${tipo}')" aria-label="Adicionar">+</button></div>`;
+  let c = '';
+  if(p === 0) c = `<h1>Vamos montar a sua casa no FlowCents</h1><p>Leva 1 minuto. Você pode pular o que não usa.</p><div class="it">${[['recibo', 'Suas contas'], ['cartao', 'Seus cartões'], ['repete', 'Suas assinaturas'], ['carteira', 'O que já entrou']].map(x => `<div>${svgIcone(ICONES[x[0]] ? x[0] : 'recibo', 21)}<span>${x[1]}</span></div>`).join('')}</div>`;
+  else if(p === 1) c = `<h2>Quais contas chegam todo mês?</h2><p>O valor muda? Use o da última que chegou.</p>${chips('conta', CFG_CONTAS.map(x => x[0]).concat(_cfg.outras))}${linhas(_cfg.contas, (n, x) => din('c', n, x.valor) + dia('c', n, 'dia', 'Vence dia', x.dia) + `<label class="pg" data-paga="${escCli(n)}" style="display:none"><input type="checkbox" data-c="${escCli(n)}|paga"${x.paga ? ' checked' : ''}> Já paguei este mês</label>`)}${outra('conta', 'Outra conta')}`;
+  else if(p === 2) c = `<h2>Quais cartões você usa?</h2><p>Assim cada compra cai na fatura certa. As datas estão no app do cartão.</p>${chips('cartao', CFG_CARTOES)}${linhas(_cfg.cartoes, (n, x) => dia('k', n, 'fecha', 'Fecha dia', x.fecha) + dia('k', n, 'vence', 'Vence dia', x.vence))}`;
+  else if(p === 3){ const cs = Object.keys(_cfg.cartoes); c = `<h2>Quais assinaturas você paga?</h2><p>São pequenas, mas somadas pesam no mês.</p>${chips('ass', CFG_ASS.concat(_cfg.outrasAss))}${linhas(_cfg.ass, (n, x) => din('a', n, x.valor) + dia('a', n, 'dia', 'Cobra dia', x.dia) + (cs.length ? `<select class="input" data-a="${escCli(n)}|cartao" aria-label="Onde ${escCli(n)} é cobrada">${cs.map(k => `<option value="${escCli(k)}"${k === x.cartao ? ' selected' : ''}>No ${escCli(k)}</option>`).join('')}<option value=""${x.cartao ? '' : ' selected'}>Fora do cartão</option></select>` : ''))}${outra('ass', 'Outra assinatura')}`; }
+  else if(p === 4) c = `<h2>O que já caiu na conta este mês?</h2><p>Só o que já entrou de verdade. O que ainda vai cair você lança no dia.</p>${chips('ent', CFG_ENTRADAS.map(x => x[0]))}${linhas(_cfg.ent, (n, x) => din('e', n, x.valor) + dia('e', n, 'dia', 'Caiu dia', x.dia))}`;
+  else {
+    const n = cfgNumeros(), av = 'Notification' in window && Notification.permission === 'granted';
+    c = `<h1>É assim que se constrói: uma conta de cada vez.</h1>${n ? `<div class="res"><small>${n.rot}</small><b id="cfgSobra" class="${n.v < 0 ? 'neg' : ''}">${BRL(n.v)}</b></div><p>${n.txt}</p>` : '<p>Sua casa está pronta para receber o primeiro lançamento.</p>'}${av ? '' : '<button type="button" class="sd" onclick="requestNotifPermission()">Quero ser avisado antes de cada conta vencer</button>'}`;
   }
-  const botoes = p === 0
-    ? `<button class="btn btn-secondary" style="flex:1;" onclick="fecharConfig(false)">Depois</button><button class="btn btn-primary" style="flex:2;" onclick="cfgIr(1)">Começar</button>`
-    : `<button class="btn btn-secondary" style="flex:1;" onclick="cfgIr(-1)">Voltar</button>` + (p < 4
-      ? `<button class="btn btn-primary" style="flex:2;" onclick="cfgIr(1)">${(p === 3 && !Object.keys(_cfg.cartoes).length) || (p === 2 && !Object.keys(_cfg.contas).length) ? 'Pular' : 'Continuar'}</button>`
-      : `<button class="btn btn-primary" style="flex:2;" onclick="concluirConfig()">Ver minha casa</button>`);
-  t.innerHTML = `<div style="height:4px;background:#0F1318;"><div style="height:4px;width:${p * 25}%;background:linear-gradient(90deg,#2BC598,#4f9eff);transition:width .3s;"></div></div>
-    <div style="flex:1;overflow:auto;padding:calc(26px + env(safe-area-inset-top)) 20px 20px;max-width:560px;width:100%;margin:0 auto;box-sizing:border-box;">${corpo}</div>
-    <div style="display:flex;gap:8px;padding:12px 20px calc(16px + env(safe-area-inset-bottom));max-width:560px;width:100%;margin:0 auto;box-sizing:border-box;">${botoes}</div>`;
+  const cp = t.querySelector('.cp'), rol = cp.scrollTop;
+  if(dir){ const v = cp.cloneNode(true); v.className = 'vai'; v.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); v.querySelectorAll('[data-c],[data-k],[data-a],[data-e]').forEach(e => ['c', 'k', 'a', 'e'].forEach(k => e.removeAttribute('data-' + k))); v.inert = true; t.querySelector('.pal').appendChild(v); setTimeout(() => v.remove(), 420); }
+  t.style.setProperty('--d', dir < 0 ? -1 : 1);
+  const novoCp = document.createElement('div'); novoCp.className = 'cp' + (dir ? '' : ' q'); novoCp.innerHTML = c; cp.replaceWith(novoCp); if(!dir) novoCp.scrollTop = rol;
+  t.classList.toggle('form', p > 0 && p < 5);
+  t.querySelectorAll('.bar i').forEach((x, i) => x.classList.toggle('on', p >= i && (i < 5) && (i === 0 || p > i || p === 5)));
+  const g = _cfgGrupo(p), vaz = g && !Object.keys(g).length;
+  const A = p === 0 ? 'Depois' : p === 5 ? '' : 'Voltar', B = p === 0 ? 'Começar' : p === 5 ? 'Ver minha casa' : vaz ? ['', 'Agora não', 'Não uso', 'Não tenho', 'Ainda não caiu'][p] : 'Continuar';
+  const bt = t.querySelector('.bt'); if(bt.dataset.k !== A + B){ bt.dataset.k = A + B; bt.innerHTML = (A ? `<button type="button" class="a" onclick="${p === 0 ? 'fecharConfig(false)' : 'cfgIr(-1)'}">${A}</button>` : '') + `<button type="button" class="b" onclick="${p === 5 ? 'concluirConfig()' : 'cfgIr(1)'}">${B}</button>`; } else { const b = bt.querySelector('.b'); if(b.textContent !== B) b.textContent = B; }
+  cfgLerCampos(); cfgGuardar();
+  cfgObra(CFG_QUADROS[p][g ? Math.min(3, Object.keys(g).length) : 0]);
+  if(p === 5) cfgContar();
+}
+// O número do fim é lido da própria tela inicial: nunca pode ser diferente do que a pessoa vai ver.
+function cfgNumeros(){
+  const s = document.querySelector('[data-sobra="saldo"]'), k = document.querySelector('[data-sobra="contas"]'); if(!s) return null;
+  const entrou = Number(s.dataset.entrou) || 0;
+  if(!entrou) return k ? { v: Number(k.dataset.falta), rot: 'Falta pagar este mês', txt: 'Quando o dinheiro cair, lance e o app mostra quanto sobra.' } : null;
+  return { v: Number(k ? k.dataset.v : s.dataset.v), rot: k ? 'Depois das contas deste mês' : 'Saldo do mês', txt: 'Entrou mais dinheiro ou saiu um gasto? Lance, e este número muda na hora.' };
+}
+function cfgContar(){
+  const el = document.getElementById('cfgSobra'), n = cfgNumeros(); if(!el || !n || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const t0 = performance.now(); (function f(ts){ if(!el.isConnected) return; const q = Math.min(1, Math.max(0, (ts - t0 - 400) / 1400)); el.textContent = BRL(q < 1 ? Math.round(n.v * (1 - Math.pow(1 - q, 3)) * 100) / 100 : n.v); if(q < 1) requestAnimationFrame(f); })(t0);
 }
 function fecharConfig(feita){
-  document.getElementById('cfgCasa')?.remove();
-  try{ localStorage.setItem('ff_config_feita', '1'); }catch(e){}
+  const t = document.getElementById('cfgCasa'); cancelAnimationFrame(_cfgLaco);
+  if(t){ t.id = ''; t.classList.add('cfgSai'); t.inert = true; setTimeout(() => t.remove(), feita && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 450 : 0); }
+  try{ localStorage.setItem('ff_config_feita', '1'); localStorage.removeItem('ff_cfg_rascunho'); }catch(e){}
   _cfg = null;
   if(!feita) mostrarAviso('Quando quiser, as contas ficam em Finanças', '#4f9eff', 3500);
 }
-async function concluirConfig(){
-  cfgLerCampos();
-  const s = state.settings; s.fixedExpenses = s.fixedExpenses || []; s.cards = s.cards || [];
-  Object.entries(_cfg.contas).forEach(([n, c]) => {
-    const base = CFG_CONTAS.find(x => x[0] === n);
-    s.fixedExpenses.push({ id: novoFixedId(), name: n, category: base ? base[1] : 'outros', amount: _cfgNum(c.valor), dueDay: _cfgDia(c.dia), paymentMethod: 'pix', active: true, desde: mesDeEntradaConta() });
+async function cfgSalvar(){
+  const s = state.settings, real = mesAtualReal(); s.fixedExpenses = s.fixedExpenses || []; s.cards = s.cards || []; s.assinaturas = s.assinaturas || [];
+  state.month = real;
+  const pagas = [], tinhaLanc = (state.transactions || []).length > 0;
+  const poeConta = (n, cat, c) => { const id = novoFixedId(); s.fixedExpenses.push({ id, name: n, category: cat, amount: _cfgNum(c.valor), dueDay: _cfgDia(c.dia), paymentMethod: 'pix', active: true, desde: real }); if(c.paga && _cfgDia(c.dia) <= _cfgHoje()) pagas.push(id); };
+  Object.entries(_cfg.contas).forEach(([n, c]) => { const b = CFG_CONTAS.find(x => x[0] === n); poeConta(n, b ? b[1] : 'outros', c); });
+  Object.entries(_cfg.cartoes).forEach(([n, c]) => { if(!s.cards.some(x => x.nome === n)) s.cards.push({ nome: n, fechamento: _cfgDia(c.fecha), vencimento: _cfgDia(c.vence), fechamentoConferido: real }); });
+  Object.entries(_cfg.ass).forEach(([n, a], i) => {
+    if(!a.cartao || !s.cards.some(x => x.nome === a.cartao)) return poeConta(n, 'assinaturas', a);
+    const dia = _cfgDia(a.dia), passou = diaDaCobranca({ dia }, real) <= todayStr();
+    // Casa que já tinha lançamentos pode ter esta cobrança no app: começa no mês que vem, para nunca contar duas vezes.
+    s.assinaturas.push({ id: 'as' + Date.now().toString(36) + i, nome: n, valor: _cfgNum(a.valor), cartao: a.cartao, dia, category: 'assinaturas', desde: passou && tinhaLanc ? somarMes(real, 1) : real });
   });
-  Object.entries(_cfg.cartoes).forEach(([n, c]) => { if(!s.cards.some(x => x.nome === n)) s.cards.push({ nome: n, fechamento: _cfgDia(c.fecha), vencimento: _cfgDia(c.vence) }); });
   prepararFaturas();
+  try{ lancarAssinaturas(); }catch(e){ registrarErro('config: assinaturas', e); }
   saveSettings();
-  const ent = _cfgNum(_cfg.entrada);
-  try{ await saveFixedToFirestore(); }catch(e){ registrarErro('config: contas', e); }
-  if(ent){
-    try{ await saveTx({ type:'income', value: ent, description:'Entrada do mês', category:'salario', paymentMethod:null, date: todayStr(), time: nowTimeStr(), valid:true }); }
-    catch(e){ registrarErro('config: entrada', e); }
+  if(pagas.length) setPaidFixed([...getPaidFixed(), ...pagas]);
+  const nuvem = saveFixedToFirestore(); if(nuvem && nuvem.catch) nuvem.catch(e => registrarErro('config: contas', e));
+  for(const [n, x] of Object.entries(_cfg.ent)){
+    const cat = (CFG_ENTRADAS.find(y => y[0] === n) || [])[1] || 'outros';
+    try{ await saveTx({ type: 'income', value: _cfgNum(x.valor), description: n, category: cat, paymentMethod: null, date: real + '-' + String(_cfgDia(x.dia)).padStart(2, '0'), time: '', valid: true }); }catch(e){ registrarErro('config: entrada', e); }
+    await new Promise(r => setTimeout(r, 4)); // o id do lançamento é a hora: dois nunca podem sair iguais
   }
-  fecharConfig(true);
+  // Quem usa pelo navegador volta a ver o convite para instalar: no iPhone o aviso só chega com o app instalado.
+  if(Object.keys(_cfg.contas).length) try{ localStorage.removeItem('ff_instalar_depois'); }catch(e){}
+  try{ localStorage.setItem('ff_config_feita', '1'); localStorage.removeItem('ff_cfg_rascunho'); }catch(e){}
   navigate('dashboard');
-  mostrarAviso('Casa montada. Agora é só lançar os gastos do dia a dia.', '#2BC598', 4500);
 }
+function concluirConfig(){ fecharConfig(true); mostrarAviso('Casa montada. Agora é só lançar os gastos do dia a dia.', '#2BC598', 4500); }
 
 // ── Pendências que travam a conta certa ─────────────────
 // Cartão sem fechamento confirmado, fechamento que pode ter mudado no mês e
@@ -5443,7 +5548,7 @@ function renderDashboard(){
   // A escolha de mês fica no título do topo (toque em "Dezembro 2026" para ir a qualquer mês).
   html+=`<div class="card-hero">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-      <div data-sobra="saldo" style="font-size:12px;color:#7c8aa3;font-weight:700;letter-spacing:.5px;">SALDO DO MÊS</div>
+      <div data-sobra="saldo" data-v="${balance}" data-entrou="${income}" style="font-size:12px;color:#7c8aa3;font-weight:700;letter-spacing:.5px;">SALDO DO MÊS</div>
       ${olhoBtn()}
     </div>
     <div class="big-num ${balance>=0?'green':''}" ${balance>=0?'':'style="color:#f59e0b;"'}>${BRLo(balance)}</div>
@@ -5459,7 +5564,7 @@ function renderDashboard(){
       </div>
     </div>
     ${aPagar>0?(()=>{ const sobra = balance - aPagar, ok = sobra >= 0, cor = ok ? '#2BC598' : '#ff4d6d';
-      return `<div data-sobra="contas" data-ok="${ok ? 1 : 0}" onclick="abrirFinancas('contas')" style="margin-top:12px;padding:12px 14px;border-radius:12px;cursor:pointer;background:${ok?'rgba(43,197,152,.07)':'rgba(255,77,109,.07)'};border:1px solid ${ok?'rgba(43,197,152,.22)':'rgba(255,77,109,.25)'};">
+      return `<div data-sobra="contas" data-ok="${ok ? 1 : 0}" data-v="${sobra}" data-falta="${aPagar}" onclick="abrirFinancas('contas')" style="margin-top:12px;padding:12px 14px;border-radius:12px;cursor:pointer;background:${ok?'rgba(43,197,152,.07)':'rgba(255,77,109,.07)'};border:1px solid ${ok?'rgba(43,197,152,.22)':'rgba(255,77,109,.25)'};">
       <div style="font-size:12px;color:${cor};font-weight:700;letter-spacing:.4px;">DEPOIS DAS CONTAS</div>
       <div style="font-weight:700;font-size:20px;line-height:1.2;margin-top:3px;color:${cor};">${ok?'':'− '}${BRLo(Math.abs(sobra))}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.06);font-size:12px;color:#8892a4;"><span>Falta pagar este mês</span><span style="color:#f59e0b;font-weight:700;">${BRLo(aPagar)} ›</span></div>
@@ -10235,6 +10340,7 @@ function podeConvidarInstalar(){
 function atualizarConviteInstalar(){
   const b = document.getElementById('btnInstalarLogin');
   if(b) b.style.display = podeConvidarInstalar() ? '' : 'none';
+  if(estaInstalado()) fecharTelaInstalar(); else if(document.getElementById('telaInst')) desenharInstalar(!!(() => { try{ return localStorage.getItem('ff_instalado') === '1' && !_instalarEvt; }catch(e){ return false; } })());
 }
 function passosDeInstalacao(){
   const ua = navigator.userAgent || '';
@@ -10272,6 +10378,73 @@ async function instalarApp(){
   </div>`;
   document.body.appendChild(p);
 }
+// ── PRIMEIRA TELA NO CELULAR: INSTALAR ───────────────────────────────────
+// Antes de criar a conta, porque no iPhone o app instalado não enxerga o login
+// feito no Safari. Sempre com saída: tem navegador de onde não dá para instalar.
+function ondeAbriu(){
+  const ua = navigator.userAgent || '';
+  if(/Instagram|FBAN|FBAV|FB_IAB|Messenger|TikTok|musical_ly|Snapchat|Line\/|LinkedInApp|GSA\/|; wv\)/.test(ua)) return 'dentro';
+  if(/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document)) return /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua) ? 'iosOutro' : 'ios';
+  return /Android/.test(ua) ? 'android' : '';
+}
+function telaInstalar(){
+  const onde = ondeAbriu();
+  if(!onde || !podeConvidarInstalar() || document.getElementById('telaInst')) return;
+  try{ if(localStorage.getItem('ff_inst_pulou') === '1') return; }catch(e){}
+  const t = document.createElement('div'); t.id = 'telaInst'; document.body.appendChild(t); desenharInstalar();
+}
+function desenharInstalar(feito){
+  const t = document.getElementById('telaInst'); if(!t) return;
+  const onde = ondeAbriu(), botao = !!_instalarEvt && onde === 'android', copia = onde === 'dentro' || onde === 'iosOutro';
+  let cv = ''; try{ cv = localStorage.getItem('ff_convite') || ''; }catch(e){}
+  const P = { ios: passosDeInstalacao().passos, android: passosDeInstalacao().passos,
+    iosOutro: ['No iPhone a instalação só funciona pelo <b>Safari</b>.', 'Copie o endereço no botão abaixo.', 'Abra o <b>Safari</b>, cole o endereço e siga por lá.'],
+    dentro: ['Toque nos <b>três pontinhos</b> no canto da tela.', 'Escolha <b>Abrir no navegador</b> ou <b>Abrir no Safari</b>.', 'A instalação continua por lá.'] }[onde] || [];
+  const h = feito ? 'Agora abra o FlowCents pelo ícone' : copia ? (onde === 'dentro' ? 'Abra no navegador do seu celular' : 'Abra no Safari') : 'Primeiro, coloque o FlowCents no seu celular';
+  const x = feito ? 'Ele está junto dos seus outros apps. Pode fechar esta página e continuar por lá.' : copia ? (onde === 'dentro' ? 'Daqui de dentro o celular não deixa instalar o app.' : 'Este navegador não deixa instalar o app no iPhone.') : 'Assim ele abre em tela cheia e avisa antes de cada conta vencer.';
+  t.innerHTML = `<div class="cp"><div class="cfgMarca"><img src="icon-192.png" alt=""><span>Flow<b>Cents</b></span></div><h1>${h}</h1><p>${x}</p>
+    ${feito || botao ? '' : `<ol>${P.map(p => `<li><span>${p}</span></li>`).join('')}</ol>`}
+    ${cv && !copia ? `<div class="cv"><span>Seu código de convite, para usar no app<b>${escCli(cv)}</b></span><button type="button" onclick="copiarDoInst('${escCli(cv)}',this)">Copiar</button></div>` : ''}
+    <button type="button" class="sd" onclick="pularInstalar()">${feito ? 'Continuar por aqui' : 'Não consegui instalar'}</button></div>
+    ${feito ? '' : `<div class="bt"><button type="button" class="b" onclick="${copia ? `copiarDoInst(location.origin+location.pathname+${cv ? `'?convite=${escCli(cv)}'` : "''"},this)` : botao ? 'instalarDaTela()' : 'desenharInstalar(true)'}">${copia ? 'Copiar o endereço' : botao ? 'Instalar o FlowCents' : 'Já instalei'}</button></div>`}`;
+}
+async function instalarDaTela(){
+  const e = _instalarEvt; if(!e) return desenharInstalar();
+  try{ e.prompt(); const r = await e.userChoice; _instalarEvt = null; desenharInstalar(!!(r && r.outcome === 'accepted')); }catch(x){ registrarErro('instalar app', x); _instalarEvt = null; desenharInstalar(); }
+}
+async function copiarDoInst(txt, b){
+  let ok = false; try{ await navigator.clipboard.writeText(txt); ok = true; }catch(e){ const a = document.createElement('textarea'); a.value = txt; a.style.cssText = 'position:fixed;opacity:0;'; document.body.appendChild(a); a.select(); try{ ok = document.execCommand('copy'); }catch(x){} a.remove(); }
+  const era = b.textContent; b.textContent = ok ? 'Copiado' : 'Não deu para copiar'; setTimeout(() => { if(b.isConnected) b.textContent = era; }, 1800);
+}
+function pularInstalar(){ try{ localStorage.setItem('ff_inst_pulou', '1'); }catch(e){} document.getElementById('telaInst')?.remove(); }
+function fecharTelaInstalar(){ document.getElementById('telaInst')?.remove(); }
+// Todo botão do primeiro acesso responde ao toque com uma onda.
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest('#cfgCasa button,#telaInst .b,.login-btn'); if(!b || b.disabled) return;
+  if(getComputedStyle(b).position === 'static') b.style.position = 'relative'; b.style.overflow = 'hidden';
+  const r = b.getBoundingClientRect(), o = document.createElement('span'); o.className = 'onda-toque'; o.style.left = (e.clientX - r.left) + 'px'; o.style.top = (e.clientY - r.top) + 'px'; b.appendChild(o); setTimeout(() => o.remove(), 620);
+}, { passive: true });
+// Código em quadradinhos: aceita digitar, colar com espaço ou traço e o botão Colar.
+// O de compra começa com FC e tem 12; o de convite tem 9.
+function vestirCodigo(id){
+  const i = document.getElementById(id); if(!i || i.closest('.cxCod')) return;
+  const w = document.createElement('div'), l = document.createElement('button'), a = document.createElement('div'); w.className = 'cxCod';
+  i.replaceWith(w); w.appendChild(i); i.style.textAlign = 'left'; i.placeholder = ''; i.setAttribute('aria-label', 'Código de acesso'); i.setAttribute('spellcheck', 'false'); i.setAttribute('autocorrect', 'off');
+  l.type = 'button'; l.className = 'cfgLink'; l.textContent = 'Colar o código'; a.style.cssText = 'font-size:12px;color:#a5b0bf;text-align:center;'; a.setAttribute('role', 'status'); w.after(l, a);
+  const pv = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); let antes = '';
+  const pinta = () => {
+    const v = normalizarCodigo(pv.get.call(i)).slice(0, 24); if(pv.get.call(i) !== v) pv.set.call(i, v);
+    const n = Math.max(v.length, v.length > 1 && !v.startsWith('FC') ? 9 : 12); w.style.gridTemplateColumns = `repeat(${n === 9 ? 5 : 6},1fr)`;
+    while(w.querySelectorAll('i').length < n) w.insertBefore(document.createElement('i'), i); while(w.querySelectorAll('i').length > n) w.querySelector('i').remove();
+    w.querySelectorAll('i').forEach((x, k) => { x.textContent = v[k] || ''; x.className = k === v.length ? 'at' : v[k] && v[k] !== antes[k] ? 'ch' : ''; }); antes = v;
+  };
+  Object.defineProperty(i, 'value', { configurable: true, get(){ return pv.get.call(i); }, set(v){ pv.set.call(i, v); pinta(); } });
+  i.addEventListener('input', () => { a.textContent = ''; pinta(); });
+  l.onclick = async () => { try{ const t = normalizarCodigo(await navigator.clipboard.readText()); if(!t || t.length > 24) throw 0; i.value = t; a.textContent = ''; }catch(e){ i.focus(); a.textContent = 'Segure o dedo nos quadradinhos e toque em Colar.'; } };
+  pinta();
+}
+document.addEventListener('DOMContentLoaded', () => { vestirCodigo('loginCodigo'); vestirCodigo('ativarCodigo'); });
+if(document.readyState !== 'loading'){ vestirCodigo('loginCodigo'); vestirCodigo('ativarCodigo'); }
 function dispensarConviteInstalar(){ try{ localStorage.setItem('ff_instalar_depois', String(Date.now())); }catch(e){} render(); }
 // Faixa na tela inicial para quem ainda usa pelo navegador. Volta a aparecer sete dias depois de dispensada.
 function conviteInstalar(){
@@ -10340,7 +10513,7 @@ function abrirMais(){
       </button>`).join('')}
     </div>
     ${MODO_DEMO && !modoPro() ? `<button onclick="fecharMais();alternarModoPro()" style="width:100%;margin-top:10px;text-align:left;background:linear-gradient(135deg,rgba(43,197,152,.14),rgba(79,158,255,.12));border:1px solid rgba(43,197,152,.35);border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;"><div style="font-size:14px;font-weight:700;">👥 Experimente o modo profissional</div><div style="font-size:12px;color:#8892a4;margin-top:3px;">Para quem atende clientes: cobranças, agenda e lembretes</div></button>` : ''}
-    ${podeConvidarInstalar() ? `<button onclick="fecharMais();instalarApp()" style="width:100%;margin-top:10px;background:rgba(43,197,152,.12);border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:12px;color:#2BC598;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;">📲 Instalar o app</button>` : ''}
+    ${podeConvidarInstalar() ? `<button onclick="fecharMais();instalarApp()" style="width:100%;margin-top:10px;background:rgba(43,197,152,.12);border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:12px;color:#2BC598;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;">Instalar o app</button>` : ''}
     ${MODO_DEMO ? '' : `<button onclick="fecharMais();indicarAmigo()" style="width:100%;margin-top:10px;background:none;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px;color:#c8d4e8;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;">💚 Indicar o FlowCents para um amigo</button>`}
     <button onclick="fecharMais();contarProblema()" style="width:100%;margin-top:10px;background:none;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px;color:#c8d4e8;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;">💬 Contar um problema ou ideia</button>
   </div>`;
@@ -11090,7 +11263,7 @@ function nicoPuxaConversa(){
   try{ if(localStorage.getItem('ff_nico_dia') === todayStr()) return; }catch(e){ return; }
   setTimeout(() => {
     const n = document.getElementById('nicoBotao');
-    if(!n || state.view !== 'dashboard' || document.getElementById('ffNicoBalao') || document.getElementById('ffStoryTela') || document.getElementById('cfgCasa')) return;
+    if(!n || state.view !== 'dashboard' || document.getElementById('ffNicoBalao') || document.getElementById('ffStoryTela') || document.getElementById('cfgCasa') || document.getElementById('ffBoas')) return;
     let txt = ''; try{ txt = fraseDoNico(); }catch(e){ return; }
     try{ localStorage.setItem('ff_nico_dia', todayStr()); }catch(e){}
     const r = n.getBoundingClientRect();
@@ -13639,7 +13812,7 @@ async function initAuth(){
         } else {
           renderDaNuvem();
           sincronizarLancamentos(true).then(mudou => { if(mudou) renderDaNuvem(); }).catch(()=>{})
-            .finally(() => { setTimeout(() => { try{ if(precisaConfigurar()) configurarCasa(); }catch(e){} }, 900); });
+            .finally(() => { setTimeout(() => { try{ if(precisaConfigurar()) primeiroAcesso(); }catch(e){} }, 900); });
         }
         // Só agora, com o login resolvido, o token FCM tem um dono para ser
         // gravado em users/{uid}. Registrar antes disso perdia o token.
@@ -13658,6 +13831,7 @@ async function initAuth(){
       const card = document.getElementById('loginCard');
       if(chk) chk.style.display = 'none';
       if(card) card.style.display = '';
+      try{ telaInstalar(); }catch(e){ registrarErro('tela instalar', e); }
       const atv = document.getElementById('ativarCard');
       if(atv) atv.style.display = 'none';
       const lb = document.getElementById('loginBtn');
@@ -13802,17 +13976,17 @@ function alternarModoLogin(){
   document.getElementById('loginModoBtn').textContent = criar ? 'Já tenho conta' : 'Criar conta';
   document.getElementById('loginPassword').setAttribute('autocomplete', criar ? 'new-password' : 'current-password');
   document.getElementById('loginError').classList.remove('show');
-  if(criar){ lerRascunhoCadastro(); } 
+  if(criar){ lerRascunhoCadastro(); try{ prepararCasa(); }catch(e){} }
   mostrarPassoCadastro();
 }
 
 // ── CADASTRO EM ETAPAS ──────────────────────────────
 // Os mesmos campos de antes, um ou dois por tela, com barra de progresso.
 // O que foi digitado fica guardado neste aparelho (menos a senha e o código).
-let _passoCad = 1;
+let _passoCad = 1, _passoCadAntes = 0;
 const PASSOS_CAD = [
   { t: 'Criar sua conta', s: 'Seu e-mail e uma senha. É com eles que você vai entrar no app.' },
-  { t: 'Seu código de acesso', s: 'É o código que chegou no seu e-mail depois da compra.' },
+  { t: 'Digite o código que chegou no seu e-mail', s: 'Não achou? Olhe no spam ou no lixo eletrônico.' },
   { t: 'Como podemos te chamar?', s: 'Seu nome e um celular para contato.' },
   { t: 'Onde você está?', s: 'Data de nascimento, estado e cidade.' },
   { t: 'Para terminar', s: 'Estes dois são opcionais. Pode pular.' }
@@ -13834,6 +14008,8 @@ function mostrarPassoCadastro(){
   document.getElementById('loginCadastroWrap').style.display = '';
   todos.forEach(e => { e.style.display = 'none'; });
   camposDoPasso(_passoCad).forEach(e => { e.style.display = ''; });
+  // A tela seguinte entra deslizando, para a frente ou para trás.
+  { const vai = _passoCad >= (_passoCadAntes || 0) ? 1 : -1; _passoCadAntes = _passoCad; card.style.setProperty('--d', vai); [card.querySelector('.login-title'), card.querySelector('.login-sub'), ...camposDoPasso(_passoCad), document.getElementById('loginBtn')].forEach((e, i) => { e.classList.remove('passo'); void e.offsetWidth; e.classList.add('passo'); e.style.animationDelay = (i * .05) + 's'; }); }
   const p = PASSOS_CAD[_passoCad - 1];
   card.querySelector('.login-title').textContent = p.t;
   card.querySelector('.login-sub').textContent = p.s;
