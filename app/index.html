@@ -960,8 +960,69 @@ function saveTxLocally(){higienizar(state.transactions);localStorage.setItem('ff
 // ═══════════════════════════════════════════════════
 // LOCAL AI INTERPRETER
 // ═══════════════════════════════════════════════════
+// Nomes dos meses, para "20 de dezembro".
+const MESES_FALA = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const _semAcento = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Tira a data escrita da frase, para o ano ou o dia nunca virarem preço.
+// Devolve { text, data } ou { erro } quando a data não existe ou ainda não chegou.
+function separarData(text){
+  const hoje = todayStr(), anoHoje = +hoje.slice(0, 4);
+  let base = _semAcento(text); if(base.length !== String(text).length){ text = String(text).normalize('NFC'); base = [...text].map(c => _semAcento(c).slice(0, 1) || ' ').join(''); }
+  const achados = [];
+  const re1 = /(^|[^\d.,\/-])(\d{1,2})([\/.-])(\d{1,2})\3(\d{4}|\d{2})(?![\d]|[.,\/-]\d)/g, re2 = /(^|[^\d.,\/-])(\d{1,2})\/(\d{1,2})(?![\d]|[.,\/-]\d)/g;
+  const re3 = new RegExp('(^|[^\\d.,])(\\d{1,2}|primeiro)[º°o]?\\s+de\\s+(' + MESES_FALA.join('|') + ')(?:\\s+(?:de|do)\\s+(\\d{4}))?(?![a-z\\d])', 'g');
+  let m;
+  while((m = re1.exec(base))) achados.push({ i: m.index + m[1].length, f: m.index + m[0].length, d: +m[2], m: +m[4], a: m[5].length === 2 ? 2000 + +m[5] : +m[5] });
+  while((m = re2.exec(base))){
+    // "parcela 3/12" e "1/2 quilo" não são datas.
+    if(/(parcelas?|prestac(ao|oes)|numero)\s*$/.test(base.slice(0, m.index + m[1].length)) || /^\s*(de\s+)?(kg|kilos?|quilos?|litros?|l\b|metros?|duzias?|pacotes?|da parcela)/.test(base.slice(m.index + m[0].length))) continue;
+    if(+m[3] > 12 || +m[3] < 1) continue;
+    achados.push({ i: m.index + m[1].length, f: m.index + m[0].length, d: +m[2], m: +m[3], a: null });
+  }
+  while((m = re3.exec(base))) achados.push({ i: m.index + m[1].length, f: m.index + m[0].length, d: m[2] === 'primeiro' ? 1 : +m[2], m: MESES_FALA.indexOf(m[3]) + 1, a: m[4] ? +m[4] : null });
+  if(!achados.length) return { text, data: null };
+  if(achados.length > 1) return { erro: 'Vi mais de uma data nessa frase. Lance um movimento de cada vez.' };
+  const x = achados[0], iso = a => a + '-' + String(x.m).padStart(2, '0') + '-' + String(x.d).padStart(2, '0');
+  let ano = x.a || anoHoje;
+  // Sem ano, vale a última vez que esse dia aconteceu.
+  if(!x.a && iso(ano) > hoje) ano--;
+  const dt = new Date(ano, x.m - 1, x.d, 12);
+  if(ano < 2000 || dt.getMonth() !== x.m - 1 || dt.getDate() !== x.d) return { erro: 'Essa data não existe no calendário. Confira o dia e o mês.' };
+  if(iso(ano) > hoje) return { erro: 'Essa data ainda não chegou. O que vai vencer entra em Contas a pagar.' };
+  const antes = text.slice(0, x.i).replace(/\s*\b(?:n[oa]\s+dia|em|dia|no|na|de|desde)\s*$/i, ' ');
+  return { text: (antes + ' ' + text.slice(x.f)).replace(/\s+/g, ' ').trim(), data: iso(ano) };
+}
+// Frases que o app não pode lançar sozinho. Na dúvida ele pergunta: valor
+// errado gravado em silêncio é o pior erro que este app pode cometer.
+function motivoParaRevisar(text){
+  const t = _semAcento(text).replace(/r\$\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const V = '(?:gastei|paguei|comprei|recebi|ganhei|gastamos|pagamos|compramos|recebemos|gastou|pagou|comprou|vendi|vendemos)';
+  if(new RegExp('\\b(?:nao|nunca|nem)\\s+(?:\\w+\\s+)?' + V + '\\b').test(t)) return 'Entendi que isso não aconteceu, então não lancei nada.';
+  const feito = new RegExp('\\b(?:' + V + '|caiu|entrou|custou|foi|deu)\\b').test(t);
+  if(!feito && /\b(cancelei|cancelamos|cancelado|cancelada|desisti|desistimos)\b/.test(t)) return 'Entendi que foi cancelado, então não lancei nada.';
+  if(!feito && (/\b(amanha|depois de amanha|semana que vem|mes que vem|proxima semana|proximo mes|pagarei|receberei|comprarei|gastarei|pretendo)\b/.test(t) || /\b(?:vou|vamos|quero|preciso|tenho que|devo)\s+(?:\w+\s+)?(?:pagar|receber|comprar|gastar)\b/.test(t)))
+    return 'Isso ainda não aconteceu, então não lancei. O que vai vencer entra em Contas a pagar.';
+  const DOIS = 'Vi mais de um valor nessa frase. Lance um de cada vez, para eu não errar.';
+  if(/\b(duas|dois|tres|2|3)\s+(compras|gastos|despesas|pagamentos|contas)\b.*\d+(?:[.,]\d+)?\s+e\s+(?:de\s+)?\d/.test(t)) return DOIS;
+  if(!/\d\s*(x|vezes|parcelas?)\b/.test(t)){
+    const dec = new Set((t.match(/(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)|(?:^|\s)\d+\.\d{2}(?![\d.])/g) || []).map(x => x.trim()));
+    (t.match(/\d+[.,]\d+\s*(?:litros?|l\b|kg|quilos?|kilos?|gramas?|m2|metros?|%)/g) || []).forEach(x => dec.delete((x.match(/\d+[.,]\d+/) || [''])[0]));
+    if(dec.size > 1) return DOIS;
+  }
+  const EXT = '(?:dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos|mil)';
+  const PREP = '(?:no|na|nos|nas|em|com|de|do|da|pro|pra|para)', N = '(?:\\d+(?:[.,]\\d+)*|' + EXT + ')';
+  // "50 no bar e 80 no mercado", "vinte no bar, trinta na feira"
+  if(new RegExp('(?:^|\\s)' + N + '(?:\\s+reais)?\\s+' + PREP + '\\s+[^\\d]*?[a-z]{2,}(?:\\s*,\\s*|\\s+e\\s+|\\s+mais\\s+|\\s+depois\\s+)(?:mais\\s+|depois\\s+)?(?:' + V + '\\s+)?' + N + '(?:\\s+reais)?(?=\\s+' + PREP + '\\s+(?!(?:cartao|credito|debito|pix|dinheiro)\\b)|\\s*$|\\s+reais)').test(t)) return DOIS;
+  return null;
+}
 function callAI(text){
   return new Promise(resolve=>{
+    const revisar = msg => resolve({ valid:false, value:0, review:msg });
+    const comData = separarData(text);
+    if(comData.erro) return revisar(comData.erro);
+    text = comData.text;
+    const parar = motivoParaRevisar(text);
+    if(parar) return revisar(parar);
     const t=text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 .,]/g," ");
     const incomeWords=["recebi","ganhei","entrou","salario","freela","renda","me pagaram","caiu","rendimento","dividendo","comissao","lucro","reembolso","recebemos","vendi","vendemos","estorno","estornaram","devolveram","me devolveu","pagou","pagaram","rendeu","renderam","resgatei","resgate"];
     // Palavra inteira (com plural): "gas" não pode casar com "gastei", nem "99" com "299,90".
@@ -1003,15 +1064,20 @@ function callAI(text){
       return total + current + (centavos > 0 && centavos < 100 ? centavos / 100 : 0);
     }
 
+    // "um pix", "duas pizzas": quantidade, não valor. "Vinte e dois", "dois mil"
+    // e "cinco reais" continuam sendo dinheiro.
+    const semQuantidade = x => x.replace(/(^|[^a-z0-9])(e\s+)?(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+(?!(?:mil|milhao|milhoes|reais|real|centavos?|contos?|pilas?|paus?|mangos?|e|no|na|nos|nas|em|de|do|da|com|por|pra|pro|para)\b)([a-z]{2,})/g,
+      (m, a, e, n, p) => e || (!/^uma?$/.test(n) && !/s$/.test(p)) ? m : a + p);
     // Parse value — handles: "5 mil" → 5000 | "cinquenta centavos" → 0.50 | "quatro reais e cinquenta centavos" → 4.50 | "89,90" → 89.90
     let value = 0;
     const tRaw = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
       .replace(/r\$/gi," reais ").replace(/\$/g," reais ");
+    const tExt = semQuantidade(tRaw);
 
     // Detecta centavos por extenso: "cinquenta centavos", "vinte e cinco centavos"
-    const centExtensoM = tRaw.match(/([a-z\s]{3,}?)\s*centavos?/);
+    const centExtensoM = tExt.match(/([a-z\s]{3,}?)\s*centavos?/);
     // Detecta reais por extenso: "quatro reais", "dois reais e cinquenta centavos"
-    const realExtensoM = tRaw.match(/([a-z\s]{2,}?)\s*reais?\s*(?:e\s*([a-z\s]{2,}?)\s*centavos?)?(?:\s|$)/);
+    const realExtensoM = tExt.match(/([a-z\s]{2,}?)\s*reais?\s*(?:e\s*([a-z\s]{2,}?)\s*centavos?)?(?:\s|$)/);
     // Detecta mil por extenso
     const milM = tRaw.match(/(\d+(?:[.,]\d+)?)\s*(?:mil\b|k\b)/);
     // Detecta número puro — ordem importa: tenta formatos específicos antes do genérico
@@ -1055,7 +1121,7 @@ function callAI(text){
       const cands = []; let mm;
       while((mm = re.exec(tRaw))){
         const antes = tRaw.slice(Math.max(0, mm.index - 5), mm.index), depois = tRaw.slice(mm.index + mm[0].length, mm.index + mm[0].length + 12);
-        const contagem = /^\s*(x\b|vezes|parcelas?|h\b|hs?\b|horas?|%|unidades?|pizzas?|pacotes?|caixas?|kg|kilos?|quilos?|litros?|l\b|pecas?|itens?)/.test(depois) || /dia\s*$/.test(antes) || /\d+\s+[a-z]+s\s+(por|de|a)\s+\d/.test(tRaw.slice(mm.index, mm.index + 30)) && cands.length === 0 && /\b(por|de)\s+r?\$?\s*\d/.test(tRaw.slice(mm.index + mm[0].length));
+        const contagem = /^\s*(x\b|vezes|parcelas?|h\b|hs?\b|horas?|%|unidades?|pizzas?|pacotes?|caixas?|kg|kilos?|quilos?|litros?|l\b|pecas?|itens?)/.test(depois) || /dia\s*$/.test(antes) || (/^20[2-3]\d$/.test(mm[1]) && /\b(ipva|iptu|seguro|licenciamento|matricula|natal|ano|de|do|em)\s*$/.test(tRaw.slice(0, mm.index)) && !/^\s*(reais|real)/.test(depois)) || /\d+\s+[a-z]+s\s+(por|de|a)\s+\d/.test(tRaw.slice(mm.index, mm.index + 30)) && cands.length === 0 && /\b(por|de)\s+r?\$?\s*\d/.test(tRaw.slice(mm.index + mm[0].length));
         cands.push({ v: parseNumero(mm[1]), contagem });
       }
       const validos = cands.filter(c => !c.contagem);
@@ -1063,10 +1129,11 @@ function callAI(text){
       const usar = validos;
       const numM = usar.length;
       if (numM) value = Math.max(...usar.map(c => c.v));
-      else value = numExtenso(t);   // tudo por extenso: "mil e duzentos no conserto"
+      else value = numExtenso(semQuantidade(t));   // tudo por extenso: "mil e duzentos no conserto"
     }
     if(!(value > 0) || value > 99999999) value = 0;   // acima de 99 milhões é erro de digitação
-    const person=/esposa|mulher|\bela\b|patroa/.test(t)?'esposa':'eu';
+    // Sem citar ninguém, fica para quem está com o app aberto (saveTx decide).
+    const person=/esposa|mulher|\bela\b|patroa/.test(t)?'esposa':/\b(marido|patrao)\b/.test(t)?'eu':null;
     let paymentMethod=null;
     let cardName=null;
     let installments=1;
@@ -1138,6 +1205,7 @@ function callAI(text){
     // Ordinais ("13º salário", "2ª parcela") não são valores: guarda antes de limpar os números
     const ordinais = [];
     let dTmp = text
+      .replace(/(?:\s+(?:de|em))?\s*\d+\s*\/\s*\d+/g, ' ')
       .replace(/\b(\d{1,2})\s*([º°ª])/g, (m, n, o) => { ordinais.push(n + (o === 'ª' ? 'ª' : 'º')); return ' qqordqq' + 'abcdefghij'[ordinais.length - 1] + ' '; })
       .replace(/\s+e\s+(?:paguei|dividi|coloquei|parcelei|ficou|foi).*$/gi, '')
       // Falado de uma vez, sem vírgula: "lanchonete paguei no pix" não leva o "paguei" para o título.
@@ -1244,6 +1312,7 @@ function callAI(text){
         }
       }
     }
+    if(comData.data) txDate = comData.data;   // data escrita vale mais que "ontem"
     // ────────────────────────────────────────────────────────
     resolve({type,value,category,description,person,paymentMethod,cardName,installments,date:txDate,time:nowTimeStr(),obs:null,valid:value>0});
   });
@@ -1458,7 +1527,7 @@ function impactosDaTransacao(t){
   const primeiro = mesDaFatura(t);
   // Cada parcela em centavos inteiros; a última leva a sobra, para a soma
   // das parcelas bater exatamente com o valor da compra.
-  const porParcela = Math.floor((t.value / n) * 100) / 100;
+  const porParcela = Math.floor(Math.round(t.value * 100) / n) / 100;
   const out = [];
   for(let i = 0; i < n; i++){
     const v = i === n - 1 ? Math.round((t.value - porParcela * (n - 1)) * 100) / 100 : porParcela;
@@ -3186,7 +3255,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261226015330';
+const VERSAO_APP = '20261226123851';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5804,7 +5873,7 @@ function renderLaunch(){
     html+=`<div class="result-err" style="width:100%;">
       <div style="font-size:36px;margin-bottom:10px;">😕</div>
       <p style="color:#8892a4;font-size:14px;line-height:1.7;margin-bottom:16px;">${r.msg||'Tente ser mais específico com o valor e o que foi gasto.'}</p>
-      <button class="btn btn-secondary btn-sm" onclick="resetLaunch()">Tentar novamente</button>
+      <button class="btn btn-secondary btn-sm" onclick="corrigirFrase()">Corrigir a frase</button>
     </div>`;
   }
   html+='</div>';
@@ -5927,7 +5996,7 @@ function renderManualForm(){
     <div><div class="input-label">DESCRIÇÃO</div><input id="mDesc" class="input" placeholder="Ex: Supermercado"></div>
     <div class="grid2">
       <div><div class="input-label">CATEGORIA</div><select id="mCat" class="input">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v.icon} ${v.label||k}</option>`).join('')}</select></div>
-      <div style="${ehSolo()?'display:none;':''}"><div class="input-label">QUEM</div><select id="mPerson" class="input"><option value="eu">👑 Patrão</option><option value="esposa">👸 Patroa</option></select></div>
+      <div style="${ehSolo()?'display:none;':''}"><div class="input-label">QUEM</div><select id="mPerson" class="input"><option value="eu">👑 Patrão</option><option value="esposa" ${state.settings.person==='patroa'?'selected':''}>👸 Patroa</option></select></div>
     </div>
     <div class="grid2">
       <div><div class="input-label">PAGAMENTO</div><select id="mPayment" class="input" onchange="toggleCardFields('m')"><option value="pix">Pix</option><option value="débito">Débito</option><option value="crédito">Crédito</option><option value="dinheiro">Dinheiro</option></select></div>
@@ -11720,11 +11789,12 @@ async function handleTextSubmit(){
       if(perguntou) setTimeout(() => mostrarAviso('Dica: da próxima vez, fale o cartão e as parcelas. Ex: "Gastei 300 no ' + qual + ' em 3x"', '#4f9eff', 6000), 400);
     }
     if(parsed.valid && parsed.value > 99999999){state.lastResult={ok:false,msg:'Esse valor é alto demais. Confira os números e fale de novo.'};}
-    else if(!parsed.valid){state.lastResult={ok:false,msg:'Não reconheci o valor. Tente: "Gastei 89 reais no mercado"'};}
+    else if(!parsed.valid){state.lastResult={ok:false,msg:parsed.review||'Não reconheci o valor. Tente: "Gastei 89 reais no mercado"'};}
     else if(!(await confirmarRepetido(parsed))){ state.processing=false; render(); return; }
     else{const savedTx=await saveTx(parsed);state.lastResult={ok:true,tx:savedTx};}
   }catch(e){state.lastResult={ok:false,msg:'Erro: '+e.message};}
   state.processing=false;render();
+  _fraseRecusada = state.lastResult && !state.lastResult.ok ? text : '';
 }
 
 let recognition=null;
@@ -11770,9 +11840,13 @@ async function handleManualSubmit(){
   });
 }
 
+// Dois celulares da casa podem lançar no mesmo milésimo de segundo: só o
+// relógio daria o mesmo número aos dois, e um lançamento apagaria o outro.
+function novoIdTx(){ return Date.now() + 'x' + Math.random().toString(36).slice(2, 7).padEnd(5, '0'); }
 async function saveTx(parsed){
-  const tx=higienizar({...parsed,id:Date.now(),timestamp:Date.now()});
-  if(parsed.person==='esposa') tx.person='esposa';
+  const tx=higienizar({...parsed,id:novoIdTx(),timestamp:Date.now()});
+  // Quem foi escolhido fica. Só sem escolha vale quem está com o app aberto.
+  if(!ehSolo() && (parsed.person==='esposa' || parsed.person==='eu')) tx.person=parsed.person;
   else tx.person=state.settings.person==='patrão'?'eu':'esposa';
   tx.category = normCat(tx.category);
   // Card fields from manual form if present
@@ -11823,6 +11897,9 @@ async function handleDelete(id){
   deleteTxFromSheets(id).catch(()=>{});render();
 }
 
+// Não lançou: volta para a caixa com a frase, para corrigir sem digitar de novo.
+let _fraseRecusada = '';
+function corrigirFrase(){ state.lastResult = null; _launchTab = 'text'; render(); const i = document.getElementById('cmdInput'); if(i){ i.value = _fraseRecusada; try{ detectCreditInText(i.value); }catch(e){} i.focus(); } }
 function resetLaunch(){state.lastResult=null;_launchTab='quick';_qPlace='';_qPay=ultimoPagamento();render();}
 
 // ═══════════════════════════════════════════════════

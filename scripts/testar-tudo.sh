@@ -13,7 +13,8 @@ if [ -n "$(git diff --name-only -- app index.html ig scripts/check-and-notify.mj
 M=$(marca); rm -f "$G/testado"; ruim=0
 curl -s -o /dev/null -m 3 http://localhost:8765/ || { (setsid nohup python3 -m http.server 8765 >/dev/null 2>&1 </dev/null &); sleep 1; }
 node --check scripts/check-and-notify.mjs && node --check app/firebase-messaging-sw.js || ruim=1
-for t in testar.py testar-barra.py testar-copia.py testar-abertura.py testar-festa.py testar-convite.py testar-filtros.py testar-categorias.py simular-usuarios.py testar-site.py; do
+cp scripts/testar-venda.js /tmp/testar-venda.cjs; if node /tmp/testar-venda.cjs greenn/webhook.gs >/tmp/venda.log 2>&1; then echo "ok     testar-venda.js"; else echo "FALHA  testar-venda.js"; grep FALHA /tmp/venda.log; ruim=1; fi
+for t in testar.py testar-barra.py testar-copia.py testar-abertura.py testar-festa.py testar-convite.py testar-filtros.py testar-categorias.py testar-dinheiro.py simular-usuarios.py testar-site.py; do
   if timeout 900 python3 "scripts/$t" >"/tmp/$t.log" 2>&1; then echo "ok     $t"; else echo "FALHA  $t"; grep -E "FALHA|Error" "/tmp/$t.log" | head -5; ruim=1; fi
 done
 [ "$M" = "$(marca)" ] || { echo "Os arquivos mudaram durante o teste. Rode de novo."; exit 1; }

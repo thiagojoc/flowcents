@@ -164,6 +164,15 @@ function doPost(e) {
     // A Greenn pode avisar a mesma venda mais de uma vez: não gera dois códigos.
     if (venda && linhaDaVenda(aba, venda, null)) return resposta('ja entregue');
 
+    // O aviso de reembolso pode chegar antes do aviso de pagamento da mesma
+    // venda. Nesse caso não entrega o código: anota e chama o suporte.
+    if (venda && reembolsoSemVenda(aba, venda)) {
+      if (temLinha(aba, venda, 'paga depois do reembolso, conferir')) return resposta('reembolso anterior');
+      aba.appendRow([new Date(), venda, 'paga depois do reembolso, conferir', plano, nome, email, fone, '', '', bruto.slice(0, 4000)]);
+      MailApp.sendEmail(SUPORTE, 'FlowCents: conferir venda reembolsada', 'O aviso de reembolso desta venda chegou antes do aviso de pagamento, então o código NÃO foi enviado. Confira a venda na Greenn.\n\nVenda: ' + venda + '\nNome: ' + nome + '\nE-mail: ' + email);
+      return resposta('reembolso anterior');
+    }
+
     var codigo = novoCodigo();
     gravarLicenca(codigo, { plano: plano, email: email, nome: nome, venda: venda, origem: 'greenn', criadaEm: new Date().toISOString() }, false);
     var enviado = 'sim';
@@ -516,6 +525,11 @@ function abaVendas() {
   if (aba.getLastRow() === 0) { aba.appendRow(COLUNAS); aba.setFrozenRows(1); }
   return aba;
 }
+function temLinha(aba, venda, situacao) {
+  return aba.getDataRange().getValues().some(function (l) { return String(l[1]) === String(venda) && l[2] === situacao; });
+}
+function reembolsoSemVenda(aba, venda) { return temLinha(aba, venda, 'reembolso sem venda'); }
+
 function linhaDaVenda(aba, venda, email) {
   var v = aba.getDataRange().getValues();
   for (var i = v.length - 1; i >= 1; i--) {
