@@ -460,8 +460,16 @@ select.input,select.login-input,#content select{-webkit-appearance:none!importan
 /* No computador dá para digitar a data: com o cursor no campo, a dica sai da frente. */
 @media (hover:hover) and (pointer:fine){.cdata>input:invalid:focus+.dica{display:none}.cdata>input:invalid:focus::-webkit-datetime-edit{color:inherit;opacity:1}}
 .cdata>input[style*="display: none"]~*{display:none!important}
+/* No celular a data nativa vem por extenso e não cabe em campo estreito: mostra dd/mm/aaaa por cima. */
+.cdata>.vd{display:none;position:absolute;left:17px;right:36px;top:0;height:50px;line-height:50px;text-align:left;color:#fff;font-size:16px;white-space:nowrap;overflow:hidden;pointer-events:none;font-variant-numeric:tabular-nums}
+.cdata.toque>input:valid{color:transparent!important;-webkit-text-fill-color:transparent;white-space:nowrap}
+.cdata.toque>input::-webkit-date-and-time-value{white-space:nowrap}
+.cdata.toque>input:valid~.vd{display:block}
 .cdata>svg{position:absolute;right:14px;top:15px;width:20px;height:20px;pointer-events:none}
+.csenha{display:block;position:relative;width:100%}.csenha>input{width:100%;padding-right:50px!important}
+.csenha>button{position:absolute;right:3px;top:0;width:44px;height:var(--h,100%);max-height:52px;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;margin:0;color:#7c8aa3;cursor:pointer}
 .cdata>input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;opacity:0!important;margin:0;padding:0}
+#histBusca::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 </style>
 <script>
 // Envolve todo campo de data, hora ou mês assim que ele aparece na tela.
@@ -475,13 +483,30 @@ select.input,select.login-input,#content select{-webkit-appearance:none!importan
       if(i.style.flex){ w.style.flex = i.style.flex; i.style.flex = ''; }
       i.required = true; // só para o CSS saber quando está vazio
       i.replaceWith(w); w.appendChild(i);
+      if(i.type === tipo && tipo !== 'time' && !matchMedia('(hover:hover) and (pointer:fine)').matches){
+        const vd = document.createElement('span'), pv = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); vd.className = 'vd'; vd.setAttribute('aria-hidden', 'true');
+        const pinta = () => { const p = pv.get.call(i).split('-'); vd.textContent = p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : p.length === 2 ? p[1] + '/' + p[0] : ''; };
+        Object.defineProperty(i, 'value', { configurable: true, get(){ return pv.get.call(i); }, set(v){ pv.set.call(i, v); pinta(); } });
+        i.addEventListener('input', pinta); i.addEventListener('change', pinta); w.classList.add('toque'); w.appendChild(vd); pinta();
+      }
       w.insertAdjacentHTML('beforeend', '<span class="dica" aria-hidden="true">' + (i.type === tipo ? DICA[tipo] : 'Ex: 2027-12') + '</span><svg viewBox="0 0 24 24" fill="none" stroke="#2BC598" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (tipo === 'time' ? REL : CAL) + '</svg>');
     });
   }
+  // Todo campo de senha ganha o olhinho (o do login já tem o dele).
+  const OLHO = '<path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>', RISCO = '<path d="M4 4l16 16"/>';
+  function olhinhos(){
+    document.querySelectorAll('input[type=password]').forEach(i => {
+      if(i.id === 'loginPassword' || (i.parentNode && i.parentNode.classList.contains('csenha'))) return;
+      const w = document.createElement('span'), b = document.createElement('button'), foco = document.activeElement === i; w.className = 'csenha'; b.type = 'button';
+      const pinta = () => { const ve = i.type === 'text'; b.setAttribute('aria-label', ve ? 'Esconder senha' : 'Mostrar senha'); b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + OLHO + (ve ? RISCO : '') + '</svg>'; };
+      b.onclick = () => { i.type = i.type === 'password' ? 'text' : 'password'; pinta(); };
+      i.replaceWith(w); w.appendChild(i); w.appendChild(b); pinta(); if(foco) i.focus();
+    });
+  }
   let marcado = false;
-  const agendar = () => { if(marcado) return; marcado = true; Promise.resolve().then(() => { marcado = false; preparar(); }); };
+  const agendar = () => { if(marcado) return; marcado = true; Promise.resolve().then(() => { marcado = false; preparar(); olhinhos(); }); };
   new MutationObserver(agendar).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('DOMContentLoaded', preparar);
+  document.addEventListener('DOMContentLoaded', () => { preparar(); olhinhos(); });
 })();
 </script>
 </head>
@@ -3147,7 +3172,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261226000913';
+const VERSAO_APP = '20261226003318';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7261,11 +7286,12 @@ function passaFiltroHist(t){
 }
 const ROT_PAG = { pix: 'Pix', 'débito': 'Débito', 'crédito': 'Crédito', dinheiro: 'Dinheiro', boleto: 'Boleto', sem: 'Sem forma' };
 const ROT_PERIODO = { month: 'Este mês', monthly: 'Resumo por mês', period: 'Entre duas datas', all: 'Todos os lançamentos' };
+function rotuloDatas(){ const b = d => d.split('-').reverse().join('/'); return _histFrom && _histTo ? (_histFrom === _histTo ? b(_histFrom) : b(_histFrom) + ' a ' + b(_histTo)) : _histFrom ? 'Desde ' + b(_histFrom) : _histTo ? 'Até ' + b(_histTo) : 'Escolher datas'; }
 // Os filtros ligados aparecem como etiquetas, cada uma com um x para tirar.
 function filtrosHistorico(){
   const et = (txt, fn) => `<button onclick="${fn}" aria-label="Tirar o filtro ${escCli(txt)}" style="display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:16px;border:1px solid rgba(43,197,152,.4);background:rgba(43,197,152,.1);color:#2BC598;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;">${escCli(txt)} <span style="font-size:14px;line-height:1;">×</span></button>`;
   const l = [];
-  if(_histFilter !== 'month') l.push(et(ROT_PERIODO[_histFilter], "setHistFilter('month')"));
+  if(_histFilter !== 'month') l.push(et(_histFilter === 'period' ? rotuloDatas() : ROT_PERIODO[_histFilter], "setHistFilter('month')"));
   if(_histPag) l.push(et(ROT_PAG[_histPag] || _histPag, "setHistPag('')"));
   if(_histCatF) l.push(et((CATS[_histCatF]?.label || _histCatF), "setHistCatF('')"));
   if(_histQuem) l.push(et(_histQuem === 'eu' ? 'Patrão' : 'Patroa', "setHistQuem('')"));
@@ -7353,8 +7379,12 @@ async function exportarHistorico(){
 
 function renderHistory(){
   const [y,m]=state.month.split('-').map(Number);
-  const mt = _histBusca.trim() ? buscarNoHistorico(_histBusca) : getHistTx();
-  const income=calcIncome(mt),expense=calcExpense(mt);
+  const achados = _histBusca.trim() ? buscarNoHistorico(_histBusca) : null;
+  // A busca vale dentro do período escolhido. O que ficou de fora é contado e oferecido num toque.
+  const noPeriodo = achados && _histFilter !== 'monthly' ? new Set(getHistTx()) : null;
+  const mt = achados ? (noPeriodo ? achados.filter(t => noPeriodo.has(t)) : achados) : getHistTx();
+  const deFora = achados ? achados.filter(passaFiltroHist).length - mt.filter(passaFiltroHist).length : 0;
+  const mtF = mt.filter(passaFiltroHist), income=calcIncome(mtF),expense=calcExpense(mtF);
 
   // Filtros
   let filterLabel = _histFilter==='all' ? 'Todos os lançamentos'
@@ -7373,13 +7403,13 @@ function renderHistory(){
     <button id="btnFiltrarHist" onclick="abrirFiltrosHist()" style="flex-shrink:0;min-height:48px;padding:0 14px;border-radius:14px;border:1px solid ${nFiltros ? '#2BC598' : 'rgba(255,255,255,0.12)'};background:${nFiltros ? 'rgba(43,197,152,0.12)' : 'rgba(255,255,255,0.04)'};color:${nFiltros ? '#2BC598' : '#e8edf5'};font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:8px;">Filtrar${nFiltros ? `<span style="min-width:20px;height:20px;border-radius:10px;background:#2BC598;color:#06231a;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;">${nFiltros}</span>` : ''}</button>
   </div>`;
 
-  if(buscando){
+  if(buscando && _histFilter==='monthly'){
     html+=`<div style="margin-bottom:12px;font-size:14px;color:#7c8aa3;">Buscando em todos os meses</div>`;
   } else if(_histFilter==='month'){
     html+=`<div class="month-nav" style="margin-bottom:12px;"><button onclick="navMonth(-1)">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2><button onclick="navMonth(1)">›</button></div>`;
   } else if(_histFilter==='period'){
     const dBR = d => d ? d.split('-').reverse().join('/') : '';
-    html+=`<div style="margin-bottom:12px;font-size:14px;color:#8892a4;">${_histFrom || _histTo ? 'De ' + (dBR(_histFrom) || 'o início') + ' até ' + (dBR(_histTo) || 'hoje') : 'Período: toque em Filtrar para escolher as datas'} · ${mt.length} ${mt.length === 1 ? 'lançamento' : 'lançamentos'}</div>`;
+    html+=`<div style="margin-bottom:12px;font-size:14px;color:#8892a4;">${_histFrom || _histTo ? 'De ' + (dBR(_histFrom) || 'o início') + ' até ' + (dBR(_histTo) || 'hoje') : 'Período: toque em Filtrar para escolher as datas'} · ${mtF.length} ${mtF.length === 1 ? 'lançamento' : 'lançamentos'}</div>`;
   } else if(_histFilter==='monthly'){
     // ── RESUMO POR MÊS ────────────────────────────
     // Agrupa todas as transações por mês e mostra comparativo
@@ -7441,7 +7471,7 @@ function renderHistory(){
   const base = mt.filter(passaFiltroHist);
   const lista = _histTipo ? base.filter(t => t.type === _histTipo) : base;
   _histListaAtual = lista;
-  if(buscando) html+=`<div style="margin:-4px 0 12px;font-size:12px;color:#8892a4;">${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'} para “${escCli(_histBusca.trim())}”</div>`;
+  if(buscando) html+=`<div style="margin:-4px 0 12px;font-size:12px;color:#8892a4;">${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'} para “${escCli(_histBusca.trim())}”${deFora > 0 ? `. <button onclick="setHistFilter('all')" style="background:none;border:0;padding:8px 0;color:#4f9eff;font:600 12px Sora,sans-serif;cursor:pointer;">Ver mais ${deFora} em outras datas</button>` : ''}</div>`;
   if(_histTipo) html+=`<div style="display:flex;justify-content:space-between;align-items:center;margin:-6px 0 12px;font-size:12px;color:#8892a4;"><span>Mostrando só ${_histTipo==='income'?'receitas':'despesas'} · ${lista.length}</span><button onclick="setHistTipo('')" style="background:none;border:0;color:#4f9eff;font:600 12px Sora,sans-serif;cursor:pointer;">Ver tudo</button></div>`;
   if(lista.length===0){html+=`<div style="text-align:center;padding:52px 0;color:#7c8aa3;"><div style="font-size:44px;margin-bottom:14px;">📋</div><p>${_histTipo?(_histTipo==='income'?'Nenhuma receita neste período':'Nenhuma despesa neste período'):'Sem transações neste período'}</p></div>`;}
   html+=lista.map(t=>`<div class="card" ${t._conta ? '' : `role="button" tabindex="0" onclick="acoesDoLancamento('${t.id}')" onkeydown="if(event.key==='Enter')acoesDoLancamento('${t.id}')"`} style="padding:14px;margin-bottom:10px;${t._conta ? '' : 'cursor:pointer;'}"><div class="tx-item" style="padding:0;border:none;"><div class="tx-icon ${t.type}">${CATS[t.category]?.icon||'📦'}</div><div class="tx-info"><div class="tx-name">${escCli(t.description)}</div><div class="tx-meta">${String(t.date||'').split('-').reverse().slice(0,2).join('/')}${t.time?' · '+t.time:''} ${(t._conta||ehSolo())?'':' · '+(t.person==='eu'?'👑 Patrão':'👸 Patroa')}${t.paymentMethod?' · '+t.paymentMethod:''} · ${CATS[t.category]?.label||t.category}</div>${t.obs?`<div style="font-size:12px;color:#8892a4;margin-top:4px;font-style:italic;padding:4px 8px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:2px solid rgba(79,158,255,0.3);">💬 ${escCli(t.obs)}</div>`:''}</div><div style="text-align:right;flex-shrink:0;"><div class="tx-value ${t.type==='income'?'green':'red'}">${t.type==='income'?'+':'-'}${BRL(t.value)}</div><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px;">${t._conta?'<span style="font-size:12px;color:#7c8aa3;">conta paga</span>':`<span style="font-size:12px;color:#8892a4;">toque para abrir ›</span>`}</div></div></div></div>`).join('');
