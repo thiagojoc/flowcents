@@ -6,12 +6,12 @@ alimentacao|supermercado 412,50
 alimentacao|feira 80
 alimentacao|padaria 15
 alimentacao|pão 8
-alimentacao|almoço 35
-alimentacao|jantar fora 120
-alimentacao|lanche 22
-alimentacao|ifood 54
-alimentacao|pizza 60
-alimentacao|hambúrguer 38
+restaurante|almoço 35
+restaurante|jantar fora 120
+restaurante|lanche 22
+restaurante|ifood 54
+restaurante|pizza 60
+restaurante|hambúrguer 38
 alimentacao|cerveja 25
 alimentacao|refrigerante 9
 alimentacao|coca cola 10
@@ -24,7 +24,7 @@ alimentacao|cafezinho 4
 alimentacao|bolo 40
 alimentacao|salgado 7
 alimentacao|coxinha 6
-alimentacao|pastel 10
+restaurante|pastel 10
 alimentacao|tapioca 12
 alimentacao|cuscuz 5
 alimentacao|carne 90
@@ -57,18 +57,18 @@ alimentacao|cebola 5
 alimentacao|batata 9
 alimentacao|hortifruti 40
 alimentacao|açougue 120
-alimentacao|restaurante 85
-alimentacao|marmita 20
-alimentacao|quentinha 18
-alimentacao|self service 32
-alimentacao|rodízio 89
-alimentacao|churrascaria 110
-alimentacao|sushi 70
-alimentacao|temaki 30
-alimentacao|esfiha 5
-alimentacao|cachorro quente 12
-alimentacao|x tudo 25
-alimentacao|sanduíche 15
+restaurante|restaurante 85
+restaurante|marmita 20
+restaurante|quentinha 18
+restaurante|self service 32
+restaurante|rodízio 89
+restaurante|churrascaria 110
+restaurante|sushi 70
+restaurante|temaki 30
+restaurante|esfiha 5
+restaurante|cachorro quente 12
+restaurante|x tudo 25
+restaurante|sanduíche 15
 alimentacao|chocolate 10
 alimentacao|bombom 3
 alimentacao|bala 2
@@ -78,7 +78,7 @@ alimentacao|salgadinho 7
 alimentacao|pipoca 10
 alimentacao|suco 8
 alimentacao|vitamina de banana 10
-alimentacao|milkshake 20
+restaurante|milkshake 20
 alimentacao|iogurte 9
 alimentacao|cereal 14
 alimentacao|granola 15
@@ -93,24 +93,24 @@ alimentacao|whisky 120
 alimentacao|energético 9
 alimentacao|água de coco 6
 alimentacao|caldo de cana 8
-alimentacao|espetinho 10
-alimentacao|delivery 45
-alimentacao|rappi 38
-alimentacao|mcdonalds 42
-alimentacao|burger king 35
-alimentacao|subway 30
-alimentacao|kfc 40
-alimentacao|habibs 28
-alimentacao|bobs 25
-alimentacao|outback 180
+restaurante|espetinho 10
+restaurante|delivery 45
+restaurante|rappi 38
+restaurante|mcdonalds 42
+restaurante|burger king 35
+restaurante|subway 30
+restaurante|kfc 40
+restaurante|habibs 28
+restaurante|bobs 25
+restaurante|outback 180
 alimentacao|assaí 300
 alimentacao|atacadão 450
 alimentacao|carrefour 260
 alimentacao|pão de açúcar 150
 alimentacao|conveniência 15
-alimentacao|lanchonete 18
-alimentacao|sorveteria 25
-alimentacao|cafeteria 16
+restaurante|lanchonete 18
+restaurante|sorveteria 25
+restaurante|cafeteria 16
 alimentacao|empório 40
 alimentacao|mercadinho 22
 alimentacao|compras do mês 650
@@ -161,13 +161,13 @@ saude|vitamina 60
 saude|suplemento 140
 saude|whey 130
 saude|creatina 90
-saude|shampoo 18
-saude|sabonete 4
-saude|pasta de dente 7
-saude|escova de dente 9
-saude|desodorante 14
-saude|fralda 70
-saude|absorvente 12
+beleza|shampoo 18
+beleza|sabonete 4
+beleza|pasta de dente 7
+beleza|escova de dente 9
+beleza|desodorante 14
+filhos|fralda 70
+beleza|absorvente 12
 saude|protetor solar 45
 lazer|cinema 40
 lazer|show 150
@@ -234,10 +234,10 @@ vestuario|cueca 40
 vestuario|meia 20
 vestuario|biquíni 90
 vestuario|bolsa 150
-servicos|cabelo 50
-servicos|barbeiro 40
-servicos|manicure 35
-servicos|salão 80
+beleza|cabelo 50
+beleza|barbeiro 40
+beleza|manicure 35
+beleza|salão 80
 servicos|conserto da geladeira 200
 servicos|eletricista 150
 servicos|encanador 120
@@ -264,8 +264,8 @@ trabalho|coworking 400
 outros|mercado livre 120
 outros|shopee 80
 outros|presente 100
-outros|doação 50
-outros|dízimo 200
+doacoes|doação 50
+doacoes|dízimo 200
 transporte|conserto do carro 400
 servicos|conserto do celular 150
 lazer|meia entrada cinema 20
@@ -275,43 +275,54 @@ alimentacao|carvão 25
 lazer|churrasco com os amigos 80
 salario|recebi salário 3000
 saude|plano de saúde da família 800
-alimentacao|almoço no shopping 45
+restaurante|almoço no shopping 45
 alimentacao|cerveja no churrasco 60
-alimentacao|lanche da escola 10
+restaurante|lanche da escola 10
 educacao|mensalidade do curso 200
 transporte|gasolina no posto 150
 alimentacao|conveniência do posto 20
 moradia|conta de energia 180
 outros|presente de aniversário 120
-alimentacao|hamburgueria 45
-alimentacao|gastei 60 na hamburgueria
-alimentacao|pizzaria 70
-alimentacao|burger 35
-alimentacao|smash burger 32
-alimentacao|creperia 28
-alimentacao|temakeria 40
-alimentacao|choperia 90
-alimentacao|petiscaria 75
+restaurante|hamburgueria 45
+restaurante|gastei 60 na hamburgueria
+restaurante|pizzaria 70
+restaurante|burger 35
+restaurante|smash burger 32
+restaurante|creperia 28
+restaurante|temakeria 40
+restaurante|choperia 90
+restaurante|petiscaria 75
 alimentacao|peixaria 60
-alimentacao|esfiharia 30
-alimentacao|açaiteria 22
-alimentacao|tapiocaria 15
-alimentacao|boteco 50
-alimentacao|food truck 35
-alimentacao|quiosque da praia 40
-alimentacao|comida japonesa 90
+restaurante|esfiharia 30
+restaurante|açaiteria 22
+restaurante|tapiocaria 15
+restaurante|boteco 50
+restaurante|food truck 35
+restaurante|quiosque da praia 40
+restaurante|comida japonesa 90
 alimentacao|cacau show 30
-alimentacao|starbucks 25
-alimentacao|dominos 65
-alimentacao|zé delivery 80
-alimentacao|aiqfome 35
-alimentacao|mequi 30
+restaurante|starbucks 25
+restaurante|dominos 65
+restaurante|zé delivery 80
+restaurante|aiqfome 35
+restaurante|mequi 30
 alimentacao|frutaria 25
 alimentacao|casa de carnes 140
-alimentacao|hamburgueria do bairro 40
-alimentacao|pizzaria nova 55
-alimentacao|lanchonete do zé 18
-alimentacao|sorveteria da praça 20
+restaurante|hamburgueria do bairro 40
+restaurante|pizzaria nova 55
+restaurante|lanchonete do zé 18
+restaurante|sorveteria da praça 20
 alimentacao|cervejinha 15
 alimentacao|refeição 30
 outros|mercado livre fone 90
+beneficio|recebi 600 de vale alimentação
+alimentacao|gastei 50 no vale refeição no mercado
+dividas|paguei 400 do empréstimo
+dividas|paguei 250 do acordo do serasa
+filhos|paguei 300 da babá
+filhos|comprei brinquedo 60
+doacoes|dei 100 de dízimo
+beleza|corte de cabelo 40
+beleza|comprei perfume 200
+dividas|paguei 12 de juros do cartão
+outros|peguei 1000 de empréstimo

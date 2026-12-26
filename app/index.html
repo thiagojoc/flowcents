@@ -734,6 +734,7 @@ if(MODO_DEMO){
 // ═══════════════════════════════════════════════════
 const CATS = {
   alimentacao:  {icon:'🛒',color:'#ff7a45',label:'Alimentação'},
+  restaurante:  {icon:'🍽️',color:'#ff5c8a',label:'Restaurante e delivery'},
   transporte:   {icon:'🚗',color:'#4f9eff',label:'Transporte'},
   saude:        {icon:'💊',color:'#f759ab',label:'Saúde'},
   lazer:        {icon:'🎮',color:'#a78bfa',label:'Lazer'},
@@ -742,18 +743,25 @@ const CATS = {
   vestuario:    {icon:'👕',color:'#fbbf24',label:'Vestuário'},
   servicos:     {icon:'🔧',color:'#2dd4bf',label:'Serviços'},
   pets:         {icon:'🐾',color:'#fb7185',label:'Pets'},
+  filhos:       {icon:'👶',color:'#facc15',label:'Filhos'},
+  beleza:       {icon:'✂️',color:'#f0abfc',label:'Beleza e cuidados'},
+  dividas:      {icon:'🏦',color:'#f87171',label:'Dívidas e juros'},
+  doacoes:      {icon:'❤️',color:'#5eead4',label:'Doações'},
   assinaturas:  {icon:'🔁',color:'#c084fc',label:'Assinaturas'},
   trabalho:     {icon:'🧰',color:'#94a3b8',label:'Trabalho'},
   outros:       {icon:'📦',color:'#818cf8',label:'Outros'},
   salario:      {icon:'💼',color:'#34d399',label:'Salário'},
   freelance:    {icon:'💻',color:'#e879f9',label:'Freelance'},
+  beneficio:    {icon:'🎫',color:'#86efac',label:'Benefício'},
   investimento: {icon:'📈',color:'#38bdf8',label:'Investimento'},
 };
 // Helper para normalizar categoria
-function normCat(c){ return String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); }
+// Nome por extenso (planilha, importação) volta para a chave da categoria.
+const CAT_POR_NOME = { 'restaurante e delivery':'restaurante', 'beleza e cuidados':'beleza', 'dividas e juros':'dividas' };
+function normCat(c){ const n = String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim(); return CAT_POR_NOME[n] || n; }
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const NAV = [{id:'dashboard',icon:'🏠',label:'Início'},{id:'launch',icon:'🎤',label:'Lançar'},{id:'history',icon:'📋',label:'Histórico'},{id:'planning',icon:'💼',label:'Finanças'},{id:'mais',icon:'☰',label:'Mais'}];
-const DEFAULT_BUDGETS = {alimentacao:0,transporte:0,saude:0,lazer:0,moradia:0,educacao:0,vestuario:0,servicos:0,pets:0,assinaturas:0,trabalho:0,outros:0};
+const DEFAULT_BUDGETS = {alimentacao:0,restaurante:0,transporte:0,saude:0,lazer:0,moradia:0,educacao:0,vestuario:0,servicos:0,pets:0,filhos:0,beleza:0,dividas:0,doacoes:0,assinaturas:0,trabalho:0,outros:0};
 // Planilha do Google é OPCIONAL e individual: cada conta guarda a sua em
 // users/{uid}.scriptUrl. Conta nova nasce sem planilha e usa só o Firestore.
 // A constante abaixo existe só para migrar a conta original, que já tinha
@@ -962,7 +970,7 @@ function callAI(text){
     // "rendimento" ou "fundo". Só vira entrada se a pessoa disser que recebeu
     // ou resgatou.
     const ehInvest=/\b(investi|investir|investimento|apliquei|aplicacao|aporte|aportei|guardei|poupei|cdb|lci|lca|tesouro|poupanca|previdencia)\b/.test(t) && !/\b(recebi|recebemos|rendeu|resgatei|resgate|caiu|entrou)\b/.test(t);
-    const type=ehInvest?"expense":(incomeWords.some(temPalavra) && !/\b(paguei|gastei|comprei|gastou|comprou|gastamos|compramos)\b/.test(t) && !/\b(ela|ele|esposa|marido|mulher)\s+(pagou|pagaram)\b/.test(t)?"income":"expense");
+    const type=ehInvest?"expense":/\b(peguei|pegamos|fiz|tomei)\b.*\bemprest/.test(t) && !/\b(paguei|parcela)\b/.test(t)?"income":(incomeWords.some(temPalavra) && !/\b(paguei|gastei|comprei|gastou|comprou|gastamos|compramos)\b/.test(t) && !/\b(ela|ele|esposa|marido|mulher)\s+(pagou|pagaram)\b/.test(t)?"income":"expense");
     // Converte números por extenso para algarismos
     function numExtenso(txt) {
       const unidades = {zero:0,um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,quatorze:14,catorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,duzentas:200,trezentos:300,trezentas:300,quatrocentos:400,quatrocentas:400,quinhentos:500,quinhentas:500,seiscentos:600,seiscentas:600,setecentos:700,setecentas:700,oitocentos:800,oitocentas:800,novecentos:900,novecentas:900};
@@ -1088,18 +1096,24 @@ function callAI(text){
     const catRules=[
       {cat:"assinaturas",words:["assinatura","streaming","netflix","spotify","deezer","disney plus","disney+","prime video","amazon prime","hbo max","globoplay","youtube premium","apple music","icloud","google one","chatgpt","paramount","crunchyroll"]},
       {cat:"trabalho",words:["material de trabalho","ferramenta","ferramentas","equipamento de trabalho","coworking","uniforme","epi","cartao de visita","impressao","grafica"]},
-      {cat:"alimentacao",words:["hamburgueria","hamburgueira","hamburger","burger","burguer","smash","pizzaria","pizza delivery","creperia","temakeria","choperia","cervejaria","petiscaria","galeteria","frangaria","peixaria","esfiharia","esfirraria","acaiteria","tapiocaria","espetaria","rotisseria","lanche no","lancheria","cachorroquente","hotdog","food truck","foodtruck","trailer de lanche","barraca de lanche","quiosque","boteco","botequim","restaurante japones","japones","comida japonesa","comida chinesa","pastel de feira","feira livre","frutaria","casa de carnes","laticinio","padaria e confeitaria","docaria","brigaderia","chocolateria","cacau show","kopenhagen","starbucks","dominos","pizza hut","popeyes","jeronimo","ragazzo","mcdonald","mc donalds","mequi","aiqfome","ze delivery","99food","keeta","pro churrasco","no churrasco","para o churrasco","para churrasco","do churrasco","carvao","coca cola","coca","guarana","agua mineral","garrafa de agua","galao de agua","garrafao de agua","agua com gas","camarao","presunto","mortadela","salsicha","bacon","manteiga","margarina","requeijao","oleo de cozinha","oleo de soja","azeite","acucar","sal","farinha","fuba","tempero","molho de tomate","extrato de tomate","maionese","ketchup","banana","maca","laranja","limao","uva","manga","mamao","abacaxi","melancia","morango","tomate","cebola","alho","batata","cenoura","alface","rodizio","temaki","yakisoba","bombom","cereal","granola","aveia","mel","cachaca","whisky","vodka","gin","caipirinha","vitamina de","burger king","subway","kfc","habibs","bobs","outback","giraffas","spoleto","madero","coco bambu","china in box","assai","carrefour","pao de acucar","guanabara","gbarbosa","bompreco","nordestao","sams club","makro","compras do mes","rancho","feira do mes","cafe da tarde","pao de queijo","croissant","bolinho","brownie","cookie","donut","acaraje","baiao","carne de sol","charque","almoco","jantar","janta","cafe da manha","pao","paes","lanchonete","marmita","mcdonalds","quitanda","bebida","cerveja","refrigerante","mercado","supermercado","conveniencia","feira","padaria","acougue","restaurante","lanche","pizza","hamburguer","comida","alimento","pacoca","sorvete","cafe","ifood","rappi","delivery","hortifruti","bolo","salgado","fruta","carne","frango","peixe","acai","vendinha","mercadinho","minimercado","mercearia","bodega","budega","armazem","atacadao","atacarejo","sacolao","emporio","padoca","panificadora","espetinho","quentinha","pastel","pastelaria","tapioca","cuscuz","dogao","cachorro quente","churrascaria","sorveteria","cantina","self service","selfservice","buffet","coxinha","empada","sushi","bomboniere","distribuidora","picole","geladinho","sacole","chup chup","dindin","doce","doceria","confeitaria","docinho","brigadeiro","trufa","chocolate","bala","chiclete","pirulito","biscoito","bolacha","salgadinho","pipoca","suco","refri","milkshake","cafeteria","cafezinho","lanchinho","merenda","sanduiche","misto quente","x burguer","xburguer","x tudo","x salada","hot dog","esfiha","esfirra","kibe","quibe","pamonha","churros","crepe","torta","petisco","tira gosto","porcao","iogurte","leite","queijo","ovo","arroz","feijao","macarrao","verdura","legume","frios","picanha","linguica","vinho","chopp","chope","energetico","agua de coco","caldo de cana"]},
+      {cat:"restaurante",words:["hamburgueria","hamburgueira","hamburger","burger","burguer","smash","pizzaria","pizza delivery","creperia","temakeria","choperia","cervejaria","petiscaria","galeteria","esfiharia","esfirraria","acaiteria","tapiocaria","espetaria","rotisseria","lanche no","lancheria","cachorroquente","hotdog","food truck","foodtruck","trailer de lanche","barraca de lanche","quiosque","boteco","botequim","restaurante japones","japones","comida japonesa","comida chinesa","starbucks","dominos","pizza hut","popeyes","jeronimo","ragazzo","mcdonald","mc donalds","mequi","aiqfome","ze delivery","99food","keeta","rodizio","temaki","yakisoba","caipirinha","burger king","subway","kfc","habibs","bobs","outback","giraffas","spoleto","madero","coco bambu","china in box","almoco","jantar","janta","lanchonete","marmita","mcdonalds","restaurante","lanche","pizza","hamburguer","ifood","rappi","delivery","espetinho","quentinha","pastel","pastelaria","dogao","cachorro quente","churrascaria","sorveteria","cantina","self service","selfservice","buffet","sushi","chopp","chope","milkshake","cafeteria","lanchinho","sanduiche","misto quente","x burguer","xburguer","x tudo","x salada","hot dog","esfiha","esfirra","crepe","petisco","tira gosto","porcao","pastel de feira","comer fora","comi fora","fast food","tele entrega"]},
+      {cat:"alimentacao",words:["frangaria","peixaria","feira livre","frutaria","casa de carnes","laticinio","padaria e confeitaria","docaria","brigaderia","chocolateria","cacau show","kopenhagen","pro churrasco","no churrasco","para o churrasco","para churrasco","do churrasco","carvao","coca cola","coca","guarana","agua mineral","garrafa de agua","galao de agua","garrafao de agua","agua com gas","camarao","presunto","mortadela","salsicha","bacon","manteiga","margarina","requeijao","oleo de cozinha","oleo de soja","azeite","acucar","sal","farinha","fuba","tempero","molho de tomate","extrato de tomate","maionese","ketchup","banana","maca","laranja","limao","uva","manga","mamao","abacaxi","melancia","morango","tomate","cebola","alho","batata","cenoura","alface","bombom","cereal","granola","aveia","mel","cachaca","whisky","vodka","gin","vitamina de","assai","carrefour","pao de acucar","guanabara","gbarbosa","bompreco","nordestao","sams club","makro","compras do mes","rancho","feira do mes","cafe da tarde","pao de queijo","croissant","bolinho","brownie","cookie","donut","acaraje","baiao","carne de sol","charque","cafe da manha","pao","paes","quitanda","bebida","cerveja","refrigerante","mercado","supermercado","conveniencia","feira","padaria","acougue","comida","alimento","pacoca","sorvete","cafe","hortifruti","bolo","salgado","fruta","carne","frango","peixe","acai","vendinha","mercadinho","minimercado","mercearia","bodega","budega","armazem","atacadao","atacarejo","sacolao","emporio","padoca","panificadora","tapioca","cuscuz","coxinha","empada","bomboniere","distribuidora","picole","geladinho","sacole","chup chup","dindin","doce","doceria","confeitaria","docinho","brigadeiro","trufa","chocolate","bala","chiclete","pirulito","biscoito","bolacha","salgadinho","pipoca","suco","refri","cafezinho","merenda","kibe","quibe","pamonha","churros","torta","iogurte","leite","queijo","ovo","arroz","feijao","macarrao","verdura","legume","frios","picanha","linguica","vinho","energetico","agua de coco","caldo de cana"]},
       {cat:"transporte",words:["conserto do carro","conserto da moto","conserto de carro","abasteci","abastecer","abastecimento","lava jato","lavagem do carro","lavar o carro","ipva","licenciamento","multa de transito","multa do carro","seguro do carro","parcela do carro","financiamento do carro","bicicleta","patinete","capacete","recarga do vem","bilhete unico","cartao de transporte","moto","etanol","diesel","van","lotacao","passagem","gasolina","combustivel","uber","99 pop","99pop","99 taxi","taxi","onibus","metro","estacionamento","pedagio","posto","mototaxi","oleo","pneu","carro"]},
-      {cat:"saude",words:["plano de saude","dipirona","paracetamol","ibuprofeno","antibiotico","vacina","lente de contato","whey","creatina","shampoo","condicionador","sabonete","pasta de dente","creme dental","escova de dente","fio dental","desodorante","fralda","absorvente","protetor solar","hidratante","curativo","band aid","soro","drogaria","otica","oculos","laboratorio","posto de saude","fisioterapia","psicologo","terapia","farmacia","remedio","medico","consulta","exame","hospital","clinica","dentista","plano","unimed","academia","gym","suplemento","vitamina"]},
+      {cat:"saude",words:["plano de saude","dipirona","paracetamol","ibuprofeno","antibiotico","vacina","lente de contato","whey","creatina","protetor solar","curativo","band aid","soro","drogaria","otica","oculos","laboratorio","posto de saude","fisioterapia","psicologo","terapia","farmacia","remedio","medico","consulta","exame","hospital","clinica","dentista","plano","unimed","academia","gym","suplemento","vitamina"]},
       {cat:"lazer",words:["ingresso","pousada","airbnb","playstation","xbox","nintendo","boliche","karaoke","museu","zoologico","clube","meia entrada","camarote","cinema","teatro","show","netflix","spotify","streaming","viagem","hotel","passeio","praia","parque","jogo","game","bar","balada","festa","churrasco","piscina","serie"]},
       {cat:"transporte",words:["oficina","mecanico","funilaria","borracheiro","autocentro","auto center","troca de oleo","revisao","freio","bateria do carro","pneu","alignment","alinhamento","balanceamento","retifica"]},
       {cat:"moradia",words:["botijao","gas de cozinha","material de limpeza","produto de limpeza","detergente","sabao","sabao em po","amaciante","agua sanitaria","desinfetante","papel higienico","papel toalha","vassoura","rodo","lampada","tinta","financiamento da casa","prestacao da casa","parcela da casa","parcela do apartamento","conta de celular","recarga de celular","material de construcao","construcao","cimento","home center","geladeira","fogao","sofa","movel","moveis","eletrodomestico","cama","colchao","maquina de lavar","aluguel","condominio","iptu","agua","luz","energia","gas","internet","telefone","celular","manutencao","reforma"]},
       {cat:"pets",words:["racao","pet shop","petshop","veterinario","veterinaria","banho e tosa","tosa","vacina do cachorro","vacina do gato","areia do gato","coleira","casa de racao"]},
       {cat:"educacao",words:["material escolar","caderno","caneta","lapis","uniforme escolar","mensalidade da escola","escola","faculdade","curso","livro","material","mensalidade","matricula","jiu jitsu","jiu-jitsu","ingles","idioma","apostila"]},
       {cat:"vestuario",words:["shein","renner","riachuelo","zara","cueca","calcinha","sutia","meia","biquini","bermuda","chinelo","sandalia","bolsa","jaqueta","casaco","bone","havaianas","pijama","roupa","sapato","tenis","blusa","calca","vestido","camisa","shorts","moda","calcado"]},
-      {cat:"servicos",words:["conserto de","conserto da","conserto do","encanador","lavanderia","costureira","cartorio","chaveiro","despachante","advogado","contador","dedetizacao","frete","mudanca","correios","cabelo","barbeiro","barbearia","salao","manicure","servico","reparo","conserto","faxina","diarista","mecanico","pintura","eletricista"]},
-      {cat:"outros",words:["mercado livre","shopee","amazon","aliexpress","temu","presente","doacao","dizimo","oferta da igreja","vaquinha"]},
+      {cat:"beleza",words:["shampoo","condicionador","sabonete","pasta de dente","creme dental","escova de dente","fio dental","desodorante","absorvente","hidratante","cabelo","barbeiro","barbearia","salao","manicure","corte de cabelo","cabeleireiro","cabeleireira","salao de beleza","pedicure","unha","sobrancelha","depilacao","maquiagem","perfume","esmalte","batom","cosmetico","barbeador","boticario","natura","estetica","massagem"]},
+      {cat:"filhos",words:["fralda","lenco umedecido","brinquedo","mamadeira","chupeta","baba","mesada","berco","carrinho de bebe","roupa de bebe","enxoval","festa infantil","leite do bebe","formula infantil","creche","bercario"]},
+      {cat:"dividas",words:["emprestimo","parcela do emprestimo","consignado","divida","renegociacao","acordo","parcela do acordo","serasa","juros","cheque especial","juros do cartao","juros da fatura"]},
+      {cat:"servicos",words:["conserto de","conserto da","conserto do","encanador","lavanderia","costureira","cartorio","chaveiro","despachante","advogado","contador","dedetizacao","frete","mudanca","correios","servico","reparo","conserto","faxina","diarista","mecanico","pintura","eletricista"]},
+      {cat:"outros",words:["mercado livre","shopee","amazon","aliexpress","temu","presente"]},
+      {cat:"doacoes",words:["doacao","dizimo","oferta da igreja","oferta na igreja","vaquinha","caridade","oferta do culto"]},
       {cat:"salario",words:["salario","pro-labore","pro labore","prolabore","holerite"]},
+      ...(type==="income"?[{cat:"beneficio",words:["vale alimentacao","vale-alimentacao","vale refeicao","vale-refeicao","beneficio","ticket alimentacao","ticket refeicao","cesta basica","auxilio","bolsa familia"]}]:[]),
       {cat:"freelance",words:["freela","freelance","projeto","cliente","comissao","servico prestado"]},
       {cat:"investimento",words:["investimento","aplicacao","poupanca","dividendo","rendimento","tesouro","fundo"]},
     ];
@@ -1110,14 +1124,14 @@ function callAI(text){
     // Rede de segurança: se nenhuma palavra bateu, um pedaço de palavra de
     // comida ainda manda para Alimentação ("hamburgueria", "pizzaria nova",
     // "lanchonete do zé", nomes que a lista não conhece).
-    if(type!=="income" && category==="outros" && /(hamburg|burg(u)?er|pizz|lanch|sorvet|acai|pastel|padar|padoc|confeit|docer|salgad|espetinh|restaur|comid|bebid|cervej|chop|mercad(?!o livre)|aliment|refeic|marmit|quentinh|petisc|tapioc|cuscuz|feirinh|hortifrut|sushi|temak|esfi|crep|cafeteri|cafezin|lanchinh)/.test(t)) category="alimentacao";
+    if(type!=="income" && category==="outros" && /(hamburg|burg(u)?er|pizz|lanch|sorvet|acai|pastel|padar|padoc|confeit|docer|salgad|espetinh|restaur|comid|bebid|cervej|chop|mercad(?!o livre)|aliment|refeic|marmit|quentinh|petisc|tapioc|cuscuz|feirinh|hortifrut|sushi|temak|esfi|crep|cafeteri|cafezin|lanchinh)/.test(t)) category=/(hamburg|burg(u)?er|pizz|lanch|sorvet|pastel|espetinh|restaur|marmit|quentinh|petisc|sushi|temak|esfi|crep|chop)/.test(t)?"restaurante":"alimentacao";
     // Locais que a casa criou no lançamento rápido valem antes das regras.
     if(type!=="income"){ try{ const meu=(state.settings.locaisProprios||[]).find(l=>l&&l.label&&l.cat&&temPalavra(normCat(l.label))); if(meu) category=meu.cat; }catch(e){} }
     if(type==="income" && /\b(vendi|vendemos|venda)\b/.test(t) && category==="freelance") category="outros";
     if(type==="income" && /\b13\s*[º°]|d[eé]cimo\s+terceiro/i.test(text)) category="salario";   // 13º é salário
     if(ehInvest) category="investimento";
     if(type==="income" && /\b(rendeu|renderam|resgatei|resgate|dividendos?)\b/.test(t)) category="investimento";
-    else if(type==="income" && !["salario","freelance","investimento","outros"].includes(category)) category="outros";
+    else if(type==="income" && !["salario","freelance","investimento","beneficio","outros"].includes(category)) category="outros";
     // Extrai descrição de forma inteligente — captura "o quê" e "onde" juntos
     // Ex: "gastei 50 com remédio na farmácia" → "Remédio na Farmácia"
     // Ex: "comprei sofá no shopping em 9x" → "Sofá no Shopping"
@@ -3172,7 +3186,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261226003318';
+const VERSAO_APP = '20261226015330';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5472,6 +5486,7 @@ let _qPay   = '';   // pagamento selecionado (começa com o último usado, ver u
 const Q_FONTES = [
   {id:'salario',   icon:'💼', label:'Salário'},
   {id:'freela',    icon:'🧾', label:'Freela'},
+  {id:'beneficio', icon:'🎫', label:'Benefício'},
   {id:'vendas',    icon:'🏷️', label:'Vendas'},
   {id:'comissao',  icon:'📈', label:'Comissão'},
   {id:'reembolso', icon:'↩️', label:'Reembolso'},
@@ -5546,8 +5561,10 @@ const Q_PLACES = [
   {id:'feira',      label:'Feira',       icon:'🥬',cat:'alimentacao'},
   {id:'hortifruti', label:'Hortifruti',  icon:'🍎',cat:'alimentacao'},
   {id:'acougue',    label:'Açougue',     icon:'🥩',cat:'alimentacao'},
-  {id:'lanchonete', label:'Lanchonete',  icon:'🍔',cat:'alimentacao'},
-  {id:'restaurante',label:'Restaurante', icon:'🍽️',cat:'alimentacao'},
+  {id:'lanchonete', label:'Lanchonete',  icon:'🍔',cat:'restaurante'},
+  {id:'restaurante',label:'Restaurante', icon:'🍽️',cat:'restaurante'},
+  {id:'delivery',   label:'Delivery',    icon:'🛵',cat:'restaurante'},
+  {id:'salao',      label:'Salão ou barbearia',icon:'✂️',cat:'beleza'},
   {id:'conveniencia',label:'Conveniência',icon:'🏪',cat:'alimentacao'},
   {id:'moradia',    label:'Moradia',     icon:'🏠',cat:'moradia'},
   {id:'transporte', label:'Transporte',  icon:'🚗',cat:'transporte'},
@@ -5563,9 +5580,9 @@ const Q_PLACES = [
 ];
 // Grupos do orçamento, na ordem em que aparecem em "Ver todos".
 const Q_GRUPOS = [
-  {id:'alimentacao',label:'Comida'}, {id:'moradia',label:'Casa'}, {id:'transporte',label:'Transporte'},
+  {id:'alimentacao',label:'Comida'}, {id:'restaurante',label:'Restaurante e delivery'}, {id:'moradia',label:'Casa'}, {id:'transporte',label:'Transporte'},
   {id:'saude',label:'Saúde'}, {id:'lazer',label:'Lazer'}, {id:'educacao',label:'Educação'},
-  {id:'vestuario',label:'Roupa'}, {id:'servicos',label:'Serviços'}, {id:'pets',label:'Pets'}, {id:'outros',label:'Outros'}
+  {id:'vestuario',label:'Roupa'}, {id:'servicos',label:'Serviços'}, {id:'pets',label:'Pets'}, {id:'filhos',label:'Filhos'}, {id:'beleza',label:'Beleza e cuidados'}, {id:'doacoes',label:'Doações'}, {id:'outros',label:'Outros'}
 ];
 // Locais que a casa criou em "Não achei, vou escrever". Viajam com a casa.
 function locaisTodos(){ return Q_PLACES.concat((state.settings.locaisProprios || []).filter(l => l && l.id && l.label)); }
@@ -5841,7 +5858,7 @@ async function handleQuickSubmit(){
     const tx = await saveTx({
       type:'income', value,
       description: fonte ? fonte.label : _qFonte,
-      category: ({ salario:'salario', freela:'freelance', comissao:'salario', rendimento:'investimento' })[_qFonte] || 'outros', paymentMethod:null, cardName:null, installments:1,
+      category: ({ salario:'salario', freela:'freelance', comissao:'salario', rendimento:'investimento', beneficio:'beneficio' })[_qFonte] || 'outros', paymentMethod:null, cardName:null, installments:1,
       date: todayStr(), time: nowTimeStr(), obs, valid:true
     });
     animarReceita(value);
@@ -5865,7 +5882,7 @@ async function handleQuickSubmit(){
   // Detecta categoria pelo local
   const catMap = {
     padaria:'alimentacao', feira:'alimentacao', acougue:'alimentacao', hortifruti:'alimentacao',
-    supermercado:'alimentacao', lanchonete:'alimentacao', restaurante:'alimentacao', conveniencia:'alimentacao',
+    supermercado:'alimentacao', lanchonete:'restaurante', restaurante:'restaurante', delivery:'restaurante', salao:'beleza', conveniencia:'alimentacao',
     oficina:'transporte', transporte:'transporte', farmacia:'saude',
     lazer:'lazer', vestuario:'vestuario', moradia:'moradia',
     educacao:'educacao', servicos:'servicos', outros:'outros',
@@ -8570,13 +8587,19 @@ const ICONES = {
   maleta:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12h18M11 12v2h2v-2"/>',
   troca:'<path d="M4 8h15l-3.5-3.5"/><path d="M20 16H5l3.5 3.5"/><circle cx="7" cy="8" r=".01"/>',
   trofeu:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z"/>',
+  talheres:'<path d="M7 3v7a2.5 2.5 0 0 1-2.500 2.500V21M4 3v5M10 3v5a2.500 2.500 0 0 1-2.500 2.500"/><path d="M17 21v-7h-2.500V8c0-3 1.500-5 2.500-5z"/>',
+  bebe:'<circle cx="12" cy="12" r="8.500"/><path d="M9 11v.01M15 11v.01M9 15c1.600 1.600 4.400 1.600 6 0M12 3.500c-1.500 1.500 0 3 1.500 2.500"/>',
+  tesoura:'<circle cx="6" cy="6.500" r="2.500"/><circle cx="6" cy="17.500" r="2.500"/><path d="M8.200 8 20 18M8.200 16 20 6"/>',
+  banco:'<path d="M3 9.500 12 4l9 5.500zM5 10v8M10 10v8M14 10v8M19 10v8M3 20.500h18"/>',
+  coracao:'<path d="M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20z"/>',
+  vale:'<path d="M3 8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v2.500a1.500 1.500 0 0 0 0 3V16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2.500a1.500 1.500 0 0 0 0-3z"/><path d="M14.500 7v10" stroke-dasharray="2 2"/>',
   repete:'<path d="M17 2.5l3 3-3 3"/><path d="M4 11V9.5a4 4 0 0 1 4-4h12"/><path d="M7 21.5l-3-3 3-3"/><path d="M20 13v1.5a4 4 0 0 1-4 4H4"/>'
 };
 const EMOJI_ICONE = {
   '🏠':'casa','🏡':'casa','🎤':'mic','🎙':'mic','🎯':'alvo','💼':'carteira','☰':'menu','👥':'pessoas','🧾':'recibo','💳':'cartao',
   '📆':'calendario','📅':'calendario','🗓':'calendario','📊':'barras','📈':'sobe','🧮':'calc','💚':'guardar','💰':'carteira','🛒':'carrinho','🚗':'carro',
   '💊':'pilula','🎮':'controle','📚':'livro','👕':'camisa','🔧':'chave','🐾':'pata','📦':'caixa','💻':'notebook','📋':'lista',
-  '🎓':'capelo','⚙':'engrenagem','🔔':'sino','📷':'camera','📸':'camera','📎':'clipe','🗑':'lixo','✏':'lapis','💡':'luz','🔁':'repete','🧰':'maleta','🤝':'troca','🏆':'trofeu'
+  '🎓':'capelo','⚙':'engrenagem','🔔':'sino','📷':'camera','📸':'camera','📎':'clipe','🗑':'lixo','✏':'lapis','💡':'luz','🔁':'repete','🧰':'maleta','🍽':'talheres','👶':'bebe','✂':'tesoura','🏦':'banco','❤':'coracao','🎫':'vale','🤝':'troca','🏆':'trofeu'
 };
 function svgIcone(nome, tam){
   const p = ICONES[nome]; if(!p) return '';
@@ -9129,7 +9152,8 @@ function categoriaPorTexto(d){
   const regras = [
     ['assinaturas', /netflix|spotify|deezer|disney|prime video|amazon prime|hbo|globoplay|youtube premium|apple\.com|icloud|google one|chatgpt|openai|paramount|crunchyroll|assinatura/],
     ['trabalho', /ferrament|coworking|grafica|uniforme/],
-    ['alimentacao', /mercad|superm|atacad|assai|carrefour|padaria|panific|acougue|hortifruti|feira|restaur|lanch|pizz|burger|ifood|rappi|bar |cafe|sorvet|delivery/],
+    ['restaurante', /restaur|lanch|pizz|burger|ifood|rappi|bar |sorvet|delivery|churrasc|pastel|espet/],
+    ['alimentacao', /mercad|superm|atacad|assai|carrefour|padaria|panific|acougue|hortifruti|feira|cafe/],
     ['transporte', /uber|99 ?app|99pop|posto|combust|gasolin|etanol|shell|ipiranga|estacion|pedagio|sem parar|onibus|metro|passagem|oficina|auto ?pecas/],
     ['saude', /farmac|drogar|droga ?raia|pague ?menos|hospital|clinic|laborat|dentist|unimed|hapvida|medic|otica/],
     ['moradia', /aluguel|condomin|energia|equatorial|enel|cemig|copel|celpe|agua|saneamento|casal|sabesp|internet|claro|vivo|tim |oi fibra|gas |iptu/],
@@ -9137,7 +9161,10 @@ function categoriaPorTexto(d){
     ['lazer', /youtube|cinema|ingresso|show|steam|playstation|xbox|viagem|hotel|airbnb/],
     ['vestuario', /renner|riachuelo|c&a|cea |zara|shein|calcad|sapat|roupa|moda|centauro|netshoes/],
     ['pets', /petz|cobasi|pet ?shop|racao|veterin|agropec|banho e tosa/],
-    ['servicos', /salao|barbear|lavander|seguro|tarifa|anuidade|cartorio|correios/]
+    ['beleza', /salao|barbear|cabelei|estetica|boticario|natura cosm|sephora/],
+    ['doacoes', /igreja|dizimo|doacao/],
+    ['dividas', /emprestimo|consignado|renegoc|juros|iof|serasa/],
+    ['servicos', /lavander|seguro|tarifa|anuidade|cartorio|correios/]
   ];
   for(const [cat, re] of regras) if(re.test(t)) return cat;
   return 'outros';
@@ -11293,7 +11320,7 @@ async function lerNotaManual(){
   const forma = /credito/.test(pg) ? 'crédito' : /debito/.test(pg) ? 'débito' : /pix/.test(pg) ? 'pix' : /dinheiro/.test(pg) ? 'dinheiro' : '';
   const sel = document.getElementById('mPayment');
   if(forma && sel && [...sel.options].some(o => o.value === forma)){ sel.value = forma; toggleCardFields('m'); }
-  const dCat = /mercado|supermerc|atacad|padaria|panific|acougue|hortifruti|restaurante|lanch/.test(semAcento(nota.mercado)) ? 'alimentacao' : /farma|drogar/.test(semAcento(nota.mercado)) ? 'saude' : /posto|combust/.test(semAcento(nota.mercado)) ? 'transporte' : '';
+  const dCat = /restaurante|lanch|pizz|burger/.test(semAcento(nota.mercado)) ? 'restaurante' : /mercado|supermerc|atacad|padaria|panific|acougue|hortifruti/.test(semAcento(nota.mercado)) ? 'alimentacao' : /farma|drogar/.test(semAcento(nota.mercado)) ? 'saude' : /posto|combust/.test(semAcento(nota.mercado)) ? 'transporte' : '';
   if(dCat) set('mCat', dCat);
   const obs = document.getElementById('mObs');
   if(obs && !obs.value) obs.value = nota.itens.length + (nota.itens.length > 1 ? ' itens' : ' item') + ' na nota';
@@ -11512,6 +11539,56 @@ function detectCreditInText(text){
 
 // Folha de escolha: mostra um título, um texto e botões; devolve o valor do
 // botão tocado, ou null se a pessoa fechar.
+// Tocar em qualquer caixa de categoria abre a lista com busca. Aceita também o
+// que a pessoa comprou ("fralda", "ifood"), não só o nome da categoria.
+const BUSCA_CAT = { alimentacao:'mercado supermercado feira padaria acougue comida bebida', restaurante:'ifood lanche pizza hamburguer almoco jantar marmita bar comer fora', transporte:'gasolina combustivel uber onibus carro moto oficina estacionamento pedagio ipva', saude:'farmacia remedio medico consulta exame dentista plano academia', lazer:'cinema viagem hotel passeio jogo festa show', moradia:'casa aluguel luz energia agua gas internet condominio iptu reforma movel', educacao:'escola faculdade curso livro material mensalidade', vestuario:'roupa sapato tenis calcado', servicos:'conserto encanador eletricista faxina advogado contador frete', pets:'cachorro gato racao veterinario', filhos:'crianca bebe fralda brinquedo baba creche mesada', beleza:'cabelo barbeiro barbearia salao unha manicure perfume shampoo maquiagem', dividas:'emprestimo acordo juros financiamento consignado serasa', doacoes:'dizimo igreja oferta caridade vaquinha', assinaturas:'netflix spotify streaming', trabalho:'ferramenta equipamento uniforme', outros:'presente compras diversos', salario:'pagamento holerite pro-labore', freelance:'bico extra cliente comissao', beneficio:'vale alimentacao refeicao ticket auxilio', investimento:'poupanca rendimento cdb tesouro' };
+function buscarCategorias(ops, termo){
+  const q = normCat(termo); if(!q) return ops;
+  const nota = o => { const n = semAcento(o.t), a = BUSCA_CAT[o.v] || ''; return n.startsWith(q) ? 0 : n.split(' ').some(p => p.startsWith(q)) ? 1 : a.split(' ').some(p => p.startsWith(q)) || (q.includes(' ') && a.includes(q)) ? 2 : n.includes(q) ? 3 : 9; };
+  return ops.map((o, i) => [nota(o), i, o]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+}
+function abrirBuscaCategoria(sel){
+  document.getElementById('folhaCategoria')?.remove();
+  const ops = [...sel.options].map(o => ({ v: o.value, t: CATS[o.value]?.label || o.textContent.trim() }));
+  const d = document.createElement('div'); d.id = 'folhaCategoria';
+  d.style.cssText = 'position:fixed;inset:0;z-index:2147483300;background:rgba(3,6,12,.72);display:flex;align-items:flex-end;justify-content:center;font-family:Sora,sans-serif;';
+  d.innerHTML = `<div role="dialog" aria-label="Escolher categoria" style="width:100%;max-width:520px;height:min(620px,86%);background:#0F1318;border:1px solid rgba(255,255,255,.1);border-bottom:0;border-radius:22px 22px 0 0;display:flex;flex-direction:column;color:#e8edf5;">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 10px 2px 18px;"><div style="font-size:16px;font-weight:800;">Categoria</div><button id="fcFechar" aria-label="Fechar" style="background:none;border:0;color:#8892a4;font-size:26px;line-height:1;width:44px;height:44px;cursor:pointer;">×</button></div>
+    <div style="padding:4px 18px 10px;"><input id="fcBusca" class="input" type="text" autocomplete="off" autocorrect="off" enterkeyhint="done" aria-label="Buscar categoria" placeholder="Buscar: fralda, ifood, barbeiro"></div>
+    <div id="fcLista" style="flex:1;overflow-y:auto;padding:0 10px calc(14px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;"></div></div>`;
+  const inp = d.querySelector('#fcBusca'), lista = d.querySelector('#fcLista');
+  const vv = window.visualViewport, ajusta = () => { if(vv){ d.style.height = vv.height + 'px'; d.style.top = vv.offsetTop + 'px'; d.style.bottom = 'auto'; } };
+  const fim = () => { if(vv){ vv.removeEventListener('resize', ajusta); vv.removeEventListener('scroll', ajusta); } document.removeEventListener('keydown', tecla, true); d.remove(); };
+  const escolhe = v => { fim(); sel.value = v; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); };
+  const tecla = e => { if(e.key === 'Escape'){ e.stopPropagation(); fim(); } };
+  const desenha = () => {
+    const l = buscarCategorias(ops, inp.value);
+    lista.innerHTML = l.map(o => { const c = CATS[o.v], ic = c && svgIcone(EMOJI_ICONE[c.icon.replace(/\uFE0F/g, '')], 21), on = o.v === sel.value;
+      return `<button type="button" data-cat="${escCli(o.v)}" style="display:flex;align-items:center;gap:13px;width:100%;min-height:50px;padding:0 10px;border:0;border-radius:12px;background:${on ? 'rgba(43,197,152,.12)' : 'none'};color:${on ? '#2BC598' : '#e8edf5'};font:600 15px Sora,sans-serif;text-align:left;cursor:pointer;"><span style="width:22px;color:${on ? '#2BC598' : '#8892a4'};">${ic || ''}</span>${escCli(o.t)}</button>`; }).join('')
+      || '<p style="padding:22px 10px;color:#8892a4;font-size:14px;line-height:1.5;">Nenhuma categoria com esse nome. Tente outra palavra ou escolha Outros.</p>';
+    lista.querySelectorAll('button[data-cat]').forEach(b => b.onclick = () => escolhe(b.dataset.cat));
+  };
+  inp.oninput = () => { desenha(); lista.scrollTop = 0; };
+  inp.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); const p = lista.querySelector('button[data-cat]'); if(inp.value.trim() && p) p.click(); } };
+  d.querySelector('#fcFechar').onclick = fim; d.addEventListener('click', e => { if(e.target === d) fim(); });
+  document.addEventListener('keydown', tecla, true); if(vv){ vv.addEventListener('resize', ajusta); vv.addEventListener('scroll', ajusta); }
+  document.body.appendChild(d); desenha();
+  lista.querySelector(`button[data-cat="${CSS.escape(sel.value)}"]`)?.scrollIntoView({ block: 'center' });
+  if(matchMedia('(hover:hover) and (pointer:fine)').matches) inp.focus(); // no celular o teclado só sobe se a pessoa tocar na busca
+}
+// Um botão invisível por cima da caixa: a caixa continua guardando e mostrando o valor.
+(function(){
+  const SEL = '#mCat,#editCat,#fCat,#efCat,#folhaFiltros select[data-g="cat"]';
+  const veste = () => document.querySelectorAll(SEL).forEach(s => {
+    if(s.parentNode && s.parentNode.classList.contains('ccat')) return;
+    const w = document.createElement('span'), b = document.createElement('button'); w.className = 'ccat'; w.style.cssText = 'display:block;position:relative;width:100%;min-width:0;';
+    b.type = 'button'; b.setAttribute('aria-label', 'Escolher categoria'); b.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;background:none;border:0;padding:0;margin:0;cursor:pointer;z-index:1;';
+    b.onclick = e => { e.preventDefault(); abrirBuscaCategoria(s); }; s.tabIndex = -1;
+    s.replaceWith(w); w.appendChild(s); w.appendChild(b);
+  });
+  let m = false; new MutationObserver(() => { if(m) return; m = true; Promise.resolve().then(() => { m = false; veste(); }); }).observe(document.documentElement, { childList: true, subtree: true });
+  veste();
+})();
 function escolherNaFolha(titulo, texto, opcoes){
   return new Promise(resolve => {
     const velho = document.getElementById('folhaEscolha'); if(velho) velho.remove();
@@ -14120,7 +14197,7 @@ function montarDemo(){
 
   state.settings = {
     person: 'patrão', scriptUrl: '',
-    budgets: { alimentacao:1400, transporte:1300, saude:700, lazer:1500, moradia:2400, educacao:1300, vestuario:1000, servicos:300, outros:700 },
+    budgets: { alimentacao:1400, restaurante:1300, beleza:250, transporte:1300, saude:700, lazer:600, moradia:2400, educacao:1300, vestuario:1000, servicos:300, outros:700 },
     cards: [ { nome:'Nubank', fechamento:28, vencimento:5, limite:8000 }, { nome:'Inter', fechamento:20, vencimento:27, limite:4000 } ],
     assinaturas: [
       { id:'d_as1', nome:'Netflix',  valor:44.90, cartao:'Nubank', dia:5,  category:'assinaturas', desde:mesAtual },
@@ -14140,9 +14217,9 @@ function montarDemo(){
 
   const modelos = [
     ['alimentacao','Mercado',180,420,'débito'], ['alimentacao','Padaria',14,38,'pix'], ['alimentacao','Feira',45,110,'dinheiro'],
-    ['alimentacao','iFood',38,96,'crédito'], ['transporte','Combustível',120,230,'crédito'], ['transporte','Uber',16,44,'crédito'],
-    ['saude','Farmácia',28,140,'pix'], ['lazer','Cinema',48,96,'crédito'], ['lazer','Restaurante',95,240,'crédito'],
-    ['vestuario','Roupas',80,260,'crédito'], ['educacao','Material escolar',40,130,'pix'], ['servicos','Barbearia',40,60,'pix'],
+    ['restaurante','iFood',38,96,'crédito'], ['transporte','Combustível',120,230,'crédito'], ['transporte','Uber',16,44,'crédito'],
+    ['saude','Farmácia',28,140,'pix'], ['lazer','Cinema',48,96,'crédito'], ['restaurante','Restaurante',95,240,'crédito'],
+    ['vestuario','Roupas',80,260,'crédito'], ['educacao','Material escolar',40,130,'pix'], ['beleza','Barbearia',40,60,'pix'],
     ['outros','Presente',60,180,'pix'], ['moradia','Conserto',70,220,'pix']
   ];
   const txs = []; let n = 0;
@@ -14161,7 +14238,7 @@ function montarDemo(){
       const md = modelos[Math.floor(rnd() * modelos.length)];
       const d = 1 + Math.floor(rnd() * ultimo);
       const credito = md[4] === 'crédito';
-      empurra({ type:'expense', value: Math.round(entre(md[2], md[3]) * (atras === 1 && (md[0]==='lazer'||md[0]==='alimentacao') ? 1.35 : 1) * 100) / 100,
+      empurra({ type:'expense', value: Math.round(entre(md[2], md[3]) * (atras === 1 && (md[0]==='lazer'||md[0]==='restaurante'||md[0]==='alimentacao') ? 1.35 : 1) * 100) / 100,
         category: md[0], description: md[1], person: rnd() < 0.55 ? 'eu' : 'esposa',
         paymentMethod: md[4], cardName: credito ? (rnd() < 0.7 ? 'Nubank' : 'Inter') : null,
         date: dia(d), time: String(8 + Math.floor(rnd()*13)).padStart(2,'0') + ':' + String(Math.floor(rnd()*60)).padStart(2,'0') });
