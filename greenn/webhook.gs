@@ -1109,7 +1109,7 @@ function enviarEmail(email, nome, codigo, plano) {
   var passos = [
     'Abra <a href="' + APP_URL + '" style="color:#0f9f77;font-weight:bold">flowcents.com.br/app</a> no celular.',
     'Toque em criar conta e cadastre seu e-mail e uma senha.',
-    'Quando pedir o código, digite o que está aqui em cima.',
+    'Quando pedir o código, copie o que está aqui em cima e toque em "Colar o código".',
     'Para deixar na tela do celular: no iPhone, abra no Safari, toque nos três tracinhos ao lado do endereço do site, depois em Compartilhar, em Ver mais e em "Adicionar à Tela de Início". No Android, toque nos três pontinhos e em "Instalar app".'
   ];
   if (casal) passos.push('Para a outra pessoa entrar: no app, toque em <b>Mais</b>, depois em <b>Ajustes</b>, e em <b>A casa</b> toque em <b>Convidar por e-mail</b>. A gente manda o convite com o código para ela.');
@@ -1365,19 +1365,40 @@ var REPO_AVISOS = 'thiagojoc/flowcents';
 function _dispararWorkflow(arquivo, entradas) {
   var token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
   if (!token) { console.warn('Falta a propriedade GITHUB_TOKEN.'); return 0; }
-  var r = UrlFetchApp.fetch('https://api.github.com/repos/' + REPO_AVISOS + '/actions/workflows/' + arquivo + '/dispatches', {
+  var pedido = function () { return UrlFetchApp.fetch('https://api.github.com/repos/' + REPO_AVISOS + '/actions/workflows/' + arquivo + '/dispatches', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
     payload: JSON.stringify({ ref: 'main', inputs: entradas || {} })
-  });
+  }); };
+  // Endereço fora do ar por um instante: tenta mais uma vez antes de desistir.
+  var r = null;
+  try { r = pedido(); } catch (err) { console.warn(arquivo + ': ' + err); }
+  if (!r || r.getResponseCode() >= 500) { Utilities.sleep(8000); try { r = pedido(); } catch (err2) { console.warn(arquivo + ' de novo: ' + err2); return 0; } }
   var c = r.getResponseCode();
   if (c !== 204) console.warn(arquivo + ': ' + c + ' ' + r.getContentText().slice(0, 200));
   return c;
 }
 
+// Cliente pagou e o e-mail do código falhou: tenta de novo a cada 15 minutos,
+// por até 3 dias, com o MESMO código. Venda reembolsada não entra.
+function reenviarFalhas() {
+  var trava = LockService.getScriptLock(); trava.waitLock(20000);
+  try {
+    var aba = abaVendas(), v = aba.getDataRange().getValues(), n = 0;
+    for (var i = 1; i < v.length && n < 10; i++) {
+      if (v[i][2] !== 'paga' || !v[i][7] || String(v[i][8]).indexOf('FALHOU') !== 0) continue;
+      if (Date.now() - new Date(v[i][0]).getTime() > 3 * 86400000) continue;
+      try { enviarEmail(String(v[i][5]), String(v[i][4] || ''), v[i][7], v[i][3]); } catch (err) { continue; }
+      aba.getRange(i + 1, 9).setValue('sim, reenviado'); n++;
+    }
+    return n;
+  } finally { trava.releaseLock(); }
+}
+
 // A cada 15 minutos, das 5h às 22h: avisos de aula 15 minutos antes.
 function dispararAulas() {
   var h = Number(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'H'));
+  try { reenviarFalhas(); } catch (err) { console.warn('reenviar: ' + err); }
   if (h < 4 || h > 22) return;   // aula das 5h é avisada a partir das 4h40
   _dispararWorkflow('aulas.yml', {});
 }
