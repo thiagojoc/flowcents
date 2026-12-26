@@ -2994,7 +2994,7 @@ function alternarAviso(k){
   if(uid && !MODO_DEMO) _fbInit().then(fb => fb.setDoc(fb.doc(fb.db, 'users', uid), { avisosOff: l }, { merge: true })).catch(e => registrarErro('avisos: salvar', e));
 }
 function chaveLiga(ligado, onclick, rotulo){
-  return `<div onclick="${onclick}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.06);cursor:pointer;">
+  return `<div role="switch" aria-checked="${!!ligado}" tabindex="0" onclick="${onclick}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;box-sizing:border-box;padding:10px 0;border-top:1px solid rgba(255,255,255,.06);cursor:pointer;">
     <span style="font-size:14px;color:${ligado ? '#e8edf5' : '#7c8aa3'};">${rotulo}</span>
     <span style="flex-shrink:0;width:44px;height:26px;border-radius:13px;background:${ligado ? '#00b884' : '#2a3446'};position:relative;transition:background .2s;">
       <span style="position:absolute;top:3px;left:${ligado ? '21px' : '3px'};width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;"></span>
@@ -3011,7 +3011,7 @@ let _audioDestravado = false;
 async function destravarAudio(){
   // O iPhone volta a suspender o áudio quando o app vai para segundo plano.
   // Sem religar a cada toque, os sons morriam depois da primeira saída.
-  if(_audioCtx && _audioCtx.state !== 'running'){ try{ _audioCtx.resume(); }catch(e){} }
+  if(_audioCtx && _audioCtx.state !== 'running'){ try{ _audioCtx.resume().catch(() => {}); }catch(e){} }
   if(_audioDestravado) return;
   try{
     if(!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -3035,7 +3035,7 @@ async function destravarAudio(){
   document.addEventListener(ev, destravarAudio, { once:false, passive:true, capture:true })
 );
 document.addEventListener('visibilitychange', () => {
-  if(!document.hidden && _audioCtx && _audioCtx.state !== 'running'){ try{ _audioCtx.resume(); }catch(e){} }
+  if(!document.hidden && _audioCtx && _audioCtx.state !== 'running'){ try{ _audioCtx.resume().catch(() => {}); }catch(e){} }
 });
 
 // ── ABRIR COMO BALÃO ────────────────────────────────
@@ -3064,7 +3064,7 @@ function tocarNotas(notas){
   try{
     if(!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     // iOS suspende o contexto até um gesto do usuário
-    if(_audioCtx.state !== 'running'){ try{ _audioCtx.resume(); }catch(e){} }
+    if(_audioCtx.state !== 'running'){ try{ _audioCtx.resume().catch(() => {}); }catch(e){} }
     if(_audioCtx.state !== 'running') return;
     const t0 = _audioCtx.currentTime;
     notas.forEach(n => {
@@ -3089,7 +3089,7 @@ function tocarNotas(notas){
 
 function _ctxAudio(){
   if(!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if(_audioCtx.state !== 'running'){ try{ _audioCtx.resume(); }catch(e){} }
+  if(_audioCtx.state !== 'running'){ try{ _audioCtx.resume().catch(() => {}); }catch(e){} }
   return _audioCtx;
 }
 
@@ -3306,7 +3306,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261226195734';
+const VERSAO_APP = '20261226212010';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3339,9 +3339,15 @@ setTimeout(() => { if(!(navigator.serviceWorker && navigator.serviceWorker.contr
 document.addEventListener('visibilitychange', () => { if(!document.hidden) conferirVersaoNova(); });
 let _erros = [];
 try{ _erros = JSON.parse(localStorage.getItem('ff_erros') || '[]') || []; }catch(e){ _erros = []; }
+// Erro do navegador traz um número em code (11, 8...) que sozinho não diz nada.
+function textoDoErro(e){
+  if(!e || typeof e !== 'object') return String(e || 'erro');
+  if(typeof e.code === 'string' && e.code) return e.code;
+  return [e.name && e.name !== 'Error' && e.name !== 'TypeError' ? e.name : '', e.message].filter(Boolean).join(': ') || (e.code ? 'código ' + e.code : String(e));
+}
 function registrarErro(onde, e){
   try{
-    const msg = String((e && (e.code || e.message)) || e || 'erro').slice(0, 220);
+    const msg = textoDoErro(e).slice(0, 220);
     _erros.push({ em: new Date().toISOString(), onde: String(onde).slice(0, 60), msg, tela: (typeof state !== 'undefined' && state.view) || '' });
     if(_erros.length > 30) _erros = _erros.slice(-30);
     localStorage.setItem('ff_erros', JSON.stringify(_erros));
@@ -3475,8 +3481,9 @@ async function carregarCodigosTeste(){
       try{ const l = await fb.getDoc(fb.doc(fb.db, 'licencas', String(c.codigo))); usado = l.exists() ? !!l.data().usadaPor : null; }catch(e){}
       return { codigo: String(c.codigo), plano: String(c.plano || ''), usado };
     }));
+    if(!alvo.isConnected) return;   // a tela foi redesenhada enquanto a nuvem respondia; o desenho novo busca de novo
     alvo.innerHTML = '<div class="card"><div class="section-title">🎟️ CÓDIGOS DE TESTE</div><p class="muted small" style="margin-bottom:10px;">Um código por pessoa. Toque para copiar e mande junto com o endereço do app.</p><div id="codigosLista"></div></div>';
-    const cx = document.getElementById('codigosLista');
+    const cx = alvo.querySelector('#codigosLista');
     linhas.forEach(c => {
       const b = document.createElement('button');
       b.style.cssText = 'display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;background:#171C23;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 12px;margin-bottom:6px;color:#fff;font-family:inherit;cursor:pointer;';
@@ -4513,8 +4520,6 @@ async function testarSom(){
 function toggleSom(){
   const novo = !somLigado();
   setSomLigado(novo);
-  const b = document.getElementById('btnSom');
-  if(b) b.textContent = novo ? '🔊 Som ligado' : '🔇 Som desligado';
   if(novo) somReceita(); // amostra do som ao religar
   render();
 }
@@ -10002,11 +10007,11 @@ function renderSettings(){
   <div class="card">
     <div class="section-title">🔔 LEMBRETES DE CONTAS</div>
     <p class="muted small" style="margin-bottom:14px;">Receba uma notificação no celular quando uma conta estiver vencendo ou em atraso.</p>
-    <div id="notifStatus" style="margin-bottom:12px;">${renderNotifStatus()}</div>
-    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="requestNotifPermission()">🔔 Ativar lembretes</button>
-    <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="checkRemindersNow()">🧪 Testar agora</button>
-    <div style="margin-top:14px;font-size:12px;font-weight:700;color:#8892a4;letter-spacing:.5px;">O QUE O CELULAR AVISA</div>
-    ${AVISOS_ROTULO.filter(a => !a.pro || state.settings.modoPro).map(a => chaveLiga(!avisosDesligados().includes(a.k), `alternarAviso('${a.k}')`, a.t)).join('')}
+    ${chaveLiga(estadoAviso() === 'ligado', 'alternarLembretes()', 'Lembretes neste aparelho')}
+    <div id="notifStatus">${renderNotifStatus()}</div>
+    ${estadoAviso() !== 'ligado' ? '' : `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:4px;" onclick="checkRemindersNow()">Testar agora</button>
+    <div style="margin-top:14px;font-size:12px;font-weight:700;color:#8892a4;letter-spacing:.5px;">O QUE O CELULAR AVISA</div>`}
+    ${estadoAviso() !== 'ligado' ? '' : AVISOS_ROTULO.filter(a => !a.pro || state.settings.modoPro).map(a => chaveLiga(!avisosDesligados().includes(a.k), `alternarAviso('${a.k}')`, a.t)).join('')}
   </div>
 
   <div id="codigosTeste"></div>
@@ -10021,8 +10026,8 @@ function renderSettings(){
   <div class="card">
     <div class="section-title">🔊 SOM DO APP</div>
     <p class="muted small" style="margin-bottom:14px;">Toca um aviso curto a cada lançamento e quando uma conta é paga.</p>
-    <button id="btnSom" class="btn btn-secondary btn-sm" style="width:100%;" onclick="toggleSom()">${somLigado()?'🔊 Som ligado':'🔇 Som desligado'}</button>
-    <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;" onclick="testarSom()">🧪 Testar som</button>
+    ${chaveLiga(somLigado(), 'toggleSom()', 'Som do app')}
+    ${somLigado() ? '<button class="btn btn-secondary btn-sm" style="width:100%;margin:4px 0 8px;" onclick="testarSom()">Testar som</button>' : ''}
     ${chaveLiga(vibracaoLigada(), 'alternarVibracao()', 'Vibrar ao tocar, lançar e pagar')}
     <p id="somDiag" class="muted small" style="margin:10px 0 0;min-height:14px;"></p>
     ${somLigado() ? `<div style="display:flex;align-items:center;gap:12px;margin:12px 0 4px;"><label for="volSom" style="font-size:14px;color:#e8edf5;flex-shrink:0;">Volume</label>
@@ -10035,7 +10040,7 @@ function renderSettings(){
   <div class="card">
     <div class="section-title">🔒 TRAVA DO APP</div>
     <p class="muted small" style="margin-bottom:14px;">Pede Face ID ao abrir o app. Impede que alguém com seu celular desbloqueado na mão veja suas finanças.</p>
-    <button class="btn btn-secondary btn-sm" style="width:100%;${faceIdLigado()?'border-color:#2BC598;color:#2BC598;':''}" onclick="${faceIdLigado()?'desativarFaceId()':'ativarFaceId()'}">${faceIdLigado()?'🔒 Face ID ativado':'🔓 Ativar Face ID'}</button>
+    ${chaveLiga(faceIdLigado(), faceIdLigado() ? 'desativarFaceId()' : 'ativarFaceId()', 'Pedir Face ID ao abrir')}
   </div>
 
   <div class="card">
@@ -10832,12 +10837,12 @@ function buscarNoApp(q){
 }
 // Indicar: abre o compartilhar do celular com uma mensagem pronta (ou copia o texto).
 async function indicarAmigo(){
-  const texto = 'Tô usando o FlowCents pra organizar o dinheiro aqui de casa: lanço o gasto falando e ele me mostra quanto sobra depois das contas. Dá pra mexer na demonstração antes de decidir:';
-  const url = 'https://flowcents.com.br/';
-  try{ if(navigator.share){ await navigator.share({ text: texto, url }); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
+  // Texto escrito pelo Thiago em 26/12. O link vai dentro do texto para os parágrafos chegarem iguais em qualquer aplicativo.
+  const texto = 'Tô usando o app *FlowCents* pra organizar o dinheiro aqui de casa.\n\nEstou te indicando porque é bem fácil de usar, lanço o gasto falando e ele me mostra quanto sobra depois das contas.\n\nDá pra mexer na demonstração antes de decidir: https://flowcents.com.br/';
+  try{ if(navigator.share){ await navigator.share({ text: texto }); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
   const r = await escolherNaFolha('Indicar o FlowCents', 'Escolha por onde mandar a mensagem pronta.', [{ v: 'wpp', t: 'Mandar pelo WhatsApp', cor: '#2BC598' }, { v: 'copiar', t: 'Copiar a mensagem' }, { v: null, t: 'Fechar' }]);
-  if(r === 'wpp') window.open('https://wa.me/?text=' + encodeURIComponent(texto + ' ' + url), '_blank');
-  else if(r === 'copiar'){ try{ await navigator.clipboard.writeText(texto + ' ' + url); mostrarAviso('Mensagem copiada', '#2BC598'); }catch(e){ mostrarAviso('Não consegui copiar', '#f59e0b'); } }
+  if(r === 'wpp') window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+  else if(r === 'copiar'){ try{ await navigator.clipboard.writeText(texto); mostrarAviso('Mensagem copiada', '#2BC598'); }catch(e){ mostrarAviso('Não consegui copiar', '#f59e0b'); } }
 }
 // Avaliação: pedida uma vez, num momento de vitória (mês quitado ou meta
 // conquistada). Vai para a equipe pelo mesmo caminho do "Contar um problema".
@@ -12694,9 +12699,29 @@ async function entrarNaCasa(codigoBruto){
 function renderNotifStatus(){
   if(!('Notification' in window)) return '<span style="color:#f59e0b;font-size:12px;">⚠️ Notificações não suportadas neste navegador.</span>';
   const p = Notification.permission;
-  if(p==='granted') return '<span style="color:#2BC598;font-size:12px;">✅ Lembretes ativados</span>';
-  if(p==='denied')  return '<span style="color:#ff4d6d;font-size:12px;">🚫 Permissão bloqueada. Libere nas configurações do navegador.</span>';
-  return '<span style="color:#f59e0b;font-size:12px;">⏳ Permissão não concedida ainda</span>';
+  if(p==='denied')  return '<span style="color:#ff4d6d;font-size:12px;">O celular está bloqueando os avisos. Toque na chave para ver como liberar.</span>';
+  return '';
+}
+// O navegador não deixa o app devolver a permissão. Desligar aqui tira este
+// aparelho da lista de envio, e ele só volta para a lista se a pessoa religar.
+function lembretesDesligados(){ try{ return localStorage.getItem('ff_lembretes_off') === '1'; }catch(e){ return false; } }
+async function tirarAparelhoDosAvisos(){
+  let tok = null; try{ tok = localStorage.getItem('ff_fcm_token'); }catch(e){}
+  const uid = _currentUser?.uid; if(!tok || !uid) return true;
+  try{
+    const fb = await _fbInit();
+    await fb.setDoc(fb.doc(fb.db, 'users', uid), { fcmTokens: fb.arrayRemove(tok) }, { merge: true });
+    if(lembretesDesligados()) localStorage.removeItem('ff_fcm_token');
+    return true;
+  }catch(e){ registrarErro('desligar lembretes', e); return false; }   // tenta de novo na próxima abertura
+}
+async function alternarLembretes(){
+  if(MODO_DEMO) return ligarAvisos();
+  if(estadoAviso() !== 'ligado') return ligarAvisos();
+  try{ localStorage.setItem('ff_lembretes_off', '1'); }catch(e){}
+  _pushSetupDone = false; render();
+  const foi = await Promise.race([tirarAparelhoDosAvisos(), new Promise(ok => setTimeout(() => ok(false), 8000))]);
+  if(lembretesDesligados()) mostrarAviso(foi ? 'Lembretes desligados neste aparelho' : 'Desligado aqui. Sem internet agora, termino quando a conexão voltar.', foi ? '#8892a4' : '#f59e0b', 4500);
 }
 
 // ── CONVITE PARA LIGAR OS AVISOS ───────────────────────────────────
@@ -12706,6 +12731,7 @@ function renderNotifStatus(){
 function estadoAviso(){
   if(/iPhone|iPad|iPod/.test(navigator.userAgent) && !ehAppInstaladoIOS()) return 'instalar';
   if(!('Notification' in window)) return 'sem';
+  if(Notification.permission === 'granted' && lembretesDesligados()) return 'pausado';   // a pessoa desligou na chave: ninguém insiste
   return { granted: 'ligado', denied: 'bloqueado' }[Notification.permission] || 'pedir';
 }
 function fecharFolhaAviso(){ const f = document.getElementById('folhaAviso'); if(f) f.remove(); }
@@ -12766,9 +12792,9 @@ async function ligarAvisos(f){
   if(e === 'instalar') return folhaAviso('acenando', 'Falta um passo no iPhone', _txtAviso('O iPhone só deixa avisar quando o FlowCents está na tela de início.') + '<div style="margin-top:14px;">' + _passoAviso(1, 'Toque em <b>Compartilhar</b>, no navegador') + _passoAviso(2, 'Escolha <b>Adicionar à Tela de Início</b>') + _passoAviso(3, 'Abra o FlowCents por lá e ligue em <b>Mais > Ajustes</b>') + '</div>', 'Entendi', fecharFolhaAviso);
   if(e === 'bloqueado') return folhaAviso('preocupado', 'O celular está bloqueando os avisos', _txtAviso('Só dá para liberar nos ajustes do aparelho.') + '<div style="margin-top:14px;">' + (/iPhone|iPad|iPod/.test(navigator.userAgent) ? _passoAviso(1, 'Abra os <b>Ajustes</b> do iPhone') + _passoAviso(2, 'Toque em <b>Notificações</b> e depois em <b>FlowCents</b>') + _passoAviso(3, 'Ligue <b>Permitir Notificações</b>') : _passoAviso(1, 'Segure o ícone do FlowCents e toque em <b>Informações</b>') + _passoAviso(2, 'Entre em <b>Notificações</b>') + _passoAviso(3, 'Ligue a permissão')) + '</div>', 'Entendi', fecharFolhaAviso);
   if(e === 'sem'){ fecharFolhaAviso(); mostrarAviso('Este navegador não mostra avisos. Abra o FlowCents no celular para ligar.', '#f59e0b', 5000); return; }
-  const r = e === 'ligado' ? 'granted' : await Notification.requestPermission();
+  const r = e === 'ligado' || e === 'pausado' ? 'granted' : await Notification.requestPermission();
   if(r !== 'granted'){ fecharFolhaAviso(); mostrarAviso('Sem problema. Dá para ligar depois em Mais > Ajustes.', '#4f9eff', 4500); render(); return; }
-  try{ localStorage.setItem('ff_lembretes_ok', '1'); }catch(x){}
+  try{ localStorage.setItem('ff_lembretes_ok', '1'); localStorage.removeItem('ff_lembretes_off'); }catch(x){}
   const b = document.querySelector('#folhaAviso [data-b="1"]'); if(b){ b.disabled = true; b.textContent = 'Ligando...'; }
   // Só diz "Combinado" se este aparelho ficou mesmo registrado para receber.
   const certo = await Promise.race([setupPushNotifications(), new Promise(ok => setTimeout(() => ok(false), 15000))]);
@@ -12780,7 +12806,7 @@ async function ligarAvisos(f){
 // Início: só para quem tem conta vencendo nos próximos dias e avisos desligados.
 function cartaoLigarAviso(){
   if(MODO_DEMO || state.month !== mesAtualReal()) return '';
-  const e = estadoAviso(); if(e === 'ligado' || e === 'sem' || (e === 'instalar' && conviteInstalar())) return '';
+  const e = estadoAviso(); if(e === 'ligado' || e === 'pausado' || e === 'sem' || (e === 'instalar' && conviteInstalar())) return '';
   try{ if(Date.now() - Number(localStorage.getItem('ff_cartao_aviso') || 0) < 7 * 86400000) return ''; }catch(x){}
   const hoje = new Date(), h0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
   const dias = (state.settings.fixedExpenses || []).map(f => proximoVencimento(f, hoje)).filter(Boolean).map(d => Math.round((d - h0) / 86400000)).filter(n => n <= 3);
@@ -12794,6 +12820,7 @@ async function requestNotifPermission(){
   if(!('Notification' in window)){ alert('Seu navegador não suporta notificações.'); return; }
   if(Notification.permission==='denied'){ alert('Permissão bloqueada. Libere nas configurações do seu navegador.'); return; }
   const result = await Notification.requestPermission();
+  if(result === 'granted') try{ localStorage.removeItem('ff_lembretes_off'); }catch(e){}
   const el = document.getElementById('notifStatus');
   if(el) el.innerHTML = renderNotifStatus();
   if(result==='granted'){
@@ -12814,6 +12841,7 @@ async function requestNotifPermission(){
 // percorre os usuários de manhã e manda, para cada um, só os gastos fixos
 // dele. Nenhum token é compartilhado entre contas.
 async function setupPushNotifications(){
+  if(lembretesDesligados()) return false;
   if(_pushSetupDone) return true;
   if(!('serviceWorker' in navigator)) return false;
   try{
@@ -13179,6 +13207,7 @@ async function saveFixedToFirestore(){ return salvarCasa('contas e ajustes'); }
 // renova o token FCM sem pedir permissão de novo.
 function initNotifications(){
   if(!('Notification' in window)) return;
+  if(lembretesDesligados()){ tirarAparelhoDosAvisos(); return; }
   if(Notification.permission === 'granted') setupPushNotifications();
 }
 
@@ -13224,6 +13253,7 @@ function scheduleFixedReminders(){
   // Aviso dentro do app: não depende da permissão de notificação.
   // Só com alguém logado e o app na tela: antes, o aviso aparecia por cima
   // da tela de login, mostrando conta e valor de quem usou o aparelho.
+  if(lembretesDesligados()) return;
   if(!MODO_DEMO && !_currentUser) return;
   const telaLogin = document.getElementById('login-screen');
   if(telaLogin && !telaLogin.classList.contains('hidden')) return;
@@ -13301,7 +13331,7 @@ function checkBudgetAlertsPush(){
 }
 
 function checkRemindersNow(){
-  if(Notification.permission !== 'granted'){ requestNotifPermission(); return; }
+  if(Notification.permission !== 'granted' || lembretesDesligados()){ ligarAvisos(); return; }
   const fixed = state.settings?.fixedExpenses || [];
   if(!fixed.length){ alert('Nenhuma conta cadastrada ainda.'); return; }
   const today = new Date();
