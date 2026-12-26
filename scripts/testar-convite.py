@@ -57,9 +57,9 @@ async def rodar():
             except Exception: v = ''
             ok('Hoje nasceu Jesus' in v, f'com login de verdade o Natal aparece {v!r}'); await c.close()
             c, pg = await nova(br, '2027-01-11T10:00', demo=True)
-            await pg.evaluate("configurarCasa()"); await pg.wait_for_selector('#cfgCasa'); await pg.evaluate("cfgIr(1);cfgIr(1);cfgAlterna('conta','Energia')")
+            await pg.evaluate("configurarCasa()"); await pg.wait_for_selector('#cfgCasa'); await pg.evaluate("cfgIr(1);cfgAlterna('conta','Energia')")
             cp = pg.locator('#cfgCasa [data-c="Energia|valor"]'); await cp.click(); await cp.press_sequentially('123456'); v = await cp.input_value()
-            ok(v == '1.234,56' and 'R$' in await pg.locator('#cfgCasa label.input').inner_text(), f'primeiro acesso: valor da conta em reais enquanto digita {v!r}')
+            ok(v == '1.234,56' and 'R$' in await pg.locator('#cfgCasa label.input').first.inner_text(), f'primeiro acesso: valor da conta em reais enquanto digita {v!r}')
             await pg.evaluate("cfgAlterna('conta','Internet')"); ok(await cp.input_value() == '1.234,56' and await pg.evaluate("_cfgNum(_cfg.contas.Energia.valor)") == 1234.56, 'e o valor certo é guardado'); await pg.locator('#cfgCasa').screenshot(path='/tmp/cfg.png'); await c.close()
             c, pg = await nova(br, '2027-01-10T10:00', demo=True); await cadastra(pg, 'Escola', 28); ok('Quer que eu te avise' in await folha(pg), 'aparece na demonstração'); await pg.click('#folhaAviso [data-b="1"]'); await pg.wait_for_timeout(300); ok(await pg.evaluate("window.__pedidos") == 0 and 'demonstração' in await pg.inner_text('body'), 'e lá não pede permissão de verdade'); await c.close()
             await br.close()
