@@ -909,7 +909,16 @@
     individual: 'https://payfast.greenn.com.br/212547/offer/Ox7hcF',
     casal:      'https://payfast.greenn.com.br/212548/offer/8ueoBs'
   };
-  document.querySelectorAll('[data-compra]').forEach(a => { a.href = COMPRA[a.dataset.compra]; });
+  // Indique e ganhe: o link do amigo (?i=CODIGO) fica guardado aqui e segue no
+  // endereço da compra, para a venda chegar sabendo quem indicou.
+  let indicou = '';
+  try{
+    const c = (new URLSearchParams(location.search).get('i') || '').toUpperCase();
+    if(/^[A-Z0-9]{6}$/.test(c)) localStorage.setItem('fc_indica', JSON.stringify({ c, em: Date.now() }));
+    const g = JSON.parse(localStorage.getItem('fc_indica') || 'null');
+    if(g && /^[A-Z0-9]{6}$/.test(g.c) && Date.now() - g.em < 60 * 864e5) indicou = g.c;
+  }catch(e){}
+  document.querySelectorAll('[data-compra]').forEach(a => { a.href = COMPRA[a.dataset.compra] + (indicou ? '?utm_source=indicacao&utm_content=ind-' + indicou : ''); });
 
   // "Por dentro do app": troca a tela do celular conforme a etapa.
   const tela = document.getElementById('telaDentro');

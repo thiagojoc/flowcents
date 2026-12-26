@@ -91,6 +91,7 @@ function doPost(e) {
   if (e && e.parameter && e.parameter.acao === 'convite') return convidarPorEmail(e);
   if (e && e.parameter && e.parameter.acao === 'nick') return responderNick(e);
   if (e && e.parameter && e.parameter.acao === 'erro') return receberErro(e);
+  if (e && e.parameter && e.parameter.acao === 'indique') return indiqueEGanhe(e);
   var trava = LockService.getScriptLock();
   trava.waitLock(25000);
   try {
@@ -178,6 +179,8 @@ function doPost(e) {
     var enviado = 'sim';
     try { enviarEmail(email, nome, codigo, plano); } catch (err) { enviado = 'FALHOU: ' + err; }
     aba.appendRow([new Date(), venda, 'paga', plano, nome, email, fone, codigo, enviado, bruto.slice(0, 4000)]);
+    // Quem indicou vem no link da compra. Se der errado, a entrega não sente.
+    try { indicacaoDaCompra(dados, venda, nome, email); } catch (e5) { console.warn('indicacao: ' + e5); }
     // Pagou e o e-mail não saiu: o suporte precisa saber na hora, com o código.
     if (enviado !== 'sim') {
       try { MailApp.sendEmail(SUPORTE, 'URGENTE FlowCents: cliente pagou e não recebeu o código', 'O e-mail de entrega falhou. Mande o código à mão.\n\nNome: ' + nome + '\nE-mail: ' + email + '\nTelefone: ' + fone + '\nPlano: ' + plano + '\nVenda: ' + venda + '\nCódigo: ' + codigo + '\n\nMotivo: ' + enviado); } catch (e3) { console.error('aviso de entrega: ' + e3); }
@@ -929,6 +932,7 @@ function rotinaMetas(users, hoje) {
 function rotinaRelacionamento() {
   var hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
   var users = _usuariosFirestore(['email', 'nome', 'ultimoAcesso', 'criadoEm', 'sumidoEmail', 'cadastroParabens', 'sairEmails', 'casaId', 'metasEmail']);
+  try { avisarIndicacoes(); } catch (err) { console.warn('indicacoes: ' + err); }
   var fora = _quemSaiu();
   users = users.filter(function (u) { return !fora[String(u.email || '').trim().toLowerCase()]; });
   var enviados = 0, LIMITE = 80;
@@ -1481,4 +1485,130 @@ function testarNovaSenha() {
   });
   var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
   Logger.log('Resposta ' + r.getResponseCode() + ' · link gerado: ' + (j.oobLink ? 'sim' : 'não ' + r.getContentText().slice(0, 300)));
+}
+
+// ── Indique e ganhe ──────────────────────────────────────────────────────
+// Cada pessoa tem um código. O link dela leva o código para o site, o site põe
+// no endereço da compra (utm_content=ind-CODIGO) e a Greenn devolve no aviso da
+// venda. Reserva: a pessoa digita o código no cadastro. A indicação vale 7 dias
+// depois da compra e o Pix é feito à mão: para dar baixa, escreva a data na
+// coluna "Pago em" da aba Indicações.
+var INDICA_VALOR = 10, INDICA_DIAS = 7;
+function _abaCom(nome, colunas) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), aba = ss.getSheetByName(nome) || ss.insertSheet(nome);
+  if (aba.getLastRow() === 0) { aba.appendRow(colunas); aba.setFrozenRows(1); }
+  return aba;
+}
+function _abaCodigos() { return _abaCom('Indique', ['Código', 'UID', 'E-mail', 'Nome', 'Chave Pix', 'Criado em']); }
+function _abaIndicacoes() { return _abaCom('Indicações', ['Quando', 'Código', 'Quem indicou', 'Venda', 'Quem comprou', 'Libera em', 'Pago em', 'Veio de', 'Avisado em']); }
+// Texto que começa com = ou + não pode virar fórmula na planilha.
+function _txt(v) { v = String(v == null ? '' : v); return /^[=+\-@]/.test(v) ? "'" + v : v; }
+function _semAspa(v) { return String(v == null ? '' : v).replace(/^'/, ''); }
+function _primeiroNome(n) { return String(n || '').trim().split(/\s+/)[0].slice(0, 20); }
+function _donoDoCodigo(codigo) {
+  var v = _abaCodigos().getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) if (String(v[i][0]) === codigo) return { linha: i + 1, codigo: codigo, uid: String(v[i][1]), email: String(v[i][2]).toLowerCase(), nome: _semAspa(v[i][3]), pix: _semAspa(v[i][4]) };
+  return null;
+}
+function _registrarIndicacao(codigo, venda, nome, email, uid, origem, quando) {
+  var dono = _donoDoCodigo(codigo);
+  if (!dono) return 'codigo';
+  if (dono.email === String(email || '').toLowerCase() || (uid && dono.uid === uid)) return 'proprio';
+  var aba = _abaIndicacoes(), v = aba.getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) if (String(v[i][3]) === String(venda)) return 'ja';
+  var t = quando ? new Date(quando) : new Date();
+  aba.appendRow([t, codigo, _txt(dono.nome), String(venda), _txt(_primeiroNome(nome)), new Date(t.getTime() + INDICA_DIAS * 86400000), '', origem, '']);
+  return 'ok';
+}
+// Compra de R$ 0,00 (cupom de teste) não gera Pix.
+function _compraGratis(dados) {
+  var s = (dados && typeof dados.sale === 'object' && dados.sale) || {};
+  return ['amount', 'total'].some(function (k) { return s[k] !== undefined && s[k] !== null && s[k] !== '' && Number(s[k]) === 0; });
+}
+function indicacaoDaCompra(dados, venda, nome, email) {
+  var m = JSON.stringify(dados || {}).match(/\bind-([A-Z0-9]{6})\b/i);
+  if (!m || !venda || _compraGratis(dados)) return '';
+  return _registrarIndicacao(m[1].toUpperCase(), venda, nome, email, '', 'link', null);
+}
+function _situacoesDasVendas() {
+  var m = {}; abaVendas().getDataRange().getValues().forEach(function (l) { if (l[1] && l[7]) m[String(l[1])] = String(l[2]); });
+  return m;
+}
+// l: linha da aba Indicações. Venda que sumiu ou foi reembolsada não paga.
+function _situacaoIndicacao(l, vendas) {
+  if (l[6]) return 'paga';
+  if (vendas[String(l[3])] !== 'paga') return 'cancelada';
+  return new Date(l[5]).getTime() <= Date.now() ? 'confirmada' : 'aguardando';
+}
+function _novoCodigoIndica(nome, usados) {
+  var letras = String(nome || '').toUpperCase().normalize('NFD').replace(/[^A-Z]/g, '').replace(/[IO]/g, '').slice(0, 3), abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (var t = 0; t < 200; t++) { var c = letras; while (c.length < 6) c += abc.charAt(Math.floor(Math.random() * abc.length)); if (!usados[c]) return c; }
+  throw new Error('sem código livre');
+}
+function indiqueEGanhe(e) {
+  var trava = null;
+  try {
+    var d = {}; try { d = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) { return resposta('formato'); }
+    if (!d.idToken) return resposta('login');
+    var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ idToken: String(d.idToken) })
+    });
+    if (r.getResponseCode() !== 200) return resposta('login');
+    var conta = (JSON.parse(r.getContentText()).users || [])[0];
+    if (!conta || !conta.localId || !conta.email) return resposta('login');
+    var uid = String(conta.localId), email = String(conta.email).toLowerCase();
+    var cache = CacheService.getScriptCache(), k = 'indica_' + uid, n = Number(cache.get(k)) || 0;
+    if (n >= 60) return resposta('limite');
+    cache.put(k, String(n + 1), 3600);
+    var eu = _docFirestore('users/' + uid), casaId = _campo(eu, 'casaId');
+    if (!_ehMembro(casaId, uid)) return resposta('nao-membro');
+    var pix = d.pix === undefined ? null : String(d.pix).trim();
+    if (pix !== null && !/^[\w.+@()\/ -]{5,80}$/.test(pix)) return resposta('pix');
+    trava = LockService.getScriptLock(); trava.waitLock(20000);
+    var out = { valor: INDICA_VALOR, dias: INDICA_DIAS };
+    if (d.quem) {
+      // Reserva: quem comprou diz o código de quem indicou. A venda é a da
+      // licença da própria casa, usada por esta conta.
+      var cod = String(d.quem).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), casa = _docFirestore('casas/' + casaId), lic = _campo(casa, 'licenca'), l = lic ? _docFirestore('licencas/' + lic) : null;
+      out.quem = cod.length !== 6 ? 'codigo' : !l || _campo(l, 'usadaPor') !== uid || !_campo(l, 'venda') ? 'sem-venda' : '';
+      if (!out.quem) {
+        var linha = linhaDaVenda(abaVendas(), _campo(l, 'venda'), null), bruto = {};
+        try { bruto = JSON.parse(abaVendas().getRange(linha, 10).getValue()); } catch (err) {}
+        var quando = Date.parse(_campo(l, 'criadaEm'));
+        out.quem = !linha ? 'sem-venda' : _compraGratis(bruto) ? 'gratis' : quando < Date.now() - 30 * 86400000 ? 'antiga' : _registrarIndicacao(cod, _campo(l, 'venda'), _campo(eu, 'nome'), email, uid, 'digitado', quando);
+      }
+      if (d.so === 1) return resposta(JSON.stringify(out));
+    }
+    var aba = _abaCodigos(), v = aba.getDataRange().getValues(), meu = null, usados = {};
+    for (var i = 1; i < v.length; i++) { usados[String(v[i][0])] = 1; if (String(v[i][1]) === uid) meu = { linha: i + 1, codigo: String(v[i][0]), pix: _semAspa(v[i][4]) }; }
+    if (!meu) {
+      var nome = _campo(eu, 'nome') || conta.displayName || '';
+      meu = { codigo: _novoCodigoIndica(nome, usados), pix: '' };
+      aba.appendRow([meu.codigo, uid, email, _txt(nome), pix === null ? '' : _txt(pix), new Date()]);
+      if (pix !== null) meu.pix = pix;
+    } else if (pix !== null) { aba.getRange(meu.linha, 5).setValue(_txt(pix)); meu.pix = pix; }
+    var vendas = _situacoesDasVendas();
+    out.codigo = meu.codigo; out.pix = meu.pix;
+    out.itens = _abaIndicacoes().getDataRange().getValues().slice(1).filter(function (l) { return String(l[1]) === meu.codigo; }).map(function (l) {
+      return { nome: _semAspa(l[4]) || 'Amigo', situacao: _situacaoIndicacao(l, vendas), faltam: Math.max(0, Math.ceil((new Date(l[5]).getTime() - Date.now()) / 86400000)) };
+    }).reverse().slice(0, 50);
+    return resposta(JSON.stringify(out));
+  } catch (err) {
+    console.error('indique: ' + err); try { gravarErro('indique e ganhe', String(err && err.stack || err), '', '', '', ''); } catch (e2) {}
+    return resposta('erro');
+  } finally { if (trava) trava.releaseLock(); }
+}
+// Uma vez por dia: o que passou dos 7 dias e ainda não foi avisado ao suporte.
+function avisarIndicacoes() {
+  var aba = _abaIndicacoes(), v = aba.getDataRange().getValues(), vendas = _situacoesDasVendas(), linhas = [], marcar = [];
+  for (var i = 1; i < v.length; i++) {
+    if (v[i][8] || _situacaoIndicacao(v[i], vendas) !== 'confirmada') continue;
+    var dono = _donoDoCodigo(String(v[i][1]));
+    linhas.push('R$ ' + INDICA_VALOR + ',00 para ' + (dono ? dono.nome + ' (' + dono.email + ')' : 'código ' + v[i][1]) + '\nChave Pix: ' + (dono && dono.pix || 'ainda não informou, o app pede') + '\nQuem comprou: ' + _semAspa(v[i][4]) + ', venda ' + v[i][3]);
+    marcar.push(i + 1);
+  }
+  if (!linhas.length) return 0;
+  MailApp.sendEmail(SUPORTE, 'FlowCents: ' + linhas.length + (linhas.length > 1 ? ' indicações para pagar' : ' indicação para pagar'), 'Passaram dos 7 dias sem reembolso.\n\n' + linhas.join('\n\n') + '\n\nDepois do Pix, escreva a data na coluna "Pago em" da aba Indicações. O app mostra "Pago" para a pessoa.');
+  marcar.forEach(function (n) { aba.getRange(n, 9).setValue(new Date()); });
+  return linhas.length;
 }
