@@ -471,6 +471,9 @@ html,body,#app,.content{background:#07090C!important;background-image:none!impor
 #content .progress-fill[style*="#4f9eff"],#content [style*="background:#4f9eff"]{background:#2BC598!important;background-image:none!important}
 /* Com a aba Clientes o menu tem 6 botões: letra menor para nenhum nome sair cortado. */
 .nav:has(.nav-btn:nth-of-type(6)) .nav-btn span:last-child{font-size:10.5px!important;letter-spacing:-.2px}
+/* Celular estreito: nenhum nome do menu sai cortado e o boneco cobre menos. */
+@media (max-width:385px){.nav-btn span:last-child{font-size:11px!important;letter-spacing:-.25px}}
+@media (max-width:345px){.nav-btn span:last-child{font-size:10.5px!important;letter-spacing:-.3px}.nav{gap:2px!important}#nicoBotao{width:46px!important;height:46px!important}}
 /* Botão escolhido continua parecendo escolhido (o visual novo deixava todos iguais). */
 #content button:is([onclick*="selectQTipo"],[onclick*="selectQPlace"],[onclick*="escolherAtalho"],[onclick*="_cliFiltro"],[onclick*="_agDia"],[onclick*="_proAba"],[onclick*="alternarDiaAula"],[onclick*="abrirFiltrosHist"],[onclick*="escolherProximos"],[onclick*="simPrazo"],[onclick*="escolherTipoMeta"],[onclick*="definirPagamento"],[onclick*="_divDir"],[onclick*="filtroHist"])[style*="background:rgba(43,197,152"],#content button[onclick*="_divDir"][style*="background:rgba(79,158,255"]{background:rgba(43,197,152,.18)!important;color:#2BC598!important;border-color:rgba(43,197,152,.55)!important}
 #content button[onclick*="selectQTipo"][style*="background:rgba(255,77,109"]{background:rgba(255,77,109,.16)!important;color:#ff6b86!important;border-color:rgba(255,77,109,.5)!important}
@@ -2463,7 +2466,8 @@ async function loadPaidFixedFromFirestore(){
     const fb = await _fbInit();
     const ref = refCompartilhado(fb);
     if(!ref) return;
-    const snap = await fb.getDoc(ref);
+    const snap = await lerCasaSemCorrida(fb, ref, 'pagos');
+    if(!snap) return;
     const cruPagos = (snap.exists() && snap.data().paidFixed) || {};
     const basePg = baseCasa();
     let cloud = cruPagos;
@@ -2922,10 +2926,7 @@ async function tentarDesbloquear(automatico){
 // entra pelo login normal. Ninguém pode ficar trancado para fora.
 async function sairDaTrava(){
   if(!await confirmar('Desligar o Face ID e entrar com e-mail e senha?')) return;
-  try{ localStorage.removeItem('ff_faceid'); }catch(e){}
-  const el = document.getElementById('telaTrava');
-  if(el) el.remove();
-  try{ doLogout(); }catch(e){ location.reload(); }
+  await doLogout(true);
 }
 
 // ═══════════════════════════════════════════════════
@@ -3305,7 +3306,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261226160912';
+const VERSAO_APP = '20261226195734';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4836,7 +4837,7 @@ function cfgObra(q){
   if(Math.abs(d) < .03){ v.pause(); return; }
   if(matchMedia('(prefers-reduced-motion:reduce)').matches){ v.pause(); v.currentTime = T; return; }
   if(d > 0){
-    v.playbackRate = d > 2.4 ? 2 : 1.15; v.play().catch(() => { v.currentTime = T; });
+    v.playbackRate = d > 2.4 ? 2 : 1.15; v.play().catch(() => { if(_cfgAlvo === q) v.currentTime = T; });   // se a pessoa já mudou a resposta, este quadro não vale mais
     (function f(){ if(v.currentTime >= T - .02){ v.pause(); v.currentTime = T; } else _cfgLaco = requestAnimationFrame(f); })();
   } else {
     v.pause(); const t0 = performance.now(), c0 = v.currentTime;
@@ -5520,8 +5521,8 @@ function renderDashboard(){
             const cor = f.faltam === 0 ? '#ff4d6d' : '#f59e0b';
             const quando = f.faltam === 0 ? 'Vence hoje' : 'Vence amanhã';
             return `<div style="display:flex;align-items:center;gap:9px;padding:9px 12px;margin-bottom:6px;background:rgba(255,255,255,0.025);border-left:2px solid ${cor};border-radius:8px;">
-              <span style="font-size:12px;color:${cor};font-weight:600;flex-shrink:0;">${quando}</span>
-              <span style="font-size:14px;color:#c8d4e8;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(f.name)}</span>
+              <span style="font-size:12px;color:${cor};font-weight:600;flex-shrink:1;min-width:36px;line-height:1.25;">${quando}</span>
+              <span style="font-size:14px;color:#c8d4e8;flex:1;min-width:0;line-height:1.25;overflow-wrap:break-word;">${escCli(f.name)}</span>
               <span style="font-size:14px;font-weight:700;flex-shrink:0;">${BRL(valorConta(f))}</span>
               <button aria-label="Marcar ${escCli(f.name)} como paga" onclick="toggleFixedPaid('${f.id}')" style="flex-shrink:0;min-height:44px;margin:-9px 0;background:none;color:#2BC598;border:none;padding:2px 0 2px 4px;font-size:12px;font-weight:600;cursor:pointer;">Paguei</button>
             </div>`;
@@ -5556,8 +5557,8 @@ function renderDashboard(){
         <div style="font-size:12px;color:#2BC598;font-weight:600;margin-bottom:4px;">↑ RECEITAS</div>
         <div style="font-weight:700;font-size:16px;">${BRLo(income)}</div>
       </div>
-      <div style="background:rgba(255,77,109,0.07);border-radius:12px;padding:12px 14px;">
-        <div style="font-size:12px;color:#ff4d6d;font-weight:600;margin-bottom:4px;">↓ DESPESAS</div>
+      <div role="button" tabindex="0" aria-label="Despesas do mês. Toque para ver do que é feito esse total" onclick="abrirComposicao()" onkeydown="if(event.key==='Enter')abrirComposicao()" style="background:rgba(255,77,109,0.07);border-radius:12px;padding:12px 14px;cursor:pointer;">
+        <div style="font-size:12px;color:#ff4d6d;font-weight:600;margin-bottom:4px;">↓ DESPESAS ›</div>
         <div style="font-weight:700;font-size:16px;">${BRLo(expense)}</div>
       </div>
     </div>
@@ -7838,6 +7839,10 @@ function renderHistory(){
     <div onclick="setHistTipo('income')" style="cursor:pointer;background:rgba(43,197,152,${_histTipo==='income'?'0.16':'0.06'});border-radius:12px;padding:12px 14px;border:${_histTipo==='income'?'2px solid #2BC598':'1px solid rgba(43,197,152,0.1)'};opacity:${_histTipo==='expense'?'.45':'1'};"><div style="font-size:12px;color:#2BC598;font-weight:600;margin-bottom:4px;">↑ RECEITAS${_histTipo==='income'?' · só elas':''}</div><div style="font-weight:700;font-size:16px;">${BRL(income)}</div><div class="small muted">${mt.filter(t=>t.type==='income').length} lançamentos</div></div>
     <div onclick="setHistTipo('expense')" title="Compras no cartão contam aqui no dia da compra" style="cursor:pointer;background:rgba(255,77,109,${_histTipo==='expense'?'0.16':'0.06'});border-radius:12px;padding:12px 14px;border:${_histTipo==='expense'?'2px solid #ff4d6d':'1px solid rgba(255,77,109,0.1)'};opacity:${_histTipo==='income'?'.45':'1'};"><div style="font-size:12px;color:#ff4d6d;font-weight:600;margin-bottom:4px;">↓ DESPESAS${_histTipo==='expense'?' · só elas':''}</div><div style="font-weight:700;font-size:16px;">${BRL(expense)}</div><div class="small muted">${mt.filter(t=>t.type==='expense').length} lançamentos</div></div>
   </div>`;
+  if(_histFilter==='month' && !buscando && !_histPag && !_histCatF && !_histQuem && !_histTipo){
+    const c = comporDespesas(state.month);
+    if(Math.abs(c.lancado - c.saiu) >= 0.01) html+=`<button onclick="abrirComposicao()" style="display:block;width:100%;text-align:left;background:none;border:0;margin:-8px 0 12px;padding:8px 2px;color:#8892a4;font:500 12px Sora,sans-serif;line-height:1.45;cursor:pointer;">No Início, as despesas somam ${BRL(c.saiu)}. <span style="color:#4f9eff;font-weight:600;">Entenda a diferença ›</span></button>`;
+  }
   html+=campoBusca;
   html+=filtrosHistorico(mt);
   const base = mt.filter(passaFiltroHist);
@@ -8625,12 +8630,26 @@ async function salvarCartoesNaNuvem(){
   }catch(e){ registrarErro('cartões', e); console.warn('[FlowCents] cartões:', e); }
 }
 
+// Liga o que está aqui (parcelas) ao valor da fatura que aparece em Cartões.
+function ponteDaFatura(nomeCartao, mes, somaAqui){
+  const c = cartaoPorNome(nomeCartao); if(!c) return null;
+  const r2 = v => Math.round(v * 100) / 100, fat = faturaContaDoCartao(c), fatura = r2(valorFaturaMes(c, mes));
+  const assin = r2(assinaturasPrevistas(c.nome, mes).reduce((a, x) => a + x.valor, 0)), resto = r2(fatura - somaAqui - assin);
+  if(!assin && !resto) return null;
+  const paga = !!fat && pagosDoMes(mes).includes(fat.id);
+  return { fatura, assin, resto, motivo: paga ? 'Valor que você informou ao pagar' : fat && ajusteDaFatura(fat, mes) !== undefined ? 'Ajuste que você fez na fatura' : 'Outros valores da fatura' };
+}
+function linhasDaPonte(nomeCartao, mes, somaAqui){
+  const p = ponteDaFatura(nomeCartao, mes, somaAqui); if(!p) return '';
+  const l = (t, v, cor) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:${cor};padding:3px 0 3px 10px;"><span style="min-width:0;">${t}</span><span style="white-space:nowrap;">${v < 0 ? '− ' : ''}${BRL(Math.abs(v))}</span></div>`;
+  return (p.assin ? l('+ Assinaturas previstas', p.assin, '#8892a4') : '') + (p.resto ? l(p.motivo, p.resto, '#8892a4') : '') + l('<b>Fatura em Cartões</b>', p.fatura, '#e8edf5');
+}
 function renderParcelasFuturas(){
   const fs = parcelasFuturas(state.month);
   if(!fs.length) return '<div style="padding:12px 0;color:#7c8aa3;font-size:12px;">Nada parcelado caindo nos próximos meses.</div>';
   const total = fs.reduce((s,f)=>s+f.total,0);
   const maior = Math.max(...fs.map(f=>f.total));
-  return `<p class="muted small" style="margin:-4px 0 6px;">Compras no crédito que caem nas próximas faturas: parcelas e o que fechou depois da fatura. Toque no mês para ver o cartão e a compra.</p>` + fs.slice(0,12).map(f=>{
+  return `<p class="muted small" style="margin:-4px 0 6px;">O que você já comprou no crédito e cai nas próximas faturas. Toque no mês para ver cada compra e quanto falta para chegar ao total da fatura.</p>` + fs.slice(0,12).map(f=>{
     const [y,m] = f.mes.split('-');
     const cartoes = {}; (f.itens || []).forEach(i => { (cartoes[i.cartao] = cartoes[i.cartao] || []).push(i); });
     return `<details style="border-top:1px solid rgba(255,255,255,0.04);"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 0;">
@@ -8640,7 +8659,7 @@ function renderParcelasFuturas(){
       </div>
       <span style="font-size:12px;font-weight:700;flex-shrink:0;min-width:78px;text-align:right;">${BRL(f.total)}</span></summary>
       <div style="padding:0 0 10px 4px;">${Object.entries(cartoes).map(([c, l]) => `<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#8fc0ff;margin-top:6px;"><span>💳 ${escCli(c)}</span><span>${BRL(l.reduce((a, i) => a + i.valor, 0))}</span></div>
-        ${l.sort((a, b) => b.valor - a.valor).map(i => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#a9b4c6;padding:3px 0 3px 10px;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escCli(i.nome)}${i.parc ? ' <span style="color:#7c8aa3;">' + i.parc + '</span>' : ''}</span><span style="white-space:nowrap;">${BRL(i.valor)}</span></div>`).join('')}`).join('')}</div></details>`;
+        ${l.sort((a, b) => b.valor - a.valor).map(i => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#a9b4c6;padding:3px 0 3px 10px;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escCli(i.nome)}${i.parc ? ' <span style="color:#7c8aa3;">' + i.parc + '</span>' : ''}</span><span style="white-space:nowrap;">${BRL(i.valor)}</span></div>`).join('')}${linhasDaPonte(c, f.mes, l.reduce((a, i) => a + i.valor, 0))}`).join('')}</div></details>`;
   }).join('') + `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.06);">
     <span style="font-size:12px;color:#7c8aa3;">Total comprometido</span>
     <span style="font-size:16px;font-weight:800;color:#f59e0b;">${BRL(total)}</span>
@@ -9204,7 +9223,7 @@ function cartaoMeta(g){
     <div style="display:flex;gap:12px;align-items:center;">
       <div data-emoji style="font-size:26px;line-height:1;">${g.icone || TIPOS_META[g.tipo]?.i || '🎯'}</div>
       <div style="flex:1;min-width:0;">
-        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><div style="font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escCli(g.nome)}</div><span style="font-size:12px;font-weight:700;color:${cor};background:${cor}1f;border-radius:999px;padding:3px 8px;white-space:nowrap;">${st}</span></div>
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><div style="font-weight:700;font-size:16px;min-width:0;line-height:1.25;overflow-wrap:anywhere;">${escCli(g.nome)}</div><span style="font-size:12px;font-weight:700;color:${cor};background:${cor}1f;border-radius:999px;padding:3px 8px;white-space:nowrap;">${st}</span></div>
         <div style="font-size:14px;margin-top:3px;"><b>${BRLm(a.tem)}</b> <span class="muted">de ${BRLm(a.alvo)}</span></div>
       </div>
     </div>
@@ -9943,10 +9962,9 @@ async function teclaPin(n){
       localStorage.setItem('ff_pin_erros', String(erros));
       if(erros >= 5){
         // Muitas tentativas: só o dono da conta, com e-mail e senha, destrava.
-        localStorage.removeItem('ff_pin'); localStorage.removeItem('ff_pin_erros');
-        alert('Muitas tentativas erradas. Por segurança, entre de novo com seu e-mail e a senha da conta.');
-        document.getElementById('pinTela')?.remove();
-        try{ (window.doLogout || doLogout)(); }catch(e){ location.reload(); }
+        // A tela do PIN continua na frente até a conta sair de verdade.
+        pinErrado('Muitas tentativas. Entre de novo com seu e-mail e a senha da conta.');
+        await doLogout(true);
         return;
       }
       pinErrado(erros >= 3 ? 'Senha incorreta. Restam ' + (5 - erros) + ' tentativas.' : undefined);
@@ -9956,9 +9974,7 @@ async function teclaPin(n){
 // Quem esquece a senha prova que é o dono entrando de novo na conta.
 async function esqueciPin(){
   if(!await confirmar('Para criar outra senha você vai precisar entrar de novo com seu e-mail e a senha da conta. Continuar?')) return;
-  localStorage.removeItem('ff_pin');
-  document.getElementById('pinTela')?.remove();
-  try{ (window.doLogout || doLogout)(); }catch(e){ location.reload(); }
+  await doLogout(true);
 }
 try{ pedirPin(); document.addEventListener('visibilitychange', () => { if(document.hidden && temPin()) setTimeout(() => { if(document.hidden) pedirPin(); }, 60000); }); }catch(e){}
 
@@ -10089,6 +10105,12 @@ function mesDoLancamento(t){
   return /^\d{4}-\d{2}$/.test(m) ? m : 'sem-data';
 }
 // O Firestore recusa undefined, e campos de cálculo não são do lançamento.
+// Toda edição fica mais nova que a versão anterior, mesmo se o relógio deste
+// celular estiver atrasado em relação ao do outro.
+function carimboNovo(antes){ return Math.max(Date.now(), Number((antes || {}).atualizadoEm || 0) + 1); }
+// Mexe na fila de exclusões sempre a partir do que está guardado agora: outra
+// exclusão pode ter entrado enquanto a nuvem respondia.
+function _tirarDaFilaApagar(ids){ const f = _lerMapa(NUVEM_APAGAR_KEY); ids.forEach(id => delete f[id]); try{ localStorage.setItem(NUVEM_APAGAR_KEY, JSON.stringify(f)); }catch(e){} }
 function _limparTx(t){
   const c = JSON.parse(JSON.stringify(t));
   delete c._parcela; delete c._totalParcelas;
@@ -10096,15 +10118,19 @@ function _limparTx(t){
 }
 function refMes(fb, mes){ return fb.doc(fb.db, 'casas', _casaId, 'meses', mes); }
 
+let _txSubindo = 0, _sincroniasOk = 0;
 async function nuvemSalvarTx(tx, mesAntigo){
   if(!_casaId || !tx || tx.id == null) return false;
+  _txSubindo++;
   try{
     const fb = await _fbInit();
     const id = String(tx.id), mes = mesDoLancamento(tx);
-    await fb.setDoc(refMes(fb, mes), { itens: { [id]: _limparTx(tx) } }, { merge: true });
-    if(mesAntigo && mesAntigo !== mes){
-      await fb.updateDoc(refMes(fb, mesAntigo), { ['itens.' + id]: fb.deleteField() }).catch(()=>{});
-    }
+    // As duas gravações saem juntas e em ordem. Se a limpeza do mês antigo
+    // esperasse a primeira terminar, ela poderia chegar depois de a pessoa já
+    // ter devolvido o lançamento para aquele mês, e apagá-lo.
+    const gravou = fb.setDoc(refMes(fb, mes), { itens: { [id]: _limparTx(tx) } }, { merge: true });
+    const limpou = mesAntigo && mesAntigo !== mes ? fb.updateDoc(refMes(fb, mesAntigo), { ['itens.' + id]: fb.deleteField() }).catch(()=>{}) : null;
+    await gravou; await limpou;
     const vistos = _lerSet(NUVEM_IDS_KEY); vistos.add(id); _gravarSet(NUVEM_IDS_KEY, vistos);
     salvouOk();
     return true;
@@ -10112,7 +10138,7 @@ async function nuvemSalvarTx(tx, mesAntigo){
     falhaAoSalvar(e, 'lançamento');
     console.warn('[FlowCents] lançamento não subiu, fica para a próxima sincronia:', e);
     return false;
-  }
+  }finally{ _txSubindo--; }
 }
 
 async function nuvemApagarTx(id, mes){
@@ -10125,8 +10151,7 @@ async function nuvemApagarTx(id, mes){
   try{
     const fb = await _fbInit();
     await fb.updateDoc(refMes(fb, fila[id]), { ['itens.' + id]: fb.deleteField() });
-    delete fila[id];
-    localStorage.setItem(NUVEM_APAGAR_KEY, JSON.stringify(fila));
+    _tirarDaFilaApagar([id]);
     const vistos = _lerSet(NUVEM_IDS_KEY); vistos.delete(id); _gravarSet(NUVEM_IDS_KEY, vistos);
   }catch(e){ /* fica na fila */ }
 }
@@ -10184,8 +10209,11 @@ async function sincronizarLancamentos(forcar){
       }
     }catch(e){}
     const fb = await _fbInit();
+    // Só conta como "a outra pessoa excluiu" o que já estava na casa antes desta
+    // leitura começar. O que subiu durante a leitura ainda não aparece nela.
+    const vistosAntes = _lerSet(NUVEM_IDS_KEY);
     const snap = await fb.getDocs(fb.collection(fb.db, 'casas', _casaId, 'meses'));
-    const nuvem = {};
+    const nuvem = {}, sobras = [];
     snap.forEach(d => {
       const itens = (d.data() || {}).itens || {};
       Object.entries(itens).forEach(([id, tx]) => {
@@ -10197,49 +10225,58 @@ async function sincronizarLancamentos(forcar){
         const a = Number(ja.tx.atualizadoEm || 0), b = Number(tx.atualizadoEm || 0);
         const fica = b > a || (a === b && mesDoLancamento(tx) === d.id) ? este : ja, sai = fica === este ? ja : este;
         nuvem[String(id)] = fica;
-        fb.updateDoc(refMes(fb, sai.mes), { ['itens.' + String(id)]: fb.deleteField() }).catch(() => {});
+        // Quem acabou de mudar o mês faz a própria limpeza. Aqui só entra sobra
+        // antiga, para não apagar algo que o outro celular está mexendo agora.
+        if(Math.max(a, b) < Date.now() - 600000) sobras.push([String(id), sai.mes]);
       });
     });
 
-    const plano = planejarSincronia(state.transactions, nuvem, _lerSet(NUVEM_IDS_KEY), _lerMapa(NUVEM_APAGAR_KEY));
+    // Do cálculo até a troca da lista não existe espera nenhuma. Antes a lista
+    // só era trocada no fim, depois de falar com a nuvem, e o que a pessoa
+    // lançava, editava ou apagava nesse meio tempo se perdia.
+    const antes = state.transactions, filaIni = _lerMapa(NUVEM_APAGAR_KEY);
+    const plano = planejarSincronia(antes, nuvem, vistosAntes, filaIni);
+    const mudou = JSON.stringify(plano.final.map(t=>[t.id,t.atualizadoEm||0,t.value,t.date])) !==
+                  JSON.stringify(antes.map(t=>[t.id,t.atualizadoEm||0,t.value,t.date]));
+    state.transactions = plano.final;
+    saveTxLocally();
+    // "Já visto na casa" só vale para o que está lá agora.
+    { const agora = _lerSet(NUVEM_IDS_KEY), vs = new Set(Object.keys(nuvem).filter(id => filaIni[id] === undefined)); agora.forEach(id => { if(!vistosAntes.has(id)) vs.add(id); }); _gravarSet(NUVEM_IDS_KEY, vs); }
+    _tirarDaFilaApagar(Object.keys(filaIni).filter(id => !nuvem[id]));
+
+    // Cópia que sobrou em outro mês: sai, a não ser que seja o mês em que ele está agora.
+    sobras.forEach(([id, m]) => { const t = state.transactions.find(x => String(x.id) === id); if(!t || mesDoLancamento(t) !== m) fb.updateDoc(refMes(fb, m), { ['itens.' + id]: fb.deleteField() }).catch(() => {}); });
 
     // Exclusões pendentes primeiro, depois o que falta subir, agrupado por mês.
-    const fila = _lerMapa(NUVEM_APAGAR_KEY);
     for(const a of plano.apagarNaNuvem){
       try{
         await fb.updateDoc(refMes(fb, a.mes), { ['itens.' + a.id]: fb.deleteField() });
-        delete fila[a.id];
+        _tirarDaFilaApagar([a.id]);
       }catch(e){ registrarErro('nuvem: apagar lançamento', e); }
     }
-    Object.keys(fila).forEach(id => { if(!nuvem[id]) delete fila[id]; });
-    try{ localStorage.setItem(NUVEM_APAGAR_KEY, JSON.stringify(fila)); }catch(e){}
-
-    const porMes = {};
-    const subiram = new Set();
-    plano.subir.forEach(({ tx, mesAntigo }) => {
-      const mes = mesDoLancamento(tx);
-      (porMes[mes] = porMes[mes] || {})[String(tx.id)] = _limparTx(tx);
-      if(mesAntigo && mesAntigo !== mes){
-        fb.updateDoc(refMes(fb, mesAntigo), { ['itens.' + String(tx.id)]: fb.deleteField() }).catch(()=>{});
-      }
-    });
-    for(const [mes, itens] of Object.entries(porMes)){
+    const meses = [...new Set(plano.subir.map(x => mesDoLancamento(x.tx)))];
+    let faltou = false;
+    for(const mes of meses){
+      // Sobe a versão de agora, não a de quando a sincronia começou. O que foi
+      // apagado ou mudou de mês nesse intervalo já tem gravação própria.
+      const agora = new Map(state.transactions.map(t => [String(t.id), t])), itens = {}, tirar = [];
+      plano.subir.forEach(({ tx, mesAntigo }) => {
+        const t = agora.get(String(tx.id));
+        if(!t || mesDoLancamento(tx) !== mes || mesDoLancamento(t) !== mes) return;
+        itens[String(t.id)] = _limparTx(t);
+        if(mesAntigo && mesAntigo !== mes) tirar.push([mesAntigo, String(t.id)]);
+      });
+      if(!Object.keys(itens).length) continue;
       try{
-        await fb.setDoc(refMes(fb, mes), { itens }, { merge: true });
-        Object.keys(itens).forEach(id => subiram.add(id));
-      }catch(e){ falhaAoSalvar(e, 'mês ' + mes); console.warn('[FlowCents] mês ' + mes + ' não subiu:', e); }
+        const gravou = fb.setDoc(refMes(fb, mes), { itens }, { merge: true });
+        // Primeiro entra no mês novo, depois sai do antigo: na dúvida sobra, nunca falta.
+        tirar.forEach(([m, id]) => fb.updateDoc(refMes(fb, m), { ['itens.' + id]: fb.deleteField() }).catch(()=>{}));
+        await gravou;
+        const vistos = _lerSet(NUVEM_IDS_KEY); Object.keys(itens).forEach(id => vistos.add(id)); _gravarSet(NUVEM_IDS_KEY, vistos);
+      }catch(e){ faltou = true; falhaAoSalvar(e, 'mês ' + mes); console.warn('[FlowCents] mês ' + mes + ' não subiu:', e); }
     }
-
-    // "Visto na casa" só vale para o que de fato está lá agora.
-    const vistos = new Set(Object.keys(nuvem).filter(id => fila[id] === undefined));
-    subiram.forEach(id => vistos.add(id));
-    _gravarSet(NUVEM_IDS_KEY, vistos);
-
-    const mudou = JSON.stringify(plano.final.map(t=>[t.id,t.atualizadoEm||0,t.value,t.date])) !==
-                  JSON.stringify(state.transactions.map(t=>[t.id,t.atualizadoEm||0,t.value,t.date]));
-    state.transactions = plano.final;
-    saveTxLocally();
     _ultimaSincronia = Date.now();
+    if(!faltou) _sincroniasOk++;
     return mudou;
   }catch(e){
     registrarErro('sincronia de lançamentos', e);
@@ -12073,6 +12110,29 @@ function abrirBuscaCategoria(sel){
   let m = false; new MutationObserver(() => { if(m) return; m = true; Promise.resolve().then(() => { m = false; veste(); }); }).observe(document.documentElement, { childList: true, subtree: true });
   veste();
 })();
+// O Início conta o que saiu do bolso; o Histórico, tudo o que foi lançado.
+// A diferença é sempre a mesma: compra no cartão só sai quando a fatura é paga.
+function comporDespesas(mes){
+  const c2 = v => Math.round(v * 100) / 100, som = l => c2(l.reduce((a, t) => a + (Number(t.value) || 0), 0));
+  const noMes = comprasDoMes(mes).filter(t => t.type === 'expense' && !t._naFatura);
+  const lanc = (state.transactions || []).filter(t => t.type === 'expense' && String(t.date || '').startsWith(mes));
+  const avista = som(noMes.filter(t => t.paymentMethod !== 'crédito')), semCartao = som(noMes.filter(t => t.paymentMethod === 'crédito'));
+  const contas = som(contasComoDespesa(mes).filter(t => t.type === 'expense' && !t._naFatura)), faturas = c2(faturasPagasTotal(mes));
+  const credito = som(lanc.filter(t => t.paymentMethod === 'crédito'));
+  return { avista, semCartao, contas, faturas, credito, saiu: c2(saidaDoMes(getMonthTx(mes), mes)), lancado: som(lanc) };
+}
+function abrirComposicao(){
+  const c = comporDespesas(state.month), mes = MONTHS[parseInt(state.month.slice(5)) - 1];
+  const ln = (t, v, forte) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;${forte ? 'border-top:1px solid rgba(255,255,255,.12);font-weight:800;color:#fff;' : 'color:#c8d4e8;'}font-size:14px;line-height:1.35;"><span style="min-width:0;">${t}</span><span style="white-space:nowrap;">${BRLo(v)}</span></div>`;
+  const tit = t => `<div style="font-size:12px;font-weight:700;letter-spacing:.4px;color:#8fc0ff;margin:14px 0 2px;">${t}</div>`;
+  const p = escolherNaFolha('Despesas de ' + mes.toLowerCase(), '', [{ t:'Ver lançamentos', v:'hist' }, { t:'Fechar', v:null }]);
+  const topo = document.querySelector('#folhaEscolha > div > div');
+  if(topo) topo.insertAdjacentHTML('afterend', `<div id="composicao" style="max-height:62vh;overflow:auto;margin-bottom:14px;">
+    <div style="font-size:14px;color:#aab6cc;line-height:1.45;">Compra no cartão só sai do seu bolso quando a fatura é paga. No Histórico ela aparece no dia da compra. No Início, quando você paga a fatura.</div>
+    ${tit('INÍCIO: O QUE SAIU DO BOLSO')}${ln('Pix, débito e dinheiro', c.avista)}${ln('Contas pagas', c.contas)}${ln('Faturas de cartão pagas', c.faturas)}${c.semCartao ? ln('Crédito sem cartão cadastrado', c.semCartao) : ''}${ln('Total no Início', c.saiu, 1)}
+    ${tit('HISTÓRICO: O QUE FOI LANÇADO')}${ln('Pix, débito e dinheiro', c.avista)}${ln('Compras no crédito', c.credito)}${ln('Total no Histórico', c.lancado, 1)}</div>`);
+  p.then(v => { if(v === 'hist'){ _histTipo = 'expense'; navigate('history'); } });
+}
 function escolherNaFolha(titulo, texto, opcoes){
   return new Promise(resolve => {
     const velho = document.getElementById('folhaEscolha'); if(velho) velho.remove();
@@ -12944,6 +13004,13 @@ function blocoCopiasDaCasa(){
   </div>`;
 }
 function juntarSemBase(local, nuvem){ return _vazioCasa(nuvem) ? (local === undefined ? nuvem : local) : nuvem; }
+// Para decidir se a outra pessoa mexeu no item: campo que o próprio app preenche
+// sozinho (fatura: false, vazio, nulo) não conta como edição de ninguém. Contava,
+// e a conta que um apagava voltava porque o celular do outro a tinha arrumado.
+function _igualParaApagar(a, b){
+  const limpa = x => { if(!_ehObj(x)) return x; const o = {}; Object.keys(x).forEach(k => { const v = x[k]; if(k === 'fatura' || v === false || v === null || v === undefined || v === '') return; o[k] = _ehObj(v) ? limpa(v) : v; }); return o; };
+  return _J(limpa(a)) === _J(limpa(b));
+}
 function mesclar3(base, local, nuvem){
   if(_J(local) === _J(base)) return nuvem === undefined ? local : nuvem;   // nada mudou aqui
   if(nuvem === undefined || _J(nuvem) === _J(base)) return local;         // nada mudou lá
@@ -12957,14 +13024,14 @@ function mesclar3(base, local, nuvem){
         const vb = mb.get(k), vl = ml.get(k);
         if(vl === undefined){
           // Apagado aqui. Se o parceiro mexeu nele depois, fica a versão dele.
-          if(vb !== undefined && _J(vn) === _J(vb)) return;
+          if(vb !== undefined && _igualParaApagar(vn, vb)) return;
           out.push(vn); return;
         }
         out.push(mesclar3(vb, vl, vn));
       });
       ml.forEach((vl, k) => {
         if(mn.has(k)) return;
-        if(mb.has(k) && _J(vl) === _J(mb.get(k))) return;   // o parceiro apagou e aqui ninguém mexeu
+        if(mb.has(k) && _igualParaApagar(vl, mb.get(k))) return;   // o parceiro apagou e aqui ninguém mexeu
         out.push(vl);
       });
       return out;
@@ -13031,7 +13098,22 @@ function atualizarBaseCasa(campos){
   }catch(e){}
 }
 // Uma gravação por vez, cada uma lendo a nuvem na hora, numa transação.
-let _filaCasa = Promise.resolve(), _gravacoesCasa = 0;
+let _filaCasa = Promise.resolve(), _gravacoesCasa = 0, _casaGravouOk = 0;
+// Lê a casa só quando nenhuma gravação deste aparelho está no caminho, e joga
+// fora a leitura que ficou velha (alguém gravou, ou outra leitura mais nova já
+// foi aplicada). Aplicar uma foto antiga trazia de volta a conta apagada e
+// sumia com o cartão recém-cadastrado.
+let _pedidoLeitura = 0; const _leituraAplicada = {};
+async function lerCasaSemCorrida(fb, ref, quem){
+  for(let k = 0; k < 6; k++){
+    let f; do { f = _filaCasa; await f.catch(() => {}); } while(f !== _filaCasa);
+    const g = _gravacoesCasa, n = ++_pedidoLeitura, snap = await fb.getDoc(ref);
+    if(g !== _gravacoesCasa) continue;
+    if(n < (_leituraAplicada[quem] || 0)) return null;
+    _leituraAplicada[quem] = n; return snap;
+  }
+  return null;
+}
 function salvarCasa(rotulo){
   _gravacoesCasa++;
   const p = _filaCasa.then(() => _salvarCasaAgora(rotulo));
@@ -13083,6 +13165,7 @@ async function _salvarCasaAgora(rotulo){
     });
     atualizarBaseCasa(final);
     saveSettings();
+    _casaGravouOk++;
     salvouOk();
     if(veioDeLa){ try{ renderDaNuvem(); }catch(e){} }
   }catch(e){
@@ -13539,7 +13622,7 @@ async function saveEdit(){
     paymentMethod: document.getElementById('editPayment').value,
     date: document.getElementById('editDate').value,
     obs: (document.getElementById('editObs')?.value || '').trim() || null,
-    atualizadoEm: Date.now(),
+    atualizadoEm: carimboNovo(state.transactions[idx]),
   };
   // Crédito leva cartão e parcelas; fora dele os dois são limpos, para a
   // compra não continuar caindo numa fatura.
@@ -13720,17 +13803,13 @@ async function _lerCasaDaNuvem(){
     // Espera as gravações que já estão na fila: ler a nuvem antes delas
     // terminarem trazia a lista velha e apagava da tela, por exemplo, o
     // cartão que a pessoa tinha acabado de cadastrar.
-    await _filaCasa.catch(() => {});
-    const gravAntes = _gravacoesCasa;
     const fb = await _fbInit();
     const ref = refCompartilhado(fb);
     if(!ref) return;
     // Lê da casa: os dois logins do casal veem a mesma lista.
-    const snap = await fb.getDoc(ref);
-    // Alguém mexeu aqui enquanto a nuvem respondia: a gravação nova já
-    // vai juntar as duas versões; aplicar esta leitura agora voltaria atrás.
+    const snap = await lerCasaSemCorrida(fb, ref, 'casa');
     carregarNotifLidas();
-    if(_gravacoesCasa !== gravAntes) return;
+    if(!snap) return;
     _ultimaLeituraCasa = Date.now();
     if(snap.exists()){
       const cru = snap.data();
@@ -14274,7 +14353,7 @@ function mostrarPassoCadastro(){
   const btn = document.getElementById('loginBtn'); btn.disabled = false;
   btn.textContent = _passoCad < 5 ? 'Continuar' : 'Criar conta';
   const primeiro = camposDoPasso(_passoCad)[0].querySelector('input,select');
-  if(primeiro && document.getElementById('loginCard').style.display !== 'none') setTimeout(() => { try{ primeiro.focus({ preventScroll: true }); }catch(e){} }, 60);
+  if(primeiro && document.getElementById('loginCard').style.display !== 'none') setTimeout(() => { try{ if(!camposDoPasso(_passoCad).some(c => c && c.contains(document.activeElement))) primeiro.focus({ preventScroll: true }); }catch(e){} }, 60);   // nunca tira a pessoa do campo em que já está escrevendo
 }
 function erroDoPasso(n){
   const v = id => (document.getElementById(id)?.value || '').trim();
@@ -14394,16 +14473,44 @@ async function doForgotPassword(){
 }
 
 // Logout
-async function doLogout(){
-  if(!await confirmar('Sair da conta?')) return;
+// Tudo o que foi feito neste aparelho já está na nuvem? Tenta subir o que falta
+// e só responde sim com a confirmação dela. Sem internet, responde não.
+async function tudoSubiu(ms){
+  if(document.getElementById('telaReembolso')) return true;
+  if(!_casaId) return MODO_DEMO || !(state.transactions || []).length || _casaEstado === 'sem';
+  if(navigator.onLine === false) return false;
+  let fim = false; const prazo = Date.now() + (ms || 9000), pausa = t => new Promise(ok => setTimeout(ok, t));
+  const tenta = (async () => {
+    const ok = _casaGravouOk; salvarCasa('antes de sair');
+    let f; do { f = _filaCasa; await f; } while(f !== _filaCasa);
+    if(_casaGravouOk === ok) return false;
+    while((_txSubindo || _sincronizando) && !fim) await pausa(80);
+    const feitas = _sincroniasOk; await sincronizarLancamentos(true);
+    return _sincroniasOk > feitas && !_txSubindo && !Object.keys(_lerMapa(NUVEM_APAGAR_KEY)).length;
+  })().catch(() => false);
+  const deu = await Promise.race([tenta, pausa(prazo - Date.now()).then(() => false)]);
+  fim = true; return deu;
+}
+// provar: a pessoa esqueceu o PIN ou não passou no Face ID. Não há como cancelar
+// e a trava só sai da frente depois que a conta foi mesmo desconectada.
+async function doLogout(provar){
+  provar = provar === true;
+  if(!provar && !await confirmar('Sair da conta?')) return false;
+  mostrarAviso('Conferindo se está tudo salvo...', '#4f9eff');
+  const subiu = await tudoSubiu(provar ? 5000 : 9000);
+  if(!subiu && !provar){
+    const v = await escolherNaFolha('Ainda tem coisa só neste aparelho', 'O que você lançou por último não subiu para a nuvem, provavelmente por falta de internet. Se sair agora, fica guardado aqui e sobe quando você entrar de novo nesta mesma conta. Se outra conta entrar neste aparelho, isso se perde.',
+      [{ t:'Ficar e esperar a internet', v:null, cor:'#2BC598' }, { t:'Sair e deixar guardado aqui', v:'sair' }]);
+    if(v !== 'sair') return false;
+  }
   try{
     const auth = await _getAuth();
     const { signOut } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
     await signOut(auth);
-    limparDadosDaConta();
-    closeProfile();
-    location.reload();
-  } catch(e){ alert('Erro ao sair.'); }
+    if(subiu) limparDadosDaConta();
+    else ['ff_abriu_ok', 'ff_pin', 'ff_pin_erros', 'ff_faceid'].forEach(k => localStorage.removeItem(k));   // os lançamentos ficam, a entrada rápida não
+    location.reload(); return true;
+  } catch(e){ registrarErro('sair', e); alert('Não consegui sair agora. Confira a internet e tente de novo.'); return false; }
 }
 
 // Troca só quem é a pessoa (patrão ou patroa), sem sair da conta.
