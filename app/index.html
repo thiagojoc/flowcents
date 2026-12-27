@@ -2479,6 +2479,7 @@ async function loadPaidFixedFromFirestore(){
       cloud = mesclar3(basePg.paidFixed, _paidFixedCloud, cruPagos);
       pendentePg = _J(cloud) !== _J(cruPagos);
     }
+    if(_paidFixedCloud) _paidFixedCloud = JSON.parse(JSON.stringify(cloud)); // dados primeiro, referência depois
     atualizarBaseCasa({ paidFixed: cruPagos });
 
     let migrou = false;
@@ -3309,7 +3310,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261227120615';
+const VERSAO_APP = '20261227153342';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -8430,7 +8431,7 @@ function informarComprometido(i){
     const f = faturaDoCartao(c.nome, m), lanc = cent(f.itens.reduce((a, x) => a + x.value, 0)), aj = fat ? ajusteDaFatura(fat, m) : undefined;
     const paga = !!fat && pagosDoMes(m).includes(fat.id);
     linhas[m] = { lanc, paga, valor: paga ? valorConta(fat, m) : aj !== undefined ? aj : cent(lanc + f.comprometido), briga: !paga && aj !== undefined && aj < f.comprometido - .004 ? f.comprometido : 0,
-      prev: aj === undefined && !paga ? cent(f.previstas.reduce((a, x) => a + x.valor, 0)) : 0 };
+      prev: !paga && m >= aberta ? cent(f.previstas.reduce((a, x) => a + x.valor, 0)) : 0 };
   });
   const t = document.createElement('div'); t.id = 'folhaComp';
   t.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;';
@@ -8443,7 +8444,7 @@ function informarComprometido(i){
     ${meses.map(m => { const L = linhas[m]; return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
       <div style="flex:0 0 132px;white-space:nowrap;"><div style="font-size:14px;font-weight:700;">${MONTHS[parseInt(m.slice(5)) - 1].slice(0, 3)} ${m.slice(0, 4)}</div><div style="font-size:12px;color:${m === aberta ? '#2BC598' : '#7c8aa3'};margin-top:1px;">${L.paga ? 'paga · ' : m === aberta ? 'aberta · ' : m < aberta ? 'fechada · ' : ''}vence ${vencimentoDaFatura(c, m)}</div></div>
       <div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:#171C23;border:1px solid rgba(43,197,152,.25);border-radius:12px;padding:0 12px;"><span style="color:#7c8aa3;font-weight:700;font-size:14px;">R$</span>
-      <input data-mes="${m}" type="text" inputmode="numeric" autocomplete="off" placeholder="" value="${campoDinheiro(L.valor)}" ${L.paga ? 'disabled' : ''} style="flex:1;min-width:0;background:none;border:0;outline:none;color:${L.paga ? '#8892a4' : '#fff'};font:700 16px Sora,sans-serif;padding:10px 0;"></div></div>${L.briga ? `<div class="compBriga" style="font-size:12px;color:#f5c26b;line-height:1.45;margin:-2px 0 12px;">Aqui você tinha informado ${BRLo(L.briga)}, mas o total digitado na fatura é ${BRLo(L.valor)}. Confira no banco e deixe o certo.</div>` : L.prev ? `<div style="font-size:12px;color:#7c8aa3;margin:-2px 0 10px;">mais ${BRLo(L.prev)} de assinatura ainda não cobrada</div>` : ''}`; }).join('')}
+      <input data-mes="${m}" type="text" inputmode="numeric" autocomplete="off" placeholder="" value="${campoDinheiro(L.valor)}" ${L.paga ? 'disabled' : ''} style="flex:1;min-width:0;background:none;border:0;outline:none;color:${L.paga ? '#8892a4' : '#fff'};font:700 16px Sora,sans-serif;padding:10px 0;"></div></div>${L.briga ? `<div class="compBriga" style="font-size:12px;color:#f5c26b;line-height:1.45;margin:-2px 0 12px;">Aqui você tinha informado ${BRLo(L.briga)}, mas o total digitado na fatura é ${BRLo(L.valor)}. Confira no banco e deixe o certo.</div>` : L.prev ? `<div style="font-size:12px;color:#7c8aa3;margin:-2px 0 10px;">${BRLo(L.prev)} em assinaturas ainda não cobradas. Se o banco não mostra, some aqui.</div>` : ''}`; }).join('')}
     </div>
     <div style="padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.08);background:#0F1318;">
       <div style="display:flex;justify-content:space-between;font-size:12px;color:#a9b4c6;margin-bottom:10px;"><span>Total informado nos 12 meses</span><span id="compTotal" style="font-weight:800;color:#fff;">R$ 0,00</span></div>
@@ -8463,8 +8464,8 @@ function informarComprometido(i){
       if(fat) guardarAjusteFatura(fat, m, null);
       const falta = cent(v - L.lanc);
       if(falta > 0) novo[m] = falta; else delete novo[m];
-      // O banco mostra menos do que foi lançado aqui: vale o banco.
-      if(v > 0 && falta < 0 && fat) guardarAjusteFatura(fat, m, v);
+      // O total digitado é o que aparece em toda tela. Só compra lançada depois soma.
+      if(v > 0 && fat) guardarAjusteFatura(fat, m, v);
     });
     if(Object.keys(novo).length){ c.comprometido = novo; delete c.semParcelasAntigas; } else delete c.comprometido;
     t.remove();
@@ -13291,11 +13292,19 @@ function valorLocalCasa(f){
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
 }
 function aplicarCampoCasa(f, v){ if(f === 'paidFixed'){ _paidFixedCloud = v; guardarPagosLocal(); } else state.settings[f] = v; }
-// A base é a última versão da nuvem que este aparelho viu, por casa.
+// A base é a última versão da nuvem que este aparelho viu, por casa. Cada aba
+// tem a sua, na memória: com o app aberto em duas abas, uma trocava a base e a
+// outra guardava os dados velhos dela por cima. Na volta, o velho parecia
+// mudança feita aqui e desfazia na nuvem o que a pessoa tinha salvado.
+let _baseAba = null;
+function idDaBase(){ return String(_casaId || ('u_' + (_currentUser?.uid || ''))); }
 function baseCasa(){
   try{
-    if(localStorage.getItem('ff_base_casa_id') !== String(_casaId || ('u_' + (_currentUser?.uid || '')))) return null;
-    if(!mesmoCarimbo(localStorage.getItem('ff_base_carimbo'), state.settings._carimbo)) return null;
+    const selo = state.settings._carimbo, id = idDaBase();
+    if(_baseAba && _baseAba.id === id && _baseAba.selo === selo) return JSON.parse(_baseAba.txt);
+    if(localStorage.getItem('ff_base_casa_id') !== id) return null;
+    // Carimbo antigo era sempre o mesmo e não prova que os dados são o par da base.
+    if(!String(selo || '').startsWith('b2') || !mesmoCarimbo(localStorage.getItem('ff_base_carimbo'), selo)) return null;
     return JSON.parse(localStorage.getItem('ff_base_casa') || 'null');
   }catch(e){ return null; }
 }
@@ -13309,11 +13318,13 @@ function atualizarBaseCasa(campos){
   try{
     const b = baseCasa() || {};
     Object.keys(campos).forEach(f => { if(CAMPOS_CASA.includes(f) && campos[f] !== undefined) b[f] = campos[f]; });
-    let selo = localStorage.getItem('ff_base_carimbo');
-    if(!selo){ selo = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('ff_base_carimbo', selo); }
-    localStorage.setItem('ff_base_casa', JSON.stringify(b));
-    localStorage.setItem('ff_base_casa_id', String(_casaId || ('u_' + (_currentUser?.uid || ''))));
-    if(state.settings._carimbo !== selo){ state.settings._carimbo = selo; saveSettings(); }
+    // Carimbo novo a cada base: base e dados guardados só valem se forem o mesmo par.
+    const selo = 'b2' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), txt = JSON.stringify(b), id = idDaBase();
+    _baseAba = { id, selo, txt }; state.settings._carimbo = selo;
+    localStorage.setItem('ff_base_casa', txt);
+    localStorage.setItem('ff_base_casa_id', id);
+    localStorage.setItem('ff_base_carimbo', selo);
+    saveSettings(); guardarPagosLocal();
   }catch(e){}
 }
 // Uma gravação por vez, cada uma lendo a nuvem na hora, numa transação.
@@ -14061,11 +14072,11 @@ async function _lerCasaDaNuvem(){
         if(_J(m) !== _J(cru[f])) pendenteL = true;
         d[f] = m;
       });
-      { const sem = Object.assign({}, cru); delete sem.paidFixed; atualizarBaseCasa(sem); }
       // Tudo que é da casa chega neste aparelho já na abertura (antes, só uma
       // parte chegava, e assinaturas, limites, juros e outros esperavam a
       // primeira gravação deste celular para aparecer).
       CAMPOS_CASA.forEach(f => { if(f !== 'paidFixed' && d[f] !== undefined && d[f] !== null) state.settings[f] = d[f]; });
+      { const sem = Object.assign({}, cru); delete sem.paidFixed; atualizarBaseCasa(sem); }
       if(pendenteL) setTimeout(() => saveFixedToFirestore(), 400);
       if(d.fixedExpenses && Array.isArray(d.fixedExpenses)){
         state.settings.fixedExpenses = d.fixedExpenses;
@@ -14183,7 +14194,7 @@ function abrirComOGuardado(){
     _casaDoc = { plano: doc.plano, membros: doc.membros, codigo: doc.codigo };
     _currentUser = { uid, email: doc.email || '', displayName: doc.nome || '', photoURL: '', getIdToken: () => _esperaLogin.then(() => _currentUser.getIdToken()) };
     const pg = JSON.parse(localStorage.getItem('ff_pagos_local') || 'null');
-    _paidFixedCloud = JSON.parse(JSON.stringify((pg && pg.casa === casa && pg.selo === localStorage.getItem('ff_base_carimbo') ? pg.meses : base.paidFixed) || {}));
+    _paidFixedCloud = JSON.parse(JSON.stringify((pg && pg.casa === casa && pg.selo === state.settings._carimbo ? pg.meses : base.paidFixed) || {}));
     const idx = JSON.parse(localStorage.getItem('ff_comprovantes_idx') || 'null');
     if(idx && idx.casa === casa) _comprovantesIndex = idx.v || {};
     _abriuRapido = true; conferirSeEDono();
@@ -14215,7 +14226,7 @@ function guardarParaAbrir(){
     localStorage.setItem('ff_abriu_ok', _currentUser.uid);
   }catch(e){}
 }
-function guardarPagosLocal(){ try{ if(!MODO_DEMO && _casaId && _paidFixedCloud) localStorage.setItem('ff_pagos_local', JSON.stringify({ casa: _casaId, selo: localStorage.getItem('ff_base_carimbo'), meses: _paidFixedCloud })); }catch(e){} }
+function guardarPagosLocal(){ try{ if(!MODO_DEMO && _casaId && _paidFixedCloud) localStorage.setItem('ff_pagos_local', JSON.stringify({ casa: _casaId, selo: state.settings._carimbo, meses: _paidFixedCloud })); }catch(e){} }
 function guardarIndiceLocal(){ try{ if(!MODO_DEMO && _casaId && _comprovantesIndex) localStorage.setItem('ff_comprovantes_idx', JSON.stringify({ casa: _casaId, v: _comprovantesIndex })); }catch(e){} }
 // Atalho do ícone do app ou da notificação: abre direto na tela pedida.
 function atalhoDaAbertura(){
