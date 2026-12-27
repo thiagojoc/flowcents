@@ -92,6 +92,7 @@ function doPost(e) {
   if (e && e.parameter && e.parameter.acao === 'nick') return responderNick(e);
   if (e && e.parameter && e.parameter.acao === 'erro') return receberErro(e);
   if (e && e.parameter && e.parameter.acao === 'indique') return indiqueEGanhe(e);
+  if (e && e.parameter && e.parameter.acao === 'painel') return painelDeVendas(e);
   var trava = LockService.getScriptLock();
   trava.waitLock(25000);
   try {
@@ -1611,4 +1612,87 @@ function avisarIndicacoes() {
   MailApp.sendEmail(SUPORTE, 'FlowCents: ' + linhas.length + (linhas.length > 1 ? ' indicações para pagar' : ' indicação para pagar'), 'Passaram dos 7 dias sem reembolso.\n\n' + linhas.join('\n\n') + '\n\nDepois do Pix, escreva a data na coluna "Pago em" da aba Indicações. O app mostra "Pago" para a pessoa.');
   marcar.forEach(function (n) { aba.getRange(n, 9).setValue(new Date()); });
   return linhas.length;
+}
+
+// ── Painel de vendas, só para o dono ─────────────────────────────────────
+// Na primeira vez vale a conta com este e-mail (aqui só a impressão digital
+// dele). Dali em diante o painel fica preso ao login dela, não ao e-mail: nem
+// quem divide a casa, nem quem um dia pegar aquele e-mail, consegue abrir.
+var DONO_DIGITAL = 'f2e344beeec52aa19bf5f219834606f17198099dc46835f1fbab44a7c0353ec0';
+var PRECO = { individual: 47, casal: 57 };
+function _digital(t) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(t), Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+function _ehDono(conta) {
+  var prop = PropertiesService.getScriptProperties(), uid = prop.getProperty('DONO_UID');
+  if (uid) return uid === String(conta.localId);
+  if (_digital(String(conta.email || '').trim().toLowerCase()) !== DONO_DIGITAL) return false;
+  prop.setProperty('DONO_UID', String(conta.localId));
+  return true;
+}
+// Quais códigos de acesso já foram usados, numa leitura só.
+function _codigosUsados(codigos) {
+  var usados = {}; if (!codigos.length) return usados;
+  var base = 'projects/' + PropertiesService.getScriptProperties().getProperty('PROJETO') + '/databases/(default)/documents';
+  for (var i = 0; i < codigos.length; i += 200) {
+    var r = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/' + base + ':batchGet', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + tokenFirebase() },
+      payload: JSON.stringify({ documents: codigos.slice(i, i + 200).map(function (c) { return base + '/licencas/' + c; }), mask: { fieldPaths: ['usadaPor'] } })
+    });
+    if (r.getResponseCode() !== 200) return null;   // sem essa leitura o painel não chuta quem ativou
+    JSON.parse(r.getContentText()).forEach(function (x) { if (x.found && _campo(x.found, 'usadaPor')) usados[x.found.name.split('/').pop()] = 1; });
+  }
+  return usados;
+}
+// Compra com cupom de 100% vale zero. Parcelado com juros conta o preço do plano.
+function _valorDaVenda(bruto, plano) {
+  var m = String(bruto || '').match(/"sale"\s*:\s*\{[\s\S]*?"(?:amount|total)"\s*:\s*"?([\d.]+)/), cheio = PRECO[plano] || PRECO.individual;
+  if (!m) return cheio;
+  var v = Number(m[1]); return isFinite(v) && v < cheio ? v : cheio;
+}
+function _dadosDoPainel() {
+  var linhas = abaVendas().getDataRange().getValues().slice(1).filter(function (l) { return !/^TESTE/i.test(String(l[1])); }), entregues = {}, vendas = [];
+  linhas.forEach(function (l) { if (l[7]) entregues[String(l[1])] = 1; });
+  var usados = _codigosUsados(linhas.filter(function (l) { return l[7] && l[2] === 'paga'; }).map(function (l) { return String(l[7]); }));
+  linhas.forEach(function (l) {
+    var st = String(l[2]), erro = !l[7] && !entregues[String(l[1])] && /^(ERRO|pago SEM|paga depois)/.test(st);
+    if (!l[7] && !erro) return;
+    var plano = l[3] === 'casal' ? 'casal' : 'individual', valor = _valorDaVenda(l[9], plano);
+    vendas.push({
+      em: new Date(l[0]).toISOString(), nome: _primeiroNome(_semAspa(l[4])) || 'Sem nome', plano: plano, valor: valor, liquido: valor > 0 ? Math.round((valor - valor * 0.0499 - 1) * 100) / 100 : 0,
+      situacao: erro ? 'problema' : st === 'reembolsada' ? 'reembolsada' : String(l[8]).indexOf('FALHOU') === 0 ? 'problema' : !usados ? 'paga' : usados[String(l[7])] ? 'ativada' : 'parada'
+    });
+  });
+  var sit = _situacoesDasVendas(), quem = {}, ordem = [];
+  _abaIndicacoes().getDataRange().getValues().slice(1).forEach(function (l) {
+    var c = String(l[1]), q = quem[c];
+    if (!q) { var d = _donoDoCodigo(c); q = quem[c] = { codigo: c, nome: d ? d.nome : _semAspa(l[2]), pix: d ? d.pix : '', itens: [] }; ordem.push(q); }
+    q.itens.push({ venda: String(l[3]), nome: _semAspa(l[4]) || 'Amigo', situacao: _situacaoIndicacao(l, sit), faltam: Math.max(0, Math.ceil((new Date(l[5]).getTime() - Date.now()) / 86400000)) });
+  });
+  return { vendas: vendas.reverse().slice(0, 400), indicacoes: ordem, premio: INDICA_VALOR };
+}
+function painelDeVendas(e) {
+  var trava = null;
+  try {
+    var d = {}; try { d = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (err) { return resposta('formato'); }
+    if (!d.idToken) return resposta('login');
+    var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ idToken: String(d.idToken) })
+    });
+    var conta = r.getResponseCode() === 200 ? (JSON.parse(r.getContentText()).users || [])[0] : null;
+    if (!conta || !conta.localId) return resposta('login');
+    if (!_ehDono(conta)) return resposta('nao');
+    if (d.pagar) {
+      // Dá baixa só no que estava na tela e continua confirmado.
+      trava = LockService.getScriptLock(); trava.waitLock(20000);
+      var pedidas = {}; [].concat(d.vendas || []).forEach(function (x) { pedidas[String(x)] = 1; });
+      var aba = _abaIndicacoes(), v = aba.getDataRange().getValues(), sit = _situacoesDasVendas(), n = 0;
+      for (var i = 1; i < v.length; i++) if (String(v[i][1]) === String(d.pagar) && pedidas[String(v[i][3])] && _situacaoIndicacao(v[i], sit) === 'confirmada') { aba.getRange(i + 1, 7).setValue(new Date()); n++; }
+      var out = _dadosDoPainel(); out.baixas = n; return resposta(JSON.stringify(out));
+    }
+    return resposta(JSON.stringify(_dadosDoPainel()));
+  } catch (err) {
+    console.error('painel: ' + err); try { gravarErro('painel de vendas', String(err && err.stack || err), '', '', '', ''); } catch (e2) {}
+    return resposta('erro');
+  } finally { if (trava) trava.releaseLock(); }
 }

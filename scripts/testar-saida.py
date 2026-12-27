@@ -61,6 +61,15 @@ async def main():
                 for n in '9999': await g.evaluate("n=>teclaPin(n)", n)
                 await g.wait_for_timeout(500)
             foi = await saiu(g); confere('cinco PINs errados: sai sem dar para cancelar', foi and g.m.get('_travaNaHora') == '[true,false,true]', g.m.get('_travaNaHora'))
+            # cadeado: abre com a senha certa, treme com a errada e fecha ao criar
+            g = await abre('ok'); cad = "[...document.querySelector('#pinTela .cadeado').classList].join()"
+            async def digita(x):
+                for n in x: await g.evaluate("n=>teclaPin(n)", n)
+            await g.evaluate("criarPin()"); aberto = await g.evaluate(cad); await digita('1234'); await g.wait_for_timeout(300); await digita('1234'); await g.wait_for_timeout(250); fechou = await g.evaluate(cad); await g.wait_for_timeout(900)
+            confere('criar senha: cadeado aberto que se fecha', 'aberto' in aberto and 'aberto' not in fechou and await g.evaluate("!document.getElementById('pinTela')&&temPin()"), [aberto, fechou])
+            await g.evaluate("pedirPin()"); await digita('9999'); await g.wait_for_timeout(200); e1 = await g.evaluate(cad); await g.wait_for_timeout(1000); await digita('1234'); await g.wait_for_timeout(250); e2 = await g.evaluate(cad); await digita('5'); await g.wait_for_timeout(900)
+            confere('senha errada treme, certa abre e sai', 'errou' in e1 and 'aberto' not in e1 and 'aberto' in e2 and await g.evaluate("!document.getElementById('pinTela')&&_pinDigitado===''"), [e1, e2])
+            await g.evaluate("(async()=>{pedirPin();for(const n of '1234')await teclaPin(n);pedirPin()})()"); await g.wait_for_timeout(1200); confere('pedir de novo no meio da abertura não deixa o app aberto', await g.evaluate("!!document.getElementById('pinTela')&&!document.getElementById('pinTela').dataset.saindo"))
             # Face ID
             g = await abre('sem'); await g.evaluate("()=>{localStorage.setItem('ff_faceid','x');mostrarTrava()}"); await g.wait_for_timeout(400); await toca(g, 'Entrar com e-mail e senha'); await toca(g, 'Sim, desligar')
             foi = await saiu(g); confere('Face ID sem internet: sai com a trava ainda na frente', foi and '[false,true' in (g.m.get('_travaNaHora', '')))

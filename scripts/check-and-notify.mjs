@@ -436,7 +436,7 @@ const FRASES_FECHAMENTO = [
   'Hoje não teve nada anotado. Dia de folga do bolso ou esqueceu de mim?',
   'Nenhum gasto hoje? Se for verdade, parabéns. Se não for, leva 10 segundos.',
   'O dia está acabando e o app não sabe de nada. Me conta o que saiu hoje?',
-  'Fechamento do dia: zero anotado. Foi milagre ou esquecimento?',
+  'Fechamento do dia: zero anotado. Dia sem gastar ou faltou anotar?',
   'Antes de dormir: teve gasto hoje? Fala que eu anoto.'
 ];
 // Datas especiais: no dia, a mensagem entra no lugar da cobrança da noite.

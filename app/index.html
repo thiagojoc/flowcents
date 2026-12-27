@@ -2316,6 +2316,7 @@ function renderView(){
     case'compras':return renderCompras();
     case'retro':return renderRetro();
     case'indique':return renderIndique();
+    case'painel':return renderPainel();
     default:return renderDashboard();
   }
 }
@@ -2879,7 +2880,7 @@ function mostrarTrava(){
   el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#080c14;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:28px;';
   el.innerHTML = `
     <div style="display:flex;flex-direction:column;align-items:center;gap:13px;">
-      <img src="icon-512.png" alt="" width="76" height="76" style="border-radius:20px;display:block;">
+      ${cadeado(76)}
       <div style="font-size:26px;font-weight:800;letter-spacing:-.4px;line-height:1;color:#fff;">Flow<span style="color:#2BC598;">Cents</span></div>
     </div>
     <div id="travaMsg" style="font-size:14px;color:#7c8aa3;text-align:center;min-height:18px;"></div>
@@ -2901,13 +2902,13 @@ function _travaBotao(mostrar){
 }
 
 async function tentarDesbloquear(automatico){
-  const msg = document.getElementById('travaMsg');
+  const msg = document.getElementById('travaMsg'), cad = document.querySelector('#telaTrava .cadeado'); if(cad) cad.classList.remove('errou');
   if(msg){ msg.textContent = 'Aguardando Face ID...'; msg.style.color = '#4f9eff'; }
   _travaBotao(false);
   try{
     if(await pedirFaceId()){
       const el = document.getElementById('telaTrava');
-      if(el){ el.style.transition='opacity .3s'; el.style.opacity='0'; setTimeout(()=>el.remove(), 320); }
+      if(el) soltarTrava(el, true);
       return;
     }
     throw new Error('negado');
@@ -2918,7 +2919,7 @@ async function tentarDesbloquear(automatico){
     const precisaToque = automatico && /NotAllowed|SecurityError|AbortError/i.test(nome);
     if(msg){
       msg.textContent = precisaToque ? 'Toque para desbloquear' : 'Não reconhecido. Tente de novo.';
-      msg.style.color = precisaToque ? '#7c8aa3' : '#ff4d6d';
+      msg.style.color = precisaToque ? '#7c8aa3' : '#ff4d6d'; if(cad && !precisaToque) cad.classList.add('errou');
     }
     _travaBotao(true);
   }
@@ -3308,7 +3309,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261226222107';
+const VERSAO_APP = '20261227002039';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -9916,17 +9917,40 @@ const PIN_TITULOS = { abrir: 'Digite sua senha', criar: 'Crie uma senha de 4 nú
 function criarPin(){ abrirTecladoPin('criar'); }
 function removerPin(){ abrirTecladoPin('remover'); }
 function pedirPin(){ if(!temPin()) return; abrirTecladoPin('abrir'); }
+// Cadeado das travas: o corpo é o ícone oficial, nunca um desenho dele.
+function cadeado(lado, aberto){
+  if(!document.getElementById('cadeadoCss')){ const st = document.createElement('style'); st.id = 'cadeadoCss'; st.textContent = `
+    .cadeado{position:relative;width:var(--l);height:calc(var(--l)*1.62);--luz:0}
+    .cadeado svg{position:absolute;left:14%;top:0;width:72%;height:calc(var(--l)*.92);overflow:visible}
+    .cadeado .arco{transform-box:view-box;transform-origin:87% 78%;transform:translateY(10px);transition:transform .5s cubic-bezier(.3,1.55,.5,1)}
+    .cadeado img{position:absolute;left:0;bottom:0;width:100%;height:var(--l);border-radius:27%;box-shadow:0 0 0 1.5px rgba(43,197,152,calc(.35 + var(--luz)*.16)),0 14px 40px rgba(43,197,152,calc(.18 + var(--luz)*.1));transition:box-shadow .25s,transform .3s}
+    .cadeado.aberto .arco{transform:translateY(-14px) rotate(26deg)}
+    .cadeado.aberto img{box-shadow:0 0 0 2px #2BC598,0 14px 60px rgba(43,197,152,.65)}
+    .cadeado.errou{animation:cadTreme .45s}
+    .cadeado.errou img{box-shadow:0 0 0 2px #ff4d6d,0 14px 40px rgba(255,77,109,.3)}
+    @keyframes cadTreme{0%,100%{transform:none}18%,54%{transform:translateX(-9px) rotate(-3deg)}36%,72%{transform:translateX(9px) rotate(3deg)}}
+    @media(prefers-reduced-motion:reduce){.cadeado .arco{transition:none}.cadeado.errou{animation:none}}`; document.head.appendChild(st); }
+  return `<div class="cadeado${aberto ? ' aberto' : ''}" aria-hidden="true" style="--l:${lado}px"><svg viewBox="0 0 100 128"><defs><linearGradient id="cadMetal" x1="0" x2="1"><stop offset="0" stop-color="#9fb4ae"/><stop offset=".3" stop-color="#fff"/><stop offset=".65" stop-color="#cfdcd8"/><stop offset="1" stop-color="#8ea39d"/></linearGradient></defs><path class="arco" d="M13 112V50a37 37 0 0 1 74 0v62" fill="none" stroke="url(#cadMetal)" stroke-width="14" stroke-linecap="round"/></svg><img src="icon-192.png" alt=""></div>`;
+}
+// Mostra o cadeado abrindo (ou fechando, quando a senha é criada) e só depois tira a tela.
+function soltarTrava(tela, abre, depois){
+  if(!tela || tela.dataset.saindo) return; tela.dataset.saindo = '1'; tela.style.pointerEvents = 'none';
+  const c = tela.querySelector('.cadeado'); if(c){ c.classList.remove('errou'); c.classList.toggle('aberto', abre); }
+  if(depois) depois();
+  setTimeout(() => { tela.style.transition = 'opacity .26s'; tela.style.opacity = '0'; }, 560);
+  setTimeout(() => tela.remove(), 840);
+}
 function fecharTecladoPin(){ document.getElementById('pinTela')?.remove(); _pinDigitado = ''; _pinNovo = ''; }
 function abrirTecladoPin(modo){
-  if(document.getElementById('pinTela')){ if(modo === 'abrir') return; document.getElementById('pinTela').remove(); }
+  if(document.getElementById('pinTela')){ if(modo === 'abrir' && !document.getElementById('pinTela').dataset.saindo) return; document.getElementById('pinTela').remove(); }
   _pinDigitado = ''; _pinNovo = ''; _pinModo = modo;
   const t = document.createElement('div');
   t.id = 'pinTela';
   t.style.cssText = 'position:fixed;inset:0;z-index:100000;background:radial-gradient(120% 70% at 50% 0%,rgba(43,197,152,.22),rgba(79,158,255,.07) 45%,rgba(7,11,18,0) 70%),#070b12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font-family:Sora,sans-serif;color:#fff;';
   const tecla = n => `<button onclick="teclaPin('${n}')" class="pin-tecla">${n}</button>`;
-  if(!document.getElementById('pinCss')){ const st = document.createElement('style'); st.id = 'pinCss'; st.textContent = '.pin-tecla{width:72px;height:72px;border-radius:50%;border:1px solid rgba(43,197,152,.28);background:rgba(43,197,152,.06);color:#fff;font:600 26px Sora,sans-serif;cursor:pointer;transition:background .12s,transform .12s;-webkit-tap-highlight-color:transparent;}.pin-tecla:active{background:rgba(43,197,152,.32);scale:.94;}'; document.head.appendChild(st); }
+  if(!document.getElementById('pinCss')){ const st = document.createElement('style'); st.id = 'pinCss'; st.textContent = '.pin-tecla{width:72px;height:72px;border-radius:50%;border:1px solid rgba(43,197,152,.28);background:rgba(43,197,152,.06);color:#fff;font:600 26px Sora,sans-serif;cursor:pointer;transition:background .12s,transform .12s;-webkit-tap-highlight-color:transparent;}.pin-tecla:active{background:rgba(43,197,152,.32);scale:.94;}@media(max-height:640px){#pinTela{gap:12px!important}#pinTela .cadeado{--l:50px!important}#pinTela .cadeado+div{display:none}.pin-tecla{width:62px;height:62px}#pinTela>div:nth-of-type(4){gap:10px!important}}'; document.head.appendChild(st); }
   t.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:4px;">
-      <img src="icon-192.png" alt="" style="width:64px;height:64px;border-radius:18px;box-shadow:0 10px 30px rgba(43,197,152,.25);">
+      ${cadeado(66, modo === 'criar')}
       <div style="font-size:20px;font-weight:800;letter-spacing:-.3px;">Flow<span style="color:#2BC598;">Cents</span></div>
     </div>
     <div id="pinTitulo" style="font-size:16px;color:#8892a4;text-align:center;padding:0 24px;"></div>
@@ -9942,6 +9966,7 @@ function desenharPin(erro, aviso){
   const tt = document.getElementById('pinTitulo');
   if(tt){ tt.textContent = aviso || PIN_TITULOS[_pinModo] || ''; tt.style.color = erro ? '#ff4d6d' : '#8892a4'; }
   const el = document.getElementById('pinBolas'); if(!el) return;
+  const cad = document.querySelector('#pinTela .cadeado'); if(cad){ cad.classList.toggle('errou', !!erro); cad.style.setProperty('--luz', _pinDigitado.length); }
   el.innerHTML = [0,1,2,3].map(i => `<span style="width:16px;height:16px;border-radius:50%;border:2px solid ${erro?'#ff4d6d':'#2BC598'};background:${i < _pinDigitado.length ? (erro?'#ff4d6d':'#2BC598') : 'transparent'};"></span>`).join('');
 }
 function pinErrado(aviso, voltarPara){
@@ -9949,6 +9974,7 @@ function pinErrado(aviso, voltarPara){
   setTimeout(() => { _pinDigitado = ''; if(voltarPara){ _pinModo = voltarPara; _pinNovo = ''; } desenharPin(); }, 900);
 }
 async function teclaPin(n){
+  if(document.getElementById('pinTela')?.dataset.saindo) return;
   if(n === 'x') _pinDigitado = _pinDigitado.slice(0,-1);
   else if(_pinDigitado.length < 4) _pinDigitado += n;
   desenharPin();
@@ -9960,13 +9986,13 @@ async function teclaPin(n){
   } else if(_pinModo === 'confirmar'){
     if(digitado !== _pinNovo){ pinErrado('As senhas não são iguais. Comece de novo.', 'criar'); return; }
     localStorage.setItem('ff_pin', await hashPin(digitado));
-    fecharTecladoPin(); mostrarAviso('Senha ativada', '#2BC598'); render();
+    soltarTrava(document.getElementById('pinTela'), false); _pinDigitado = ''; _pinNovo = ''; mostrarAviso('Senha ativada', '#2BC598'); render();
   } else if(_pinModo === 'remover'){
     if(await hashPin(digitado) !== localStorage.getItem('ff_pin')){ pinErrado('Senha incorreta.'); return; }
     localStorage.removeItem('ff_pin');
-    fecharTecladoPin(); mostrarAviso('Senha desativada', '#f59e0b'); render();
+    soltarTrava(document.getElementById('pinTela'), true); _pinDigitado = ''; mostrarAviso('Senha desativada', '#f59e0b'); render();
   } else {
-    if(await hashPin(digitado) === localStorage.getItem('ff_pin')){ localStorage.removeItem('ff_pin_erros'); fecharTecladoPin(); }
+    if(await hashPin(digitado) === localStorage.getItem('ff_pin')){ localStorage.removeItem('ff_pin_erros'); soltarTrava(document.getElementById('pinTela'), true); _pinDigitado = ''; }
     else {
       const erros = (parseInt(localStorage.getItem('ff_pin_erros')) || 0) + 1;
       localStorage.setItem('ff_pin_erros', String(erros));
@@ -10752,7 +10778,7 @@ function fecharMais(){ const p = document.getElementById('painelMais'); if(p){ p
 function marcarNav(id){ document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', id ? b.dataset.nav === id : navAtivo(b.dataset.nav))); posicionarIndicador(); }
 function abrirFolha(p, id){ p.dataset.aba = id; document.body.appendChild(p); document.body.classList.add('com-painel'); marcarNav(id); }
 function folhaAberta(id){ const p = document.getElementById('painelMais'); return !!p && p.dataset.aba === id; }
-function irDoMais(v){ fecharMais(); if(v === 'indique' && _indiqueEstado !== 'indo') _indiqueEstado = ''; if(v === 'aprender') _aulaAberta = null; navigate(v); try{ document.getElementById('content').scrollTop = 0; window.scrollTo(0, 0); }catch(e){} }
+function irDoMais(v){ fecharMais(); if(v === 'painel' && _painelEstado !== 'indo') _painelEstado = ''; if(v === 'indique' && _indiqueEstado !== 'indo') _indiqueEstado = ''; if(v === 'aprender') _aulaAberta = null; navigate(v); try{ document.getElementById('content').scrollTop = 0; window.scrollTo(0, 0); }catch(e){} }
 // Finanças abre como o Mais: uma folha que sobe de baixo com os atalhos.
 function abrirPainelFinancas(){
   if(folhaAberta('planning')) return fecharMais(); // segundo toque na aba fecha
@@ -10797,6 +10823,8 @@ function abrirMais(){
     <div id="maisBlocos" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
       <button onclick="irDoMais('indique')" style="grid-column:1/-1;display:flex;align-items:center;gap:14px;text-align:left;background:rgba(43,197,152,.12);border:1px solid rgba(43,197,152,.4);border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;">
         <span style="font-size:26px;line-height:1;">🎁</span><span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:700;">Indique e ganhe</span><span style="display:block;font-size:12px;color:#9fb0c6;margin-top:3px;">${resumoIndique()}</span></span><span style="color:#2BC598;font-size:20px;">›</span></button>
+      ${_souDono ? `<button id="btnPainel" onclick="irDoMais('painel')" style="grid-column:1/-1;display:flex;align-items:center;gap:14px;text-align:left;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;">
+        <span style="font-size:26px;line-height:1;">📈</span><span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:700;">Painel de vendas</span><span style="display:block;font-size:12px;color:#9fb0c6;margin-top:3px;">Só aparece na sua conta</span></span><span style="color:#2BC598;font-size:20px;">›</span></button>` : ''}
       ${blocos.map(b => `<button onclick="irDoMais('${b.v}')" style="text-align:left;background:${state.view === b.v ? 'rgba(43,197,152,.10)' : 'rgba(255,255,255,.04)'};border:1px solid ${state.view === b.v ? 'rgba(43,197,152,.4)' : 'rgba(255,255,255,.08)'};border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;">
         <div style="font-size:26px;line-height:1;margin-bottom:8px;">${b.i}</div>
         <div style="font-size:14px;font-weight:700;">${b.t}</div>
@@ -10903,6 +10931,76 @@ async function informarPix(){
   const c = String(t).trim(); if(!/^[\w.+@()\/ -]{5,80}$/.test(c)){ mostrarAviso('Confira a chave Pix.', '#f59e0b'); return; }
   for(let k = 0; k < 40 && _indiqueEstado === 'indo'; k++) await new Promise(ok => setTimeout(ok, 250));
   const r = await buscarIndique({ pix: c }); mostrarAviso(r && r.pix === c ? 'Chave Pix guardada' : 'Não consegui guardar agora. Tente de novo.', r && r.pix === c ? '#2BC598' : '#f59e0b', 4000);
+}
+// ── PAINEL DE VENDAS (só do dono do FlowCents) ──────
+// Aqui só se decide se o atalho aparece. Quem libera os dados é o servidor, pelo
+// login: esconder ou mostrar esta tela não dá acesso a nada.
+const DONO_DIGITAL = 'f2e344beeec52aa19bf5f219834606f17198099dc46835f1fbab44a7c0353ec0';
+let _souDono = false, _painel = null, _painelEstado = '', _painelAba = 'vendas', _painelMes = '';
+async function conferirSeEDono(){
+  let sou = false;
+  try{
+    const m = String((_currentUser && _currentUser.email) || '').trim().toLowerCase();
+    if(m && !MODO_DEMO) sou = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m)))].map(b => b.toString(16).padStart(2, '0')).join('') === DONO_DIGITAL;
+  }catch(e){}
+  const mudou = sou !== _souDono; _souDono = sou; if(!sou) _painel = null;
+  if(mudou && state.view === 'painel') render();
+}
+async function buscarPainel(extra){
+  if(!_souDono || _painelEstado === 'indo') return null;
+  _painelEstado = 'indo'; let r = null;
+  try{
+    const tok = await _currentUser.getIdToken();
+    const x = await fetch(URL_RELATO + '?acao=painel', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ idToken: tok, ...(extra || {}) }) });
+    const t = await x.text(); try{ r = JSON.parse(t); }catch(e){ r = { erro: t }; }
+  }catch(e){ r = { erro: 'rede' }; }
+  if(r && r.vendas){ _painel = r; _painelEstado = 'ok'; } else _painelEstado = 'falhou';
+  if(state.view === 'painel') render();
+  return r;
+}
+const _diaDe = iso => { const d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function trocarAbaPainel(a){ _painelAba = a; render(); }
+function mesDoPainel(n){ _painelMes = somarMes(_painelMes || mesAtualReal(), n); if(_painelMes > mesAtualReal()) _painelMes = mesAtualReal(); render(); }
+function renderPainel(){
+  if(!_souDono) return '<div class="card" style="padding:18px 16px;font-size:14px;color:#9fb0c6;">Esta tela não está disponível nesta conta.</div>';
+  if(!_painelEstado) setTimeout(() => buscarPainel(), 0);
+  const p = _painel, falhou = _painelEstado === 'falhou', G = '#2BC598', O = '#f59e0b', R = '#ff6b86', Z = '#8892a4';
+  const cx = h => `<div class="card" style="padding:18px 16px;">${h}</div>`, tit = t => `<div style="font-size:12px;font-weight:700;letter-spacing:.5px;color:#8892a4;margin-bottom:10px;">${t}</div>`;
+  const num = (a, b, c) => `<div style="flex:1;min-width:0;"><div style="font-size:12px;color:#8892a4;">${a}</div><div style="font-size:18px;font-weight:800;color:${c || '#fff'};margin-top:4px;white-space:nowrap;">${b}</div></div>`;
+  const lin = (a, b, c, d) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid rgba(255,255,255,.06);"><div style="min-width:0;"><div style="font-size:14px;font-weight:600;overflow-wrap:anywhere;">${a}</div><div style="font-size:12px;color:#8892a4;margin-top:3px;">${b}</div></div><div style="text-align:right;flex-shrink:0;"><div style="font-size:14px;font-weight:700;">${c}</div><div style="font-size:12px;font-weight:600;color:${d[1]};margin-top:3px;">${d[0]}</div></div></div>`;
+  const vazio = t => `<div style="font-size:14px;color:#9fb0c6;line-height:1.5;">${t}</div>`;
+  const aba = (k, t) => `<button role="tab" aria-selected="${_painelAba === k}" onclick="trocarAbaPainel('${k}')" style="flex:1;min-height:44px;border:0;border-radius:999px;font:700 14px Sora,sans-serif;cursor:pointer;background:${_painelAba === k ? G : 'transparent'};color:${_painelAba === k ? '#06231a' : '#9fb0c6'};">${t}</button>`;
+  let c = '';
+  if(!p) c = cx(vazio(falhou ? 'Não consegui buscar as vendas agora.' : 'Buscando as vendas...') + (falhou ? '<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;" onclick="buscarPainel();render()">Tentar de novo</button>' : ''));
+  else if(_painelAba === 'vendas'){
+    const mes = _painelMes || mesAtualReal(), doMes = p.vendas.filter(v => _diaDe(v.em).slice(0, 7) === mes), val = doMes.filter(v => v.situacao !== 'reembolsada' && v.situacao !== 'problema');
+    const par = p.vendas.filter(v => v.situacao === 'parada'), prob = p.vendas.filter(v => v.situacao === 'problema');
+    const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); const k = _diaDe(d); return [d.getDate(), p.vendas.filter(v => _diaDe(v.em) === k && v.situacao !== 'problema').length]; }), max = Math.max(1, ...dias.map(d => d[1]));
+    const sit = { ativada: ['App ativado', G], parada: ['Código não usado', O], paga: ['Paga', G], reembolsada: ['Reembolsada', R], problema: ['Entrega falhou', R] };
+    if(prob.length) c += `<div style="padding:14px 16px;border:1px solid rgba(255,107,134,.45);background:rgba(255,107,134,.08);border-radius:18px;margin-bottom:14px;"><div style="font-size:14px;font-weight:700;color:${R};">${prob.length === 1 ? '1 venda precisa de você' : prob.length + ' vendas precisam de você'}</div><div style="font-size:12px;color:#c8d4e8;line-height:1.5;margin-top:4px;">A pessoa pagou e a entrega do código falhou. Os detalhes estão no e-mail do suporte e na planilha.</div></div>`;
+    c += cx(`<div style="display:flex;align-items:center;justify-content:space-between;margin:-8px -8px 2px;"><button aria-label="Mês anterior" onclick="mesDoPainel(-1)" style="width:44px;height:44px;background:none;border:0;color:#8892a4;font-size:20px;cursor:pointer;">‹</button><span style="font-size:14px;font-weight:700;">${MONTHS[parseInt(mes.slice(5)) - 1]} ${mes.slice(0, 4)}</span><button aria-label="Próximo mês" onclick="mesDoPainel(1)" style="width:44px;height:44px;background:none;border:0;color:#8892a4;font-size:20px;cursor:pointer;visibility:${mes < mesAtualReal() ? 'visible' : 'hidden'};">›</button></div>
+      <div style="font-size:36px;font-weight:800;margin:0 0 4px;white-space:nowrap;">${BRL(val.reduce((a, v) => a + v.liquido, 0))}</div><div style="font-size:12px;color:#8892a4;margin-bottom:14px;">Estimado, já sem a taxa da Greenn</div>
+      <div style="display:flex;gap:10px;">${num('Vendas', val.length)}${num('Reembolsos', doMes.filter(v => v.situacao === 'reembolsada').length, R)}${num('Sem ativar', doMes.filter(v => v.situacao === 'parada').length, O)}</div>`);
+    c += cx(tit('ÚLTIMOS 7 DIAS') + `<div style="display:flex;align-items:flex-end;gap:10px;height:96px;">${dias.map(d => `<div style="flex:1;text-align:center;"><div style="font-size:12px;font-weight:700;color:#c8d4e8;margin-bottom:4px;">${d[1] || ''}</div><div style="height:${d[1] ? Math.round(8 + d[1] / max * 48) : 3}px;border-radius:6px;background:${d[1] ? G : '#1a212b'};"></div><div style="font-size:12px;color:#8892a4;margin-top:6px;">${d[0]}</div></div>`).join('')}</div>`);
+    c += cx(tit('ÚLTIMAS VENDAS') + (p.vendas.length ? p.vendas.slice(0, 30).map(v => { const d = new Date(v.em), h = String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0'); return lin(escCli(v.nome), _diaDe(v.em).slice(5).split('-').reverse().join('/') + ' às ' + h + ' · ' + (v.plano === 'casal' ? 'Casal' : 'Individual'), v.valor ? BRL(v.valor) : 'Cupom 100%', sit[v.situacao] || sit.paga); }).join('') : vazio('Nenhuma venda ainda. A primeira aparece aqui sozinha.')) + (par.length ? '<div style="font-size:12px;color:#7c8aa3;line-height:1.5;margin-top:8px;">Código não usado pode ser e-mail no spam. O e-mail e o telefone da pessoa estão na planilha.</div>' : ''));
+  } else {
+    const todas = p.indicacoes.flatMap(q => q.itens), soma = s => BRL(todas.filter(x => x.situacao === s).length * p.premio), pagar = p.indicacoes.filter(q => q.itens.some(x => x.situacao === 'confirmada'));
+    c += cx(`<div style="display:flex;gap:10px;">${num('Para pagar', soma('confirmada'), G)}${num('Aguardando', soma('aguardando'), O)}${num('Já pago', soma('paga'))}</div>`);
+    if(pagar.length) c += cx(tit('PARA PAGAR AGORA') + pagar.map(q => { const l = q.itens.filter(x => x.situacao === 'confirmada'); return `<div style="padding:12px 0;border-top:1px solid rgba(255,255,255,.06);"><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:700;"><span style="min-width:0;overflow-wrap:anywhere;">${escCli(q.nome)}</span><span style="white-space:nowrap;">${BRL(l.length * p.premio)}</span></div>
+      <div style="font-size:12px;color:#8892a4;line-height:1.5;margin:4px 0 12px;overflow-wrap:anywhere;">${l.length === 1 ? '1 amigo' : l.length + ' amigos'}: ${l.map(x => escCli(x.nome)).join(', ')}<br>${q.pix ? 'Pix: ' + escCli(q.pix) : 'Ainda não informou a chave Pix'}</div>
+      <div style="display:flex;gap:10px;"><button class="btn btn-secondary btn-sm" style="flex:1;" ${q.pix ? '' : 'disabled'} onclick="copiarPixDe('${escCli(q.codigo)}')">Copiar Pix</button><button class="btn btn-primary btn-sm" style="flex:1;" onclick="darBaixaPix('${escCli(q.codigo)}')">Já paguei</button></div></div>`; }).join(''));
+    c += cx(tit('QUEM MAIS INDICA') + (p.indicacoes.length ? p.indicacoes.map(q => { const n = s => q.itens.filter(x => x.situacao === s).length, v = q.itens.length - n('cancelada'); return [v, q, n]; }).sort((a, b) => b[0] - a[0]).map(([v, q, n]) => { const f = Math.min(...q.itens.filter(x => x.situacao === 'aguardando').map(x => x.faltam)); return lin(escCli(q.nome), 'código ' + escCli(q.codigo), v + (v === 1 ? ' venda' : ' vendas'), n('confirmada') ? [n('confirmada') + ' para pagar', G] : n('aguardando') ? ['Confirma em ' + f + (f === 1 ? ' dia' : ' dias'), O] : n('paga') ? ['Tudo pago', Z] : ['Cancelada', Z]); }).join('') : vazio('Ninguém indicou ainda.')));
+  }
+  return `<div id="telaPainel"><h2 style="font-size:24px;font-weight:800;margin:4px 0 4px;">Painel de vendas</h2><div style="font-size:12px;color:#8892a4;margin-bottom:14px;">Só aparece na sua conta${p && _painelEstado === 'indo' ? ' · atualizando...' : p && falhou ? ' · sem conexão, números de antes' : ''}</div>
+    <div role="tablist" style="display:flex;background:#11151B;border-radius:999px;padding:4px;margin-bottom:14px;">${aba('vendas', 'Vendas')}${aba('indicacoes', 'Indicações')}</div>${c}</div>`;
+}
+async function copiarPixDe(cod){ const q = _painel && _painel.indicacoes.find(x => x.codigo === cod); if(!q || !q.pix) return; try{ await navigator.clipboard.writeText(q.pix); mostrarAviso('Chave Pix copiada', '#2BC598'); }catch(e){ mostrarAviso('Não consegui copiar', '#f59e0b'); } }
+async function darBaixaPix(cod){
+  const q = _painel && _painel.indicacoes.find(x => x.codigo === cod), l = q ? q.itens.filter(x => x.situacao === 'confirmada') : []; if(!l.length) return;
+  if(_painelEstado === 'indo'){ mostrarAviso('Atualizando. Tente em um instante.', '#f59e0b'); return; }
+  if(!await confirmar(`Você já fez o Pix de ${BRL(l.length * _painel.premio)} para ${q.nome}?\nA pessoa vai ver Pago no app dela.`, 'Sim, já paguei')) return;
+  const r = await buscarPainel({ pagar: cod, vendas: l.map(x => x.venda) });
+  mostrarAviso(r && r.baixas === l.length ? 'Baixa feita' : r && r.vendas ? 'Algo mudou enquanto isso. Confira a lista.' : 'Não consegui dar baixa. Tente de novo.', r && r.baixas === l.length ? '#2BC598' : '#f59e0b', 4000);
 }
 // Indicar: abre o compartilhar do celular com uma mensagem pronta (ou copia o texto).
 async function indicarAmigo(){
@@ -11605,7 +11703,7 @@ function fraseDoNico(){
   const real = mesAtualReal(), pagos = pagosDoMes(real), ult = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
   const vence = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, real) && !fixedPago(f, pagos)).map(f => ({ f, n: Math.min(parseInt(f.dueDay) || 1, ult) - hoje.getDate() })).filter(x => x.n === 0 || x.n === 1).sort((a, b) => a.n - b.n)[0];
   if(vence) opcoes.push(`${vence.f.name} vence ${vence.n ? 'amanhã' : 'hoje'}. Tô só avisando, não cobrando.`);
-  if(!_txDoDia(iso).length && hoje.getHours() >= 18) opcoes.push('Hoje ainda não teve nada anotado. Dia de milagre ou de esquecimento?');
+  if(!_txDoDia(iso).length && hoje.getHours() >= 18) opcoes.push('Hoje ainda não tem nada anotado. Dia sem gastar ou faltou anotar?');
   const at = objetivos().filter(g => !g.concluido);
   if(at.length){ const a = analisarMeta(at[0]); if(a.falta > 0) opcoes.push(`Faltam ${BRL(a.falta)} para ${at[0].nome}. Tô de olho, no bom sentido.`); }
   if(opcoes.length) return opcoes[0];
@@ -14062,7 +14160,7 @@ function abrirComOGuardado(){
     _paidFixedCloud = JSON.parse(JSON.stringify((pg && pg.casa === casa && pg.selo === localStorage.getItem('ff_base_carimbo') ? pg.meses : base.paidFixed) || {}));
     const idx = JSON.parse(localStorage.getItem('ff_comprovantes_idx') || 'null');
     if(idx && idx.casa === casa) _comprovantesIndex = idx.v || {};
-    _abriuRapido = true;
+    _abriuRapido = true; conferirSeEDono();
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('app').style.display = '';
     _populateProfileUI(_currentUser);
@@ -14201,7 +14299,7 @@ async function initAuth(){
     const appEl   = document.getElementById('app');
     if(user){
       if(!MODO_DEMO && conferirDonoDoAparelho(user.uid)) return;
-      _loginConfirmado = true; _soltarLogin();
+      _loginConfirmado = true; _soltarLogin(); conferirSeEDono();
       carregarNotifLidas();
       loginEl.classList.add('hidden');
       appEl.style.display = '';
