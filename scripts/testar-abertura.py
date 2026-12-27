@@ -18,9 +18,9 @@ const enc=v=>v&&v.__u?v:Array.isArray(v)?v.map(enc):v&&typeof v==='object'?Objec
 export const getFirestore=()=>({});export const doc=(d,...s)=>({path:s.join('/')});export const collection=(d,...s)=>({path:s.join('/')});
 const sn=(p,x)=>({id:p.split('/').pop(),exists:()=>x!==null,data:()=>x});
 export const getDoc=async r=>sn(r.path,await S('get',r.path));export const getDocs=async r=>{const l=await S('list',r.path);const d=l.map(([p,x])=>sn(p,x));return{docs:d,size:d.length,empty:!d.length,forEach:f=>d.forEach(f)}};
-export const setDoc=async(r,d,o)=>S(o&&o.merge?'merge':'set',r.path,enc(d));export const updateDoc=async(r,d)=>S('update',r.path,enc(d));export const deleteDoc=async r=>S('del',r.path);
+const OP=o=>o&&o.mergeFields?'campos':o&&o.merge?'merge':'set',CP=(d,o)=>o&&o.mergeFields?{d:enc(d),f:o.mergeFields}:enc(d);export const setDoc=async(r,d,o)=>S(OP(o),r.path,CP(d,o));export const updateDoc=async(r,d)=>S('update',r.path,enc(d));export const deleteDoc=async r=>S('del',r.path);
 export const deleteField=()=>({__u:DEL});export const arrayUnion=(...v)=>({__u:'union',v});export const arrayRemove=(...v)=>({__u:'rem',v});
-export const runTransaction=async(db,f)=>{for(let i=0;i<5;i++){const ver=await S('ver','');const w=[];const r=await f({get:getDoc,set:(r,d,o)=>w.push([o&&o.merge?'merge':'set',r.path,enc(d)]),update:(r,d)=>w.push(['update',r.path,enc(d)])});if(await S('commit','',{ver,w}))return r;}throw new Error('disputa')};"""
+export const runTransaction=async(db,f)=>{for(let i=0;i<5;i++){const ver=await S('ver','');const w=[];const r=await f({get:getDoc,set:(r,d,o)=>w.push([OP(o),r.path,CP(d,o)]),update:(r,d)=>w.push(['update',r.path,enc(d)])});if(await S('commit','',{ver,w}))return r;}throw new Error('disputa')};"""
 class Banco:
     def __init__(s, atraso): s.d = {}; s.atraso = atraso; s.user = {'uid': 'u1', 'email': 'a@b.c', 'nome': 'Ana'}; s.ver = 0; s.fora = False; s.log = []; s.ini = 0; s.seg = None
     def _v(s, alvo, k, v):
@@ -39,6 +39,12 @@ class Banco:
         if op == 'del': s.d.pop(p, None)
         elif op == 'set': s.d[p] = d
         elif op == 'merge': s._merge(s.d.setdefault(p, {}), d)
+        elif op == 'campos':   # mergeFields: cada campo citado é trocado inteiro, e tem de existir no que foi mandado
+            for f in d['f']:
+                a = s.d.setdefault(p, {}); v = d['d']; ks = f.split('.')
+                for x in ks[:-1]: a = a.setdefault(x, {}); v = v[x]
+                if ks[-1] not in v: raise Exception('campo ausente ' + f)
+                s._v(a, ks[-1], copy.deepcopy(v[ks[-1]]))
         elif op == 'update':
             if p not in s.d: raise Exception('not-found')
             for k, v in d.items():
@@ -110,7 +116,7 @@ async def rodar():
               const t=higienizar({id:'t3',type:'expense',value:33,description:'Padaria',category:'alimentacao',date:todayStr(),paymentMethod:'débito',person:'eu',timestamp:Date.now(),atualizadoEm:Date.now(),valid:true});state.transactions.unshift(t);saveTxLocally();nuvemSalvarTx(t);
               const v=state.transactions.find(x=>x.id==='t1');state.transactions=state.transactions.filter(x=>x!==v);saveTxLocally();nuvemApagarTx('t1',mesDoLancamento(v));
               window.__comp=salvarComprovante('f1',state.month,'data:image/png;base64,AAAA');render()}""")
-            ok(not any(o in ('merge', 'set', 'update', 'commit') for o, _ in b.log), 'nada vai ao servidor antes do login')
+            ok(not any(o in ('merge', 'campos', 'set', 'update', 'commit') for o, _ in b.log), 'nada vai ao servidor antes do login')
             await pg.wait_for_timeout(1500); b.seg.set(); b.seg = None; await assentar(pg, 22)
             cs = b.d['casas/c1']; it = b.d['casas/c1/meses/' + MES]['itens']
             ok(sorted(cs['paidFixed'].get(MES, [])) == ['f1', 'f2'], f"pagos dos dois {cs['paidFixed'].get(MES)}")

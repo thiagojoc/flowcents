@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Próximas faturas: o total copiado do banco é o total, em toda tela. Compra já
+lançada não conta duas vezes e valor antigo digitado não ganha do novo."""
+import asyncio, os, subprocess, sys, time
+_p = os.path.dirname(os.path.abspath(__file__))
+_src = open(os.path.join(_p, 'testar-convite.py'), encoding='utf-8').read().split('\nasync def rodar()')[0].replace("'PORTA = 8841'", "'PORTA = 8853'")
+exec(compile(_src.replace('__file__', repr(os.path.join(_p, 'testar-convite.py'))), 'convite', 'exec'))
+MONTA = """async()=>{
+  state.settings.cards=[{nome:'Roxo',fechamento:2,vencimento:7},{nome:'Ouro',fechamento:25,vencimento:8,comprometido:{'2027-01':978.37,'2027-02':451.46}},{nome:'Azul',fechamento:2,vencimento:7}];
+  state.settings.fixedExpenses=[]; state.settings.faturaAjuste={}; state.settings.faturaAjusteBase={}; prepararFaturas();
+  state.transactions=[{id:'a1',type:'expense',value:183.64,description:'Farmácia',date:'2026-12-20',paymentMethod:'crédito',cardName:'Roxo',category:'saude'}];
+  const o=faturaContaDoCartao(cartaoPorNome('Ouro')); state.settings.faturaAjuste={'2027-01':{[o.id]:434.68}};
+  render(); }"""
+async def rodar():
+    async with async_playwright() as p:
+        for nome, B in (('chromium', p.chromium), ('webkit', p.webkit)):
+            print(nome); br = await B.launch(); c, pg = await nova(br, '2026-12-27T10:00', perm='granted'); await pg.evaluate(MONTA)
+            V = lambda n, m: pg.evaluate("([n,m])=>{const c=cartaoPorNome(n);return [valorFaturaMes(c,m),valorConta(faturaContaDoCartao(c),m)].map(x=>Math.round(x*100)/100)}", [n, m])
+            campo = lambda m: pg.locator(f'#folhaComp input[data-mes="{m}"]')
+            async def por(m, v): await campo(m).fill(''); await campo(m).type(v)
+            async def salva(): await pg.click('#compOk'); await pg.wait_for_timeout(250)
+            # compra lançada + total do banco
+            await pg.evaluate('informarComprometido(0)'); await pg.wait_for_timeout(200)
+            ok(await campo('2027-01').input_value() == '183,64', 'o campo já vem com o que foi lançado')
+            await por('2027-01', '24470'); await por('2027-02', '6101'); await salva()
+            ok(await V('Roxo', '2027-01') == [244.7, 244.7], 'total do banco com compra lançada: não conta duas vezes'); ok(await V('Roxo', '2027-02') == [61.01, 61.01], 'mês só com parcela antiga')
+            await pg.evaluate('informarComprometido(0)'); ok(await campo('2027-01').input_value() == '244,70', 'reabrir mostra o mesmo total'); await salva(); ok((await V('Roxo', '2027-01'))[0] == 244.7, 'salvar sem mexer não muda nada')
+            await pg.evaluate("state.transactions.push({id:'a2',type:'expense',value:10,description:'Café',date:'2026-12-27',paymentMethod:'crédito',cardName:'Roxo',category:'alimentacao'})"); ok((await V('Roxo', '2027-01'))[0] == 254.7, 'compra nova soma em cima')
+            await pg.evaluate('informarComprometido(0)'); await por('2027-01', '10000'); await salva(); ok((await V('Roxo', '2027-01'))[0] == 100, 'banco menor que o lançado: vale o banco')
+            await pg.evaluate('informarComprometido(0)'); await por('2027-01', '30000'); await salva(); ok((await V('Roxo', '2027-01'))[0] == 300, 'corrigir de novo: vale o último')
+            await pg.evaluate('informarComprometido(0)'); await campo('2027-01').fill(''); await campo('2027-02').fill(''); await salva(); ok((await V('Roxo', '2027-01'))[0] == 193.64 and (await V('Roxo', '2027-02'))[0] == 0, 'em branco volta para o que foi lançado')
+            # valor antigo contra o novo
+            await pg.evaluate('informarComprometido(1)'); await pg.wait_for_timeout(200); t = (await pg.inner_text('#folhaComp')).replace('\u00a0', ' ')
+            ok('fechada · vence 08/01' in t and 'aberta · vence 08/02' in t, 'diz qual já fechou e qual está aberta'); ok('R$ 978,37' in t and 'R$ 434,68' in t and await pg.locator('.compBriga').count() == 1, 'mostra os dois valores que não batem')
+            await pg.click('#compNao'); ok((await V('Ouro', '2027-01'))[0] == 434.68, 'cancelar não muda')
+            await pg.evaluate('informarComprometido(1)'); await por('2027-01', '97837'); await salva(); ok(await V('Ouro', '2027-01') == [978.37, 978.37] and (await V('Ouro', '2027-02'))[0] == 451.46, 'o valor novo vale em Cartões e em Contas a pagar')
+            await pg.evaluate('informarComprometido(1)'); ok(await pg.locator('.compBriga').count() == 0, 'e o aviso some'); await pg.set_viewport_size({'width': 320, 'height': 640}); await pg.wait_for_timeout(150); ok(await pg.evaluate("document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('#compLista>div>div')].every(e=>e.getBoundingClientRect().right<=innerWidth-10)&&document.querySelector('#compOk').getBoundingClientRect().bottom<=innerHeight"), 'cabe em 320'); await pg.click('#compNao'); await pg.set_viewport_size({'width': 390, 'height': 844})
+            # paga, mês zerado
+            await pg.evaluate("()=>{const f=faturaContaDoCartao(cartaoPorNome('Ouro'));state.settings.fixedPaid=state.settings.fixedPaid||{};const m='2027-01',a=state.month;state.month=m;toggleFixedPaid(f.id);state.month=a}"); await pg.wait_for_timeout(500)
+            pg_paga = await pg.evaluate("pagosDoMes('2027-01').length"); await pg.evaluate("document.querySelectorAll('#folhaConfirma').forEach(e=>e.remove());informarComprometido(1)"); ok(not pg_paga or await campo('2027-01').is_disabled(), 'fatura paga não se mexe aqui (%s paga)' % pg_paga); await pg.click('#compNao')
+            await pg.evaluate("abrirCartao(2)"); await pg.wait_for_timeout(500); t = await pg.inner_text('#content'); ok('Sem compras' in t and 'Paga' not in t, 'fatura zerada não aparece como Paga')
+            ok(not pg.erros, f'sem erro {pg.erros[:2]}'); await c.close()
+            # o que se apaga some da nuvem, e não volta ao abrir de novo
+            c, pg = await nova(br, '2026-12-27T10:00', perm='granted'); casa = pg.b.d['casas/c1']
+            await pg.evaluate(MONTA); await pg.evaluate('saveSettings();saveFixedToFirestore()'); await pg.wait_for_timeout(500)
+            await pg.evaluate("()=>{const s=state.settings;s.paidEm={'2026-12':{z:'2026-12-10'}};s.clientesPagos={'2026-12':{k1:{valor:50}}};return saveFixedToFirestore()}"); await pg.wait_for_timeout(300)
+            ok('z' in casa['paidEm']['2026-12'] and 'k1' in casa['clientesPagos']['2026-12'] and 'fat_ouro' in casa['faturaAjuste']['2027-01'], 'subiu')
+            await pg.evaluate("()=>{const s=state.settings;delete s.paidEm['2026-12'].z;delete s.clientesPagos['2026-12'].k1;guardarAjusteFatura(faturaContaDoCartao(cartaoPorNome('Ouro')),'2027-01',null);return saveFixedToFirestore()}"); await pg.wait_for_timeout(300); casa = pg.b.d['casas/c1']
+            ok('z' not in casa['paidEm']['2026-12'] and 'k1' not in casa['clientesPagos']['2026-12'] and 'fat_ouro' not in casa['faturaAjuste']['2027-01'], 'apagado sai da nuvem: data de pagamento, cobrança e total de fatura')
+            casa['paidEm']['2026-12']['outro'] = '2026-12-11'; pg.b.ver += 1; await pg.evaluate("()=>{state.settings.paidEm['2026-12'].meu='2026-12-12';return saveFixedToFirestore()}"); await pg.wait_for_timeout(300); ok(sorted(pg.b.d['casas/c1']['paidEm']['2026-12']) == ['meu', 'outro'], 'e o que a outra pessoa fez continua')
+            mes = pg.b.d['casas/c1/meses/2026-12'] = {'itens': {'de-la': {'id': 'de-la', 'type': 'expense', 'value': 5, 'description': 'Dela', 'date': '2026-12-26', 'category': 'outros'}}}
+            await pg.evaluate("()=>nuvemSalvarTx({id:'t1',type:'expense',value:30,description:'Bota',date:'2026-12-20',paymentMethod:'crédito',cardName:'Roxo',installments:3,category:'outros'})"); await pg.evaluate("()=>nuvemSalvarTx({id:'t1',type:'expense',value:30,description:'Bota',date:'2026-12-20',paymentMethod:'pix',category:'outros'})")
+            it = pg.b.d['casas/c1/meses/2026-12']['itens']; ok('cardName' not in it['t1'] and 'installments' not in it['t1'] and 'de-la' in it, 'editar de crédito para pix tira o cartão e as parcelas da nuvem, sem tocar no resto')
+            await pg.evaluate("()=>nuvemSalvarTx({id:'171.5',type:'expense',value:7,description:'Antigo',date:'2026-12-20',category:'outros'})"); ok('171.5' in pg.b.d['casas/c1/meses/2026-12']['itens'], 'lançamento com número antigo também sobe')
+            await pg.evaluate("async()=>{_comprovantesIndex={a_1:[{id:'x'}],b_1:[{id:'y'}]};await salvarIndiceComprovantes();delete _comprovantesIndex.a_1;await salvarIndiceComprovantes('a_1')}"); ok(list(pg.b.d['casas/c1']['comprovantesIndex']) == ['b_1'], 'último comprovante apagado não volta')
+            await pg.reload(); await pg.wait_for_function(VISTO, timeout=30000, polling=50); await pg.wait_for_timeout(1500); ok(await pg.evaluate("!((state.settings.faturaAjuste||{})['2027-01']||{}).fat_ouro&&valorFaturaMes(cartaoPorNome('Ouro'),'2027-01')===978.37"), 'abriu de novo: o valor antigo não voltou'); ok(not pg.erros, f'sem erro {pg.erros[:2]}'); await c.close(); await br.close()
+srv_ = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA)], cwd=RAIZ, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+try: asyncio.run(rodar())
+finally: srv_.terminate()
+print('FATURAS OK' if not falhas else f'{len(falhas)} FALHA(S)'); sys.exit(bool(falhas))
