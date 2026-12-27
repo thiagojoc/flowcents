@@ -1710,6 +1710,15 @@ function getMonthTx(m){
 // Fatura de um cartão num mês: a soma das compras que caem nela
 // A fatura em que cai uma compra feita hoje (a "aberta") e o dia em que ela vence.
 function mesFaturaAberta(c){ return mesDaFatura({ date: todayStr(), cardName: c.nome }); }
+// A fatura que importa agora: a que já fechou e ainda não foi paga vem antes da
+// que está aberta para compras novas. É a mesma que aparece em Contas a pagar.
+function faturaDaVez(c){
+  const aberta = mesFaturaAberta(c), ant = somarMes(aberta, -1);
+  if(!c.fechamento) return { mes: aberta, fechada: false, aberta };
+  const fat = faturaContaDoCartao(c), hoje = todayStr(), venceu = dataDoDia(parseInt(c.vencimento) || 1, ant) < dataDoDia(parseInt(hoje.slice(8, 10)), hoje.slice(0, 7));
+  const falta = (fat ? contaNoMes(fat, ant) && !pagosDoMes(ant).includes(fat.id) : !venceu) && valorFaturaMes(c, ant) > 0;
+  return falta ? { mes: ant, fechada: true, venceu, aberta } : { mes: aberta, fechada: false, aberta };
+}
 function vencimentoDaFatura(c, mes){
   const [a, m] = mes.split('-').map(Number), ult = new Date(a, m, 0).getDate();
   const d = Math.min(parseInt(c.vencimento) || 1, ult);
@@ -3310,7 +3319,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261227153342';
+const VERSAO_APP = '20261227211103';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -8518,15 +8527,16 @@ function renderListaCartoes(){
     if(c.ate && c.ate < mesAtualReal()) return `<div onclick="abrirCartao(${i})" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;opacity:.55;">
       <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;">${escCli(c.nome)} <span style="color:#7c8aa3;font-weight:400;">›</span></div><div style="font-size:12px;color:#7c8aa3;margin-top:2px;">encerrado · o histórico continua</div></div>
     </div>`;
-    const mesAb = mesFaturaAberta(c);
+    const V = faturaDaVez(c), vAb = V.fechada ? valorFaturaMes(c, V.aberta) : 0;
     return `<div onclick="abrirCartao(${i})" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;">
       <div style="flex:1;min-width:0;">
         <div style="font-size:14px;font-weight:600;">${escCli(c.nome)}${c.dono && !ehSolo() ? ` <span style="font-size:12px;font-weight:600;color:#8fc0ff;background:rgba(79,158,255,0.12);border-radius:6px;padding:1px 6px;margin-left:4px;">${donoNome(c.dono)}</span>` : ''} <span style="color:#7c8aa3;font-weight:400;">›</span></div>
         <div style="font-size:12px;color:#7c8aa3;margin-top:2px;">fecha ${fechamentoAberto(c)} · vence dia ${c.vencimento}${c.estimado?' · <span style="color:#f59e0b;cursor:pointer;" onclick="event.stopPropagation();corrigirFechamento('+i+')">confira o fechamento</span>':''}</div>
       </div>
       <div style="text-align:right;flex-shrink:0;">
-        <div style="font-size:14px;font-weight:700;">${BRL(valorFaturaMes(c, mesAb))}</div>
-        <div style="font-size:12px;color:#7c8aa3;">fatura aberta · vence ${vencimentoDaFatura(c, mesAb)}</div>
+        <div style="font-size:14px;font-weight:700;">${BRL(valorFaturaMes(c, V.mes))}</div>
+        <div style="font-size:12px;color:${V.venceu ? '#ff4d6d' : '#7c8aa3'};">fatura ${V.fechada ? 'fechada' : 'aberta'} · ${V.venceu ? 'venceu' : 'vence'} ${vencimentoDaFatura(c, V.mes)}</div>
+        ${vAb > 0 ? `<div style="font-size:12px;color:#7c8aa3;">próxima até agora ${BRLo(vAb)}</div>` : ''}
         ${(L => L ? `<div style="font-size:12px;color:${L.disponivel < 0 ? '#ff4d6d' : L.pct >= 80 ? '#ff8a5c' : '#2BC598'};margin-top:2px;">disponível ${BRLo(L.disponivel)}</div>` : '')(limiteDoCartao(c))}
       </div>
       <button class="fixed-btn fixed-btn-del" onclick="event.stopPropagation();removerCartao(${i})">🗑️</button>
@@ -8552,9 +8562,12 @@ function renderCartaoDetalhe(nome){
     const f = faturaDoCartao(c.nome, m);
     const pago = fat ? pagosDoMes(m).includes(fat.id) : false;
     const total = fat ? valorConta(fat, m) : f.total;
-    if(k === 0 || f.itens.length || total > 0) meses.push({ m, itens: f.itens, comp: f.comprometido, total, pago, ajuste: fat && ((state.settings.faturaAjuste || {})[m] || {})[fat.id] !== undefined });
+    if(k === 0 || f.itens.length || total > 0) meses.push({ m, itens: f.itens, comp: f.comprometido, prev: f.previstas, total, pago, ajuste: fat && ((state.settings.faturaAjuste || {})[m] || {})[fat.id] !== undefined });
   }
   const futuro = meses.filter(x => !x.pago).reduce((a, x) => a + x.total, 0);
+  // Assinatura dos próximos meses entra no que falta pagar, mas o banco só tira do limite no dia da cobrança.
+  const aCobrar = meses.filter(x => !x.pago && !x.ajuste).reduce((a, x) => a + x.prev.reduce((t, y) => t + y.valor, 0), 0);
+  const vez = faturaDaVez(c).mes, abre = Math.max(0, meses.findIndex(x => x.m === vez));
   const dataVence = m => { const [y, mm] = m.split('-').map(Number); const d = Math.min(parseInt(c.vencimento) || 1, new Date(y, mm, 0).getDate()); return String(d).padStart(2, '0') + '/' + String(mm).padStart(2, '0') + '/' + y; };
   const item = t => `<div onclick="verLancamento('${String(t.id).replace(/'/g, '')}')" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);cursor:pointer;">
       <div style="min-width:0;"><div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escCli(t.description || 'Compra')}</div>
@@ -8565,9 +8578,9 @@ function renderCartaoDetalhe(nome){
         <div><div style="font-size:12px;color:#8892a4;">${fechamentoDaFatura(c, x.m) !== null ? 'Fecha ' + ddmm(fechamentoDaFatura(c, x.m)) + ' · vence ' + vencimentoDaFatura(c, x.m) : 'Vence ' + dataVence(x.m)}</div>
         <div style="font-size:16px;font-weight:700;margin-top:2px;">${MONTHS[parseInt(x.m.slice(5)) - 1]} ${x.m.slice(0, 4)}</div></div>
         <div style="text-align:right;"><div style="font-size:16px;font-weight:800;color:${x.pago && x.total > 0 ? '#2BC598' : '#e8eef9'};">${BRLo(x.total)}</div>
-        <div style="font-size:12px;color:${x.pago && x.total > 0 ? '#2BC598' : '#7c8aa3'};">${x.pago && x.total > 0 ? 'Paga' : !(x.total > 0) ? 'Sem compras' : x.ajuste ? 'valor que você informou' : (x.itens.length ? x.itens.length + (x.itens.length === 1 ? ' compra' : ' compras') + (x.comp ? ' + já comprometido' : '') : x.comp ? 'já comprometido' : '0 compras')}</div></div>
+        <div style="font-size:12px;color:${x.pago && x.total > 0 ? '#2BC598' : '#7c8aa3'};">${x.pago && x.total > 0 ? 'Paga' : !(x.total > 0) ? 'Sem compras' : x.ajuste ? 'valor que você informou' : (x.itens.length ? x.itens.length + (x.itens.length === 1 ? ' compra' : ' compras') + (x.comp ? ' + já comprometido' : '') : x.comp ? 'já comprometido' : x.prev.length ? (x.prev.length === 1 ? '1 assinatura' : x.prev.length + ' assinaturas') : '0 compras')}</div></div>
       </summary>
-      <div style="margin-top:8px;">${x.comp ? `<div onclick="informarComprometido(${i})" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);cursor:pointer;"><div><div style="font-size:14px;font-weight:600;">Parcelas de antes do app</div><div style="font-size:12px;color:#7c8aa3;">total do banco menos o que você lançou aqui</div></div><div style="font-size:14px;font-weight:700;white-space:nowrap;">${BRLo(x.comp)}</div></div>` : ''}${x.itens.length ? x.itens.map(item).join('') : x.comp ? '' : '<div style="font-size:12px;color:#7c8aa3;padding:6px 0;">Nenhuma compra lançada nesta fatura.</div>'}</div>
+      <div style="margin-top:8px;">${x.comp ? `<div onclick="informarComprometido(${i})" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);cursor:pointer;"><div><div style="font-size:14px;font-weight:600;">Parcelas de antes do app</div><div style="font-size:12px;color:#7c8aa3;">total do banco menos o que você lançou aqui</div></div><div style="font-size:14px;font-weight:700;white-space:nowrap;">${BRLo(x.comp)}</div></div>` : ''}${x.prev.map(y => `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);"><div style="min-width:0;"><div style="font-size:14px;font-weight:600;">${escCli(y.nome)}</div><div style="font-size:12px;color:#7c8aa3;">assinatura · cobra em ${y.data.slice(8, 10)}/${y.data.slice(5, 7)}</div></div><div style="font-size:14px;font-weight:700;white-space:nowrap;">${BRLo(y.valor)}</div></div>`).join('')}${x.itens.length ? x.itens.map(item).join('') : x.comp || x.prev.length ? '' : '<div style="font-size:12px;color:#7c8aa3;padding:6px 0;">Nenhuma compra lançada nesta fatura.</div>'}</div>
     </details>`;
   return `<div class="card">
     <button class="fin-voltar" onclick="fecharCartao()" style="margin:0 0 16px;"><span>‹</span> Cartões</button>
@@ -8581,12 +8594,13 @@ function renderCartaoDetalhe(nome){
     <div style="margin-bottom:14px;"><label class="input-label" for="cdVira" style="display:block;margin-bottom:6px;">COMPRA NO DIA DO FECHAMENTO</label>
       <select id="cdVira" class="input" onchange="mudarDiaDoFechamento(${i}, this.value)"><option value="fecha"${c.viraNoDia ? '' : ' selected'}>Entra na fatura que fecha</option><option value="proxima"${c.viraNoDia ? ' selected' : ''}>Vai para a próxima fatura</option></select></div>
     ${blocoLimiteCartao(c, i)}
-    <div style="display:flex;justify-content:space-between;padding:12px 14px;border-radius:12px;background:rgba(245,158,11,0.08);margin-bottom:14px;">
-      <span style="font-size:14px;color:#f5c26b;">Ainda a pagar neste cartão</span><span style="font-size:16px;font-weight:800;color:#f59e0b;">${BRLo(futuro)}</span>
+    <div style="padding:12px 14px;border-radius:12px;background:rgba(245,158,11,0.08);margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;gap:10px;"><span style="font-size:14px;color:#f5c26b;">Ainda a pagar neste cartão</span><span style="font-size:16px;font-weight:800;color:#f59e0b;white-space:nowrap;">${BRLo(futuro)}</span></div>
+      ${aCobrar > 0 ? `<div style="font-size:12px;color:#8892a4;margin-top:4px;line-height:1.4;">${BRLo(aCobrar)} são assinaturas dos próximos meses, que ainda não ocupam o limite</div>` : ''}
     </div>
     ${blocoComprometido(c, i)}
     <div class="input-label" style="margin-bottom:8px;">FATURAS</div>
-    ${meses.map((x, k) => bloco(x, k === 0)).join('')}
+    ${meses.map((x, k) => bloco(x, k === abre)).join('')}
     <p class="muted small nota-chave" style="margin-top:6px;">A compra entra na fatura do mês em que ela vence: ${c.viraNoDia ? 'comprou no dia do fechamento ou depois, cai na fatura seguinte.' : 'comprou depois do fechamento, cai na fatura seguinte.'}</p>
   </div>`;
 }
