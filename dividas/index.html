@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Qual dívida pagar primeiro? | FlowCents</title>
+<meta name="description" content="Coloque as suas dívidas e veja a ordem certa de pagar, em quantos meses termina e quanto de juros você deixa de pagar.">
+<link rel="canonical" href="https://flowcents.com.br/dividas/">
+<link rel="icon" href="../icon-192.png">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05080b">
+<meta property="og:title" content="Qual dívida pagar primeiro?">
+<meta property="og:description" content="Coloque as suas e veja a ordem certa. De graça e sem cadastro.">
+<meta property="og:url" content="https://flowcents.com.br/dividas/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:image" content="https://flowcents.com.br/icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--fundo:#05080b;--papel:#0d1419;--peca:#131c22;--linha:#22303a;--tinta:#e8efec;--apoio:#9aaaa5;--verde:#2BC598;--verm:#ff5c78}
+*{box-sizing:border-box}html{background:var(--fundo)}
+body{margin:0;color:var(--tinta);font:400 16px/1.5 Sora,system-ui,sans-serif;background:radial-gradient(70% 420px at 50% 0,#0c3a2d 0,#05080b00 100%) no-repeat;padding:max(18px,env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))}
+main,header{max-width:640px;margin:0 auto}
+header a{display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:700;font-size:18px;min-height:44px}header img{width:32px;height:32px;border-radius:9px}header b{color:var(--verde)}
+h1{font-size:clamp(30px,8.4vw,44px);line-height:1.08;letter-spacing:-.035em;margin:28px 0 10px;text-wrap:balance}
+.sub{color:var(--apoio);margin:0 0 24px;max-width:46ch}
+.dv{background:var(--papel);border:1px solid var(--linha);border-radius:18px;padding:14px;margin-bottom:12px}
+.dv .cab{display:flex;gap:8px;align-items:center}
+.dv .n3{display:grid;grid-template-columns:1.15fr .85fr 1fr;gap:8px;margin-top:10px}
+label{display:block;font-size:12px;color:var(--apoio);min-width:0}
+input{width:100%;font:500 16px Sora,system-ui,sans-serif;color:var(--tinta);background:var(--peca);border:1px solid var(--linha);border-radius:12px;padding:12px;margin-top:4px;min-height:48px;font-variant-numeric:tabular-nums}
+input::placeholder{color:#8296908c}input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--verde);outline-offset:2px}
+.cab input{margin:0;font-weight:600}.x{flex:none;width:48px;height:48px;border-radius:12px;border:1px solid var(--linha);background:none;color:var(--apoio);font-size:22px;cursor:pointer}
+input.ruim{border-color:var(--verm)}
+button{font:600 16px Sora,system-ui,sans-serif;cursor:pointer}
+.mais{width:100%;min-height:50px;border-radius:14px;border:1px dashed #35504a;background:none;color:var(--verde)}
+.sobra{margin:22px 0}.sobra label{font-size:15px;color:var(--tinta);font-weight:600}.sobra small{display:block;color:var(--apoio);font-weight:400;font-size:13px}
+.ir{width:100%;min-height:56px;border:0;border-radius:16px;background:var(--verde);color:#04150f;font-weight:700;font-size:17px}
+.ex{display:block;margin:12px auto 0;background:none;border:0;color:var(--apoio);text-decoration:underline;text-underline-offset:4px;min-height:44px;font-weight:500;font-size:14px}
+#erro{color:#ff8fa3;font-size:15px;margin:12px 0 0}#erro:empty{display:none}
+#res{margin-top:34px;scroll-margin-top:14px}
+#res h2{font-size:25px;letter-spacing:-.03em;margin:0 0 14px}
+.or{display:flex;align-items:center;gap:14px;background:var(--papel);border:1px solid var(--linha);border-radius:16px;padding:14px;margin-bottom:8px;animation:e .5s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes e{from{opacity:0;transform:translateX(40px)}}
+.or i{flex:none;width:40px;height:40px;border-radius:50%;background:#17352c;color:var(--verde);display:grid;place-items:center;font-style:normal;font-weight:700}
+.or.p{border-color:var(--verm)}.or.p i{background:var(--verm);color:#24040b}
+.or div{flex:1;min-width:0}.or b{display:block;overflow-wrap:anywhere}.or small{color:var(--apoio);font-size:13px}.or strong{font-variant-numeric:tabular-nums;text-align:right}.or strong small{display:block;font-weight:400}
+.nu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}.nu div{background:var(--papel);border-radius:16px;padding:16px}.nu b{display:block;font-size:clamp(20px,6vw,28px);letter-spacing:-.03em;font-variant-numeric:tabular-nums}.nu span{color:var(--apoio);font-size:13px}
+.av{border-radius:16px;padding:16px;background:#112a23;margin:0 0 12px}.av.r{background:#2c1118}.av b{display:block;margin-bottom:2px}
+.ac{display:flex;gap:8px;flex-wrap:wrap}.ac button{flex:1 1 180px;min-height:50px;border-radius:14px;border:1px solid var(--linha);background:var(--peca);color:var(--tinta)}
+.nt{color:var(--apoio);font-size:13px;margin:22px 0}.nt p{margin:0 0 10px}
+.app{border-top:1px solid var(--linha);padding-top:26px;margin-top:34px}.app p{margin:0 0 14px;color:var(--apoio)}.app h2{font-size:22px;letter-spacing:-.03em;margin:0 0 6px}.app a{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:14px;background:var(--verde);color:#04150f;font-weight:700;text-decoration:none}
+footer{max-width:640px;margin:34px auto 0;color:var(--apoio);font-size:13px}footer a{color:inherit}
+@media (max-width:430px){.dv .n3{grid-template-columns:1fr 1fr}.dv .n3 label:first-child{grid-column:1/-1}}
+@media (prefers-reduced-motion:reduce){.or{animation:none}}
+</style>
+</head>
+<body>
+<header><a href="../"><img src="../icon-192.png" alt="" width="32" height="32"><span>Flow<b>Cents</b></span></a></header>
+<main>
+<h1>Qual dívida você paga primeiro?</h1>
+<p class="sub">Coloca as suas aqui. A calculadora mostra a ordem certa e quando você termina. Nada do que você digita sai do seu aparelho.</p>
+<form id="f" novalidate>
+<div id="ds"></div>
+<button type="button" class="mais" id="mais">Adicionar outra dívida</button>
+<div class="sobra"><label>Quanto sobra por mês para adiantar?<small>Além das parcelas que você já paga. Pode ser zero.</small><input id="sobra" inputmode="decimal" placeholder="R$ 200" autocomplete="off"></label></div>
+<button class="ir">Ver a ordem certa</button>
+<p id="erro" role="alert"></p>
+<button type="button" class="ex" id="ex">Preencher com um exemplo</button>
+</form>
+<section id="res" hidden aria-live="polite"></section>
+<div class="nt"><p>A conta usa juros fixos por mês e parcelas iguais, sem multa nem taxa extra. A taxa de cada dívida está no contrato, no app do banco ou na fatura.</p><p>No cartão, se a dívida já virou parcelamento da fatura, use a taxa do parcelamento. A calculadora não substitui a conversa com o seu banco.</p></div>
+<section class="app"><h2>Depois da ordem, vem o mês</h2><p>O FlowCents junta contas, cartões e parcelas da casa num lugar só e avisa antes de vencer.</p><a href="../">Conhecer o FlowCents</a></section>
+</main>
+<footer><a href="../privacidade.html">Privacidade</a> · suporte@flowcents.com.br</footer>
+<script src="conta.js?v=1"></script>
+<script>
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const R=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const ds=$('#ds');
+function campo(rot,ph,cls,val,modo='decimal'){const l=el('label','',rot),i=el('input',cls);i.inputMode=modo;i.placeholder=ph;i.autocomplete='off';i.value=val||'';l.append(i);return l}
+function linha(d={}){const v=el('div','dv'),c=el('div','cab'),n=el('input','nome');n.placeholder='Nome da dívida (ex.: cartão)';n.setAttribute('aria-label','Nome da dívida');n.maxLength=40;n.value=d.nome||'';const x=el('button','x','×');x.type='button';x.setAttribute('aria-label','Remover esta dívida');x.onclick=()=>{v.remove();if(!ds.children.length)linha();guardar()};c.append(n,x);const g=el('div','n3');g.append(campo('Quanto você deve','R$ 1.000','saldo',d.saldo),campo('Juros ao mês','14%','taxa',d.taxa),campo('Parcela do mês','R$ 150','parc',d.parc));v.append(c,g);ds.append(v);return v}
+const cru=()=>({sobra:$('#sobra').value,d:[...ds.children].map(v=>({nome:v.querySelector('.nome').value,saldo:v.querySelector('.saldo').value,taxa:v.querySelector('.taxa').value,parc:v.querySelector('.parc').value}))});
+function guardar(){try{localStorage.setItem('fc_dividas',JSON.stringify(cru()))}catch(e){}}
+function por(o){ds.replaceChildren();o.d.forEach(linha);$('#sobra').value=o.sobra||''}
+let ini=null;try{ini=JSON.parse(localStorage.getItem('fc_dividas'))}catch(e){}
+if(ini&&Array.isArray(ini.d)&&ini.d.length)por(ini);else{linha();linha()}
+$('#f').addEventListener('input',e=>{e.target.classList.remove('ruim');guardar()});
+$('#mais').onclick=()=>{linha().querySelector('.nome').focus()};
+$('#ex').onclick=()=>{por({sobra:'300',d:[{nome:'Empréstimo',saldo:'5.000',taxa:'2',parc:'250'},{nome:'Cartão',saldo:'1.000',taxa:'14',parc:'160'},{nome:'Loja',saldo:'2.300',taxa:'6',parc:'220'}]});$('#f').requestSubmit()};
+let texto='';
+$('#f').onsubmit=e=>{e.preventDefault();guardar();$('#erro').textContent='';const L=[];let ruim=null;
+ [...ds.children].forEach((v,i)=>{const q=k=>v.querySelector(k),n=q('.nome').value.trim(),S=q('.saldo'),T=q('.taxa'),P=q('.parc');if(!n&&!S.value.trim()&&!T.value.trim()&&!P.value.trim())return;const s=lerDinheiro(S.value),t=lerTaxa(T.value),p=lerDinheiro(P.value);[[S,!(s>0)],[T,!(t>=0&&t<=100)],[P,!(p>0)]].forEach(([c,r])=>{c.classList.toggle('ruim',r);if(r)ruim=ruim||c});L.push({nome:n||'Dívida '+(i+1),saldo:s,taxa:t,parc:p})});
+ const sb=$('#sobra').value.trim(),so=sb?lerDinheiro(sb):0;$('#sobra').classList.toggle('ruim',!(so>=0));if(!(so>=0))ruim=ruim||$('#sobra');
+ if(ruim||!L.length){$('#res').hidden=true;$('#erro').textContent=L.length?'Confere os campos marcados: falta um valor ou ele não parece um número.':'Coloca pelo menos uma dívida para começar.';(ruim||ds.querySelector('input')).focus();return}
+ mostrar(L,so)};
+const meses=m=>m===1?'1 mês':m+' meses';
+function mostrar(L,so){const r=$('#res');r.replaceChildren();const j=simular(L,so,'juros'),t=simular(L,so,'saldo');
+ r.append(el('h2','',L.length>1?'Pague nesta ordem':'O seu plano'));
+ j.ordem.forEach((d,i)=>{const o=el('div','or'+(i?'':' p'));o.style.animationDelay=i*.09+'s';const m=el('div');m.append(el('b','',d.nome),el('small','',i?(d.fim?'Quitada no '+d.fim+'º mês':'Mantém em dia'):(L.length>1?'Joga toda a sobra aqui':'')+(d.fim?(L.length>1?' · quitada':'Quitada')+' no '+d.fim+'º mês':'')));const s=el('strong','',R(Math.round(d.saldo*d.taxa/100)));s.append(el('small','','de juros no mês'));o.append(el('i','',(i+1)+'º'),m,s);r.append(o)});
+ texto=(L.length>1?'Minha ordem para pagar as dívidas:\n':'Meu plano para pagar a dívida:\n')+j.ordem.map((d,i)=>`${i+1}º ${d.nome} (${String(d.taxa).replace('.',',')}% ao mês)`).join('\n');
+ if(j.ok){const n=el('div','nu');[[meses(j.meses),'para zerar tudo'],[R(j.juros),'de juros no total']].forEach(([a,b])=>{const d=el('div');d.append(el('b','',a),el('span','',b));n.append(d)});r.append(n);texto+=`\n\nTermino em ${meses(j.meses)}.`;
+  const dif=t.ok?t.juros-j.juros:0;if(L.length>1&&dif>=100){const a=el('div','av');a.append(el('b','','Começando pela maior dívida, você pagaria '+R(dif)+' a mais de juros'),document.createTextNode(t.meses>j.meses?'E levaria '+meses(t.meses-j.meses)+' a mais para terminar.':'Mesmo dinheiro por mês. Só muda a ordem.'));r.append(a)}}
+ else{const c=j.ordem.filter(d=>d.parc<=d.saldo*d.taxa/100).map(d=>d.nome),a=el('div','av r');a.append(el('b','','Do jeito que está, essa conta não fecha'),document.createTextNode((c.length?(c.length>1?'As parcelas de ':'A parcela de ')+c.join(', ')+(c.length>1?' não cobrem':' não cobre')+' nem os juros do mês. ':'')+'A dívida cresce mesmo você pagando. Vale renegociar a taxa ou levar a dívida para um banco que cobre menos.'));r.append(a)}
+ const ac=el('div','ac'),b=el('button','','Copiar minha ordem');b.type='button';b.onclick=async()=>{try{await navigator.clipboard.writeText(texto);b.textContent='Copiado'}catch(e){b.textContent='Não deu para copiar'}setTimeout(()=>b.textContent='Copiar minha ordem',1800)};ac.append(b);if(navigator.share){const c=el('button','','Mandar para alguém');c.type='button';c.onclick=()=>navigator.share({text:'Qual dívida pagar primeiro? Faz a sua conta aqui:',url:'https://flowcents.com.br/dividas/'}).catch(()=>{});ac.append(c)}r.append(ac);
+ r.hidden=false;r.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+</script>
+</body>
+</html>
