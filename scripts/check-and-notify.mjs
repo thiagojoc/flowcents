@@ -601,9 +601,68 @@ async function avisarAulas(){
   }
 }
 
+// ── Todas as contas do mês pagas ────────────────────────────────────────────
+// O app marca casas/{id}.quitadoAviso quando a última conta é paga. A rodada
+// de 15 em 15 minutos espera 25 minutos, confere se continua tudo pago (a
+// pessoa pode ter marcado sem querer) e só então avisa. Uma vez por mês e casa.
+// Mesma lista de frases do app: testar-quitado.py confere.
+const FRASES_QUITADO = [
+  'Todas as contas do mês foram pagas. Isso mostra o teu comprometimento. Mesmo sendo o "básico da vida adulta", a gente sabe que tem mês que não é fácil, né? Então, parabéns por honrar seus compromissos.',
+  'Mais um mês com todas as contas pagas. Pouca gente vê o esforço que tem por trás disso. A gente vê.',
+  'Você fechou todas as contas do mês. Teve escolha difícil no caminho, e você bancou cada uma. Orgulho de acompanhar isso.',
+  'Todas as contas do mês estão pagas. Agora dá para respirar. Esse descanso você conquistou.',
+  'Nenhuma conta do mês ficou para trás. Parece pouco para quem olha de fora, mas é isso que segura uma casa de pé.',
+  'As contas do mês estão todas pagas. Cuidar disso também é cuidar de quem mora com você.',
+  'Você pagou tudo o que tinha para pagar neste mês. Palavra dada, palavra cumprida. Isso diz muito sobre você.',
+  'Todas as contas do mês, pagas. Tem mês que sobra, tem mês que aperta, e você deu conta.',
+  'Mês resolvido: todas as contas pagas. Hoje é dia de deitar a cabeça no travesseiro sem boleto na memória. Você merece.',
+  'Você terminou de pagar as contas do mês. Constância não faz barulho, mas muda uma vida. Continua assim.',
+  'Todas as contas do mês foram pagas. Se neste mês foi no aperto, vale em dobro. Parabéns por não ter deixado para lá.',
+  'Está tudo pago neste mês. Cada conta dessas foi trabalho seu virando tranquilidade em casa.',
+  'As contas do mês acabaram antes de você desistir delas. Seguir firme também é vitória.'
+];
+export function fraseQuitado(mes){ const [a, m] = String(mes).split('-').map(Number); return FRASES_QUITADO[(a * 12 + m - 1) % FRASES_QUITADO.length]; }
+export function casaQuitada(casa, mes){
+  const ativas = (Array.isArray(casa.fixedExpenses) ? casa.fixedExpenses : []).filter(f => f && f.active !== false
+    && (!f.desde || mes >= f.desde) && (!f.ate || mes <= f.ate) && !(Array.isArray(f.pular) && f.pular.includes(mes)));
+  const pagos = ((casa.paidFixed || {})[mes]) || [];
+  return ativas.length >= 2 && Array.isArray(pagos) && ativas.every(f => f.id && pagos.includes(f.id));
+}
+async function avisarQuitados(){
+  const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false }).format(new Date())) % 24;
+  if(hora < 7 || hora > 22) return;   // de madrugada não: sai às 7h
+  const casas = await db.collection('casas').where('quitadoAviso.esperando', '==', true).get();
+  console.log(`${casas.size} casa(s) com o mês quitado esperando aviso`);
+  for(const doc of casas.docs){
+    const label = doc.id.slice(0, 6);
+    try{
+      const a = (doc.data() || {}).quitadoAviso || {}, idade = Date.now() - Date.parse(a.em);
+      if(idade >= 0 && idade < 25 * 60000) continue;
+      // Em transação: decide e marca de uma vez, para duas rodadas não repetirem.
+      const vai = await db.runTransaction(async t => {
+        const s = await t.get(doc.ref), d = s.data() || {}, q = d.quitadoAviso || {};
+        if(!q.esperando || q.em !== a.em) return false;
+        const feitos = Array.isArray(d.quitadosAvisados) ? d.quitadosAvisados : [];
+        const manda = /^\d{4}-\d{2}$/.test(q.mes || '') && !feitos.includes(q.mes) && !d.bloqueada && !(idade > 3 * 86400000) && casaQuitada(d, q.mes);
+        t.update(doc.ref, { 'quitadoAviso.esperando': false, ...(manda ? { quitadosAvisados: [...feitos, q.mes].slice(-24) } : {}) });
+        return manda;
+      });
+      if(!vai){ console.log(`  [${label}] não avisa.`); continue; }
+      const membros = await db.collection('users').where('casaId', '==', doc.id).get();
+      for(const u of membros.docs){
+        if(!(await ehMembro(doc.id, u.id))) continue;
+        const x = u.data() || {}, tokens = Array.isArray(x.fcmTokens) ? x.fcmTokens : [];
+        if(!tokens.length || (x.avisosOff || []).includes('quitado')) continue;
+        const nome = String(x.apelido || '').trim().slice(0, 30) || String(x.nome || '').trim().split(/\s+/)[0];
+        await removeInvalidTokens(u.id, await sendPush(tokens, { titulo: `Parabéns${nome ? ', ' + nome : ''}!`, corpo: fraseQuitado(a.mes), tag: 'quitado_' + a.mes }, label));
+      }
+    }catch(err){ console.error(`  [${label}] erro:`, err && err.message || err); }
+  }
+}
+
 async function main(){
   if(CRIAR_LICENCAS > 0){ await criarLicencas(); return; }
-  if(AULAS){ await avisarAulas(); return; }
+  if(AULAS){ await avisarAulas(); await avisarQuitados(); return; }
   if(FECHAMENTO){ await fechamentoDoDia(); return; }
   try{
     await migrarTokensAntigos();

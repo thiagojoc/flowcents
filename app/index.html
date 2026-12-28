@@ -2557,6 +2557,7 @@ async function toggleFixedPaid(fixedId){
     saveSettings(); saveFixedToFirestore();
   }
   render();
+  conferirQuitado(state.month);
   if(paying){
     celebratePaid(fixedId);
     const f = (state.settings.fixedExpenses||[]).find(x => x.id === fixedId);
@@ -2988,6 +2989,7 @@ function alternarSomEvento(ev){
 // porque quem manda os avisos é o servidor.
 const AVISOS_ROTULO = [
   { k:'contas', t:'Contas vencendo e atrasadas' },
+  { k:'quitado', t:'Quando todas as contas do mês estiverem pagas' },
   { k:'aniversario', t:'Parabéns no seu aniversário' },
   { k:'clientes', t:'Clientes do dia', pro:true },
   { k:'agenda', t:'Agenda do dia', pro:true },
@@ -3319,7 +3321,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261228134101';
+const VERSAO_APP = '20261228172429';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4599,10 +4601,11 @@ function fecharConvite(){
 // fica para quando a última conta do mês é paga, que acontece uma vez por
 // mês e é de fato uma conquista. Plateia a cada boleto cansava e
 // constrangia quem estava com o celular no volume alto.
-function todasAsContasPagas(){
-  const ativas = (state.settings.fixedExpenses||[]).filter(f => contaNoMes(f));
+function todasAsContasPagas(mes){
+  mes = mes || state.month;
+  const ativas = (state.settings.fixedExpenses||[]).filter(f => contaNoMes(f, mes));
   if(ativas.length < 2) return false;
-  const pagos = getPaidFixed();
+  const pagos = mes === state.month ? getPaidFixed() : pagosDoMes(mes);
   return ativas.every(f => fixedPago(f, pagos));
 }
 
@@ -5514,7 +5517,8 @@ function renderDashboard(){
   const syncOk=state.settings.scriptUrl&&!state.settings.scriptUrl.includes("SEU_SCRIPT");
 
   const dq=getDailyQuote();
-  nicoPuxaConversa();
+  conferirQuitado();
+  setTimeout(() => { if(!nicoDaParabens()) nicoPuxaConversa(); }, 0);
   let html=renderStories() + `<div class="month-nav">
     <button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button>
     <h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2>
@@ -11795,16 +11799,91 @@ function nicoPuxaConversa(){
     if(!n || state.view !== 'dashboard' || document.getElementById('ffNicoBalao') || document.getElementById('ffStoryTela') || document.getElementById('cfgCasa') || document.getElementById('ffBoas')) return;
     let txt = ''; try{ txt = fraseDoNico(); }catch(e){ return; }
     try{ localStorage.setItem('ff_nico_dia', todayStr()); }catch(e){}
-    const r = n.getBoundingClientRect();
-    const b = document.createElement('div'); b.id = 'ffNicoBalao';
-    const naEsq = r.left + r.width / 2 < window.innerWidth / 2;
-    b.style.cssText = `position:fixed;${naEsq ? 'left:' + Math.round(r.right + 10) : 'right:' + Math.round(window.innerWidth - r.left + 10)}px;bottom:${Math.round(window.innerHeight - r.bottom + 8)}px;max-width:230px;z-index:901;background:#fff;color:#0b1220;border-radius:16px 16px 4px 16px;padding:11px 30px 11px 13px;font:600 14px/1.4 Sora,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45);cursor:pointer;animation:ffBalao .3s ease-out;`;
-    b.innerHTML = `<style>@keyframes ffBalao{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}</style>${escCli(txt)}<button aria-label="Fechar" style="position:absolute;top:4px;right:6px;background:none;border:0;color:#8892a4;font-size:20px;cursor:pointer;">×</button>`;
-    b.onclick = e => { b.remove(); if(!e.target.closest('button')) abrirMascote(); };
-    document.body.appendChild(b);
-    setTimeout(() => b.remove(), 9000);
+    balaoDoNico(txt, 9000);
   }, 1800);
 }
+// ms = 0: fica até a pessoa fechar.
+function balaoDoNico(txt, ms){
+  const n = document.getElementById('nicoBotao'); if(!n) return false;
+  const r = n.getBoundingClientRect();
+  const b = document.createElement('div'); b.id = 'ffNicoBalao';
+  const naEsq = r.left + r.width / 2 < window.innerWidth / 2;
+  b.style.cssText = `position:fixed;${naEsq ? 'left:' + Math.round(r.right + 10) : 'right:' + Math.round(window.innerWidth - r.left + 10)}px;bottom:${Math.round(window.innerHeight - r.bottom + 8)}px;max-width:230px;z-index:901;background:#fff;color:#0b1220;border-radius:16px 16px 4px 16px;padding:11px 30px 11px 13px;font:600 14px/1.4 Sora,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45);cursor:pointer;animation:ffBalao .3s ease-out;`;
+  b.innerHTML = `<style>@keyframes ffBalao{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}</style>${escCli(txt)}<button aria-label="Fechar" style="position:absolute;top:4px;right:6px;background:none;border:0;color:#8892a4;font-size:20px;cursor:pointer;">×</button>`;
+  b.onclick = e => { b.remove(); if(!e.target.closest('button')) abrirMascote(); };
+  document.body.appendChild(b);
+  if(ms) setTimeout(() => b.remove(), ms);
+  return true;
+}
+
+// ── Parabéns quando todas as contas do mês estão pagas ─────────────
+// Na hora já existe a tela do troféu. Este vem depois, com calma: o Nick fala
+// a partir de 30 minutos e o servidor (check-and-notify.mjs, modo AULAS) avisa
+// no celular entre 25 e 45. Se a pessoa marcou sem querer e desmarcou, nada sai.
+// Mesma lista e mesma conta nos dois arquivos: testar-quitado.py confere.
+const FRASES_QUITADO = [
+  'Todas as contas do mês foram pagas. Isso mostra o teu comprometimento. Mesmo sendo o "básico da vida adulta", a gente sabe que tem mês que não é fácil, né? Então, parabéns por honrar seus compromissos.',
+  'Mais um mês com todas as contas pagas. Pouca gente vê o esforço que tem por trás disso. A gente vê.',
+  'Você fechou todas as contas do mês. Teve escolha difícil no caminho, e você bancou cada uma. Orgulho de acompanhar isso.',
+  'Todas as contas do mês estão pagas. Agora dá para respirar. Esse descanso você conquistou.',
+  'Nenhuma conta do mês ficou para trás. Parece pouco para quem olha de fora, mas é isso que segura uma casa de pé.',
+  'As contas do mês estão todas pagas. Cuidar disso também é cuidar de quem mora com você.',
+  'Você pagou tudo o que tinha para pagar neste mês. Palavra dada, palavra cumprida. Isso diz muito sobre você.',
+  'Todas as contas do mês, pagas. Tem mês que sobra, tem mês que aperta, e você deu conta.',
+  'Mês resolvido: todas as contas pagas. Hoje é dia de deitar a cabeça no travesseiro sem boleto na memória. Você merece.',
+  'Você terminou de pagar as contas do mês. Constância não faz barulho, mas muda uma vida. Continua assim.',
+  'Todas as contas do mês foram pagas. Se neste mês foi no aperto, vale em dobro. Parabéns por não ter deixado para lá.',
+  'Está tudo pago neste mês. Cada conta dessas foi trabalho seu virando tranquilidade em casa.',
+  'As contas do mês acabaram antes de você desistir delas. Seguir firme também é vitória.'
+];
+function fraseQuitado(mes){ const [a, m] = String(mes).split('-').map(Number); return FRASES_QUITADO[(a * 12 + m - 1) % FRASES_QUITADO.length]; }
+const QUITADO_ESPERA = 30 * 60000;
+function _quitados(){ try{ return JSON.parse(localStorage.getItem('ff_quitado') || '{}') || {}; }catch(e){ return {}; } }
+function _guardaQuitados(q){ try{ localStorage.setItem('ff_quitado', JSON.stringify(q)); }catch(e){} }
+function conferirQuitado(mes){
+  const real = mesAtualReal();
+  if(!mes) mes = real;
+  if(mes !== real && mes !== somarMes(real, -1)) return;
+  if(!MODO_DEMO && !_paidFixedCloud) return;   // antes de ler a casa, não dá para saber
+  const q = _quitados(), ja = q[mes], tudo = todasAsContasPagas(mes);
+  if(tudo && !ja){
+    Object.keys(q).forEach(k => { if(k < somarMes(real, -2)) delete q[k]; });
+    q[mes] = { em: Date.now() }; _guardaQuitados(q);
+  } else if(!tudo && ja && !ja.visto){
+    delete q[mes]; _guardaQuitados(q);
+    if(ja.nuvem) _quitadoNaNuvem(mes, new Date().toISOString(), false);
+  }
+  const x = q[mes];
+  if(x && !x.nuvem && !x.visto && Date.now() - x.em < 2 * 86400000) _quitadoNaNuvem(mes, new Date(x.em).toISOString(), true);
+}
+let _quitadoEnviando = false;
+async function _quitadoNaNuvem(mes, em, esperando){
+  if(MODO_DEMO || !_casaId || (_quitadoEnviando && esperando)) return;
+  if(esperando && ((_casaDoc || {}).quitadosAvisados || []).includes(mes)){ const q = _quitados(); if(q[mes]){ q[mes].nuvem = 1; _guardaQuitados(q); } return; }
+  _quitadoEnviando = true;
+  try{
+    const fb = await _fbInit();
+    await fb.updateDoc(fb.doc(fb.db, 'casas', _casaId), { quitadoAviso: { mes, em, esperando } });
+    const q = _quitados(); if(q[mes] && esperando){ q[mes].nuvem = 1; _guardaQuitados(q); }
+    else if(esperando && !q[mes]) await fb.updateDoc(fb.doc(fb.db, 'casas', _casaId), { quitadoAviso: { mes, em, esperando: false } });   // desmarcou enquanto gravava
+  }catch(e){ /* sem internet: tenta de novo na próxima conferida */ }
+  finally{ _quitadoEnviando = false; }
+}
+function nicoDaParabens(){
+  if(DEMO_LIMPO || state.view !== 'dashboard' || !document.getElementById('nicoBotao')) return false;
+  const q = _quitados(), real = mesAtualReal();
+  const mes = [somarMes(real, -1), real].find(k => q[k] && !q[k].visto && Date.now() - q[k].em >= QUITADO_ESPERA && todasAsContasPagas(k));
+  if(!mes) return false;
+  if(['ffStoryTela', 'cfgCasa', 'ffBoas', 'mesQuitado', 'convConvite'].some(i => document.getElementById(i)) || document.querySelector('.festa, [id^="folha"]')) return false;
+  document.getElementById('ffNicoBalao')?.remove();
+  const nome = apelidoUsuario() || primeiroNome(_currentUser?.displayName);
+  if(!balaoDoNico('Parabéns' + (nome ? ', ' + nome : '') + '! ' + fraseQuitado(mes), 0)) return false;
+  q[mes].visto = 1; _guardaQuitados(q);
+  try{ localStorage.setItem('ff_nico_dia', todayStr()); }catch(e){}   // um assunto por dia
+  return true;
+}
+setInterval(() => { if(document.visibilityState !== 'visible') return; try{ conferirQuitado(); nicoDaParabens(); }catch(e){} }, 60000);
+
 
 // ═══════════════════════════════════════════════════
 // DESAFIO DO CASAL

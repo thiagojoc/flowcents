@@ -16,6 +16,7 @@ async def rodar():
                 print(nome, w, h)
                 for aba in ('planning', 'mais'):
                     await pg.click(f'.nav-btn[data-nav={aba}]'); await pg.wait_for_timeout(1000)
+                    await pg.evaluate("new Promise(r=>{let a=-1,n=0;const t=setInterval(()=>{const e=document.querySelector('#painelMais>.edit-modal'),y=e?e.getBoundingClientRect().top:-2;y===a?n++:n=0;a=y;if(n>4||y===-2)clearInterval(t),r()},80)})")
                     ok(await pg.locator('#painelMais').count() == 1 and await pg.evaluate(ATIVA) == aba, f'{aba}: abre e marca a aba')
                     if FOTOS: await pg.screenshot(path=f'{FOTOS}/b_{nome}_{w}_{aba}.png')
                     ok(await pg.evaluate("(()=>{const m=document.querySelector('#painelMais>.edit-modal');m.scrollTop=m.scrollHeight;const u=[...m.querySelectorAll('button')].pop().getBoundingClientRect(),n=document.querySelector('.nav').getBoundingClientRect();return u.bottom<=n.top})()"), f'{aba}: último botão acima da barra')
