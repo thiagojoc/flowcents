@@ -3319,7 +3319,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261227211103';
+const VERSAO_APP = '20261228134101';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -10815,7 +10815,7 @@ function fecharMais(){ const p = document.getElementById('painelMais'); if(p){ p
 function marcarNav(id){ document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', id ? b.dataset.nav === id : navAtivo(b.dataset.nav))); posicionarIndicador(); }
 function abrirFolha(p, id){ p.dataset.aba = id; document.body.appendChild(p); document.body.classList.add('com-painel'); marcarNav(id); }
 function folhaAberta(id){ const p = document.getElementById('painelMais'); return !!p && p.dataset.aba === id; }
-function irDoMais(v){ fecharMais(); if(v === 'painel' && _painelEstado !== 'indo') _painelEstado = ''; if(v === 'indique' && _indiqueEstado !== 'indo') _indiqueEstado = ''; if(v === 'aprender') _aulaAberta = null; navigate(v); try{ document.getElementById('content').scrollTop = 0; window.scrollTo(0, 0); }catch(e){} }
+function irDoMais(v){ fecharMais(); if(v === 'painel' && _painelEstado !== 'indo'){ _painelEstado = ''; _vendasVistas = {}; } if(v === 'indique' && _indiqueEstado !== 'indo') _indiqueEstado = ''; if(v === 'aprender') _aulaAberta = null; navigate(v); try{ document.getElementById('content').scrollTop = 0; window.scrollTo(0, 0); }catch(e){} }
 // Finanças abre como o Mais: uma folha que sobe de baixo com os atalhos.
 function abrirPainelFinancas(){
   if(folhaAberta('planning')) return fecharMais(); // segundo toque na aba fecha
@@ -10973,14 +10973,14 @@ async function informarPix(){
 // Aqui só se decide se o atalho aparece. Quem libera os dados é o servidor, pelo
 // login: esconder ou mostrar esta tela não dá acesso a nada.
 const DONO_DIGITAL = 'f2e344beeec52aa19bf5f219834606f17198099dc46835f1fbab44a7c0353ec0';
-let _souDono = false, _painel = null, _painelEstado = '', _painelAba = 'vendas', _painelMes = '';
+let _souDono = false, _painel = null, _painelEstado = '', _painelAba = 'vendas', _painelMes = '', _vendasVistas = {};
 async function conferirSeEDono(){
   let sou = false;
   try{
     const m = String((_currentUser && _currentUser.email) || '').trim().toLowerCase();
     if(m && !MODO_DEMO) sou = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m)))].map(b => b.toString(16).padStart(2, '0')).join('') === DONO_DIGITAL;
   }catch(e){}
-  const mudou = sou !== _souDono; _souDono = sou; if(!sou) _painel = null;
+  const mudou = sou !== _souDono; _souDono = sou; if(!sou){ _painel = null; _vendasVistas = {}; fecharVenda(); }
   if(mudou && state.view === 'painel') render();
 }
 async function buscarPainel(extra){
@@ -11005,6 +11005,7 @@ function renderPainel(){
   const cx = h => `<div class="card" style="padding:18px 16px;">${h}</div>`, tit = t => `<div style="font-size:12px;font-weight:700;letter-spacing:.5px;color:#8892a4;margin-bottom:10px;">${t}</div>`;
   const num = (a, b, c) => `<div style="flex:1;min-width:0;"><div style="font-size:12px;color:#8892a4;">${a}</div><div style="font-size:18px;font-weight:800;color:${c || '#fff'};margin-top:4px;white-space:nowrap;">${b}</div></div>`;
   const lin = (a, b, c, d) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid rgba(255,255,255,.06);"><div style="min-width:0;"><div style="font-size:14px;font-weight:600;overflow-wrap:anywhere;">${a}</div><div style="font-size:12px;color:#8892a4;margin-top:3px;">${b}</div></div><div style="text-align:right;flex-shrink:0;"><div style="font-size:14px;font-weight:700;">${c}</div><div style="font-size:12px;font-weight:600;color:${d[1]};margin-top:3px;">${d[0]}</div></div></div>`;
+  const toque = (id, h, nome) => id ? `<button class="vendaLin" data-venda="${escCli(id)}" aria-label="Ver os dados de ${escCli(nome)}" onclick="verVenda(this.dataset.venda)" style="display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;background:none;border:0;color:inherit;font-family:inherit;text-align:left;cursor:pointer;"><span style="flex:1;min-width:0;">${h}</span><span aria-hidden="true" style="color:#8892a4;font-size:18px;">›</span></button>` : h;
   const vazio = t => `<div style="font-size:14px;color:#9fb0c6;line-height:1.5;">${t}</div>`;
   const aba = (k, t) => `<button role="tab" aria-selected="${_painelAba === k}" onclick="trocarAbaPainel('${k}')" style="flex:1;min-height:44px;border:0;border-radius:999px;font:700 14px Sora,sans-serif;cursor:pointer;background:${_painelAba === k ? G : 'transparent'};color:${_painelAba === k ? '#06231a' : '#9fb0c6'};">${t}</button>`;
   let c = '';
@@ -11014,12 +11015,12 @@ function renderPainel(){
     const par = p.vendas.filter(v => v.situacao === 'parada'), prob = p.vendas.filter(v => v.situacao === 'problema');
     const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); const k = _diaDe(d); return [d.getDate(), p.vendas.filter(v => _diaDe(v.em) === k && v.situacao !== 'problema').length]; }), max = Math.max(1, ...dias.map(d => d[1]));
     const sit = { ativada: ['App ativado', G], parada: ['Código não usado', O], paga: ['Paga', G], reembolsada: ['Reembolsada', R], problema: ['Entrega falhou', R] };
-    if(prob.length) c += `<div style="padding:14px 16px;border:1px solid rgba(255,107,134,.45);background:rgba(255,107,134,.08);border-radius:18px;margin-bottom:14px;"><div style="font-size:14px;font-weight:700;color:${R};">${prob.length === 1 ? '1 venda precisa de você' : prob.length + ' vendas precisam de você'}</div><div style="font-size:12px;color:#c8d4e8;line-height:1.5;margin-top:4px;">A pessoa pagou e a entrega do código falhou. Os detalhes estão no e-mail do suporte e na planilha.</div></div>`;
+    if(prob.length) c += `<div style="padding:14px 16px;border:1px solid rgba(255,107,134,.45);background:rgba(255,107,134,.08);border-radius:18px;margin-bottom:14px;"><div style="font-size:14px;font-weight:700;color:${R};">${prob.length === 1 ? '1 venda precisa de você' : prob.length + ' vendas precisam de você'}</div><div style="font-size:12px;color:#c8d4e8;line-height:1.5;margin-top:4px;">A pessoa pagou e a entrega do código falhou. Toque na venda para ver os dados e falar com ela.</div></div>`;
     c += cx(`<div style="display:flex;align-items:center;justify-content:space-between;margin:-8px -8px 2px;"><button aria-label="Mês anterior" onclick="mesDoPainel(-1)" style="width:44px;height:44px;background:none;border:0;color:#8892a4;font-size:20px;cursor:pointer;">‹</button><span style="font-size:14px;font-weight:700;">${MONTHS[parseInt(mes.slice(5)) - 1]} ${mes.slice(0, 4)}</span><button aria-label="Próximo mês" onclick="mesDoPainel(1)" style="width:44px;height:44px;background:none;border:0;color:#8892a4;font-size:20px;cursor:pointer;visibility:${mes < mesAtualReal() ? 'visible' : 'hidden'};">›</button></div>
       <div style="font-size:36px;font-weight:800;margin:0 0 14px;white-space:nowrap;">${BRL(val.reduce((a, v) => a + v.liquido, 0))}</div>
       <div style="display:flex;gap:10px;">${num('Vendas', val.length)}${num('Reembolsos', doMes.filter(v => v.situacao === 'reembolsada').length, R)}${num('Sem ativar', doMes.filter(v => v.situacao === 'parada').length, O)}</div>`);
     c += cx(tit('ÚLTIMOS 7 DIAS') + `<div style="display:flex;align-items:flex-end;gap:10px;height:96px;">${dias.map(d => `<div style="flex:1;text-align:center;"><div style="font-size:12px;font-weight:700;color:#c8d4e8;margin-bottom:4px;">${d[1] || ''}</div><div style="height:${d[1] ? Math.round(8 + d[1] / max * 48) : 3}px;border-radius:6px;background:${d[1] ? G : '#1a212b'};"></div><div style="font-size:12px;color:#8892a4;margin-top:6px;">${d[0]}</div></div>`).join('')}</div>`);
-    c += cx(tit('ÚLTIMAS VENDAS') + (p.vendas.length ? p.vendas.slice(0, 30).map(v => { const d = new Date(v.em), h = String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0'); return lin(escCli(v.nome), _diaDe(v.em).slice(5).split('-').reverse().join('/') + ' às ' + h + ' · ' + (v.plano === 'casal' ? 'Casal' : 'Individual'), v.valor ? BRL(v.valor) : 'Cupom 100%', sit[v.situacao] || sit.paga); }).join('') : vazio('Nenhuma venda ainda. A primeira aparece aqui sozinha.')) + (par.length ? '<div style="font-size:12px;color:#7c8aa3;line-height:1.5;margin-top:8px;">Código não usado pode ser e-mail no spam. O e-mail e o telefone da pessoa estão na planilha.</div>' : ''));
+    c += cx(tit('ÚLTIMAS VENDAS') + (p.vendas.length ? p.vendas.slice(0, 30).map(v => { const d = new Date(v.em), h = String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0'); return toque(v.id, lin(escCli(v.nome), _diaDe(v.em).slice(5).split('-').reverse().join('/') + ' às ' + h + ' · ' + (v.plano === 'casal' ? 'Casal' : 'Individual'), v.valor ? BRL(v.valor) : 'Cupom 100%', sit[v.situacao] || sit.paga), v.nome); }).join('') : vazio('Nenhuma venda ainda. A primeira aparece aqui sozinha.')) + (par.length ? '<div style="font-size:12px;color:#7c8aa3;line-height:1.5;margin-top:8px;">Código não usado pode ser e-mail no spam. Toque na venda para ver o e-mail e o celular da pessoa.</div>' : ''));
   } else {
     const todas = p.indicacoes.flatMap(q => q.itens), soma = s => BRL(todas.filter(x => x.situacao === s).length * p.premio), pagar = p.indicacoes.filter(q => q.itens.some(x => x.situacao === 'confirmada'));
     c += cx(`<div style="display:flex;gap:10px;">${num('Para pagar', soma('confirmada'), G)}${num('Aguardando', soma('aguardando'), O)}${num('Já pago', soma('paga'))}</div>`);
@@ -11030,6 +11031,45 @@ function renderPainel(){
   }
   return `<div id="telaPainel"><h2 style="font-size:24px;font-weight:800;margin:4px 0 4px;">Painel de vendas</h2><div style="font-size:12px;color:#8892a4;min-height:15px;margin-bottom:10px;">${p && _painelEstado === 'indo' ? 'Atualizando...' : p && falhou ? 'Sem conexão, números de antes' : ''}</div>
     <div role="tablist" style="display:flex;background:#11151B;border-radius:999px;padding:4px;margin-bottom:14px;">${aba('vendas', 'Vendas')}${aba('indicacoes', 'Indicações')}</div>${c}</div>`;
+}
+// Dados de quem comprou: vêm um por vez, só no toque, e ficam só na memória.
+function fecharVenda(){ const p = document.getElementById('folhaVenda'); if(p){ p.remove(); document.removeEventListener('keydown', _escVenda); } }
+function _escVenda(e){ if(e.key === 'Escape') fecharVenda(); }
+async function verVenda(id){
+  if(!_souDono) return; fecharVenda();
+  const p = document.createElement('div'); p.id = 'folhaVenda';
+  p.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;';
+  p.addEventListener('click', e => { if(e.target === p) fecharVenda(); });
+  p.innerHTML = `<div class="edit-modal" role="dialog" aria-modal="true" aria-label="Dados de quem comprou" style="width:100%;max-width:520px;background:#0F1318;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:88vh;overflow-y:auto;">
+    <div style="width:40px;height:4px;border-radius:4px;background:rgba(255,255,255,.18);margin:0 auto 6px;"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><div id="vendaNome" style="font-size:20px;font-weight:800;min-width:0;overflow-wrap:anywhere;">Quem comprou</div><button aria-label="Fechar" onclick="fecharVenda()" style="flex-shrink:0;width:44px;height:44px;margin-right:-10px;background:none;border:0;color:#8892a4;font-size:24px;cursor:pointer;">×</button></div>
+    <div id="vendaCorpo"></div></div>`;
+  document.body.appendChild(p); document.addEventListener('keydown', _escVenda);
+  const corpo = p.querySelector('#vendaCorpo'), texto = t => `<div style="font-size:14px;color:#9fb0c6;line-height:1.5;padding:10px 0;">${t}</div>`;
+  if(_vendasVistas[id]) return desenharVenda(p, _vendasVistas[id]);
+  corpo.innerHTML = texto('Buscando os dados...');
+  let r = null;
+  try{
+    const tok = await _currentUser.getIdToken();
+    const x = await fetch(URL_RELATO + '?acao=painel', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ idToken: tok, venda: id }) });
+    r = JSON.parse(await x.text());
+  }catch(e){}
+  if(!_souDono || !p.isConnected) return;
+  if(r && r.detalhe){ if(r.detalhe.estado !== 'falhou') _vendasVistas[id] = r.detalhe; return desenharVenda(p, r.detalhe); }
+  corpo.innerHTML = texto(r && 'detalhe' in r ? 'Não achei esta venda na planilha.' : 'Não consegui buscar os dados agora.') + '<button class="btn btn-secondary btn-sm" style="width:100%;min-height:44px;margin-top:6px;">Tentar de novo</button>';
+  corpo.querySelector('button').onclick = () => verVenda(id);
+}
+function desenharVenda(p, d){
+  const pega = (l, k) => ((l || []).find(x => x[0] === k) || [])[1] || '', fone = String(pega(d.compra, 'Celular') || pega(d.cadastro, 'Celular')).replace(/\D/g, ''), mail = pega(d.compra, 'E-mail') || pega(d.cadastro, 'E-mail');
+  p.querySelector('#vendaNome').textContent = pega(d.compra, 'Nome') || pega(d.cadastro, 'Nome') || 'Quem comprou';
+  const bloco = (t, l, nada) => `<div style="font-size:12px;font-weight:700;letter-spacing:.5px;color:#8892a4;margin:18px 0 4px;">${t}</div>` + (l && l.length ? l.map(([a, b]) => `<button class="vendaCampo" aria-label="Copiar ${escCli(a)}" style="display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:44px;padding:8px 0;background:none;border:0;border-top:1px solid rgba(255,255,255,.06);color:#fff;font-family:inherit;text-align:left;cursor:pointer;"><span style="flex-shrink:0;font-size:12px;color:#8892a4;">${escCli(a)}</span><span class="v" style="min-width:0;font-size:14px;font-weight:600;text-align:right;overflow-wrap:anywhere;">${escCli(b)}</span></button>`).join('') : `<div style="font-size:14px;color:#9fb0c6;line-height:1.5;padding:6px 0;">${nada}</div>`);
+  p.querySelector('#vendaCorpo').innerHTML = `<div style="display:flex;gap:10px;margin-top:10px;"><button id="vendaZap" class="btn btn-primary btn-sm" style="flex:1;min-height:44px;" ${fone.length >= 10 ? '' : 'disabled'}>WhatsApp</button><button id="vendaMail" class="btn btn-secondary btn-sm" style="flex:1;min-height:44px;" ${mail ? '' : 'disabled'}>E-mail</button></div>`
+    + bloco('NA COMPRA', d.compra, 'A compra veio sem dados da pessoa.') + bloco('PEDIDO', d.pedido, '')
+    + bloco('CADASTRO NO APP', d.cadastro, d.estado === 'nao usou' ? 'Ainda não usou o código, então não tem cadastro no app.' : d.estado === 'falhou' ? 'Não consegui ler o cadastro agora. Feche e toque de novo.' : d.estado === 'sem codigo' ? 'Esta venda ficou sem código de acesso.' : 'A conta existe, mas o cadastro está vazio.')
+    + '<div style="font-size:12px;color:#7c8aa3;line-height:1.5;margin-top:12px;">Toque em um dado para copiar.</div>';
+  p.querySelector('#vendaZap').onclick = () => window.open('https://wa.me/' + (fone.length <= 11 ? '55' + fone : fone), '_blank');
+  p.querySelector('#vendaMail').onclick = () => { location.href = 'mailto:' + encodeURIComponent(mail); };
+  p.querySelectorAll('.vendaCampo').forEach(b => b.onclick = async () => { try{ await navigator.clipboard.writeText(b.querySelector('.v').textContent); mostrarAviso('Copiado', '#2BC598'); }catch(e){ mostrarAviso('Não consegui copiar', '#f59e0b'); } });
 }
 async function copiarPixDe(cod){ const q = _painel && _painel.indicacoes.find(x => x.codigo === cod); if(!q || !q.pix) return; try{ await navigator.clipboard.writeText(q.pix); mostrarAviso('Chave Pix copiada', '#2BC598'); }catch(e){ mostrarAviso('Não consegui copiar', '#f59e0b'); } }
 async function darBaixaPix(cod){

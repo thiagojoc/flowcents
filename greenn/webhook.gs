@@ -133,7 +133,7 @@ function doPost(e) {
     var produto = String(prodObj.id || prodObj.product_id || achar(dados, ['product_id', 'productId']) || '');
     if (produto && Object.keys(mapa).length) {
       if (!(produto in mapa)) {
-        aba.appendRow([new Date(), venda, 'outro produto: ' + produto, plano, nome, email, fone, '', '', bruto.slice(0, 4000)]);
+        aba.appendRow([new Date(), venda, 'outro produto: ' + produto, plano, nome, email, fone, '', '', bruto.slice(0, 20000)]);
         return resposta('ignorado: produto');
       }
       if (mapa[produto] === 'casal' || mapa[produto] === 'individual') plano = mapa[produto];
@@ -149,17 +149,17 @@ function doPost(e) {
           try { bloquearCasasDaLicenca(codigoAntigo); } catch (err) { console.warn('bloquear casa: ' + err); }
         }
       } else {
-        aba.appendRow([new Date(), venda, 'reembolso sem venda', plano, nome, email, fone, '', '', bruto.slice(0, 4000)]);
+        aba.appendRow([new Date(), venda, 'reembolso sem venda', plano, nome, email, fone, '', '', bruto.slice(0, 20000)]);
       }
       return resposta('reembolso registrado');
     }
 
     if (!pago) {
-      aba.appendRow([new Date(), venda, status || 'desconhecido', plano, nome, email, fone, '', '', bruto.slice(0, 4000)]);
+      aba.appendRow([new Date(), venda, status || 'desconhecido', plano, nome, email, fone, '', '', bruto.slice(0, 20000)]);
       return resposta('ignorado: ' + status);
     }
     if (!email) {
-      aba.appendRow([new Date(), venda, 'pago SEM E-MAIL', plano, nome, '', fone, '', '', bruto.slice(0, 4000)]);
+      aba.appendRow([new Date(), venda, 'pago SEM E-MAIL', plano, nome, '', fone, '', '', bruto.slice(0, 20000)]);
       MailApp.sendEmail(SUPORTE, 'FlowCents: venda sem e-mail', 'Chegou uma venda paga sem e-mail do comprador. Veja a planilha.');
       return resposta('sem email');
     }
@@ -170,7 +170,7 @@ function doPost(e) {
     // venda. Nesse caso não entrega o código: anota e chama o suporte.
     if (venda && reembolsoSemVenda(aba, venda)) {
       if (temLinha(aba, venda, 'paga depois do reembolso, conferir')) return resposta('reembolso anterior');
-      aba.appendRow([new Date(), venda, 'paga depois do reembolso, conferir', plano, nome, email, fone, '', '', bruto.slice(0, 4000)]);
+      aba.appendRow([new Date(), venda, 'paga depois do reembolso, conferir', plano, nome, email, fone, '', '', bruto.slice(0, 20000)]);
       MailApp.sendEmail(SUPORTE, 'FlowCents: conferir venda reembolsada', 'O aviso de reembolso desta venda chegou antes do aviso de pagamento, então o código NÃO foi enviado. Confira a venda na Greenn.\n\nVenda: ' + venda + '\nNome: ' + nome + '\nE-mail: ' + email);
       return resposta('reembolso anterior');
     }
@@ -179,7 +179,7 @@ function doPost(e) {
     gravarLicenca(codigo, { plano: plano, email: email, nome: nome, venda: venda, origem: 'greenn', criadaEm: new Date().toISOString() }, false);
     var enviado = 'sim';
     try { enviarEmail(email, nome, codigo, plano); } catch (err) { enviado = 'FALHOU: ' + err; }
-    aba.appendRow([new Date(), venda, 'paga', plano, nome, email, fone, codigo, enviado, bruto.slice(0, 4000)]);
+    aba.appendRow([new Date(), venda, 'paga', plano, nome, email, fone, codigo, enviado, bruto.slice(0, 20000)]);
     // Quem indicou vem no link da compra. Se der errado, a entrega não sente.
     try { indicacaoDaCompra(dados, venda, nome, email); } catch (e5) { console.warn('indicacao: ' + e5); }
     // Pagou e o e-mail não saiu: o suporte precisa saber na hora, com o código.
@@ -189,7 +189,7 @@ function doPost(e) {
     return resposta('ok');
   } catch (err) {
     // Sem código na linha, um novo aviso da Greenn para a mesma venda ainda entrega.
-    try { if (aba && !(pago && codigo && linhaDaVenda(aba, venda, email))) aba.appendRow([new Date(), venda, 'ERRO: ' + (status || 'sem status'), plano, nome, email, fone, '', '', String(bruto || '').slice(0, 4000)]); } catch (e4) { console.error('linha de erro: ' + e4); }
+    try { if (aba && !(pago && codigo && linhaDaVenda(aba, venda, email))) aba.appendRow([new Date(), venda, 'ERRO: ' + (status || 'sem status'), plano, nome, email, fone, '', '', String(bruto || '').slice(0, 20000)]); } catch (e4) { console.error('linha de erro: ' + e4); }
     try { MailApp.sendEmail(SUPORTE, 'URGENTE FlowCents: erro ao processar uma venda', 'Situação: ' + status + '\nNome: ' + nome + '\nE-mail: ' + email + '\nTelefone: ' + fone + '\nPlano: ' + plano + '\nVenda: ' + venda + '\n\n' + String(err && err.stack || err)); } catch (e2) {}
     return resposta('erro');
   } finally {
@@ -1659,7 +1659,7 @@ function _dadosDoPainel() {
     if (!l[7] && !erro) return;
     var plano = l[3] === 'casal' ? 'casal' : 'individual', valor = _valorDaVenda(l[9], plano);
     vendas.push({
-      em: new Date(l[0]).toISOString(), nome: _primeiroNome(_semAspa(l[4])) || 'Sem nome', plano: plano, valor: valor, liquido: valor > 0 ? Math.round((valor - valor * 0.0499 - 1) * 100) / 100 : 0,
+      id: String(l[1]), em: new Date(l[0]).toISOString(), nome: _primeiroNome(_semAspa(l[4])) || 'Sem nome', plano: plano, valor: valor, liquido: valor > 0 ? Math.round((valor - valor * 0.0499 - 1) * 100) / 100 : 0,
       situacao: erro ? 'problema' : st === 'reembolsada' ? 'reembolsada' : String(l[8]).indexOf('FALHOU') === 0 ? 'problema' : !usados ? 'paga' : usados[String(l[7])] ? 'ativada' : 'parada'
     });
   });
@@ -1670,6 +1670,70 @@ function _dadosDoPainel() {
     q.itens.push({ venda: String(l[3]), nome: _semAspa(l[4]) || 'Amigo', situacao: _situacaoIndicacao(l, sit), faltam: Math.max(0, Math.ceil((new Date(l[5]).getTime() - Date.now()) / 86400000)) });
   });
   return { vendas: vendas.reverse().slice(0, 400), indicacoes: ordem, premio: INDICA_VALOR };
+}
+// O que a pessoa preencheu na compra. O aviso guardado pode estar cortado no
+// fim (os antigos paravam em 4 mil letras): nesse caso lê o pedaço que sobrou.
+function _clienteDaCompra(bruto) {
+  bruto = String(bruto || '');
+  try { var d = JSON.parse(bruto); if (d && d.client && typeof d.client === 'object') return { cli: d.client, sal: d.sale && typeof d.sale === 'object' ? d.sale : {} }; return { cli: {}, sal: {} }; } catch (err) {}
+  var pares = function (chave) {
+    var m = new RegExp('"' + chave + '"\\s*:\\s*\\{').exec(bruto), o = {}; if (!m) return o;
+    var i = m.index + m[0].length, n = 1, asp = false, fim = bruto.length;
+    for (var k = i; k < bruto.length; k++) {
+      var c = bruto[k];
+      if (asp) { if (c === '\\') k++; else if (c === '"') asp = false; continue; }
+      if (c === '"') asp = true; else if (c === '{') n++; else if (c === '}' && --n === 0) { fim = k; break; }
+    }
+    var t = bruto.slice(i, fim), re = /"([\w-]+)"\s*:\s*(?:"((?:[^"\\]|\\.)*)"|(-?[\d.]+))/g, x;
+    while ((x = re.exec(t))) { if (x[1] in o) continue; var v = x[3]; if (v === undefined) { try { v = JSON.parse('"' + x[2] + '"'); } catch (e2) { v = x[2]; } } o[x[1]] = v; }
+    return o;
+  };
+  return { cli: pares('client'), sal: pares('sale') };
+}
+var ROTULOS_COMPRA = [
+  ['Nome', ['name', 'nome']], ['E-mail', ['email']], ['Celular', ['cellphone', 'phone', 'mobile', 'telefone']],
+  ['CPF ou CNPJ', ['cpf_cnpj', 'document', 'cpf', 'cnpj']], ['Nascimento', ['birthdate', 'birth_date', 'birthday']],
+  ['CEP', ['zipcode', 'zip_code', 'cep']], ['Rua', ['street', 'address', 'rua']], ['Número', ['number', 'street_number', 'numero']],
+  ['Complemento', ['complement', 'complemento']], ['Bairro', ['neighborhood', 'district', 'bairro']], ['Cidade', ['city', 'cidade']],
+  ['Estado', ['uf', 'state', 'estado']], ['País', ['country', 'pais']], ['Instagram', ['instagram']]
+];
+function _dataCurta(iso) {
+  var t = String(iso || ''), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t); if (m) return m[3] + '/' + m[2] + '/' + m[1];
+  var d = new Date(t); return !t || isNaN(d.getTime()) ? t : Utilities.formatDate(d, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH'h'mm");
+}
+// Uma venda por vez, só quando o dono toca nela. A lista continua sem esses dados.
+function _detalheDaVenda(venda) {
+  var linha = null;
+  abaVendas().getDataRange().getValues().slice(1).forEach(function (l) { if (String(l[1]) === venda && (!linha || l[7] || !linha[7])) linha = l; });
+  if (!linha) return null;
+  var c = _clienteDaCompra(linha[9]), plano = {}, usadas = {}, compra = [], poe = function (lista, rot, v) { v = String(v == null ? '' : v).trim(); if (v) lista.push([rot, v]); };
+  // Endereço pode vir dentro de outro bloco: traz para o mesmo nível.
+  Object.keys(c.cli).forEach(function (k) { var v = c.cli[k]; if (v && typeof v === 'object') { if (!Array.isArray(v)) Object.keys(v).forEach(function (j) { if (!(j in plano) && !(j in c.cli) && typeof v[j] !== 'object') plano[j] = v[j]; }); } else plano[k] = v; });
+  ROTULOS_COMPRA.forEach(function (x) {
+    var v = ''; x[1].forEach(function (k) { usadas[k] = 1; if (!v && plano[k] != null && String(plano[k]).trim()) v = plano[k]; });
+    if (!v) v = x[0] === 'Nome' ? _semAspa(linha[4]) : x[0] === 'E-mail' ? linha[5] : x[0] === 'Celular' ? _semAspa(linha[6]) : '';
+    poe(compra, x[0], x[0] === 'Nascimento' ? _dataCurta(v) : v);
+  });
+  // Campo novo que a Greenn passe a mandar também aparece, menos número interno e data de sistema.
+  Object.keys(plano).forEach(function (k) { if (!usadas[k] && !/(^|_)(id|ids|token|hash|key|password|ip)$|_at$|^(is|has)_|card|cvv|cvc/i.test(k) && typeof plano[k] !== 'boolean') poe(compra, k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' '), plano[k]); });
+  var forma = String(c.sal.method || c.sal.payment_method || '').toUpperCase(), FORMAS = { PIX: 'Pix', CREDIT_CARD: 'Cartão de crédito', TWO_CREDIT_CARDS: 'Dois cartões', DEBIT_CARD: 'Cartão de débito', BOLETO: 'Boleto', FREE: 'Cupom 100%' };
+  var pedido = []; poe(pedido, 'Venda', venda); poe(pedido, 'Quando', _dataCurta(new Date(linha[0]).toISOString())); poe(pedido, 'Plano', linha[3] === 'casal' ? 'Casal' : 'Individual');
+  poe(pedido, 'Pagamento', FORMAS[forma] || (forma ? forma.charAt(0) + forma.slice(1).toLowerCase().replace(/_/g, ' ') : '')); if (Number(c.sal.installments) > 1) poe(pedido, 'Parcelas', Number(c.sal.installments) + 'x');
+  poe(pedido, 'Código de acesso', linha[7]);
+  // Cadastro no app: só o que a pessoa escreveu ali. Nada do que ela lança no app passa por aqui.
+  var cad = [], estado = 'sem codigo';
+  if (linha[7]) {
+    try {
+      var uid = _campo(_docFirestore('licencas/' + linha[7]), 'usadaPor'); estado = uid ? 'ok' : 'nao usou';
+      if (uid) {
+        var u = _docFirestore('users/' + uid), f = function (k) { return _campo(u, k); };
+        poe(cad, 'Nome', (f('nome') + ' ' + f('sobrenome')).trim()); poe(cad, 'E-mail', f('email')); poe(cad, 'Celular', f('celular')); poe(cad, 'Nascimento', _dataCurta(f('nascimento')));
+        poe(cad, 'Cidade', [f('cidade'), f('uf')].filter(String).join(', ')); poe(cad, 'Instagram', f('instagram')); poe(cad, 'Profissão', f('profissao'));
+        poe(cad, 'Criou a conta', _dataCurta(f('criadoEm'))); poe(cad, 'Último acesso', _dataCurta(f('ultimoAcesso')));
+      }
+    } catch (err) { console.warn('detalhe: ' + err); estado = 'falhou'; }
+  }
+  return { id: venda, compra: compra, pedido: pedido, cadastro: cad, estado: estado };
 }
 function painelDeVendas(e) {
   var trava = null;
@@ -1682,6 +1746,10 @@ function painelDeVendas(e) {
     var conta = r.getResponseCode() === 200 ? (JSON.parse(r.getContentText()).users || [])[0] : null;
     if (!conta || !conta.localId) return resposta('login');
     if (!_ehDono(conta)) return resposta('nao');
+    if (d.venda) {
+      var det = _detalheDaVenda(String(d.venda));
+      return resposta(JSON.stringify(det ? { detalhe: det } : { detalhe: null }));
+    }
     if (d.pagar) {
       // Dá baixa só no que estava na tela e continua confirmado.
       trava = LockService.getScriptLock(); trava.waitLock(20000);
