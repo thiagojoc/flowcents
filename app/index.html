@@ -904,7 +904,7 @@ const state = {
   listening:false, lastResult:null, syncStatus:'idle',
   settings:{person:'',scriptUrl:'',budgets:{...DEFAULT_BUDGETS},fixedExpenses:[],cards:[]}
 };
-let chartInstances = {};
+let chartInstances = {}, _tGraficos;
 
 // Datas sempre no fuso do aparelho. toISOString usa UTC e, no Brasil, depois
 // das 21h já devolve o dia seguinte.
@@ -1716,8 +1716,47 @@ function faturaDaVez(c){
   const aberta = mesFaturaAberta(c), ant = somarMes(aberta, -1);
   if(!c.fechamento) return { mes: aberta, fechada: false, aberta };
   const fat = faturaContaDoCartao(c), hoje = todayStr(), venceu = dataDoDia(parseInt(c.vencimento) || 1, ant) < dataDoDia(parseInt(hoje.slice(8, 10)), hoje.slice(0, 7));
-  const falta = (fat ? contaNoMes(fat, ant) && !pagosDoMes(ant).includes(fat.id) : !venceu) && valorFaturaMes(c, ant) > 0;
-  return falta ? { mes: ant, fechada: true, venceu, aberta } : { mes: aberta, fechada: false, aberta };
+  const paga = m => !!fat && pagosDoMes(m).includes(fat.id);
+  const falta = (fat ? contaNoMes(fat, ant) && !paga(ant) : !venceu) && valorFaturaMes(c, ant) > 0;
+  if(falta) return { mes: ant, fechada: true, venceu, aberta };
+  const resto = paga(ant) ? depoisDePaga(c, ant) : 0;
+  if(resto > 0) return { mes: ant, fechada: true, venceu, aberta, depois: resto };
+  if(!paga(aberta)) return { mes: aberta, fechada: false, aberta };
+  // Pagou antes de fechar: o que importa agora é a seguinte. Se comprou de novo
+  // antes do fechamento, essa compra ainda vence na fatura que já foi paga.
+  const novo = depoisDePaga(c, aberta);
+  if(novo > 0) return { mes: aberta, fechada: false, aberta, depois: novo };
+  let m = aberta; for(let k = 0; k < 12 && paga(m); k++) m = somarMes(m, 1);
+  return { mes: m, fechada: false, aberta, paga: aberta };
+}
+// Compras que entraram na fatura depois que ela foi paga. Sem isto, elas sumiam
+// do que falta pagar e do limite, porque a fatura paga guarda o valor do dia.
+function depoisDePaga(c, mes){
+  const fat = faturaContaDoCartao(c); if(!fat || !pagosDoMes(mes).includes(fat.id)) return 0;
+  const em = pagoEmDe(fat.id, mes), pv = ((state.settings.paidValores || {})[mes] || {})[fat.id];
+  if(!em || pv === undefined) return 0;
+  const fc = faturaDoCartao(c.nome, mes), soma = f => fc.itens.filter(f).reduce((t, x) => t + x.value, 0);
+  const certas = soma(x => (x.date || '') > em), noDia = soma(x => x.date === em);
+  // No dia do pagamento a data não diz o que veio antes: quem diz é quanto a fatura cresceu.
+  const aj = ajusteDaFatura(fat, mes), cresceu = (aj !== undefined ? aj : fc.total - fc.previstas.reduce((t, x) => t + x.valor, 0)) - (Number(pv) || 0);
+  if(Math.abs(cresceu) < 0.005) return 0;   // o valor pago já cobre tudo o que está lançado
+  if(!noDia) return Math.round(certas * 100) / 100;
+  return Math.round((cresceu >= certas - 0.005 && cresceu <= certas + noDia + 0.005 ? Math.max(0, cresceu) : certas) * 100) / 100;
+}
+function faturasComResto(mes){ return (state.settings.cards || []).map(c => ({ c, fat: faturaContaDoCartao(c), v: depoisDePaga(c, mes) })).filter(x => x.v > 0 && contaNoMes(x.fat, mes)); }
+function restoDasFaturas(mes){ return faturasComResto(mes).reduce((t, x) => t + x.v, 0); }
+function pagarResto(i, mes){
+  const c = (state.settings.cards || [])[i], v = c ? depoisDePaga(c, mes) : 0; if(!(v > 0)) return;
+  const id = faturaContaDoCartao(c).id, pv = state.settings.paidValores[mes];
+  pv[id] = Math.round(((Number(pv[id]) || 0) + v) * 100) / 100;
+  state.settings.paidEm[mes][id] = todayStr();
+  saveSettings(); saveFixedToFirestore(); render();
+  mostrarAviso('Fatura do ' + c.nome + ' atualizada: ' + BRL(pv[id]) + ' pagos', '#2BC598');
+}
+function avisoResto(mes, soCartao){
+  return faturasComResto(mes).filter(x => !soCartao || x.c === soCartao).map(x => `<div class="ff-resto" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(245,158,11,0.08);margin-bottom:14px;">
+      <div style="min-width:0;"><div style="font-size:14px;color:#f5c26b;">${escCli(x.c.nome)}: ${BRLo(x.v)} em compras depois que você pagou</div><div style="font-size:12px;color:#8892a4;margin-top:3px;">Ainda na fatura que vence ${vencimentoDaFatura(x.c, mes)}</div></div>
+      <button class="fixed-btn" onclick="pagarResto(${state.settings.cards.indexOf(x.c)},'${mes}')" style="flex-shrink:0;min-height:44px;padding:8px 12px;font-weight:700;">Já paguei</button></div>`).join('');
 }
 function vencimentoDaFatura(c, mes){
   const [a, m] = mes.split('-').map(Number), ult = new Date(a, m, 0).getDate();
@@ -2308,7 +2347,7 @@ function render(){
   try{ aplicarMinimizar(); }catch(e){}
   try{ esconderNaTela(); olhoNaTela(); }catch(e){}
   try{ if(state.view === 'launch' && _launchTab === 'manual') reporManual(); }catch(e){}
-  if(state.view==='charts') setTimeout(initCharts,50);
+  clearTimeout(_tGraficos); if(state.view==='charts') _tGraficos = setTimeout(() => { destroyCharts(); initCharts(); }, 50);  // dois toques rápidos criavam o mesmo gráfico duas vezes
   if(state.view==='settings') carregarCodigosTeste();
 }
 function renderView(){
@@ -3321,7 +3360,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261228172429';
+const VERSAO_APP = '20261228213004';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3686,7 +3725,7 @@ function projecaoDoMes(mes){
   const hoje = new Date(), diasNoMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
   const doMes = getMonthTx(mes), gasto = saidaDoMes(doMes, mes), entrou = calcIncome(doMes);
   const pagos = getPaidFixed();
-  const aPagar = (state.settings.fixedExpenses || []).reduce((s, f) => (contaNoMes(f, mes) && !fixedPago(f, pagos)) ? s + valorConta(f, mes) : s, 0);
+  const aPagar = (state.settings.fixedExpenses || []).reduce((s, f) => (contaNoMes(f, mes) && !fixedPago(f, pagos)) ? s + valorConta(f, mes) : s, 0) + restoDasFaturas(mes);
   const rt = ritmoDoMes(entrou - gasto - aPagar);
   if(!rt) return null;   // cedo demais, ou pouco lançamento, para projetar
   return { projetado: gasto + aPagar + rt.porDia * rt.faltam, saldo: rt.fim, gasto, aPagar, diaAtual: hoje.getDate(), diasNoMes };
@@ -5505,7 +5544,7 @@ function renderDashboard(){
   const paidFixedTotal=allFixed.reduce((s,f)=>(contaNoMes(f)&&fixedPago(f,paidIdx))?s+valorConta(f):s,0);
   // As contas pagas já estão dentro de `expense`. O que ainda falta pagar
   // neste mês entra numa linha própria, com o que sobra depois de tudo.
-  const aPagar=allFixed.reduce((s,f)=>(contaNoMes(f)&&!fixedPago(f,paidIdx))?s+valorConta(f):s,0);
+  const aPagar=allFixed.reduce((s,f)=>(contaNoMes(f)&&!fixedPago(f,paidIdx))?s+valorConta(f):s,0)+restoDasFaturas(state.month);
   const balance=income-expense;
   const savRate=income>0?Math.round((income-expense)/income*100):null;
   const catTotals=getCatTotals(mt);
@@ -5693,7 +5732,7 @@ function botaoPossoComprar(){
 }
 function contaDaCompra(valor, cartao, parcelas){
   const mes = mesAtualReal(), mt = getMonthTx(mes), pagos = getPaidFixed();
-  const aPagar = (state.settings.fixedExpenses || []).reduce((x, f) => (contaNoMes(f, mes) && !fixedPago(f, pagos)) ? x + valorConta(f, mes) : x, 0);
+  const aPagar = (state.settings.fixedExpenses || []).reduce((x, f) => (contaNoMes(f, mes) && !fixedPago(f, pagos)) ? x + valorConta(f, mes) : x, 0) + restoDasFaturas(mes);
   const sobra = calcIncome(mt) - saidaDoMes(mt, mes) - aPagar;
   const pesos = impactosDaTransacao({ type:'expense', value: valor, paymentMethod: cartao ? 'crédito' : 'pix', cardName: cartao || null, installments: cartao ? parcelas : 1, date: todayStr() });
   const agora = pesos.filter(x => x.mes === mes).reduce((x, y) => x + y.valor, 0), prox = pesos.find(x => x.mes === somarMes(mes, 1));
@@ -7304,7 +7343,7 @@ function respostaMascote(pergunta){
   const p = normCat(pergunta || ''), mes = state.month, mt = getMonthTx(mes);
   const entrou = calcIncome(mt), saiu = saidaDoMes(mt, mes);
   const pagos = pagosDoMes(mes);
-  const aPagar = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id))).reduce((s, f) => s + valorConta(f, mes), 0);
+  const aPagar = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id))).reduce((s, f) => s + valorConta(f, mes), 0) + restoDasFaturas(mes);
   const sobra = entrou - saiu - aPagar, nums = numerosDaPergunta(pergunta || '');
   const R = (texto, estado, ir) => ({ texto, estado: estado || 'parado', ir: ir || null });
   const hoje = todayStr(), mesReal = mesAtualReal();
@@ -7806,7 +7845,7 @@ function renderHistory(){
   if(buscando && _histFilter==='monthly'){
     html+=`<div style="margin-bottom:12px;font-size:14px;color:#7c8aa3;">Buscando em todos os meses</div>`;
   } else if(_histFilter==='month'){
-    html+=`<div class="month-nav" style="margin-bottom:12px;"><button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2><button aria-label="Próximo mês" onclick="navMonth(1)">›</button></div>`;
+    html+=`<div class="month-nav" style="margin-bottom:12px;"><button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button><div style="display:flex;align-items:center;gap:20px;"><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2>${olhoBtn()}</div><button aria-label="Próximo mês" onclick="navMonth(1)">›</button></div>`;
   } else if(_histFilter==='period'){
     const dBR = d => d ? d.split('-').reverse().join('/') : '';
     html+=`<div style="margin-bottom:12px;font-size:14px;color:#8892a4;">${_histFrom || _histTo ? 'De ' + (dBR(_histFrom) || 'o início') + ' até ' + (dBR(_histTo) || 'hoje') : 'Período: toque em Filtrar para escolher as datas'} · ${mtF.length} ${mtF.length === 1 ? 'lançamento' : 'lançamentos'}</div>`;
@@ -7961,7 +8000,7 @@ function renderCharts(){
   const mt=getMonthTx();
   const income=calcIncome(mt),expense=saidaDoMes(mt, state.month);
   const savRate=income>0?Math.round((income-expense)/income*100):0;
-  let html=`<div class="month-nav"><button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2><button aria-label="Próximo mês" onclick="navMonth(1)">›</button></div>`;
+  let html=`<div class="month-nav"><button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button><div style="display:flex;align-items:center;gap:20px;"><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2>${olhoBtn()}</div><button aria-label="Próximo mês" onclick="navMonth(1)">›</button></div>`;
   if(income>0||expense>0){
     html+=`<div class="card"><div class="section-title">RESUMO DO MÊS</div><div class="grid3">${[{l:'Receitas',v:BRL(income),c:'#2BC598'},{l:'Despesas',v:BRL(expense),c:'#ff4d6d'},{l:'Ainda em caixa',v:valoresOcultos()?'••':pctSobra(income,expense),c:savRate>=20?'#2BC598':'#ff4d6d'}].map(i=>`<div class="stat-box" style="text-align:center;"><div style="font-size:12px;color:#7c8aa3;margin-bottom:4px;">${i.l}</div><div style="font-size:14px;font-weight:700;color:${i.c};white-space:nowrap;">${i.v}</div></div>`).join('')}</div></div>`;
   }
@@ -8227,7 +8266,7 @@ function limiteDoCartao(c){
   let usado = 0;
   for(let k = 0; k < 30; k++){
     const m = somarMes(ini, k);
-    if(fat && pagosDoMes(m).includes(fat.id)) continue;
+    if(fat && pagosDoMes(m).includes(fat.id)){ usado += depoisDePaga(c, m); continue; }
     // Assinatura que ainda vai ser cobrada não ocupa limite: o banco só
     // desconta do limite no dia da cobrança. Sem isso, uma assinatura de
     // R$ 94,80 contava 30 meses para a frente e o limite ficava negativo.
@@ -8341,8 +8380,10 @@ function blocoProximos(tipo){
   const meses = Array.from({ length: n }, (_, k) => somarMes(state.month, k + 1));
   const curto = m => MONTHS[parseInt(m.slice(5)) - 1].slice(0, 3).toLowerCase() + '/' + m.slice(2, 4);
   const porMes = meses.map(m => {
-    const itens = cartao ? cs.map(c => ({ nome: c.nome, v: valorFaturaMes(c, m) })) : contas.filter(f => contaNoMes(f, m)).map(f => ({ nome: f.name, v: valorConta(f, m) }));
-    return { m, itens: itens.filter(x => x.v > 0), tot: itens.reduce((a, x) => a + x.v, 0) };
+    // O que já foi pago adiantado aparece marcado, mas não soma: aqui é o que ainda vem.
+    const pg = pagosDoMes(m), itens = cartao ? cs.map(c => { const f = faturaContaDoCartao(c), paga = !!f && pg.includes(f.id), resto = paga ? depoisDePaga(c, m) : 0; return { nome: c.nome, v: resto || valorFaturaMes(c, m), paga: paga && !resto }; })
+      : contas.filter(f => contaNoMes(f, m)).map(f => ({ nome: f.name, v: valorConta(f, m), paga: pg.includes(f.id) }));
+    return { m, itens: itens.filter(x => x.v > 0), tot: itens.reduce((a, x) => a + (x.paga ? 0 : x.v), 0) };
   });
   const total = porMes.reduce((a, x) => a + x.tot, 0), maior = Math.max(1, ...porMes.map(x => x.tot));
   const chip = k => `<button onclick="escolherProximos('${tipo}',${k})" style="flex:1;padding:7px 0;border-radius:10px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;border:1px solid ${k === n ? 'rgba(43,197,152,0.5)' : 'rgba(255,255,255,0.08)'};background:${k === n ? 'rgba(43,197,152,0.12)' : 'rgba(255,255,255,0.03)'};color:${k === n ? '#2BC598' : '#a9b4c6'};">${k} meses</button>`;
@@ -8354,11 +8395,11 @@ function blocoProximos(tipo){
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
       <span style="font-size:14px;color:#c8d4e8;">De ${curto(meses[0])} a ${curto(meses[n - 1])}</span>
       <span style="font-size:20px;font-weight:800;white-space:nowrap;">${BRLo(total)}</span></div>
-    <div style="font-size:12px;color:#7c8aa3;margin:2px 0 8px;">${cartao ? 'Parcelas lançadas e faturas que você informou. Compras novas entram conforme forem lançadas.' : 'Média de ' + BRLo(total / n) + ' por mês.'}</div>
+    <div style="font-size:12px;color:#7c8aa3;margin:2px 0 8px;">${cartao ? 'Parcelas lançadas e faturas que você informou. Compras novas entram conforme forem lançadas. O que já foi pago não soma.' : 'Média de ' + BRLo(total / n) + ' por mês.'}</div>
     ${porMes.map(x => `<details style="border-top:1px solid rgba(255,255,255,0.05);padding:8px 0;"><summary style="list-style:none;cursor:pointer;">
       <div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;"><span>${MONTHS[parseInt(x.m.slice(5)) - 1]} ${x.m.slice(0, 4)} <span style="color:#4f9eff;font-size:12px;">ver ›</span></span><span style="font-weight:700;white-space:nowrap;">${BRLo(x.tot)}</span></div>
       <div class="progress-track" style="height:5px;margin-top:6px;"><div class="progress-fill" style="width:${x.tot / maior * 100}%;background:${cartao ? '#4f9eff' : '#2BC598'};"></div></div></summary>
-      <div style="margin-top:6px;">${x.itens.length ? x.itens.map(i => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#a9b4c6;padding:3px 0;"><span>${escCli(i.nome)}</span><span style="white-space:nowrap;">${BRLo(i.v)}</span></div>`).join('') : '<div style="font-size:12px;color:#7c8aa3;">Nada lançado para este mês.</div>'}</div></details>`).join('')}
+      <div style="margin-top:6px;">${x.itens.length ? x.itens.map(i => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#a9b4c6;padding:3px 0;"><span>${escCli(i.nome)}${i.paga ? ' <span style="color:#2BC598;">já paga</span>' : ''}</span><span style="white-space:nowrap;">${BRLo(i.v)}</span></div>`).join('') : '<div style="font-size:12px;color:#7c8aa3;">Nada lançado para este mês.</div>'}</div></details>`).join('')}
   </div>`;
 }
 
@@ -8531,15 +8572,16 @@ function renderListaCartoes(){
     if(c.ate && c.ate < mesAtualReal()) return `<div onclick="abrirCartao(${i})" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;opacity:.55;">
       <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;">${escCli(c.nome)} <span style="color:#7c8aa3;font-weight:400;">›</span></div><div style="font-size:12px;color:#7c8aa3;margin-top:2px;">encerrado · o histórico continua</div></div>
     </div>`;
-    const V = faturaDaVez(c), vAb = V.fechada ? valorFaturaMes(c, V.aberta) : 0;
+    const V = faturaDaVez(c), vAb = V.fechada && !pagosDoMes(V.aberta).includes((faturaContaDoCartao(c) || {}).id) ? valorFaturaMes(c, V.aberta) : 0;
     return `<div onclick="abrirCartao(${i})" style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;">
       <div style="flex:1;min-width:0;">
         <div style="font-size:14px;font-weight:600;">${escCli(c.nome)}${c.dono && !ehSolo() ? ` <span style="font-size:12px;font-weight:600;color:#8fc0ff;background:rgba(79,158,255,0.12);border-radius:6px;padding:1px 6px;margin-left:4px;">${donoNome(c.dono)}</span>` : ''} <span style="color:#7c8aa3;font-weight:400;">›</span></div>
         <div style="font-size:12px;color:#7c8aa3;margin-top:2px;">fecha ${fechamentoAberto(c)} · vence dia ${c.vencimento}${c.estimado?' · <span style="color:#f59e0b;cursor:pointer;" onclick="event.stopPropagation();corrigirFechamento('+i+')">confira o fechamento</span>':''}</div>
       </div>
       <div style="text-align:right;flex-shrink:0;">
-        <div style="font-size:14px;font-weight:700;">${BRL(valorFaturaMes(c, V.mes))}</div>
-        <div style="font-size:12px;color:${V.venceu ? '#ff4d6d' : '#7c8aa3'};">fatura ${V.fechada ? 'fechada' : 'aberta'} · ${V.venceu ? 'venceu' : 'vence'} ${vencimentoDaFatura(c, V.mes)}</div>
+        <div style="font-size:14px;font-weight:700;">${BRL(V.depois || valorFaturaMes(c, V.mes))}</div>
+        <div style="font-size:12px;color:${V.venceu ? '#ff4d6d' : '#7c8aa3'};">${V.depois ? 'compras depois do pagamento' : V.paga ? 'fatura de ' + MONTHS[parseInt(V.mes.slice(5)) - 1].toLowerCase() : 'fatura ' + (V.fechada ? 'fechada' : 'aberta')} · ${V.venceu ? 'venceu' : 'vence'} ${vencimentoDaFatura(c, V.mes)}</div>
+        ${V.paga && valorFaturaMes(c, V.paga) > 0 ? `<div style="font-size:12px;color:#2BC598;">${MONTHS[parseInt(V.paga.slice(5)) - 1].toLowerCase()} já paga</div>` : ''}
         ${vAb > 0 ? `<div style="font-size:12px;color:#7c8aa3;">próxima até agora ${BRLo(vAb)}</div>` : ''}
         ${(L => L ? `<div style="font-size:12px;color:${L.disponivel < 0 ? '#ff4d6d' : L.pct >= 80 ? '#ff8a5c' : '#2BC598'};margin-top:2px;">disponível ${BRLo(L.disponivel)}</div>` : '')(limiteDoCartao(c))}
       </div>
@@ -8568,7 +8610,7 @@ function renderCartaoDetalhe(nome){
     const total = fat ? valorConta(fat, m) : f.total;
     if(k === 0 || f.itens.length || total > 0) meses.push({ m, itens: f.itens, comp: f.comprometido, prev: f.previstas, total, pago, ajuste: fat && ((state.settings.faturaAjuste || {})[m] || {})[fat.id] !== undefined });
   }
-  const futuro = meses.filter(x => !x.pago).reduce((a, x) => a + x.total, 0);
+  const futuro = meses.reduce((a, x) => a + (x.pago ? depoisDePaga(c, x.m) : x.total), 0);
   // Assinatura dos próximos meses entra no que falta pagar, mas o banco só tira do limite no dia da cobrança.
   const aCobrar = meses.filter(x => !x.pago && !x.ajuste).reduce((a, x) => a + x.prev.reduce((t, y) => t + y.valor, 0), 0);
   const vez = faturaDaVez(c).mes, abre = Math.max(0, meses.findIndex(x => x.m === vez));
@@ -8602,6 +8644,7 @@ function renderCartaoDetalhe(nome){
       <div style="display:flex;justify-content:space-between;gap:10px;"><span style="font-size:14px;color:#f5c26b;">Ainda a pagar neste cartão</span><span style="font-size:16px;font-weight:800;color:#f59e0b;white-space:nowrap;">${BRLo(futuro)}</span></div>
       ${aCobrar > 0 ? `<div style="font-size:12px;color:#8892a4;margin-top:4px;line-height:1.4;">${BRLo(aCobrar)} são assinaturas dos próximos meses, que ainda não ocupam o limite</div>` : ''}
     </div>
+    ${meses.map(x => x.pago ? avisoResto(x.m, c) : '').join('')}
     ${blocoComprometido(c, i)}
     <div class="input-label" style="margin-bottom:8px;">FATURAS</div>
     ${meses.map((x, k) => bloco(x, k === abre)).join('')}
@@ -9919,15 +9962,15 @@ function renderPlanning(){
     const entra = _finAnimada !== aberta; _finAnimada = aberta;
     return `<div class="${entra ? 'fin-aberta' : ''}">
   <button class="fin-voltar" onclick="abrirPainelFinancas()"><span>‹</span> Finanças</button>
-  <div class="fin-topo"><div class="fin-ic">${d.i}</div><div style="flex:1;min-width:0;"><div class="fin-tit">${d.t}</div><div class="fin-sub">${sub}</div></div>${state.cartaoAberto || state.financa === 'devendo' ? olhoBtn() : ''}</div>
+  <div class="fin-topo"><div class="fin-ic">${d.i}</div><div style="flex:1;min-width:0;"><div class="fin-tit">${d.t}</div><div class="fin-sub">${sub}</div></div>${['rende', 'guardar'].includes(aberta) ? '' : olhoBtn()}</div>
   ${['contas', 'parcelas', 'orcamento'].includes(aberta) ? (([y, m]) => `<div class="month-nav fin-mes" style="margin:4px 0 14px;"><button onclick="navMonth(-1)" aria-label="Mês anterior">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m - 1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2><button onclick="navMonth(1)" aria-label="Próximo mês">›</button></div>`)(state.month.split('-').map(Number)) : ''}
-  ${aberta === 'contas' ? cartaoVenceHoje() : ''}
+  ${aberta === 'contas' ? cartaoVenceHoje() + avisoResto(state.month) : ''}
 ${SEC[aberta]().replace('<div class="card">', '<div class="card fin-sec">')}
   <button class="fin-voltar" style="margin:4px 0 90px;" onclick="state.financa=null;state.orcCat=null;state.cartaoAberto=null;render();window.scrollTo(0,0)"><span>‹</span> Voltar para Finanças</button>
   </div>`;
   }
   return `
-  <h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">Finanças</h2>
+  <div style="display:flex;align-items:center;justify-content:space-between;"><h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">Finanças</h2>${olhoBtn()}</div>
   <p class="muted small" style="margin-bottom:16px;">Contas, cartões, orçamento e investimentos</p>
   ${cartaoVenceHoje()}
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:90px;">
