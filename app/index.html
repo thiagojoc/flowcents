@@ -480,6 +480,11 @@ html,body,#app,.content{background:#07090C!important;background-image:none!impor
 #content input.amount-big{background:transparent!important;border-radius:0!important;border-bottom:1px solid rgba(255,255,255,.14)!important}
 #content input.amount-big::placeholder{color:#4B5563}
 #content input[type=checkbox]{accent-color:#2BC598}
+/* Caixinha de marcar no visual do app: a do celular é branca e destoava no fundo escuro. */
+input[type=checkbox]:not([switch]):not(#x#x){-webkit-appearance:none!important;appearance:none!important;box-sizing:border-box;background:#171C23!important;border:2px solid #46546b!important;border-radius:7px!important;padding:0!important;cursor:pointer;transition:background .15s,border-color .15s}
+input[type=checkbox]:not([switch]):not(#x#x):checked{background:#2BC598 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306231a' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/78% no-repeat!important;border-color:#2BC598!important}
+input[type=checkbox]:not([switch]):not(#x#x):focus-visible{outline:2px solid #4f9eff;outline-offset:2px}
+input[type=checkbox]:not([switch]):not(#x#x):disabled{opacity:.4;cursor:default}
 </style>
 <style id="natal">.natal .login-logo{--gl:29px;--gt:-25px;--gw:60px;--gh:50px}.natal .logo{position:relative}.natal .logo::before{content:"";position:absolute;left:13px;top:-11px;width:27px;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(14deg);pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}.natal .login-logo{position:relative}.natal .login-logo::before{content:"";position:absolute;left:var(--gl);top:var(--gt);width:var(--gw);height:var(--gh);background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(14deg);pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}.natal #splash .marca{position:relative}.natal #splash .marca::before{content:"";position:absolute;z-index:1;left:50%;margin-left:-37px;top:-40px;width:96px;height:80px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain}</style>
 <script>/* Gorro de Natal na logo: só em 24 e 25/12, como o Thiago pediu. A data é conferida ao abrir, ao voltar e a cada minuto: no dia 26 ele some até de quem ficou com a tela aberta. */
@@ -488,7 +493,7 @@ html,body,#app,.content{background:#07090C!important;background-image:none!impor
 /* Todo campo precisa parecer campo: fundo e borda que aparecem também dentro das folhas e janelas. */
 #content input,#content select,#content textarea,.input{background:#171C23!important;border-color:rgba(255,255,255,.12)!important}
 #content input.amount-big{border-color:transparent!important;border-bottom-color:rgba(255,255,255,.14)!important}
-#content input[type=checkbox],#content input[type=radio],#content input[type=range]{border-color:transparent!important}
+#content input[type=radio],#content input[type=range]{border-color:transparent!important}
 .input:focus,#content input:focus,#content select:focus,#content textarea:focus{border-color:#2BC598!important}
 /* Caixa seletora com desenho próprio: sem depender de como cada celular desenha a dele. */
 select.input,select.login-input,#content select{-webkit-appearance:none!important;appearance:none!important;height:50px;padding-top:0!important;padding-bottom:0!important;padding-left:12px!important;padding-right:26px!important;background:#171C23 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A6AFBC' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center/16px!important}
@@ -2139,7 +2144,7 @@ function moedaCents(tam){
 // Duração do efeito ao lançar. A remoção de segurança usa o mesmo número:
 // antes ela era fixa em 1,6 s e cortava o efeito no meio.
 const DUR_LANC = 3400;
-function animarLancamento(valor, tipo){
+function animarLancamento(valor, tipo, orc){
   try{
     const cor = tipo === 'income' ? '#2BC598' : '#ff4d6d', sinal = tipo === 'income' ? '+ ' : '- ';
     const x0 = Math.min(window.innerWidth - 40, Math.max(40, (_toque && _toque.x) || window.innerWidth / 2));
@@ -2148,7 +2153,10 @@ function animarLancamento(valor, tipo){
     el.setAttribute('role', 'status');
     el.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;pointer-events:none;display:flex;align-items:center;gap:10px;padding:10px 16px 10px 10px;border-radius:26px;background:#0F1318;border:1px solid ' + cor + ';box-shadow:0 10px 30px rgba(0,0,0,.45);white-space:nowrap;font:800 16px Sora,sans-serif;color:#fff;will-change:transform,opacity;';
     el.innerHTML = `<span style="width:28px;height:28px;border-radius:50%;background:${cor};display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${tipo === 'income' ? '#06231a' : '#fff'}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span style="color:${cor};">${sinal}${BRL(valor)}</span>`;
+    // Categoria com limite: quanto já foi dela no mês, com a barra andando até o novo total.
+    if(orc){ el.style.flexWrap = 'wrap'; el.style.maxWidth = 'min(330px,calc(100vw - 24px))'; el.insertAdjacentHTML('beforeend', `<span data-orc="${orc.real}" style="flex:0 0 100%;display:block;padding:0 2px 4px 4px;font-weight:600;font-size:12px;color:#c8d4e8;white-space:normal;line-height:1.35;">${escCli(nomeCat(orc.cat))} no mês: ${BRL(orc.total)} de ${BRL(orc.budget).replace(',00', '')}<span style="display:block;height:5px;border-radius:5px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden;"><i style="display:block;height:100%;border-radius:5px;background:${orc.color};width:${Math.min(100, orc.real)}%;"></i></span></span>`); }
     document.body.appendChild(el);
+    if(orc) el.querySelector('i').animate([{ width: Math.min(100, orc.antes) + '%' }, { width: Math.min(100, orc.real) + '%' }], { duration: 900, delay: 350, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
     const w = el.offsetWidth, h = el.offsetHeight, cx = window.innerWidth / 2 - w / 2, topo = 74;
     const p0 = `translate(${Math.min(window.innerWidth - w - 8, Math.max(8, x0 - w / 2))}px,${y0 - h / 2}px)`, p1 = `translate(${cx}px,${topo}px)`;
     const parado = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2168,9 +2176,18 @@ function animarLancamento(valor, tipo){
   }catch(e){}
 }
 function animarReceita(valor){ animarLancamento(valor, 'income'); }
-function animarDespesa(valor){
+// Só conta o que cai no mês de hoje: compra no crédito que vence depois não mexe no limite deste mês.
+function orcamentoDepois(tx){
+  try{
+    if(!tx || valoresOcultos()) return null;
+    const mes = mesAtualReal(), entra = impactosDaTransacao(tx).filter(i => i.mes === mes).reduce((s, i) => s + i.valor, 0); if(!(entra > 0)) return null;
+    const antes = (getCatTotals(getMonthTx(mes)).find(c => c.name === tx.category) || {}).value || 0, b = budgetProgress(tx.category, antes + entra);
+    return b && { ...b, cat: tx.category, total: antes + entra, antes: Math.round(antes / b.budget * 100) };
+  }catch(e){ return null; }
+}
+function animarDespesa(valor, tx){
   if(_parcelasPerguntar){ const n = _parcelasPerguntar; _parcelasPerguntar = null; setTimeout(() => perguntarParcelasDoCartao(n), DUR_LANC + 200); }
-  animarLancamento(valor, 'expense');
+  animarLancamento(valor, 'expense', orcamentoDepois(tx));
 }
 
 // Parcelas que ainda vão cair depois deste mês: a dívida já assumida
@@ -3269,7 +3286,7 @@ function vibrar(padrao){
     if(navigator.vibrate){ navigator.vibrate(padrao); return; }
     if(!_ffSwitch){
       const l = document.createElement('label'); l.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none;';
-      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i);
+      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; l.setAttribute('aria-hidden', 'true'); l.appendChild(i);
       document.body.appendChild(l); _ffSwitch = l;
     }
     const vezes = Array.isArray(padrao) ? Math.ceil(padrao.length / 2) : 1;
@@ -3374,7 +3391,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261228220813';
+const VERSAO_APP = '20261229015549';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5598,7 +5615,7 @@ function renderDashboard(){
         html += `<div class="card" style="padding:14px 14px 8px;"><div class="section-title">VENCENDO</div>
           ${urgentes.map(f=>{
             const cor = f.faltam === 0 ? '#ff4d6d' : '#f59e0b';
-            const quando = f.faltam === 0 ? 'Vence hoje' : 'Vence amanhã';
+            const quando = f.faltam === 0 ? (window.innerWidth < 350 ? 'Hoje' : 'Vence hoje') : 'Vence amanhã';
             return `<div style="display:flex;align-items:center;gap:9px;padding:9px 12px;margin-bottom:6px;background:rgba(255,255,255,0.025);border-left:2px solid ${cor};border-radius:8px;">
               <span style="font-size:12px;color:${cor};font-weight:600;flex-shrink:1;min-width:36px;line-height:1.25;">${quando}</span>
               <span style="font-size:14px;color:#c8d4e8;flex:1;min-width:0;line-height:1.25;overflow-wrap:break-word;">${escCli(f.name)}</span>
@@ -5619,10 +5636,13 @@ function renderDashboard(){
   }
 
   // A frase fica acima do saldo: escolha do Thiago em 26/12.
-  if(!DEMO_LIMPO) html += `<div id="fraseDoDia" style="display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(79,158,255,0.08),rgba(43,197,152,0.06));border:1px solid rgba(79,158,255,0.15);border-radius:14px;padding:8px 8px 8px 14px;margin-bottom:14px;">
+  // Só em tela muito baixa ela desce, para o saldo aparecer sem rolar.
+  const telaBaixa = window.innerHeight < 600; let frase = '';
+  if(!DEMO_LIMPO) frase = `<div id="fraseDoDia" style="display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(79,158,255,0.08),rgba(43,197,152,0.06));border:1px solid rgba(79,158,255,0.15);border-radius:14px;padding:8px 8px 8px 14px;margin-bottom:14px;">
     <div style="flex:1;min-width:0;font-size:14px;color:#d6e0f0;line-height:1.35;"><i>"${dq.q}"</i>${dq.a ? ` <span style="font-size:12px;color:#7c8aa3;white-space:nowrap;">${dq.a}</span>` : ''}</div>
     <button class="frase-dia-post" onclick="postarFraseDoDia()" aria-label="Postar a frase no Instagram" style="flex:none;width:40px;height:40px;padding:0;justify-content:center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></button>
   </div>`;
+  if(!telaBaixa) html += frase;
   // A escolha de mês fica no título do topo (toque em "Dezembro 2026" para ir a qualquer mês).
   html+=`<div class="card-hero">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -5655,6 +5675,7 @@ function renderDashboard(){
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;"><span style="font-size:12px;color:#8892a4;font-weight:700;letter-spacing:.4px;">NO RITMO DE HOJE</span><span style="font-weight:800;font-size:16px;color:${cor};">${ok ? '' : '− '}${BRLo(Math.abs(rt.fim))}</span></div>
         <div style="font-size:12px;color:#7c8aa3;margin-top:4px;line-height:1.45;">Saem ${BRLo(rt.porDia)} por dia no pix, débito e dinheiro. Faltam ${rt.faltam} dias: é assim que o mês fecha${ok ? '.' : ', no vermelho.'}</div>
       </div></div>`; } }
+  if(telaBaixa) html += frase;
   html += botaoPossoComprar();
   html += cartaoVolta();
   html += cartaoLigarAviso() || conviteInstalar();   // um convite de cada vez
@@ -6288,7 +6309,7 @@ async function handleQuickSubmit(){
     paymentMethod: _qPay, cardName, installments,
     date: todayStr(), time: nowTimeStr(), obs, valid: true
   };
-  animarDespesa(value);
+  animarDespesa(value, parsed);
   const savedTx = await saveTx(parsed);
   state.lastResult = {ok:true, tx:savedTx};
   state.processing = false;
@@ -8261,7 +8282,29 @@ function initCharts(){
       });
     }
   }
+  Object.values(chartInstances).forEach(descreverGrafico);
 }
+// Quem usa leitor de tela ouve os mesmos valores que o desenho mostra. Com o olhinho fechado, não.
+function descreverGrafico(g){
+  const c = g && g.canvas; if(!c) return;
+  const tit = { catChart: 'Despesas por categoria', dailyChart: 'Gastos por dia', placesChart: 'Onde mais gastou', trendChart: 'Últimos 6 meses' }[c.id]; if(!tit) return;
+  if(valoresOcultos()){ c.setAttribute('aria-label', tit + '. Valores escondidos.'); return; }
+  const ds = g.data.datasets, itens = g.data.labels.map((l, i) => { const v = ds.map(d => Number(d.data[i]) || 0); return v.some(x => x) ? (c.id === 'dailyChart' ? 'dia ' : '') + l + ': ' + v.map((x, k) => x ? (ds.length > 1 ? ds[k].label.toLowerCase() + ' ' : '') + BRL(x) : '').filter(Boolean).join(', ') : ''; }).filter(Boolean);
+  c.setAttribute('aria-label', tit + '. ' + (itens.length ? itens.join('. ') + '.' : 'Nada anotado neste mês.'));
+}
+// Tudo que se toca também funciona com leitor de tela e teclado: o que tem
+// onclick e não é botão ganha papel de botão, sem mexer em cada tela.
+(() => {
+  let espera = 0;
+  const passar = () => { espera = 0; document.querySelectorAll('[onclick]:not(button):not(a):not(input):not(select):not(textarea):not(label):not([role]):not([data-tecla])').forEach(e => {
+    if(e.querySelector('[role=dialog],.edit-modal,video') || getComputedStyle(e).position === 'fixed') return;   // fundo de folha não é botão
+    e.dataset.tecla = '1'; if(!e.querySelector('button,a,input,select,textarea,[onclick]')) e.setAttribute('role', 'button'); if(!e.hasAttribute('tabindex')) e.tabIndex = 0;
+  }); };
+  const marcar = () => { if(!espera) espera = setTimeout(passar, 250); };
+  const ligar = () => { new MutationObserver(marcar).observe(document.body, { childList: true, subtree: true }); marcar(); };
+  if(document.body) ligar(); else document.addEventListener('DOMContentLoaded', ligar);
+  document.addEventListener('keydown', e => { const t = e.target; if((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.tecla){ e.preventDefault(); t.click(); } });
+})();
 
 // ═══════════════════════════════════════════════════
 // SETTINGS VIEW
@@ -8600,7 +8643,7 @@ function renderListaCartoes(){
         ${vAb > 0 ? `<div style="font-size:12px;color:#7c8aa3;">próxima até agora ${BRLo(vAb)}</div>` : ''}
         ${(L => L ? `<div style="font-size:12px;color:${L.disponivel < 0 ? '#ff4d6d' : L.pct >= 80 ? '#ff8a5c' : '#2BC598'};margin-top:2px;">disponível ${BRLo(L.disponivel)}</div>` : '')(limiteDoCartao(c))}
       </div>
-      <button class="fixed-btn fixed-btn-del" onclick="event.stopPropagation();removerCartao(${i})">🗑️</button>
+      <button class="fixed-btn fixed-btn-del" aria-label="Excluir este cartão" onclick="event.stopPropagation();removerCartao(${i})">🗑️</button>
     </div>`;
   }).join('');
 }
@@ -10713,8 +10756,8 @@ function renderFixedList(){
       <div class="fixed-card-right">
         <div class="fixed-card-amount" ${f.fatura?`onclick="ajustarFatura('${f.id}')" style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;" title="Ajustar valor da fatura"`:''}>${BRL(valorConta(f))}</div>
         <div class="fixed-card-actions">
-          <button class="fixed-btn fixed-btn-edit" onclick="editFixed(${i})">✏️</button>
-          <button class="fixed-btn fixed-btn-del" onclick="removeFixed(${i})">🗑️</button>
+          <button class="fixed-btn fixed-btn-edit" aria-label="Editar ${escCli(f.name)}" onclick="editFixed(${i})">✏️</button>
+          <button class="fixed-btn fixed-btn-del" aria-label="Excluir ${escCli(f.name)}" onclick="removeFixed(${i})">🗑️</button>
         </div>
       </div>
     </div>`;
@@ -11850,6 +11893,7 @@ function fraseDoNico(){
   return leves[(hoje.getDate() + hoje.getMonth()) % leves.length];
 }
 function nicoPuxaConversa(){
+  if(window.innerHeight < 600) return;   // em tela baixa o balão tapava o saldo
   if(DEMO_LIMPO || state.view !== 'dashboard' || state.month !== mesAtualReal()) return;
   try{ if(localStorage.getItem('ff_nico_dia') === todayStr()) return; }catch(e){ return; }
   setTimeout(() => {
@@ -12340,13 +12384,13 @@ function renderCompras(){
   const linha = i => {
     const dica = !i.ok ? dicaPrecoItem(i.nome) : null;
     return `<div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid rgba(255,255,255,.06);">
-      <input type="checkbox" ${i.ok ? 'checked' : ''} onchange="marcarCompra('${i.id}')" style="width:22px;height:22px;accent-color:#2BC598;cursor:pointer;flex-shrink:0;">
+      <input type="checkbox" aria-label="${escCli(i.nome)}, ${i.ok ? 'já comprado' : 'falta comprar'}" ${i.ok ? 'checked' : ''} onchange="marcarCompra('${i.id}')" style="width:22px;height:22px;accent-color:#2BC598;cursor:pointer;flex-shrink:0;">
       <span onclick="marcarCompra('${i.id}')" style="flex:1;min-width:0;cursor:pointer;">
         <span style="display:block;font-size:16px;color:${i.ok ? '#7c8aa3' : '#fff'};${i.ok ? 'text-decoration:line-through;' : ''}">${escCli(i.nome)}</span>
         ${dica ? `<span style="display:block;font-size:12px;color:#8892a4;margin-top:2px;">💡 ${BRL(dica.p)} no ${escCli(nomeMercado(dica.cnpj))}, em ${dica.d.split('-').reverse().slice(0, 2).join('/')}</span>` : ''}
       </span>
-      <button class="fixed-btn" onclick="editarCompra('${i.id}')" aria-label="Editar">✏️</button>
-      <button class="fixed-btn fixed-btn-del" onclick="removerCompra('${i.id}')">🗑️</button>
+      <button class="fixed-btn" onclick="editarCompra('${i.id}')" aria-label="Editar ${escCli(i.nome)}">✏️</button>
+      <button class="fixed-btn fixed-btn-del" aria-label="Tirar ${escCli(i.nome)} da lista" onclick="removerCompra('${i.id}')">🗑️</button>
     </div>`;
   };
   const nNotas = notasCompra().length;
@@ -12355,8 +12399,8 @@ function renderCompras(){
   <p class="muted small" style="margin-bottom:16px;">Uma lista só para a casa. Quem mora junto vê a mesma.</p>
   <div class="card">
     <div style="display:flex;gap:8px;">
-      <input id="cpNome" class="input" placeholder="Arroz, feijão, café..." maxlength="200" onkeydown="if(event.key==='Enter')addCompra()" style="flex:1;">
-      <button class="btn btn-primary" style="width:auto;padding:0 18px;flex-shrink:0;" onclick="addCompra()">+</button>
+      <input id="cpNome" class="input" aria-label="O que falta comprar" placeholder="Arroz, feijão, café..." maxlength="200" onkeydown="if(event.key==='Enter')addCompra()" style="flex:1;">
+      <button class="btn btn-primary" style="width:auto;padding:0 18px;flex-shrink:0;" aria-label="Colocar na lista" onclick="addCompra()">+</button>
     </div>
     <p class="muted small" style="margin:8px 0 0;">Separe por vírgula para colocar vários de uma vez.</p>
   </div>
@@ -12698,7 +12742,7 @@ async function handleManualSubmit(){
   const obs=(document.getElementById('mObs')?.value||'').trim()||null;
   if(!(await confirmarRepetido({type,value,description:desc,date}))) return;
   _rascManual = null;
-  if(type==='income') animarReceita(value); else animarDespesa(value);
+  if(type==='income') animarReceita(value); else animarDespesa(value, {type,value,category:cat,paymentMethod:payment,cardName,installments,date});
   saveTx({type,value,description:desc,category:cat,person,paymentMethod:payment,cardName,installments,date,time:nowTimeStr(),obs,valid:true}).then(savedTx=>{
     state.lastResult={ok:true,tx:savedTx};render();
   });

@@ -1,0 +1,24 @@
+# Bateria completa, a mesma que roda antes de publicar, uma vez por dia no que está no ar.
+# Se falhar, o GitHub manda e-mail para o dono do repositório.
+name: Bateria completa
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install playwright pillow numpy && python -m playwright install --with-deps chromium webkit
+      - run: sh scripts/testar-tudo.sh
