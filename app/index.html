@@ -3413,7 +3413,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261231201939';
+const VERSAO_APP = '20261231223820';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -6321,7 +6321,7 @@ async function handleQuickSubmit(){
   const cardName = _qPay==='crédito' ? (document.getElementById('qCard')?.value||null) : null;
   const installments = _qPay==='crédito' ? (parseInt(document.getElementById('qInst')?.value)||1) : 1;
 
-  if(!(await confirmarRepetido({ type:'expense', value, description, date: todayStr() }))) return;
+  if(!(await confirmarRepetido({ type:'expense', value, description, category, date: todayStr() }))) return;
   state.processing = true;
   state.lastResult = null;
   render();
@@ -12797,23 +12797,25 @@ function escolherNaFolha(titulo, texto, opcoes){
     document.body.appendChild(d);
   });
 }
-// Já existe um lançamento do mesmo tipo, com o mesmo valor, na mesma data?
+// Parece o mesmo lançamento? Só o valor não basta: tem que bater também a categoria ou o lugar.
 const lugarNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 function lancamentoRepetido(p){
   const dia = p.date || todayStr(), lugar = lugarNorm(p.description);
   const dias = d => Math.abs((new Date(d + 'T12:00:00') - new Date(dia + 'T12:00:00')) / 86400000);
   const mesmoValor = t => t.type === p.type && Math.abs((Number(t.value) || 0) - (Number(p.value) || 0)) < 0.005;
   const lista = state.transactions || [];
-  // mesmo valor no mesmo dia, ou no mesmo lugar em até 7 dias (cobrança em dobro costuma cair em dias diferentes)
-  return lista.find(t => mesmoValor(t) && t.date === dia) || (lugar ? lista.find(t => mesmoValor(t) && t.date && dias(t.date) <= 7 && lugarNorm(t.description) === lugar) : null);
+  // R$ 20 de telefonia e R$ 20 no parque são dois gastos. "Outros" não diz do que é: aí vale o lugar.
+  const mesmaCoisa = t => lugarNorm(t.description) === lugar || !p.category || !t.category || (normCat(t.category) === normCat(p.category) && normCat(p.category) !== 'outros');
+  // mesmo valor e mesma categoria ou lugar no mesmo dia, ou no mesmo lugar em até 7 dias (cobrança em dobro costuma cair em dias diferentes)
+  return lista.find(t => mesmoValor(t) && t.date === dia && mesmaCoisa(t)) || (lugar ? lista.find(t => mesmoValor(t) && t.date && dias(t.date) <= 7 && lugarNorm(t.description) === lugar) : null);
 }
-// Pergunta antes de lançar de novo o mesmo valor no mesmo dia.
+// Pergunta antes de lançar de novo o que parece ser o mesmo gasto.
 async function confirmarRepetido(p){
   const r = lancamentoRepetido(p);
   if(!r) return true;
   const dia = p.date || todayStr();
   const quando = r.date === dia ? (dia === todayStr() ? 'hoje' : 'nesse dia') : 'em ' + String(r.date).split('-').reverse().slice(0, 2).join('/');
-  const v = await escolherNaFolha('Esse valor já foi lançado', `Já existe um lançamento de ${BRL(p.value)} ${quando}${r.description ? ' (' + r.description + ')' : ''}. É outro gasto ou foi lançado duas vezes?`,
+  const v = await escolherNaFolha('Esse gasto já foi lançado?', `Já existe um lançamento de ${BRL(p.value)} ${quando}${r.description ? ' (' + r.description + ')' : ''}. É outro gasto ou foi lançado duas vezes?`,
     [{ v: 'sim', t: 'É outro, lançar mesmo assim', cor: '#2BC598' }, { v: null, t: 'Não lançar' }]);
   return v === 'sim';
 }
@@ -12927,7 +12929,7 @@ async function handleManualSubmit(){
   const cardName=payment==='crédito'?(document.getElementById('mCard')?.value||null):null;
   const installments=payment==='crédito'?parseInt(document.getElementById('mInstallments')?.value||'1'):1;
   const obs=(document.getElementById('mObs')?.value||'').trim()||null;
-  if(!(await confirmarRepetido({type,value,description:desc,date}))) return;
+  if(!(await confirmarRepetido({type,value,description:desc,category:cat,date}))) return;
   _rascManual = null;
   if(type==='income') animarReceita(value); else animarDespesa(value, {type,value,category:cat,paymentMethod:payment,cardName,installments,date});
   saveTx({type,value,description:desc,category:cat,person,paymentMethod:payment,cardName,installments,date,time:nowTimeStr(),obs,valid:true}).then(savedTx=>{
