@@ -3413,7 +3413,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261231190135';
+const VERSAO_APP = '20261231201939';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -14358,7 +14358,7 @@ function renderBudgetTable(s){
     const gastou = spent[cat]||0;
     const saldo = limit - gastou;
     const pct = limit > 0 ? Math.min(100, Math.round(gastou/limit*100)) : 0;
-    const cor = pct>=100?'#ff4d6d':pct>=80?'#f59e0b':'#2BC598';
+    const cor = !(limit>0)?'#c8d4e8':pct>=100?'#ff4d6d':pct>=80?'#f59e0b':'#2BC598';
     const label = CATS[cat]?.label||cat;
     out += '<div onclick="abrirCategoriaOrc(\''+cat+'\')" style="margin-bottom:6px;padding:8px 10px;margin-left:-10px;margin-right:-10px;border-radius:12px;cursor:pointer;">';
     out += '<div style="display:flex;justify-content:space-between;margin-bottom:4px;">';
@@ -14367,7 +14367,8 @@ function renderBudgetTable(s){
     out += '</div>';
     out += '<div style="display:flex;justify-content:space-between;margin-bottom:5px;">';
     out += '<span style="font-size:14px;color:'+cor+';font-weight:600;">Gasto: '+BRL(gastou)+'</span>';
-    out += '<span style="font-size:14px;color:'+(saldo>=0?'#2BC598':'#ff4d6d')+';font-weight:600;">Saldo: '+BRL(saldo)+'</span>';
+    // Sem limite não existe saldo: mostrar "-R$ 309" em vermelho assustava à toa.
+    out += limit > 0 ? '<span style="font-size:14px;color:'+(saldo>=0?'#2BC598':'#ff4d6d')+';font-weight:600;">Saldo: '+BRL(saldo)+'</span>' : '<span style="font-size:14px;color:#8892a4;">Sem limite</span>';
     out += '</div>';
     if(limit>0) out += '<div class="progress-track"><div class="progress-fill" style="width:'+pct+'%;background:'+cor+';"></div></div>';
     out += '</div>';
