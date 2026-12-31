@@ -23,7 +23,7 @@
 <link rel="canonical" href="https://flowcents.com.br/">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://flowcents.com.br/#org","name":"FlowCents","url":"https://flowcents.com.br/","logo":"https://flowcents.com.br/icon-512.png","sameAs":["https://www.instagram.com/flowcents.io/"]},{"@type":"WebSite","@id":"https://flowcents.com.br/#site","url":"https://flowcents.com.br/","name":"FlowCents","inLanguage":"pt-BR","publisher":{"@id":"https://flowcents.com.br/#org"}},{"@type":"SoftwareApplication","name":"FlowCents","url":"https://flowcents.com.br/","applicationCategory":"FinanceApplication","operatingSystem":"Web","inLanguage":"pt-BR","description":"Controle financeiro pessoal e para casais: lançamento de gastos por voz ou texto, aviso antes do vencimento das contas, cartões e parcelas num só lugar.","publisher":{"@id":"https://flowcents.com.br/#org"}}]}</script>
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#05080b">
+<meta name="theme-color" content="#070b12">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,7 +33,7 @@
      celular: o contraste faz a tela do produto ser a coisa mais forte da
      página. Os links de compra ficam num único lugar, no script do fim. */
   :root{
-    --fundo:#05080b; --papel:#0d1419; --tinta:#e8efec; --apoio:#8b9a96; --fraco:#5d6b68; --linha:#1d2830; --peca:#131c22;
+    --fundo:#070b12; --papel:#0f1318; --tinta:#ffffff; --apoio:#8892a4; --fraco:#8892a4; --linha:#262d38; --peca:#171c23;
     --verde:#2BC598; --verde-claro:rgba(43,197,152,.13); --noite:#070b12; --menta:#2BC598;
     --larg:1080px;
   }
@@ -51,35 +51,35 @@
 
   .pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;font:600 15px/1 'Sora',sans-serif;padding:15px 24px;border-radius:999px;border:0;cursor:pointer;transition:transform .15s, background .2s, box-shadow .2s;white-space:nowrap}
   .pill:active{transform:scale(.97)}
-  .preta{background:var(--verde);color:#03140e}
-  .preta:hover{background:#3ad6a8;box-shadow:0 10px 30px rgba(43,197,152,.3)}
+  .preta{background:var(--verde);color:#070b12}
+  .preta:hover{background:#2BC598;box-shadow:0 10px 30px rgba(43,197,152,.3)}
   .clara{background:var(--papel);color:var(--tinta);box-shadow:inset 0 0 0 1px var(--linha)}
-  .clara:hover{background:#141d24}
+  .clara:hover{background:#171c23}
 
   /* menu flutuante */
   header{position:fixed;top:14px;left:0;right:0;z-index:60;padding:0 16px}
-  .menu{max-width:760px;margin:0 auto;background:rgba(10,15,20,.78);box-shadow:0 0 0 1px #1d2830 inset;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:999px;padding:8px 8px 8px 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 30px rgba(0,0,0,.06)}
+  .menu{max-width:760px;margin:0 auto;background:rgba(10,15,20,.78);box-shadow:0 0 0 1px #262d38 inset;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:999px;padding:8px 8px 8px 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 30px rgba(0,0,0,.06)}
   .marca{display:flex;align-items:center;gap:11px;font-weight:700;font-size:21px;letter-spacing:-.02em}
   .marca .nome{font-weight:800}.marca .nome b{color:#2BC598;font-weight:800}
   .marca img{width:42px;height:42px;border-radius:11px}
-  .menu nav{display:flex;gap:26px;font-size:14px;font-weight:500;color:#9fb0ab}
+  .menu nav{display:flex;gap:26px;font-size:14px;font-weight:500;color:#8892a4}
   .menu nav a:hover{color:#fff}
   .menu .pill{padding:11px 18px;font-size:14px}
-  .menu .entrar{margin-left:auto;margin-right:2px;padding:12px 10px;font-size:14px;font-weight:600;color:#e8f2ee;white-space:nowrap}
+  .menu .entrar{margin-left:auto;margin-right:2px;padding:12px 10px;font-size:14px;font-weight:600;color:#c8d4e8;white-space:nowrap}
   .menu .entrar:hover{color:#fff}
   .ja-comprei{display:none}
   .aba{min-width:0;max-width:calc(100vw - 48px)}
   @media(max-width:360px){.aba{font-size:15px;padding:10px 14px;left:14px;white-space:normal}}
   @media(max-width:1130px) and (min-width:981px){.menu .lema{display:none}.menu nav{margin-left:28px}}
-  @media(max-width:520px){.menu .entrar{display:none}.ja-comprei{display:inline-block;margin-top:6px;padding:12px;font-size:14px;color:#9fb0ab}.ja-comprei b{color:#fff;font-weight:600}}
+  @media(max-width:520px){.menu .entrar{display:none}.ja-comprei{display:inline-block;margin-top:6px;padding:12px;font-size:14px;color:#8892a4}.ja-comprei b{color:#fff;font-weight:600}}
   .plano .avista{font-size:13px;line-height:1.45;opacity:.72;margin:8px 0 0}
   @media(max-width:720px){.menu nav{display:none}}
 
   /* primeira dobra */
-  .hero{padding:140px 0 0;text-align:center;overflow:hidden;color:#fff;background:radial-gradient(90% 70% at 50% 100%,rgba(43,197,152,.22),transparent 60%),radial-gradient(120% 90% at 80% 0%,#0e2a24 0%,#081210 45%,#070b12 100%)}
+  .hero{padding:140px 0 0;text-align:center;overflow:hidden;color:#fff;background:radial-gradient(90% 70% at 50% 100%,rgba(43,197,152,.22),transparent 60%),radial-gradient(120% 90% at 80% 0%,#0f1318 0%,#0f1318 45%,#070b12 100%)}
   .hero h1 em{font-style:normal;color:var(--menta)}
   .lema{display:flex;flex-direction:column;justify-content:center;border-left:1px solid rgba(255,255,255,.22);padding-left:10px;margin-left:2px;font-size:11.5px;line-height:1.3;font-weight:600;letter-spacing:0;white-space:nowrap}
-  .lema span+span{font-weight:500;color:#c9d6d1}
+  .lema span+span{font-weight:500;color:#c8d4e8}
   #giro{display:inline-block;color:var(--verde);border-bottom:2px solid #2BC598;line-height:1.15;transition:opacity .3s,transform .3s}
   #giro.sai{opacity:0;transform:translateY(5px)}
   .menu{max-width:920px}
@@ -87,19 +87,19 @@
   @media(max-width:980px){.menu nav{display:none}}
   @media(max-width:520px){.menu .marca .nome{display:none}.lema{border-left:0;padding-left:0;margin-left:0;font-size:10.5px}.menu{padding-left:12px}.menu .pill{padding:10px 14px;font-size:13px}}
   @media(max-width:340px){.lema{display:none}.marca .nome{display:inline}}
-  .hero .preta{background:var(--menta);color:#06261c}
-  .hero .preta:hover{background:#5cf0c2;box-shadow:0 10px 30px rgba(43,197,152,.3)}
+  .hero .preta{background:var(--menta);color:#070b12}
+  .hero .preta:hover{background:#2BC598;box-shadow:0 10px 30px rgba(43,197,152,.3)}
   .hero .clara{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
   .hero .clara:hover{background:rgba(255,255,255,.08)}
   .hero .leque{color:var(--tinta)}
   h1{font-size:clamp(38px,5.2vw,64px);max-width:760px;margin:0 auto}
-  .hero p.sub{color:#9fb3c8;font-size:clamp(16px,1.7vw,20px);max-width:560px;margin:22px auto 0}
+  .hero p.sub{color:#8892a4;font-size:clamp(16px,1.7vw,20px);max-width:560px;margin:22px auto 0}
   .acoes{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:30px}
-  .nota{font-size:13px;color:#6f8299;margin-top:16px}
+  .nota{font-size:13px;color:#8892a4;margin-top:16px}
 
   .cena{position:relative;margin:48px auto 0;height:580px;max-width:980px}
-  .iphone{position:absolute;left:50%;top:0;transform:translateX(-50%);width:332px;height:718px;border-radius:56px;background:#0b0b0c;padding:11px;
-    box-shadow:0 0 0 2px #2c3a52, 0 0 0 3px #060607, 0 50px 90px -20px rgba(0,0,0,.55), 0 0 120px -20px rgba(43,197,152,.25)}
+  .iphone{position:absolute;left:50%;top:0;transform:translateX(-50%);width:332px;height:718px;border-radius:56px;background:#070b12;padding:11px;
+    box-shadow:0 0 0 2px #262d38, 0 0 0 3px #070b12, 0 50px 90px -20px rgba(0,0,0,.55), 0 0 120px -20px rgba(43,197,152,.25)}
   .iphone::before{content:"";position:absolute;top:22px;left:50%;transform:translateX(-50%);width:96px;height:27px;border-radius:20px;background:#000;z-index:3}
   .iphone .tela{width:100%;height:100%;border-radius:45px;overflow:hidden;background:#070b12;position:relative}
   .iphone iframe{width:390px;height:875px;border:0;transform:scale(calc(310/390));transform-origin:top left}
@@ -118,9 +118,9 @@
   .etq{font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;background:var(--verde-claro);color:var(--verde)}
   .etq.ambar{background:#fdf1dc;color:#b97408}
   .lado-fone{position:absolute;top:60px;margin:0;width:236px;text-align:center}
-  .lado-fone .mini{height:500px;border-radius:40px;background:#0b0b0c;padding:8px;box-shadow:0 40px 80px -30px rgba(0,0,0,.45);overflow:hidden}
+  .lado-fone .mini{height:500px;border-radius:40px;background:#070b12;padding:8px;box-shadow:0 40px 80px -30px rgba(0,0,0,.45);overflow:hidden}
   .lado-fone .mini img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:33px;display:block}
-  .lado-fone figcaption{position:absolute;left:0;right:0;top:-30px;font-size:13px;font-weight:600;color:#9fb3c8}
+  .lado-fone figcaption{position:absolute;left:0;right:0;top:-30px;font-size:13px;font-weight:600;color:#8892a4}
   .lado-fone.esq{left:30px;transform:perspective(1200px) rotateY(18deg) rotate(-3deg)}
   .lado-fone.dir{right:30px;transform:perspective(1200px) rotateY(-18deg) rotate(3deg)}
   @media(max-width:900px){.leque,.lado-fone{display:none}.cena{height:520px}}
@@ -155,7 +155,7 @@
   .bento{display:grid;grid-template-columns:1fr 1fr;gap:28px 24px}
   .tile .quadro{background:var(--peca);border-radius:26px;height:330px;display:flex;align-items:center;justify-content:center;padding:28px;overflow:hidden;position:relative;
     background-image:radial-gradient(rgba(0,0,0,.055) 1px,transparent 1px);background-size:14px 14px}
-  .tile .quadro.foto{background:#0b1220;padding:0;align-items:flex-start}
+  .tile .quadro.foto{background:#0f1318;padding:0;align-items:flex-start}
   .tile .quadro.foto img{width:100%;height:100%;object-fit:cover;object-position:center 46%}
   .tile .rot{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;margin:18px 0 8px}
   .tile .ic{width:26px;height:26px;border-radius:8px;background:var(--verde-claro);color:var(--verde);display:flex;align-items:center;justify-content:center}
@@ -166,7 +166,7 @@
   @keyframes onda{0%,100%{height:8px}50%{height:38px}}
   .fala{background:var(--peca);color:var(--tinta);box-shadow:0 0 0 1px var(--linha) inset;border-radius:18px 18px 18px 4px;padding:12px 16px;font-size:15px;font-weight:500;margin-bottom:16px;max-width:260px}
   .colunas{display:flex;align-items:flex-end;gap:10px;height:130px;width:100%;max-width:290px}
-  .colunas div{flex:1;border-radius:8px 8px 3px 3px;background:#19c995;opacity:.9;position:relative}
+  .colunas div{flex:1;border-radius:8px 8px 3px 3px;background:#2BC598;opacity:.9;position:relative}
   .colunas div span{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--fraco);font-weight:500}
   @media(max-width:760px){.bento{grid-template-columns:1fr}.tile .quadro{height:290px}}
   .bento>.tile{min-width:0}
@@ -182,7 +182,7 @@
   .plan .topo i{width:22px;height:22px;border-radius:6px;background:var(--verde);display:inline-block}
   .plan .rolagem{overflow-x:auto}
   .plan table{border-collapse:collapse;width:100%;min-width:640px}
-  .plan th{background:#0f9f77;color:#fff;font-weight:600;text-align:left;padding:10px 14px;white-space:nowrap}
+  .plan th{background:#2BC598;color:#fff;font-weight:600;text-align:left;padding:10px 14px;white-space:nowrap}
   .plan td{padding:10px 14px;border-bottom:1px solid var(--linha);white-space:nowrap;color:var(--tinta)}
   .plan td.n{text-align:right;font-variant-numeric:tabular-nums}
   .plan tr:nth-child(even) td{background:#f7faf8}
@@ -254,10 +254,10 @@
   .plano.escuro .tag{color:#2BC598}
   .plano h3{font-size:24px;font-weight:600}
   .plano .pra{color:var(--apoio);font-size:15px;margin-top:6px;min-height:46px}
-  .plano.escuro .pra{color:#9fb3c8}
+  .plano.escuro .pra{color:#8892a4}
   .preco{font-size:64px;font-weight:500;letter-spacing:-.05em;line-height:1;margin-top:22px}
   .preco small{font-size:22px;letter-spacing:0;margin-right:6px;color:var(--apoio);font-weight:500}
-  .plano.escuro .preco small{color:#9fb3c8}
+  .plano.escuro .preco small{color:#8892a4}
   .vez{font-size:14px;color:var(--apoio);margin-top:10px;font-weight:500}
   .plano.escuro .vez{color:#2BC598}
   .plano ul{list-style:none;margin:26px 0 30px;display:grid;gap:12px;flex:1}
@@ -265,26 +265,26 @@
   .plano li::before{content:"✓";color:var(--verde);font-weight:700}
   .plano.escuro li::before{color:#2BC598}
   .plano .pill{width:100%}
-  .plano.escuro .pill{background:var(--verde);color:#03140e}
+  .plano.escuro .pill{background:var(--verde);color:#070b12}
   .garantia{text-align:center;color:var(--apoio);font-size:14.5px;margin-top:26px}
   @media(max-width:720px){.planos{grid-template-columns:1fr}}
 
   /* dúvidas, em fundo escuro */
   .escura{background:var(--noite);color:#fff}
   .faq{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px}
-  .faq .rotulo{font-size:13px;color:#7f93a8;font-weight:500;margin-bottom:22px}
+  .faq .rotulo{font-size:13px;color:#8892a4;font-weight:500;margin-bottom:22px}
   .faq h2{font-size:clamp(30px,3.8vw,44px)}
-  details{border-top:1px solid #1d2830}
-  details:last-child{border-bottom:1px solid #1d2830}
+  details{border-top:1px solid #262d38}
+  details:last-child{border-bottom:1px solid #262d38}
   summary{cursor:pointer;list-style:none;padding:20px 0;font-weight:500;font-size:16px;display:flex;gap:16px;align-items:center}
   summary::-webkit-details-marker{display:none}
-  summary::before{content:"+";font-size:20px;font-weight:400;color:#7f93a8;width:14px;flex:0 0 14px}
+  summary::before{content:"+";font-size:20px;font-weight:400;color:#8892a4;width:14px;flex:0 0 14px}
   details[open] summary::before{content:"\2212"}
-  details p{color:#9fb3c8;font-size:15px;padding:0 0 22px 30px;max-width:560px}
+  details p{color:#8892a4;font-size:15px;padding:0 0 22px 30px;max-width:560px}
   details a{color:#2BC598}
-  .ajuda{margin-top:28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#0d1419;border:1px solid #1d2830;border-radius:18px;padding:18px 20px}
+  .ajuda{margin-top:28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#0f1318;border:1px solid #262d38;border-radius:18px;padding:18px 20px}
   .ajuda b{display:block;color:#fff;font-size:16px}
-  .ajuda span{color:#9fb3c8;font-size:14px}
+  .ajuda span{color:#8892a4;font-size:14px}
   .ajuda .pill{background:transparent;color:#2BC598;border:1px solid rgba(43,197,152,.5);white-space:nowrap}
   @media(max-width:820px){.faq{grid-template-columns:1fr;gap:28px}}
 
@@ -295,10 +295,10 @@
   .cartao h2{font-size:clamp(30px,3.8vw,46px)}
   .cartao p{color:var(--apoio);font-size:17px;margin:16px 0 28px}
   .cartao .acoes{justify-content:flex-start;margin-top:0}
-  .cartao .lado{background:radial-gradient(120% 90% at 80% 0%,#0e2a24,#081210 55%,#070b12);align-self:stretch;display:flex;justify-content:center;align-items:flex-end;padding:44px 20px 0;min-height:340px}
-  .cartao .lado img{width:230px;border-radius:30px 30px 0 0;box-shadow:0 0 0 7px #1d2830}
+  .cartao .lado{background:radial-gradient(120% 90% at 80% 0%,#0f1318,#0f1318 55%,#070b12);align-self:stretch;display:flex;justify-content:center;align-items:flex-end;padding:44px 20px 0;min-height:340px}
+  .cartao .lado img{width:230px;border-radius:30px 30px 0 0;box-shadow:0 0 0 7px #262d38}
   @media(max-width:820px){.cartao{grid-template-columns:1fr}.cartao .txt{padding:40px 28px}}
-  footer{background:var(--noite);color:#7f93a8;font-size:14px;padding:44px 0 56px}
+  footer{background:var(--noite);color:#8892a4;font-size:14px;padding:44px 0 56px}
   footer .wrap{display:flex;flex-wrap:wrap;gap:22px;justify-content:space-between;align-items:center}
   footer .marca{color:#fff}
   footer .links{display:flex;flex-wrap:wrap;gap:22px}
@@ -309,7 +309,7 @@
   @media(prefers-reduced-motion:reduce){.surge{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}.onda i{animation:none;height:22px}}
 
   /* tela de bloqueio na abertura: a notificação chega e o app abre */
-  .bloqueio{position:absolute;inset:0;z-index:2;background:radial-gradient(120% 80% at 50% 0%,#0e2a24 0%,#081210 55%,#070b12 100%);display:flex;flex-direction:column;align-items:center;padding-top:74px;color:#fff;animation:blqSai .6s ease 2s forwards}
+  .bloqueio{position:absolute;inset:0;z-index:2;background:radial-gradient(120% 80% at 50% 0%,#0f1318 0%,#0f1318 55%,#070b12 100%);display:flex;flex-direction:column;align-items:center;padding-top:74px;color:#fff;animation:blqSai .6s ease 2s forwards}
   .bloqueio .hora{font-size:68px;font-weight:600;letter-spacing:-.04em;line-height:1}
   .bloqueio .data{font-size:14px;opacity:.75;margin-top:6px}
   .bloqueio .notif{margin-top:34px;width:86%;background:rgba(255,255,255,.14);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:12px 14px;display:flex;gap:10px;text-align:left;opacity:0;transform:translateY(-18px) scale(.96);animation:blqNotif .5s cubic-bezier(.2,.9,.3,1.2) .35s forwards}
@@ -322,17 +322,17 @@
   @media (prefers-reduced-motion:reduce){.bloqueio{display:none}}
   .iphone .tela .capa-demo{position:absolute;left:0;right:0;top:40px;width:100%;height:calc(100% - 40px);object-fit:cover;object-position:top;display:block}
   .iphone .tela iframe:not(.pronto){opacity:0;pointer-events:none}
-  .ligar-demo{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:1;min-height:48px;padding:0 22px;border:0;border-radius:999px;background:#2BC598;color:#03140e;font:600 15px 'Sora',sans-serif;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.45);white-space:nowrap}
+  .ligar-demo{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:1;min-height:48px;padding:0 22px;border:0;border-radius:999px;background:#2BC598;color:#070b12;font:600 15px 'Sora',sans-serif;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.45);white-space:nowrap}
   .pill,.modos button{min-height:44px}
   .mini-garantia{font-size:13px;line-height:1.45;color:var(--apoio);text-align:center;margin-top:12px}
-  .plano.escuro .mini-garantia{color:#9fb0ab}
+  .plano.escuro .mini-garantia{color:#8892a4}
   /* reel logo depois da abertura */
   .reel-sec{background:#070b12;color:#fff;padding:90px 0}
   .reel-sec .wrap{display:grid;grid-template-columns:1fr 340px;gap:56px;align-items:center}
   .reel-sec h2{font-size:clamp(34px,4.4vw,56px);line-height:1.02;letter-spacing:-.03em;font-weight:600;margin:0}
   .reel-sec h2 em{font-style:normal;color:var(--verde)}
-  .reel-sec p{color:#a9b8cf;font-size:19px;line-height:1.45;margin:18px 0 0;max-width:480px}
-  .reel-sec .video{position:relative;border-radius:30px;overflow:hidden;aspect-ratio:9/16;background:#0b1220;box-shadow:0 30px 80px -20px rgba(43,197,152,.35)}
+  .reel-sec p{color:#c8d4e8;font-size:19px;line-height:1.45;margin:18px 0 0;max-width:480px}
+  .reel-sec .video{position:relative;border-radius:30px;overflow:hidden;aspect-ratio:9/16;background:#0f1318;box-shadow:0 30px 80px -20px rgba(43,197,152,.35)}
   .reel-sec video{width:100%;height:100%;object-fit:cover;display:block}
   .reel-sec .som{position:absolute;right:12px;bottom:12px;border:0;border-radius:999px;background:rgba(7,11,18,.7);color:#fff;font:inherit;font-size:13px;font-weight:600;padding:9px 14px;cursor:pointer}
   @media(max-width:820px){.reel-sec{padding:64px 0}.reel-sec .wrap{grid-template-columns:1fr;gap:32px}.reel-sec .video{max-width:300px;margin:0 auto}}
@@ -350,12 +350,12 @@
   .dica-arrasta{display:none;text-align:center;font-size:13px;color:var(--fraco);margin-top:14px}
   /* Tema escuro, como o app. Branco só onde faz sentido: a planilha (que é
      planilha de verdade). */
-  section.alt{background:#080c10}
-  .plan{--tinta:#0b1220;--apoio:#5f6b76;--fraco:#9aa5ae;--linha:#e1e6e3;--peca:#f3f6f4;--papel:#fff;color:var(--tinta)}
-  .plano.escuro{box-shadow:0 0 0 1px var(--verde) inset;background:radial-gradient(circle at 85% 0,rgba(43,197,152,.22),transparent 55%),#0d1419}
+  section.alt{background:#070b12}
+  .plan{--tinta:#0f1318;--apoio:#8892a4;--fraco:#8892a4;--linha:#e1e6e3;--peca:#f3f6f4;--papel:#fff;color:var(--tinta)}
+  .plano.escuro{box-shadow:0 0 0 1px var(--verde) inset;background:radial-gradient(circle at 85% 0,rgba(43,197,152,.22),transparent 55%),#0f1318}
   .plano{box-shadow:0 0 0 1px var(--linha) inset}
   .faixa-mq-caixa{overflow:hidden;padding:6px 0}
-  .faixa-mq{background:var(--verde);color:#03140e;overflow:hidden;white-space:nowrap;padding:16px 0;transform:rotate(-1.2deg);margin:10px -20px 30px}
+  .faixa-mq{background:var(--verde);color:#070b12;overflow:hidden;white-space:nowrap;padding:16px 0;transform:rotate(-1.2deg);margin:10px -20px 30px}
   .faixa-mq div{display:inline-block;animation:mq 38s linear infinite}
   .faixa-mq span{font-weight:700;font-size:clamp(16px,2vw,22px);letter-spacing:-.2px;padding-right:36px}
   @keyframes mq{to{transform:translateX(-50%)}}
@@ -367,10 +367,10 @@
   h1,h2{font-weight:600;letter-spacing:-.045em}
   h2{font-size:clamp(36px,5.4vw,64px);line-height:1}
   .hero h1{font-size:clamp(44px,5.6vw,78px);line-height:.96}
-  .numeros{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #1d2830;border-bottom:1px solid #1d2830;margin-top:40px;text-align:left}
-  .numeros div{padding:22px 0 22px 22px;border-left:1px solid #1d2830}.numeros div:first-child{border-left:0;padding-left:0}
+  .numeros{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #262d38;border-bottom:1px solid #262d38;margin-top:40px;text-align:left}
+  .numeros div{padding:22px 0 22px 22px;border-left:1px solid #262d38}.numeros div:first-child{border-left:0;padding-left:0}
   .numeros b{display:block;font-size:clamp(26px,3.2vw,40px);font-weight:600;letter-spacing:-.04em;color:#fff;line-height:1.1}
-  .numeros span{font-size:13px;color:#8b9a96}
+  .numeros span{font-size:13px;color:#8892a4}
   @media(min-width:1000px){
     .hero{text-align:left;padding:150px 0 70px}
     .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;column-gap:40px;align-items:start}
@@ -398,33 +398,33 @@
     .bento:not(:has(.larga))>.tile:nth-child(4n+3){grid-column:span 2}
     .bento:not(:has(.larga))>.tile:nth-child(4n+4){grid-column:span 4}
   }
-  footer .ico{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;box-shadow:0 0 0 1px #1d2830 inset;color:#9fb0ab}
+  footer .ico{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;box-shadow:0 0 0 1px #262d38 inset;color:#8892a4}
   footer .ico:hover{color:#2BC598;box-shadow:0 0 0 1px #2BC598 inset}
   footer .links{align-items:center}
   @media(max-width:999px){.hero .cena{height:590px}.hero .iphone{transform:translateX(-50%) scale(.8);transform-origin:top center}}
   @media(max-width:380px){.hero .cena{height:545px}.hero .iphone{transform:translateX(-50%) scale(.74)}}
   /* Seletor casa / prestador */
-  .modos{display:inline-flex;gap:4px;padding:5px;border-radius:999px;background:rgba(255,255,255,.04);box-shadow:0 0 0 1px #1d2830 inset;margin-bottom:6px}
-  .modos button{border:0;background:transparent;color:#9fb0ab;font:600 14px 'Sora',sans-serif;padding:10px 18px;border-radius:999px;cursor:pointer;transition:background .25s,color .25s}
-  .modos button[aria-selected="true"]{background:#2BC598;color:#03140e}
+  .modos{display:inline-flex;gap:4px;padding:5px;border-radius:999px;background:rgba(255,255,255,.04);box-shadow:0 0 0 1px #262d38 inset;margin-bottom:6px}
+  .modos button{border:0;background:transparent;color:#8892a4;font:600 14px 'Sora',sans-serif;padding:10px 18px;border-radius:999px;cursor:pointer;transition:background .25s,color .25s}
+  .modos button[aria-selected="true"]{background:#2BC598;color:#070b12}
   body:not(.pro) .so-pro{display:none!important}
   body.pro .so-casa{display:none!important}
   @media(max-width:420px){.modos button{padding:9px 12px;font-size:13px}}
   /* Seção do modo profissional */
-  .pro-sec{background:radial-gradient(ellipse at 20% 0,rgba(43,197,152,.12),transparent 55%),#05080b;padding:110px 0}
+  .pro-sec{background:radial-gradient(ellipse at 20% 0,rgba(43,197,152,.12),transparent 55%),#070b12;padding:110px 0}
   .olho{display:inline-block;font:600 12px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:#2BC598;margin-bottom:18px}
   .pro-sec h2 em{font-style:normal;color:#2BC598}
-  .pro-sec .lead{color:#8b9a96;font-size:19px;max-width:620px;margin-top:18px}
+  .pro-sec .lead{color:#8892a4;font-size:19px;max-width:620px;margin-top:18px}
   .pro-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px;align-items:center;margin-top:70px}
   .pro-grid.inv{grid-template-columns:1.2fr .8fr}
-  .pro-fone{width:300px;margin:0 auto;border-radius:48px;padding:10px;background:#0b0b0c;box-shadow:0 0 0 1px #24313a,0 40px 90px -20px rgba(43,197,152,.35)}
+  .pro-fone{width:300px;margin:0 auto;border-radius:48px;padding:10px;background:#070b12;box-shadow:0 0 0 1px #262d38,0 40px 90px -20px rgba(43,197,152,.35)}
   .pro-fone img{width:100%;display:block;border-radius:38px}
   .pro-lista{display:flex;flex-direction:column;gap:14px}
-  .pro-item{display:flex;gap:20px;padding:24px 26px;border-radius:24px;background:#0d1419;box-shadow:0 0 0 1px #1d2830 inset;transition:box-shadow .3s,transform .3s}
+  .pro-item{display:flex;gap:20px;padding:24px 26px;border-radius:24px;background:#0f1318;box-shadow:0 0 0 1px #262d38 inset;transition:box-shadow .3s,transform .3s}
   .pro-item:hover{box-shadow:0 0 0 1px #2BC598 inset;transform:translateX(4px)}
   .pro-item .n{font:600 13px monospace;color:#2BC598;padding-top:4px}
   .pro-item h3{font-size:21px;font-weight:600;letter-spacing:-.02em;margin-bottom:6px}
-  .pro-item p{color:#8b9a96;font-size:15.5px;line-height:1.55}
+  .pro-item p{color:#8892a4;font-size:15.5px;line-height:1.55}
   .pro-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:56px}
   @media(max-width:860px){.pro-grid,.pro-grid.inv{grid-template-columns:1fr;gap:34px}.pro-grid.inv .pro-fone{order:-1}.pro-fone{width:250px}}
   /* Aparecer ao rolar */
@@ -447,7 +447,7 @@
   @media(max-width:760px){.bento{grid-template-columns:1fr}}
   @media(prefers-reduced-motion:reduce){.bento.linhas .quadro{clip-path:none}.bento.linhas .quadro>*{transform:none}}
   /* História com partículas: fica presa na tela enquanto as formas mudam */
-  .story{height:340vh;position:relative;background:#05080b}
+  .story{height:340vh;position:relative;background:#070b12}
   .story-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
   #gl{position:absolute;inset:0;width:100%;height:100%;display:block}
   .story-txt{position:absolute;left:0;right:0;bottom:12vh;max-width:1180px;margin:0 auto;padding:0 24px;pointer-events:none}
@@ -455,9 +455,9 @@
   .story-txt .c.on{opacity:1;transform:none}
   .story-txt h2{font-size:clamp(36px,5.4vw,72px);line-height:1;letter-spacing:-.045em;font-weight:600}
   .story-txt h2 em{font-style:normal;color:#2BC598}
-  .story-txt p{color:#9fb0ab;font-size:18px;margin-top:14px;max-width:420px}
+  .story-txt p{color:#8892a4;font-size:18px;margin-top:14px;max-width:420px}
   .story .prog{position:absolute;right:28px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
-  .story .prog i{width:3px;height:34px;border-radius:3px;background:#1d2830;transition:background .4s}
+  .story .prog i{width:3px;height:34px;border-radius:3px;background:#262d38;transition:background .4s}
   .story .prog i.on{background:#2BC598}
   @media(min-width:1000px){.story-txt{bottom:auto;top:50%;transform:translateY(-50%)}.story-txt .c{bottom:auto;top:0;transform:translateY(calc(-50% + 40px))}.story-txt .c.on{transform:translateY(-50%)}}
   @media(max-width:999px){.story-txt p{font-size:16px}}
@@ -480,15 +480,15 @@
     html:not(.fx) .story-txt .c{position:static;opacity:1;transform:none;max-width:none;margin-bottom:40px}
     html:not(.fx) .story-txt .c:last-child{margin-bottom:0}
     .dobra:not(.aberta){max-height:440px;overflow:hidden;position:relative}
-    .dobra:not(.aberta)::after{content:'';position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(to bottom,transparent,var(--dobra-fundo,#080c10) 62%);pointer-events:none}
-    .dobra:not(.aberta) .dobra-bt{display:block;position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:2;min-height:46px;padding:0 20px;border-radius:999px;border:1px solid rgba(43,197,152,.55);background:#0c1613;color:#fff;font:600 14px 'Sora',sans-serif;cursor:pointer;white-space:nowrap;max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+    .dobra:not(.aberta)::after{content:'';position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(to bottom,transparent,var(--dobra-fundo,#070b12) 62%);pointer-events:none}
+    .dobra:not(.aberta) .dobra-bt{display:block;position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:2;min-height:46px;padding:0 20px;border-radius:999px;border:1px solid rgba(43,197,152,.55);background:#0f1318;color:#fff;font:600 14px 'Sora',sans-serif;cursor:pointer;white-space:nowrap;max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 20px rgba(0,0,0,.12)}
   }
   .curta .story,.curta section[data-dobra],.curta #recursos,.curta .porque,.curta .pro-sec{display:none!important}
 </style>
 <style id="natal">.natal .marca{position:relative}.natal .marca::before{content:"";position:absolute;left:16px;top:-14px;width:33px;height:28px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 100%22%3E%3Cpath d=%22M14 74C16 40 40 12 72 12C92 12 106 26 110 46C100 38 92 40 88 50C84 62 86 70 88 76Z%22 fill=%22%23E5354B%22/%3E%3Cpath d=%22M72 12C92 12 106 26 110 46C100 38 92 40 88 50C86 40 82 24 72 12Z%22 fill=%22%23C4243A%22/%3E%3Crect x=%226%22 y=%2268%22 width=%2290%22 height=%2222%22 rx=%2211%22 fill=%22%23fff%22/%3E%3Ccircle cx=%22108%22 cy=%2250%22 r=%2211%22 fill=%22%23fff%22/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(14deg);pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
   /* ── Efeitos (classe fx entra pelo lp/efeitos.js; sem ela a página é a mesma, parada) ── */
-  #lido{position:fixed;left:0;top:0;right:0;height:3px;z-index:80;background:linear-gradient(90deg,#2BC598,#b8ffe8);transform:scaleX(0);transform-origin:0 0;pointer-events:none}
-  #ceu{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:0;pointer-events:none;background:radial-gradient(90% 60% at 50% 105%,rgba(43,197,152,.24),transparent 62%),radial-gradient(120% 90% at 80% 0%,#0e2a24 0%,#081210 45%,#05080b 100%)}
+  #lido{position:fixed;left:0;top:0;right:0;height:3px;z-index:80;background:linear-gradient(90deg,#2BC598,#A6F0D6);transform:scaleX(0);transform-origin:0 0;pointer-events:none}
+  #ceu{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:0;pointer-events:none;background:radial-gradient(90% 60% at 50% 105%,rgba(43,197,152,.24),transparent 62%),radial-gradient(120% 90% at 80% 0%,#0f1318 0%,#0f1318 45%,#070b12 100%)}
   #ceu canvas{width:100%;height:100%;display:block}
   .hero,.story{background:transparent!important}
   .hero,.story,.faixa-mq-caixa{position:relative;z-index:1}
@@ -504,13 +504,13 @@
   @media(min-width:1131px){.menu{max-width:1120px}.menu nav{margin-left:26px}}
   html:not(.fx) .story-pin::after{display:none}
   @media(max-width:400px){.lema{font-size:9.8px}.menu .pill{padding:10px 12px}}
-  .hero p.sub{color:#c3d3df}
+  .hero p.sub{color:#c8d4e8}
   @media(max-width:999px){.hero{--esc:.84}.fx .hero .cena{height:620px}}@media(max-width:380px){.hero{--esc:.76}.fx .hero .cena{height:565px}}
   .fx .ligar-demo::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 0 rgba(43,197,152,.55);animation:chama 2.2s ease-out infinite}@keyframes chama{70%,100%{box-shadow:0 0 0 18px rgba(43,197,152,0)}}
   .hero,.hero .cena,.hero .iphone,.hero .iphone .tela{overflow:clip}.hero .cena,.hero .iphone{overflow:visible}
   .fx .hero p.sub{position:relative;z-index:1}
   .fx .hero p.sub::before{content:"";position:absolute;inset:-70px -60px -110px;z-index:-1;background:radial-gradient(closest-side,rgba(3,9,8,.94) 35%,rgba(3,9,8,.75) 65%,transparent);pointer-events:none}
-  .fx .hero h1,.fx .hero .acoes{position:relative;z-index:2}.fx .hero .clara{background:#07110f}
+  .fx .hero h1,.fx .hero .acoes{position:relative;z-index:2}.fx .hero .clara{background:#070b12}
   .pal{display:inline-block;overflow:hidden;vertical-align:bottom;padding:.08em .04em .14em;margin:-.08em -.04em -.14em}
   .pal>span{display:inline-block}
   .fx .pal>span{transform:translateY(115%) rotate(7deg);transform-origin:0 100%;transition:transform 1s cubic-bezier(.16,1,.3,1);transition-delay:calc(var(--i)*55ms)}
@@ -543,14 +543,14 @@
   .nums{height:300vh;padding:0!important}
   .nums-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(60% 50% at 50% 42%,rgba(43,197,152,.17),transparent 70%)}
   .ng{position:relative;width:100%;height:min(56vh,74vw,560px)}
-  .ng b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(56vh,74vw,560px);line-height:1;font-weight:700;letter-spacing:-.07em;color:#eafff8;background:linear-gradient(180deg,#fff 10%,#2BC598 92%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;transform:translateY(70%) scale(.6) rotate(8deg);opacity:0;transition:transform .9s cubic-bezier(.16,1,.3,1),opacity .45s}
+  .ng b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(56vh,74vw,560px);line-height:1;font-weight:700;letter-spacing:-.07em;color:#A6F0D6;background:linear-gradient(180deg,#fff 10%,#2BC598 92%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;transform:translateY(70%) scale(.6) rotate(8deg);opacity:0;transition:transform .9s cubic-bezier(.16,1,.3,1),opacity .45s}
   .ng b i{font-style:normal;font-size:.42em;align-self:flex-end;margin:0 0 .22em .06em;letter-spacing:0}
   .ng b.on{transform:none;opacity:1}.ng b.ido{transform:translateY(-70%) scale(.6) rotate(-8deg)}
   .nt{position:relative;width:min(560px,calc(100vw - 48px));height:110px;margin-top:10px;text-align:center}
-  .nt p{position:absolute;inset:0;font-size:clamp(18px,2.2vw,24px);line-height:1.4;color:#9fb0ab;opacity:0;transform:translateY(26px);transition:opacity .5s,transform .7s cubic-bezier(.16,1,.3,1)}
+  .nt p{position:absolute;inset:0;font-size:clamp(18px,2.2vw,24px);line-height:1.4;color:#8892a4;opacity:0;transform:translateY(26px);transition:opacity .5s,transform .7s cubic-bezier(.16,1,.3,1)}
   .nt p b{color:#fff;font-weight:600}.nt p.on{opacity:1;transform:none}.nt p.ido{transform:translateY(-26px)}
   .nbar{display:flex;gap:8px;width:min(300px,60vw);margin-top:14px}
-  .nbar i{flex:1;height:3px;border-radius:3px;background:linear-gradient(#2BC598,#2BC598) #1d2830;transform-origin:0 0;transform:scaleX(0)}
+  .nbar i{flex:1;height:3px;border-radius:3px;background:linear-gradient(#2BC598,#2BC598) #262d38;transform-origin:0 0;transform:scaleX(0)}
   html:not(.fx) .nums{height:auto;padding:90px 24px!important}html:not(.fx) .nums-pin{position:static;height:auto}html:not(.fx) .ng,html:not(.fx) .nbar{display:none}html:not(.fx) .nt{height:auto}html:not(.fx) .nt p{position:static;opacity:1;transform:none;margin-bottom:18px}
   .fx:not(.curta) .hero .numeros{display:none}
   .curta .nums{display:none!important}
@@ -562,7 +562,7 @@
   /* passos: no celular, um cartão cobre o outro */
   @media(max-width:820px){
     .fx .passos{background:none;box-shadow:none;border-radius:0;transform:none;opacity:1}
-    .fx .passo{position:sticky;top:96px;background:linear-gradient(170deg,#12201d,#0d1419 60%);border:1px solid #1f3a33!important;border-radius:28px;margin-bottom:18px;min-height:360px;transform:scale(calc(1 - var(--c,0)*.08));filter:brightness(calc(1 - var(--c,0)*.45));transform-origin:50% 0;box-shadow:0 -20px 50px rgba(0,0,0,.5)}
+    .fx .passo{position:sticky;top:96px;background:linear-gradient(170deg,#12201d,#0f1318 60%);border:1px solid #1f3a33!important;border-radius:28px;margin-bottom:18px;min-height:360px;transform:scale(calc(1 - var(--c,0)*.08));filter:brightness(calc(1 - var(--c,0)*.45));transform-origin:50% 0;box-shadow:0 -20px 50px rgba(0,0,0,.5)}
     .fx .passos .aba{position:static;display:block;background:none;padding:0 0 18px;font-size:24px}
   }
   @media(min-width:821px){.fx .passo{opacity:0;transform:translateY(60px);transition:opacity .8s,transform 1s cubic-bezier(.16,1,.3,1)}.fx .passo.foi{opacity:1;transform:none}.fx .passo:nth-child(3){transition-delay:.12s}.fx .passo:nth-child(4){transition-delay:.24s}}
@@ -598,9 +598,9 @@
   .bento.linhas .rot:before{content:none}
   @media(min-width:861px){.bento.linhas .rot{font-size:38px;margin-bottom:18px}.bento.linhas p{font-size:19px}.bento.linhas p b{font-size:24px}}
   @media(max-width:860px){.bento.linhas .txt{display:contents}.bento.linhas .rot{order:-1;margin:0}.bento:not(.linhas){gap:64px}}
-  .ui .s{color:#8fa09b}.ui .t{color:#e8efec}
+  .ui .s{color:#8892a4}.ui .t{color:#ffffff}
   .quadro{box-shadow:0 0 0 1px rgba(43,197,152,.10) inset}
-  .aula .t{font-weight:600;color:#fff}.aula .s{font-size:12.5px;color:#8fa09b}
+  .aula .t{font-weight:600;color:#fff}.aula .s{font-size:12.5px;color:#8892a4}
   .fx .tile .rot .ic{transform:scale(.3) rotate(-35deg);opacity:0;transition:transform .8s cubic-bezier(.2,1.5,.4,1),opacity .4s}
   .fx .tile .rot .nome{display:inline-block;clip-path:inset(-10% 100% -20% 0);transform:translateX(-14px);transition:clip-path .85s cubic-bezier(.16,1,.3,1) .12s,transform .85s cubic-bezier(.16,1,.3,1) .12s}
   .fx .tile .rot.foi .ic{transform:none;opacity:1}.fx .tile .rot.foi .nome{clip-path:inset(-10% -5% -20% 0);transform:none}
@@ -620,7 +620,7 @@
   .vs .nos{color:#fff;font-weight:600;background:linear-gradient(135deg,rgba(43,197,152,.24),rgba(43,197,152,.09));box-shadow:0 0 0 1px rgba(43,197,152,.45) inset,0 10px 34px -12px rgba(43,197,152,.45)}
   .vs .eles{color:#b9b3b8;background:linear-gradient(135deg,rgba(255,84,112,.04),rgba(255,84,112,.10));box-shadow:0 0 0 1px rgba(255,84,112,.16) inset,0 10px 34px -14px rgba(255,84,112,.30)}
   .vs svg{width:24px;height:24px;flex:none;padding:5px;border-radius:50%;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-  .vs .nos svg{background:#2BC598;stroke:#04241a}.vs .eles svg{background:rgba(255,84,112,.14);stroke:#ff8197}
+  .vs .nos svg{background:#2BC598;stroke:#04241a}.vs .eles svg{background:rgba(255,84,112,.14);stroke:#ff4d6d}
   .vs.topo .nos,.vs.topo .eles{background:none;box-shadow:none;padding:6px 18px;justify-content:center;text-align:center}
   .vs.topo .nos{font-size:19px;font-weight:700;gap:9px}.vs.topo img{border-radius:8px}.vs.topo .eles{font-size:14px;color:#d99aa6}
   .vs-cta{text-align:center;margin-top:22px}
@@ -673,11 +673,11 @@
     <div class="numeros"><div><b>5 s</b><span>para lançar um gasto</span></div><div><b>0</b><span>senha de banco pedida, nunca</span></div><div><b>2</b><span>celulares no plano casal, a mesma casa</span></div></div>
 
     <div class="cena">
-      <figure class="lado-fone esq"><div class="mini"><img src="lp/img/lancar.webp" alt="Tela de lançar um gasto" loading="lazy"></div><figcaption>Lança em 5 segundos</figcaption></figure>
-      <figure class="lado-fone dir"><div class="mini"><img src="lp/img/cartoes.webp" alt="Todos os cartões numa tela" loading="lazy"></div><figcaption>Todos os cartões num só lugar</figcaption></figure>
+      <figure class="lado-fone esq"><div class="mini"><img src="lp/img/lancar.webp?v=3112" alt="Tela de lançar um gasto" loading="lazy"></div><figcaption>Lança em 5 segundos</figcaption></figure>
+      <figure class="lado-fone dir"><div class="mini"><img src="lp/img/cartoes.webp?v=3112" alt="Todos os cartões numa tela" loading="lazy"></div><figcaption>Todos os cartões num só lugar</figcaption></figure>
       <div class="iphone">
         <i class="bot e1"></i><i class="bot e2"></i><i class="bot e3"></i><i class="bot d1"></i>
-        <div class="tela"><div class="bloqueio" aria-hidden="true"><div class="hora">07:42</div><div class="data" id="blqData">segunda, 14 de dezembro</div><div class="notif"><img src="icon-192.png" alt=""><div><div class="t"><span>FlowCents</span><span>agora</span></div><b>Energia vence amanhã · R$ 214,37</b><p>Amanhã ela vence. Hoje dá pra resolver com calma ☕</p></div></div></div><img class="capa-demo" src="lp/img/inicio.webp?v=2712" alt="Tela inicial do FlowCents com o saldo do mês e as contas a vencer" width="390" height="844"><button type="button" class="ligar-demo" id="ligarDemo">Toque e mexa no app</button><iframe data-src="app/?demo=1&limpo=1" title="Demonstração do FlowCents"></iframe></div>
+        <div class="tela"><div class="bloqueio" aria-hidden="true"><div class="hora">07:42</div><div class="data" id="blqData">segunda, 14 de dezembro</div><div class="notif"><img src="icon-192.png" alt=""><div><div class="t"><span>FlowCents</span><span>agora</span></div><b>Energia vence amanhã · R$ 214,37</b><p>Amanhã ela vence. Hoje dá pra resolver com calma ☕</p></div></div></div><img class="capa-demo" src="lp/img/inicio.webp?v=3112" alt="Tela inicial do FlowCents com o saldo do mês e as contas a vencer" width="390" height="844"><button type="button" class="ligar-demo" id="ligarDemo">Toque e mexa no app</button><iframe data-src="app/?demo=1&limpo=1" title="Demonstração do FlowCents"></iframe></div>
       </div>
     </div>
   </div>
@@ -713,7 +713,7 @@
 <section class="story" id="story" aria-label="O que o FlowCents mostra">
   <div class="story-pin">
     <div class="story-txt">
-      <div class="c"><span class="olho">01 · Entrou</span><h2>Todo dinheiro que <em>entra.</em></h2><p>Salário, freela, pix recebido. Lançado em segundos, por voz ou texto.</p></div>
+      <div class="c"><span class="olho">01 · Entrou</span><h2>Todo Dinheiro que <em>entra.</em></h2><p>Salário, freela, pix recebido. Lançado em segundos, por voz ou texto.</p></div>
       <div class="c"><span class="olho">02 · Saiu</span><h2>Toda conta que <em>sai.</em></h2><p>Fixas, cartões, parcelas e o gasto do dia, cada um na sua categoria.</p></div>
       <div class="c"><span class="olho">03 · Sobrou</span><h2>E o que <em>sobra</em>, de verdade.</h2><p>O app desconta o que já está comprometido e mostra o número real.</p></div>
     </div>
@@ -783,7 +783,7 @@
         <p class="avista">Este é o valor no Pix ou em 1x no cartão. Parcelado tem juros, e o total aparece antes de você pagar.</p>
         <ul><li>Todos os recursos do app</li><li>Lançamentos e contas sem limite</li><li>Dados salvos na nuvem</li><li>Atualizações incluídas</li></ul>
         <a class="pill preta" data-compra="individual" href="#">Quero o individual</a>
-        <p class="mini-garantia">7 dias para desistir e receber o dinheiro de volta. O app nunca pede senha de banco.</p>
+        <p class="mini-garantia">7 dias para desistir e receber o Dinheiro de volta. O app nunca pede senha de banco.</p>
       </div>
       <div class="plano escuro surge">
         <div class="tag">Casal · só R$ 10 a mais</div>
@@ -794,10 +794,10 @@
         <p class="avista">Este é o valor no Pix ou em 1x no cartão. Parcelado tem juros, e o total aparece antes de você pagar.</p>
         <ul><li>Tudo do plano individual</li><li>A segunda pessoa entra com um código</li><li>Os dois veem os mesmos lançamentos e contas</li><li>Divisão de gastos entre os dois</li></ul>
         <a class="pill" data-compra="casal" href="#">Quero o casal</a>
-        <p class="mini-garantia">7 dias para desistir e receber o dinheiro de volta. O app nunca pede senha de banco.</p>
+        <p class="mini-garantia">7 dias para desistir e receber o Dinheiro de volta. O app nunca pede senha de banco.</p>
       </div>
     </div>
-    <p class="garantia">7 dias para desistir e receber o dinheiro de volta, sem precisar explicar.</p>
+    <p class="garantia">7 dias para desistir e receber o Dinheiro de volta, sem precisar explicar.</p>
   </div>
 </section>
 
@@ -842,7 +842,7 @@
       </div>
 
       <div class="tile surge">
-        <div class="quadro"><div class="ui"><div class="s" style="margin-bottom:8px">Auditoria · dezembro</div><div class="item"><div class="bola" style="background:rgba(255,84,112,.16);color:#ff8197">↑</div><div><div class="t">Transporte subiu 110%</div><div class="s">R$ 465 a mais que no mês passado</div></div></div><div class="item"><div class="bola" style="background:rgba(251,191,36,.16);color:#fbbf24">!</div><div><div class="t">Contas comem 39% da renda</div><div class="s">R$ 3.362 em 7 contas</div></div></div><div class="item"><div class="bola" style="background:var(--verde-claro)">✓</div><div><div class="t">Sobrou 59% do que entrou</div><div class="s">R$ 5.056 de R$ 8.600</div></div></div></div></div>
+        <div class="quadro"><div class="ui"><div class="s" style="margin-bottom:8px">Auditoria · dezembro</div><div class="item"><div class="bola" style="background:rgba(255,84,112,.16);color:#ff4d6d">↑</div><div><div class="t">Transporte subiu 110%</div><div class="s">R$ 465 a mais que no mês passado</div></div></div><div class="item"><div class="bola" style="background:rgba(251,191,36,.16);color:#f59e0b">!</div><div><div class="t">Contas comem 39% da renda</div><div class="s">R$ 3.362 em 7 contas</div></div></div><div class="item"><div class="bola" style="background:var(--verde-claro)">✓</div><div><div class="t">Sobrou 59% do que entrou</div><div class="s">R$ 5.056 de R$ 8.600</div></div></div></div></div>
         <div class="txt">
           <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span><span class="nome">Auditoria</span></div>
           <p><b>Um relatório que fala a sua língua.</b> Em vez de gráfico para decifrar, o app escreve as conclusões, da mais importante para a menos.</p>
@@ -872,17 +872,17 @@
 
       <div class="tile larga surge">
         <div class="quadro">
-          <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#0f9f77,#2BC598)">▶</div><div class="t">Organizar o mês</div><div class="s">6 aulas</div></div>
-          <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#0b2a22,#137a5c)">▶</div><div class="t">Sair das dívidas</div><div class="s">5 aulas</div></div>
+          <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#2BC598,#2BC598)">▶</div><div class="t">Organizar o mês</div><div class="s">6 aulas</div></div>
+          <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#0b2a22,#137a5c)">▶</div><div class="t">Sair das Dívidas</div><div class="s">5 aulas</div></div>
           <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#1c2a30,#2BC598)">▶</div><div class="t">Reserva de emergência</div><div class="s">6 aulas</div></div>
           <div class="aula"><div class="cap" style="background:linear-gradient(135deg,#123a2f,#5ff0c0)">▶</div><div class="t">Dinheiro a dois</div><div class="s">5 aulas</div></div>
         </div>
         <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v14H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M10.5 8.5l4 2.5-4 2.5z"/></svg></span><span class="nome">Aprender</span></div>
-        <p><b>47 aulas em vídeo, dentro do app.</b> Nove trilhas, de organizar o mês e sair das dívidas a fazer uma renda extra e dar os primeiros passos para investir. Cada aula tem resumo do tema, uma prática para fazer no app e um caderno para as suas anotações.</p>
+        <p><b>47 aulas em vídeo, dentro do app.</b> Nove trilhas, de organizar o mês e sair das Dívidas a fazer uma renda extra e dar os primeiros passos para Investir. Cada aula tem resumo do tema, uma prática para fazer no app e um caderno para as suas anotações.</p>
       </div>
 
       <div class="tile surge">
-        <div class="quadro"><div class="ui"><div class="s" style="margin-bottom:8px">Falta receber · dezembro</div><div class="item"><div class="bola" style="background:var(--verde-claro)">✓</div><div><div class="t">Ana Paula</div><div class="s">pagou dia 5</div></div><span class="v">R$ 320</span></div><div class="item"><div class="bola" style="background:rgba(251,191,36,.16);color:#fbbf24">!</div><div><div class="t">Rafael</div><div class="s">vence hoje</div></div><span class="v">R$ 280</span></div><div class="item"><div class="bola">🎂</div><div><div class="t">Júlia</div><div class="s">aniversário amanhã</div></div></div></div></div>
+        <div class="quadro"><div class="ui"><div class="s" style="margin-bottom:8px">Falta receber · dezembro</div><div class="item"><div class="bola" style="background:var(--verde-claro)">✓</div><div><div class="t">Ana Paula</div><div class="s">pagou dia 5</div></div><span class="v">R$ 320</span></div><div class="item"><div class="bola" style="background:rgba(251,191,36,.16);color:#f59e0b">!</div><div><div class="t">Rafael</div><div class="s">vence hoje</div></div><span class="v">R$ 280</span></div><div class="item"><div class="bola">🎂</div><div><div class="t">Júlia</div><div class="s">aniversário amanhã</div></div></div></div></div>
         <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M8.5 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v2M3 12.5h18"/></svg></span><span class="nome">Modo profissional</span></div>
         <p><b>Para quem atende clientes e cobra por mês.</b> Personal, psicólogo, professor, manicure. Cadastre os clientes, veja quem pagou e mande a cobrança pronta pelo WhatsApp. É só ativar nos ajustes.</p>
       </div>
@@ -896,7 +896,7 @@
       <div class="tile surge">
         <div class="quadro"><div class="ui"><div class="s">Total guardado</div><div style="font-size:26px;font-weight:600;letter-spacing:-.03em;margin:6px 0 12px">R$ 8.450</div><div class="item"><div class="bola">🛟</div><div><div class="t">Reserva</div><div class="s">atualizado em 10/12</div></div><span class="v">R$ 6.200</span></div><div class="item"><div class="bola">🌱</div><div><div class="t">Tesouro</div><div class="s">aporte de R$ 250</div></div><span class="v">R$ 2.250</span></div></div></div>
         <div class="rot"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 4 3.5 7-8M15 7.5h5v5"/></svg></span><span class="nome">Investimentos</span></div>
-        <p><b>O que você guarda também aparece.</b> Registre cada aporte: ele sai do saldo do mês e soma no total guardado. O app só acompanha, não indica onde investir.</p>
+        <p><b>O que você guarda também aparece.</b> Registre cada aporte: ele sai do saldo do mês e soma no total guardado. O app só acompanha, não indica onde Investir.</p>
       </div>
 
       <div class="tile surge">
@@ -942,13 +942,13 @@
     <div class="cab surge"><h2>Por dentro do app.</h2><p id="dicaDentro">Toque em cada etapa para ver a tela.</p></div>
     <div class="dentro surge">
       <div class="etapas">
-        <button class="etapa on" data-img="lp/img/inicio.webp?v=2712"><h4>Visão do mês</h4><p>Receita, despesa, o que ainda falta pagar e o que sobra depois de tudo, numa tela só.</p></button>
-        <button class="etapa" data-img="lp/img/lancar.webp"><h4>Lançar um gasto</h4><p>Valor, onde foi e como pagou. Menos de cinco segundos.</p></button>
-        <button class="etapa" data-img="lp/img/cartoes.webp"><h4>Todos os cartões num só lugar</h4><p>Nubank, Inter, o do mercado: a fatura, o vencimento e o limite que sobra de cada um, lado a lado.</p></button>
+        <button class="etapa on" data-img="lp/img/inicio.webp?v=3112"><h4>Visão do mês</h4><p>Receita, despesa, o que ainda falta pagar e o que sobra depois de tudo, numa tela só.</p></button>
+        <button class="etapa" data-img="lp/img/lancar.webp?v=3112"><h4>Lançar um gasto</h4><p>Valor, onde foi e como pagou. Menos de cinco segundos.</p></button>
+        <button class="etapa" data-img="lp/img/cartoes.webp?v=3112"><h4>Todos os cartões num só lugar</h4><p>Nubank, Inter, o do mercado: a fatura, o vencimento e o limite que sobra de cada um, lado a lado.</p></button>
         <button class="etapa" data-img="lp/img/parcelas.webp"><h4>Parcelas dos próximos meses</h4><p>Quanto de cada mês futuro já está comprometido pelas compras parceladas.</p></button>
         <button class="etapa" data-img="lp/img/auditoria.webp"><h4>Auditoria</h4><p>O que subiu, o que caiu e onde dá para cortar, escrito em português claro.</p></button>
       </div>
-      <div class="iphone"><div class="tela"><img id="telaDentro" src="lp/img/inicio.webp?v=2712" alt="Tela do aplicativo"></div></div>
+      <div class="iphone"><div class="tela"><img id="telaDentro" src="lp/img/inicio.webp?v=3112" alt="Tela do aplicativo"></div></div>
     </div>
   </div>
 </section>
@@ -957,7 +957,7 @@
   <div class="wrap">
     <div class="cab surge"><h2>Recursos que simplificam o mês.</h2><p>Tudo incluído nos dois planos, sem recurso bloqueado.</p></div>
     <div class="rec surge">
-      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></svg><h4>Escreva do seu jeito</h4><p>"Uber 23 no crédito" já vira lançamento, com categoria e forma de pagamento.</p></div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></svg><h4>Escreva do seu jeito</h4><p>"Uber 23 no Crédito" já vira lançamento, com categoria e forma de pagamento.</p></div>
       <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.500 7 2.500 7h-17S6 15 6 9zM10 20a2 2 0 0 0 4 0"/></svg><h4>Lembretes de vencimento</h4><p>Aviso no celular antes de a conta vencer, e insistência enquanto não for paga.</p></div>
       <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.500-8.500a3.300 3.300 0 0 1 4.700 4.700L9.700 17.200a1.700 1.700 0 0 1-2.400-2.400L15 7"/></svg><h4>Comprovantes anexados</h4><p>Fotografe o comprovante ao pagar. Ele fica guardado junto da conta por 12 meses.</p></div>
       <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg><h4>Semana e mês comparados</h4><p>Compare com o mesmo trecho do mês anterior, sem distorção de mês pela metade.</p></div>
@@ -965,7 +965,7 @@
       <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 10.5L12 15l4.500-4.500M5 20h14"/></svg><h4>Relatório para compartilhar</h4><p>A auditoria vira uma imagem pronta para mandar no WhatsApp.</p></div>
       <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><h4>Assinaturas no cartão</h4><p>Netflix, música, academia: veja quanto as assinaturas custam por mês e por ano. O app lança sozinho no dia da cobrança e cai na fatura certa.</p></div>
       <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.500 4.500 0 0 0 .6-8.960A6 6 0 0 0 6.300 11.200 4 4 0 0 0 7 19z"/></svg><h4>Dados na nuvem</h4><p>Trocou de aparelho? Entre com e-mail e senha e está tudo lá.</p></div>
-      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 6.5"/><path d="M18.5 14.8c1.7.7 2.8 2.4 3 5.2"/></svg><h4>Quem te deve, quem você deve</h4><p>Emprestou pro cunhado? Anote e o app lembra. Se o dinheiro saiu agora, ele lança a saída. Quando a pessoa pagar, lança a volta.</p></div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 6.5"/><path d="M18.5 14.8c1.7.7 2.8 2.4 3 5.2"/></svg><h4>Quem te deve, quem você deve</h4><p>Emprestou pro cunhado? Anote e o app lembra. Se o Dinheiro saiu agora, ele lança a saída. Quando a pessoa pagar, lança a volta.</p></div>
     </div>
   </div>
 </section>
@@ -1007,7 +1007,7 @@
       <details open><summary>Preciso conectar minha conta do banco?</summary><p>Não. O FlowCents não se conecta a banco nenhum e nunca pede senha bancária. Você lança o que gastou, em segundos, e o app organiza.</p></details>
       <details><summary>Tem mensalidade ou alguma cobrança depois?</summary><p>Não. Você paga uma vez e usa. Não há renovação automática nem cobrança recorrente.</p></details>
       
-      <details><summary>As aulas são do FlowCents?</summary><p>Os vídeos são de canais de educação financeira do YouTube e tocam dentro do app. O FlowCents organiza as trilhas e escreve o resumo e a prática de cada aula. É conteúdo educativo, não recomendação de investimento.</p></details>
+      <details><summary>As aulas são do FlowCents?</summary><p>Os vídeos são de canais de educação financeira do YouTube e tocam dentro do app. O FlowCents organiza as trilhas e escreve o resumo e a prática de cada aula. É conteúdo educativo, não recomendação de Investimento.</p></details>
       <details><summary>O modo profissional custa a mais?</summary><p>Não. Ele já vem nos dois planos. É só ativar nos ajustes, e a aba Clientes aparece no menu.</p></details>
       <details><summary>Como recebo o acesso?</summary><p>Depois da compra você recebe por e-mail um código de acesso. É só criar sua conta no app e digitar o código.</p></details>
       <details><summary>Posso começar no individual e passar para o casal depois?</summary><p>Por enquanto a troca não é automática. Se existe chance de usar a dois, comece pelo casal: são só R$ 10 a mais, uma vez, e a segunda pessoa entra quando quiser.</p></details>
@@ -1030,7 +1030,7 @@
           <a class="pill clara" href="app/?demo=1" target="_blank" rel="noopener">Mexer na demonstração</a>
         </div>
       </div>
-      <div class="lado"><img src="lp/img/inicio.webp?v=2712" alt="Tela inicial do FlowCents" loading="lazy"></div>
+      <div class="lado"><img src="lp/img/inicio.webp?v=3112" alt="Tela inicial do FlowCents" loading="lazy"></div>
     </div>
   </div>
 </section>
