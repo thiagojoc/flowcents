@@ -346,6 +346,15 @@
     .ff-pop{animation:ffPop .3s cubic-bezier(.2,.8,.3,1) both;}
     @keyframes ffSobePop{0%{transform:translateY(60px) scale(.7);opacity:0}70%{transform:translateY(-4px) scale(1.02);opacity:1}100%{transform:none;opacity:1}}
     .edit-modal-bg:not(.hidden) .edit-modal{animation:ffSobePop .3s cubic-bezier(.2,.8,.3,1) both;transform-origin:50% 100%;}
+    /* Gravando: o Parar vira o maior botão da tela, vermelho cheio e pulsando. */
+    #vozLinha{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;}
+    #vozLinha.ouvindo #voiceBtn{order:-1;flex:1 0 100%;padding:18px!important;font-size:18px;font-weight:800;border-radius:16px;background:#d92648!important;border-color:#ff8a9e!important;color:#fff!important;display:flex;align-items:center;justify-content:center;gap:12px;animation:vozPulsa 1.3s ease-out infinite;}
+    #vozLinha.ouvindo .btn-primary{opacity:.35;}
+    #voiceBtn .qd{width:18px;height:18px;border-radius:4px;background:#fff;}
+    #voiceBtn .ondas{display:inline-flex;align-items:center;gap:3px;height:22px;}#voiceBtn .ondas i{width:4px;height:100%;border-radius:3px;background:#fff;animation:vozOnda .7s ease-in-out infinite alternate;}#voiceBtn .ondas i:nth-child(2){animation-delay:.2s}#voiceBtn .ondas i:nth-child(3){animation-delay:.4s}
+    @keyframes vozPulsa{0%{box-shadow:0 0 0 0 rgba(255,77,109,.65)}100%{box-shadow:0 0 0 18px rgba(255,77,109,0)}}
+    @keyframes vozOnda{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+    @media (prefers-reduced-motion:reduce){#vozLinha.ouvindo #voiceBtn,#voiceBtn .ondas i{animation:none;}#vozLinha.ouvindo #voiceBtn{box-shadow:0 0 0 5px rgba(255,77,109,.4);}}
     @media (prefers-reduced-motion:reduce){.ff-pop,.edit-modal-bg:not(.hidden) .edit-modal{animation:none;}}
     .edit-modal-bg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;pointer-events:all;}
     .edit-modal-bg.hidden{display:none!important;pointer-events:none;}
@@ -3379,7 +3388,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261231001101';
+const VERSAO_APP = '20261231005430';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -6164,9 +6173,9 @@ function renderLaunch(){
             <div><div class="input-label">PARCELAS</div><select id="quickInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
           </div>
         </div>
-        <div style="display:flex;gap:10px;margin-top:10px;">
+        <div id="vozLinha" class="${_vozAberta ? 'ouvindo' : ''}">
           <button class="btn btn-primary" style="flex:1;" onclick="handleTextSubmit()">Lançar →</button>
-          <button id="voiceBtn" class="btn btn-secondary btn-sm" onclick="alternarVoz(event)" aria-label="Falar o gasto" style="width:auto;padding:0 18px;user-select:none;">🎤 Falar</button>
+          <button id="voiceBtn" class="btn btn-secondary btn-sm" onclick="alternarVoz(event)" aria-label="${_vozAberta ? 'Parar de gravar' : 'Falar o gasto'}" style="width:auto;padding:0 18px;user-select:none;">${rotuloVoz()}</button>
         </div>
       </div>`;
     }
@@ -7285,7 +7294,7 @@ const AJUDA_NICK = [
   { k:'conta-pagar', re:/(marc|dar baixa|dou baixa|quit).*(conta|boleto|fatura|pag)|como (eu )?pago|(conta|boleto|fatura).*(como paga|ja pag)/,
     t:'Em Finanças > Contas a pagar, marque a caixinha da conta: o valor sai do saldo na hora. Para desfazer, desmarque. O botão Paguei dos avisos de vencimento faz o mesmo.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'lancar-voz', re:/\b(voz|falar|falando|microfone|ditar|audio)\b/,
-    t:'Em Lançar > Lançar por voz, toque em Falar, diga o gasto e toque em Parar. Confira o texto e toque em Lançar. Exemplo: "Gastei 89 no mercado no pix".', ir:['Abrir Lançar', () => navigate('launch')] },
+    t:'Em Lançar > Lançar por voz, toque em Falar, diga o gasto e toque no botão vermelho para parar. Confira o texto e toque em Lançar. Exemplo: "Gastei 89 no mercado no pix".', ir:['Abrir Lançar', () => navigate('launch')] },
   { k:'extrato-importar', re:/(import|subir|carreg|envi).*(extrato|ofx|csv|arquivo)|extrato do banco|\bofx\b/,
     t:'Lançar > Extrato. Escolha se o arquivo é da conta ou da fatura de um cartão e toque em Escolher arquivo (.ofx ou .csv, baixado no app do banco). Você revisa a lista antes de importar.', ir:['Abrir Lançar', () => navigate('launch')] },
   { k:'lancamento-editar', re:/(edit|corrig|alter|apag|exclu|remov|delet).*(lancamento|gasto|despesa|compra|transacao|entrada|receita)|lancei errado|lancei (em )?dobro/,
@@ -7385,15 +7394,56 @@ function gastoNaCategoria(cat, mes){
   const ls = (state.transactions || []).filter(t => eh(t) && (t.date || '').startsWith(mes)), total = c2(ls.reduce((a, t) => a + (Number(t.value) || 0), 0));
   const depois = c2(ls.reduce((a, t) => a + impactosDaTransacao(t).filter(i => i.mes > mes).reduce((x, i) => x + i.valor, 0), 0));
   const contas = c2(contasComoDespesa(mes).filter(eh).reduce((a, t) => a + t.value, 0));
-  return { ls, total, depois, contas };
+  const credito = c2(ls.filter(t => t.paymentMethod === 'crédito').reduce((a, t) => a + (Number(t.value) || 0), 0));
+  return { ls, total, depois, contas, credito };
+}
+// O que foi gasto no mês, pela data da compra e pelo valor cheio, com o quanto disso foi no crédito.
+function gastosDoMes(mes){
+  const c2 = n => Math.round(n * 100) / 100, m = {}, soma = (k, v, cr) => { const x = m[k] || (m[k] = { nome: k, valor: 0, credito: 0 }); x.valor += v; if(cr) x.credito += v; };
+  let compras = 0, credito = 0, contas = 0;
+  (state.transactions || []).filter(t => t.type === 'expense' && (t.date || '').startsWith(mes)).forEach(t => { const v = Number(t.value) || 0, cr = t.paymentMethod === 'crédito'; compras += v; if(cr) credito += v; soma(normCat(t.category || 'outros'), v, cr); });
+  contasComoDespesa(mes).filter(t => t.type === 'expense').forEach(t => { contas += t.value; soma(normCat(t.category || 'outros'), t.value); });
+  return { cats: Object.values(m).map(x => ({ nome: x.nome, valor: c2(x.valor), credito: c2(x.credito) })).sort((a, b) => b.valor - a.valor), compras: c2(compras), credito: c2(credito), contas: c2(contas), total: c2(compras + contas), quando: 'Em ' + MONTHS[parseInt(mes.slice(5)) - 1].toLowerCase() };
 }
 function falaDaCategoria(cat, mes){
   const g = gastoNaCategoria(cat, mes), nome = nomeCat(cat), quando = 'Em ' + MONTHS[parseInt(mes.slice(5)) - 1].toLowerCase() + (mes.slice(0, 4) !== mesAtualReal().slice(0, 4) ? ' de ' + mes.slice(0, 4) : '');
   const contas = g.contas > 0 ? ` ${g.ls.length ? 'Fora isso, você pagou' : 'Você pagou'} ${BRL(g.contas)} em contas dessa categoria.` : '';
   if(!g.ls.length) return `${quando} não há compra lançada em ${nome}.${contas}`;
-  return `${quando} você gastou ${BRL(g.total)} em ${nome}, em ${plural(g.ls.length, 'compra', 'compras')}. É o mesmo valor do Histórico.${g.depois > 0 ? ` Desse total, ${BRL(g.depois)} é crédito que só vence nos próximos meses.` : ''}${contas}`;
+  return `${quando} você gastou ${BRL(g.total)} em ${nome}, em ${plural(g.ls.length, 'compra', 'compras')}.${g.credito > 0 ? ` Desse total, ${BRL(g.credito)} foi no crédito${g.depois > 0 ? (g.depois >= g.credito ? ', que vence nos próximos meses' : ', e ' + BRL(g.depois) + ' disso vence nos próximos meses') : ''}.` : ''}${contas}`;
 }
 function verCategoriaNoHistorico(cat, mes){ limparFiltrosHist(); _histFilter = 'month'; _histBusca = ''; _histTipo = 'expense'; _histCatF = cat; state.month = mes; navigate('history'); }
+// Papo: cumprimento, "tudo bem?", obrigado, tchau. Só entra quando a mensagem é
+// só isso; "oi, quanto sobra?" segue para a resposta da pergunta.
+let _nickPapo = 0;
+function papoDoNick(pergunta, sobra, entrou){
+  const eu = apelidoUsuario(), v = eu ? ', ' + eu : '', um = l => l[_nickPapo++ % l.length];
+  let p = normCat(pergunta || '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if(!p || p.length > 70) return null;
+  p = p.replace(/\b(nick|nico|meu amigo|amigo|mano|cara|parceiro|querido|meu velho|por favor)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const oi = /^(oie?|oi+|ola|opa|eai|e ai|fala|fala ai|salve|bom dia|boa tarde|boa noite|hey|alo)\b/;
+  let saudou = '', m; while((m = p.match(oi))){ if(!/^e ai$/.test(m[0]) || !saudou) saudou = saudou && !/^bo[am]/.test(m[0]) ? saudou : m[0]; p = p.slice(m[0].length).trim(); }
+  const h = new Date().getHours(), turno = h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  const abre = /^bo[am]/.test(saudou) ? turno + v + '! ' : saudou ? `Oi${v}! ` : '';
+  const mes = !entrou ? '' : sobra >= 0 ? ` No seu mês, depois das contas, sobram ${BRL(sobra)}.` : ` No seu mês, depois das contas, faltam ${BRL(-sobra)}. Quer ver onde dá para cortar?`;
+  const estado = sobra < 0 ? 'pensando' : 'feliz';
+  if(/^(e )?(ta |esta |ta tudo |esta tudo |tudo |td )(bem|bom|certo|joia|beleza|tranquilo|ok|blz)( (com voce|contigo|ai|por ai))?( e (voce|vc|ai|contigo))?$|^(beleza|blz|suave|tranquilo|de boa)$|^como (voce |vc |que voce )?(vai|esta|ta|anda)( (voce|vc|as coisas|a vida|ai))?$|^como (vao|estao) as coisas$|^(voce|vc) (esta|ta) bem$/.test(p))
+    return [abre + um(['Tudo bem por aqui.', 'Tudo certo, obrigado por perguntar.', 'Tudo ótimo.']) + mes + (sobra >= 0 ? ' E você, como está?' : ''), estado];
+  if(!p && saudou) return [abre + um(['Como posso ajudar hoje?', 'O que você quer ver no seu mês?', 'Pode perguntar.']) + mes, 'acenando'];
+  if(/^((eu )?(to|tou|estou|tambem|tudo)|vou)( tambem| tudo)? ?(bem|bom|otimo|otima|certo|joia|tranquilo|tranquila|indo|de boa)( tambem)?( gracas a deus| obrigad[oa])?( e (voce|vc))?$|^(bem|otimo|otima|melhor agora)( gracas a deus| obrigad[oa])?$/.test(p))
+    return [abre + um(['Que bom! Quer dar uma olhada em alguma coisa do mês?', 'Boa! Se quiser, vejo o que vence esta semana.']), 'feliz'];
+  if(/^(eu )?(to|tou|estou|ando)?( meio| muito| bem| um pouco)? ?(mal|triste|cansad[oa]|preocupad[oa]|ansios[oa]|estressad[oa]|desanimad[oa]|nao muito bem|mais ou menos|apertad[oa])$/.test(p))
+    return [abre + 'Sinto muito que esteja assim. Se for por causa de dinheiro, a gente olha uma coisa de cada vez: pergunte "o que vence esta semana?" e começamos por aí.', 'pensando'];
+  if(/^(muito |mt )?(obrigad[oa]|brigad[oa]|valeu|vlw|agradecid[oa]|obg)( demais| mesmo| viu| pela ajuda)?$/.test(p)) return [um(['Por nada' + v + '! Quando quiser, é só perguntar.', 'Imagina! Estou aqui.', 'De nada! Bora cuidar desse dinheiro.']), 'feliz'];
+  if(/^(tchau|ate mais|ate logo|ate amanha|falou|flw|fui|vou dormir|xau)( ate mais| ate amanha)?$/.test(p)) return [`Até mais${v}! Gastou, anota aqui.`, 'acenando'];
+  if(/^(voce|vc) (e|eh) (um |uma )?(robo|ia|inteligencia artificial|humano|pessoa|de verdade|real|gente)|^(voce|vc) (existe|e quem)/.test(p)) return [`Sou o ${NICO.nome}, o ajudante do FlowCents. Não sou uma pessoa: faço as contas com o que você lança aqui no app.`, 'explicando'];
+  if(/^(qual (e )?(o )?seu nome|como (voce|vc) se chama|quem (e|eh) (voce|vc))$/.test(p)) return [`Eu sou o ${NICO.nome}, prazer${v}! Cuido das contas do seu mês com você.`, 'acenando'];
+  if(/^((voce|vc) (e|eh) )?(muito |demais |bem )?(legal|top|show|show de bola|massa|bom|boa|incrivel|perfeito|perfeita|otimo|inteligente|esperto|fera|gostei|gostei de voce|parabens|adorei|maravilha)( demais)?$/.test(p)) return [um(['Que bom que gostou! Quer ver mais alguma coisa?', 'Fico feliz! Pode mandar outra.']), 'feliz'];
+  if(/^((voce|vc) (e|eh) )?(burro|chato|ruim|inutil|pessimo|lixo|fraco|idiota)|^(nao gostei|nao era isso|nao foi isso|nao entendeu|voce nao entendeu|vc nao entendeu|resposta errada|(ta|esta) errado)$/.test(p)) return ['Desculpe, não te entendi direito. Escreva de outro jeito, com o nome da conta, da categoria ou do mês, que eu tento de novo.', 'pensando'];
+  if(/^(conta|me conta|fala|manda)( ai)? uma? piada$|^piada$/.test(p)) return [um(['Por que a fatura nunca se perde? Porque ela sempre sabe o caminho da sua casa.', 'O cartão falou para o salário: "fica tranquilo, eu te espero no dia 5". E esperou mesmo.']), 'feliz'];
+  if(/^(ok|okay|certo|entendi|ta|ta bom|esta bom|beleza entao|sim|isso|aham|uhum|combinado|k+|(ha|rs|kk)+)$/.test(p)) return [um(['Combinado! Quer ver mais alguma coisa?', 'Fechado. É só perguntar.']), 'feliz'];
+  if(/^(nao|nada|nada nao|so isso|por enquanto nao|nao obrigad[oa])$/.test(p)) return ['Tudo bem! Estou aqui quando precisar.', 'acenando'];
+  return null;
+}
 function respostaMascote(pergunta){
   const p = normCat(pergunta || '').replace(/[?!.]+$/, ''), mes = state.month, mt = getMonthTx(mes);
   const entrou = calcIncome(mt), saiu = saidaDoMes(mt, mes);
@@ -7404,7 +7454,8 @@ function respostaMascote(pergunta){
   const hoje = todayStr(), mesReal = mesAtualReal();
   const abertasDoMes = () => (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id)));
 
-  if(/^(obrigad|valeu|brigad|show|top|legal|perfeito|otimo)/.test(p)) return R('Por nada! Quando quiser, é só perguntar.', 'feliz');
+  const papo = papoDoNick(pergunta, sobra, entrou);
+  if(papo) return R(papo[0], papo[1]);
   if(/^(quem e voce|o que voce (faz|sabe)|ajuda|me ajuda|o que posso perguntar)/.test(p))
     return R(`Eu sou o ${NICO.nome}. Sei dizer quanto sobra no mês, o que falta pagar, o que vence, como está a fatura, as parcelas e as metas. Faço contas de guardar e de parcelas. E mostro onde fica cada coisa no app: pergunte "como cadastro um cartão?".`, 'acenando');
 
@@ -7606,11 +7657,14 @@ function respostaMascote(pergunta){
   const tot = getCatTotals(mt);
   if(catCit){ _nickAssunto = { cat: catCit, mes: mCit || mes }; return R(falaDaCategoria(catCit, mCit || mes), 'pensando', ['Ver no Histórico', () => verCategoriaNoHistorico(catCit, mCit || mes)]); }
   if(/(mais gast|maior gasto|onde gast|para onde)/.test(p)){
-    if(!tot.length) return R('Ainda não há gastos lançados neste mês.', 'parado');
-    return R(`O que mais pesou neste mês: ${tot.slice(0, 3).map(c => nomeCat(c.name) + ' com ' + BRL(c.value)).join(', ')}. Aqui conto o que saiu do bolso neste mês: crédito que vence depois fica para o mês dele.`, 'pensando');
+    const g = gastosDoMes(mes); if(!g.total) return R('Ainda não há gastos lançados neste mês.', 'parado');
+    return R(`${g.quando} você mais gastou com: ${g.cats.slice(0, 3).map(c => nomeCat(c.nome) + ', ' + BRL(c.valor) + (c.credito > 0 ? (c.credito >= c.valor ? ' (tudo no crédito)' : ' (' + BRL(c.credito) + ' no crédito)') : '')).join('; ')}.`, 'pensando');
   }
   if(/(entrou|receb|ganhei|receita|renda)/.test(p)) return R(`Neste mês entrou ${BRL(entrou)}.`, entrou > 0 ? 'feliz' : 'parado');
-  if(/(gastei|gasto total|saiu|despesa)/.test(p)) return R(`Neste mês já saiu ${BRL(saiu)} do seu bolso, contando contas e faturas pagas.`, 'pensando');
+  if(/(gastei|gasto total|saiu|despesa)/.test(p)){
+    const g = gastosDoMes(mes); if(!g.total) return R('Ainda não há gastos lançados neste mês.', 'parado');
+    return R(`${g.quando} você gastou ${BRL(g.total)}: ${BRL(g.compras)} em compras${g.credito > 0 ? ', sendo ' + BRL(g.credito) + ' no crédito' : ''}${g.contas > 0 ? ', e ' + BRL(g.contas) + ' em contas pagas' : ''}.`, 'pensando');
+  }
   if(/(investi|guardad|patrimonio)/.test(p)) return R(totalInvestido() > 0 ? `Você tem ${BRL(totalInvestido())} anotados em investimentos.` : 'Você ainda não anotou investimentos. Dá para cadastrar em Finanças > Investimentos.', 'pensando');
   if(/(lancar|lanco|como uso|anotar|como faco (pra|para) (lancar|anotar|registrar))/.test(p)) return R('Toque em Lançar, digite o valor, escolha onde foi e como pagou. Se preferir, fale: "mercado 150 no pix".', 'acenando');
   if(/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/.test(p)) return R(`Oi${apelidoUsuario() ? ', ' + apelidoUsuario() : ''}! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.`, 'acenando');
@@ -12738,35 +12792,6 @@ async function handleTextSubmit(){
   _fraseRecusada = state.lastResult && !state.lastResult.ok ? text : '';
 }
 
-let recognition=null;
-function handleVoice(){
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){alert("Use o Chrome ou o ditado nativo do iPhone (microfone 🎤 no teclado).");return;}
-  if(state.listening){recognition?.stop();return;}
-  recognition=new SR();
-  recognition.lang="pt-BR";recognition.continuous=false;recognition.interimResults=true;
-  recognition.onstart=()=>{
-    state.listening=true;
-    const btn=document.getElementById("voiceBtn");
-    if(btn){btn.textContent="⏹ Parar";btn.style.background="rgba(255,77,109,0.15)";btn.style.borderColor="rgba(255,77,109,0.3)";btn.style.color="#ff4d6d";}
-    const inp=document.getElementById("cmdInput");if(inp) inp.placeholder="🎤 Ouvindo...";
-  };
-  recognition.onresult=e=>{const txt=Array.from(e.results).map(r=>r[0].transcript).join("");const inp=document.getElementById("cmdInput");if(inp) inp.value=txt;};
-  recognition.onend=()=>{
-    state.listening=false;
-    const btn=document.getElementById("voiceBtn");
-    if(btn){btn.textContent="🎤 Voz";btn.style.background="";btn.style.borderColor="";btn.style.color="";}
-    const inp=document.getElementById("cmdInput");if(inp&&inp.placeholder.includes("Ouvindo")) inp.placeholder='Ex: "Gastei 89 no mercado no pix"';
-  };
-  recognition.onerror=e=>{
-    state.listening=false;
-    const btn=document.getElementById("voiceBtn");if(btn){btn.textContent="🎤 Voz";btn.style.background="";btn.style.borderColor="";btn.style.color="";}
-    if(e.error==="not-allowed") alert("Permissão do microfone negada. Clique no cadeado na barra do Chrome e habilite.");
-    else if(e.error==="no-speech") alert("Nenhuma fala detectada. Tente novamente.");
-  };
-  recognition.start();
-}
-
 async function handleManualSubmit(){
   const type=document.getElementById('mType')?.value,value=lerValor(document.getElementById('mValue')?.value),desc=document.getElementById('mDesc')?.value?.trim(),cat=document.getElementById('mCat')?.value,person=document.getElementById('mPerson')?.value,payment=document.getElementById('mPayment')?.value,date=document.getElementById('mDate')?.value||todayStr();
   if(!value||value<=0){alert('Falta o valor.');document.getElementById('mValue')?.focus();return;}
@@ -14155,6 +14180,13 @@ async function saveEdit(){
 
 // ── iOS Safari voice — hold to record ─────────────────────────────
 let _voiceRec = null;
+var _vozAberta = false;
+function rotuloVoz(){ return _vozAberta ? '<span class="qd"></span><span>Toque para parar</span><span class="ondas"><i></i><i></i><i></i></span>' : '🎤 Falar'; }
+function pintarVoz(ligada){
+  _vozAberta = ligada;
+  document.getElementById('vozLinha')?.classList.toggle('ouvindo', ligada);
+  const b = document.getElementById('voiceBtn'); if(b){ b.innerHTML = rotuloVoz(); b.setAttribute('aria-label', ligada ? 'Parar de gravar' : 'Falar o gasto'); }
+}
 function alternarVoz(e){ if(_voiceRec) handleVoiceEnd(e); else handleVoiceStart(e); }
 function handleVoiceStart(e){
   e.preventDefault();
@@ -14165,28 +14197,23 @@ function handleVoiceStart(e){
   _voiceRec.lang = "pt-BR";
   _voiceRec.continuous = true;
   _voiceRec.interimResults = true;
-  _voiceRec.onstart = () => {
-    const btn = document.getElementById("voiceBtn");
-    if(btn){ btn.textContent="🔴 Parar"; btn.style.background="rgba(255,77,109,0.2)"; btn.style.borderColor="rgba(255,77,109,0.4)"; btn.style.color="#ff4d6d"; }
-  };
+  _voiceRec.onstart = () => pintarVoz(true);
   _voiceRec.onresult = e => {
     const txt = Array.from(e.results).map(r=>r[0].transcript).join("");
     const inp = document.getElementById("cmdInput");
     if(inp) inp.value = txt;
   };
   _voiceRec.onerror = e => {
-    const btn = document.getElementById("voiceBtn");
-    if(btn){ btn.textContent="🎤 Falar"; btn.style.background=""; btn.style.borderColor=""; btn.style.color=""; }
+    pintarVoz(false);
     if(e.error==="not-allowed") alert("Permissão do microfone negada. Vá em Configurações > Safari > Microfone e habilite.");
   };
-  _voiceRec.onend = () => { _voiceRec = null; const btn = document.getElementById("voiceBtn"); if(btn){ btn.textContent="🎤 Falar"; btn.style.background=""; btn.style.borderColor=""; btn.style.color=""; } };
+  _voiceRec.onend = () => { _voiceRec = null; pintarVoz(false); };
   _voiceRec.start();
 }
 function handleVoiceEnd(e){
   e.preventDefault();
   if(_voiceRec){ try{_voiceRec.stop();}catch(e){} _voiceRec=null; }
-  const btn = document.getElementById("voiceBtn");
-  if(btn){ btn.textContent="🎤 Falar"; btn.style.background=""; btn.style.borderColor=""; btn.style.color=""; }
+  pintarVoz(false);
 }
 
 // ═══════════════════════════════════════════════════

@@ -16,11 +16,16 @@ async def rodar():
             Q = lambda q: pg.evaluate("q=>respostaMascote(q).texto.replace(/\\u00a0/g,' ')", q)
             for q in ('Quanto gastei em alimentação?', 'quanto eu gastei com alimentacao este mês', 'gastos com mercado', 'quanto foi em alimentação'):
                 x = await Q(q); ok('R$ 950,00' in x and '3 compras' in x, f'{q} -> {x}')
-            ok('só vence nos próximos meses' in x, 'e diz quanto é crédito que vence depois')
+            ok('R$ 900,00 foi no crédito' in x, 'e diz quanto foi no crédito'); x = await Q('No que mais gastei esse mês?'); ok('Alimentação, R$ 950,00 (R$ 900,00 no crédito)' in x and 'Transporte, R$ 12,00' in x, x); x = await Q('quanto gastei este mês?'); ok('R$ 962,00' in x and 'R$ 900,00 no crédito' in x, x)
             await pg.evaluate("verCategoriaNoHistorico('alimentacao',mesAtualReal())"); await pg.wait_for_timeout(500); h = await pg.evaluate("[_histCatF,calcExpense(getHistTx().filter(passaFiltroHist)),document.getElementById('content').innerText.includes('950,00')]"); ok(h == ['alimentacao', 950, True], f'o Histórico mostra o mesmo valor {h}')
             await pg.evaluate("limparFiltrosHist()"); x = await Q('e em transporte?'); ok('R$ 12,00' in x, 'continua: ' + x); x = await Q('e no mês passado?'); ok('não há compra' in x and 'Transporte' in x, 'lembra da categoria: ' + x)
             x = await Q('e em alimentação?'); ok('R$ 20,00' in x, 'lembra do mês: ' + x); await Q('quanto gastei em alimentação este mês'); x = await Q('quais foram?'); ok('Cesta, R$ 600,00' in x and 'Atacado' in x and 'Onibus' not in x, 'detalha: ' + x)
             x = await Q('como sair das dívidas'); ok('você gastou' not in x and 'não há compra' not in x, 'conselho não vira categoria: ' + x[:70]); x = await Q('quanto gastei hoje'); ok('Hoje' in x, 'hoje segue igual')
+            for q, tem in (('E aí, Nick. Tudo bem?', 'Tud'), ('oi', 'Oi'), ('bom dia nick', '!'), ('como vai você?', 'Tud'), ('tô bem, obrigado', ''), ('valeu demais', ''), ('você é um robô?', 'Não sou uma pessoa'), ('qual seu nome?', 'Nick'), ('tchau', 'Até mais'), ('kkkk', ''), ('estou preocupado', 'Sinto muito'), ('não foi isso', 'Desculpe'), ('conta uma piada', ''), ('legal', '')):
+                r = await pg.evaluate("q=>{const x=respostaMascote(q);return [!!papoDoNick(q,1,1),!!x.naoSei,x.texto]}", q); ok(r[0] and not r[1] and tem in r[2] and 'Pergunte sobre o seu mês' not in r[2], f'papo: {q} -> {r[2][:95]}')
+            a, d = await Q('tudo bem?'), await Q('tudo bem?'); ok(a != d, 'não repete a mesma frase')
+            for q in ('oi nick, quanto sobra este mês?', 'e aí, quanto gastei em alimentação?', 'fala nick, o que vence esta semana?', 'está tudo pago?', 'bom, quanto falta pagar', 'tudo que gastei em transporte'):
+                ok(await pg.evaluate("q=>papoDoNick(q,1,1)", q) is None, 'pergunta de verdade não vira papo: ' + q)
             await pg.evaluate("abrirMascote()"); await pg.wait_for_timeout(300)
             for q in ('Quanto gastei em alimentação?', 'e em transporte?', 'Quanto sobra este mês?'):
                 await pg.fill('#nicoPergunta', q); await pg.press('#nicoPergunta', 'Enter'); await pg.wait_for_timeout(900)
@@ -29,7 +34,14 @@ async def rodar():
             if os.environ.get('FOTOS'): await pg.screenshot(path=f"{os.environ['FOTOS']}/nick-{nome}.png")
             await pg.evaluate("fecharMascote();abrirMascote()"); ok(await pg.locator('.nk-eu').count() == 3, 'fechar e abrir não apaga'); await pg.click('#nicoLimpar'); ok(await pg.locator('.nk-eu').count() == 0, 'limpar conversa')
             await pg.fill('#nicoPergunta', '<img src=x onerror=alert(1)>'); await pg.press('#nicoPergunta', 'Enter'); await pg.wait_for_timeout(900); ok(await pg.locator('#nicoFala img').count() == 0, 'texto da pessoa não vira código')
-            await pg.set_viewport_size({'width': 320, 'height': 568}); ok(await pg.evaluate("document.getElementById('nicoPergunta').getBoundingClientRect().bottom<=innerHeight&&document.getElementById('nicoFala').clientHeight>120"), 'cabe em 320 x 568'); ok(not erros, f'sem erro {erros[:2]}'); await b.close()
+            await pg.set_viewport_size({'width': 320, 'height': 568}); ok(await pg.evaluate("document.getElementById('nicoPergunta').getBoundingClientRect().bottom<=innerHeight&&document.getElementById('nicoFala').clientHeight>120"), 'cabe em 320 x 568')
+            # voz: enquanto grava, o Parar é o maior botão da tela
+            await pg.evaluate("()=>{fecharMascote();window.SpeechRecognition=window.webkitSpeechRecognition=function(){window._r=this;this.start=()=>this.onstart();this.stop=()=>this.onend()};_launchTab='text';state.lastResult=null;navigate('launch')}"); await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(400)
+            m = "(()=>{const b=document.getElementById('voiceBtn'),r=b.getBoundingClientRect(),c=getComputedStyle(b);return [Math.round(r.width),Math.round(r.height),c.backgroundColor,b.getAttribute('aria-label'),b.innerText.trim()]})()"
+            await pg.click('#voiceBtn'); await pg.wait_for_timeout(300); v = await pg.evaluate(m); ok(v[0] > 300 and v[1] >= 50 and v[2] == 'rgb(217, 38, 72)' and v[3] == 'Parar de gravar' and 'parar' in v[4], f'gravando: Parar em destaque {v}')
+            if os.environ.get('FOTOS'): await pg.screenshot(path=f"{os.environ['FOTOS']}/voz-{nome}.png")
+            await pg.evaluate("render()"); v = await pg.evaluate(m); ok(v[3] == 'Parar de gravar', 'se a tela redesenha, continua em destaque'); await pg.click('#voiceBtn'); await pg.wait_for_timeout(200); v = await pg.evaluate(m); ok(v[0] < 200 and 'Falar' in v[4], f'parou: volta ao normal {v}')
+            ok(not erros, f'sem erro {erros[:2]}'); await b.close()
 srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA)], cwd=RAIZ, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 try: asyncio.run(rodar())
 finally: srv.terminate()
