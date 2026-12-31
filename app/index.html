@@ -3392,7 +3392,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261231012908';
+const VERSAO_APP = '20261231115331';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7421,7 +7421,7 @@ function verCategoriaNoHistorico(cat, mes){ limparFiltrosHist(); _histFilter = '
 // Papo: cumprimento, "tudo bem?", obrigado, tchau. Só entra quando a mensagem é
 // só isso; "oi, quanto sobra?" segue para a resposta da pergunta.
 let _nickPapo = 0;
-function papoDoNick(pergunta, sobra, entrou){
+function papoDoNick(pergunta){
   const eu = apelidoUsuario(), v = eu ? ', ' + eu : '', um = l => l[_nickPapo++ % l.length];
   let p = normCat(pergunta || '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   if(!p || p.length > 70) return null;
@@ -7430,11 +7430,10 @@ function papoDoNick(pergunta, sobra, entrou){
   let saudou = '', m; while((m = p.match(oi))){ if(!/^e ai$/.test(m[0]) || !saudou) saudou = saudou && !/^bo[am]/.test(m[0]) ? saudou : m[0]; p = p.slice(m[0].length).trim(); }
   const h = new Date().getHours(), turno = h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   const abre = /^bo[am]/.test(saudou) ? turno + v + '! ' : saudou ? `Oi${v}! ` : '';
-  const mes = !entrou ? '' : sobra >= 0 ? ` No seu mês, depois das contas, sobram ${BRL(sobra)}.` : ` No seu mês, depois das contas, faltam ${BRL(-sobra)}. Quer ver onde dá para cortar?`;
-  const estado = sobra < 0 ? 'pensando' : 'feliz';
+  // Cumprimento é só cumprimento: valor do mês só aparece quando a pessoa pergunta.
   if(/^(e )?(ta |esta |ta tudo |esta tudo |tudo |td )(bem|bom|certo|joia|beleza|tranquilo|ok|blz)( (com voce|contigo|ai|por ai))?( e (voce|vc|ai|contigo))?$|^(beleza|blz|suave|tranquilo|de boa)$|^como (voce |vc |que voce )?(vai|esta|ta|anda)( (voce|vc|as coisas|a vida|ai))?$|^como (vao|estao) as coisas$|^(voce|vc) (esta|ta) bem$/.test(p))
-    return [abre + um(['Tudo bem por aqui.', 'Tudo certo, obrigado por perguntar.', 'Tudo ótimo.']) + mes + (sobra >= 0 ? ' E você, como está?' : ''), estado];
-  if(!p && saudou) return [abre + um(['Como posso ajudar hoje?', 'O que você quer ver no seu mês?', 'Pode perguntar.']) + mes, 'acenando'];
+    return [abre + um(['Tudo bem por aqui.', 'Tudo certo, obrigado por perguntar.', 'Tudo ótimo.']) + ' E você, como está?', 'feliz'];
+  if(!p && saudou) return [abre + um(['Como posso ajudar hoje?', 'O que você quer ver no seu mês?', 'Pode perguntar.']), 'acenando'];
   if(/^((eu )?(to|tou|estou|tambem|tudo)|vou)( tambem| tudo)? ?(bem|bom|otimo|otima|certo|joia|tranquilo|tranquila|indo|de boa)( tambem)?( gracas a deus| obrigad[oa])?( e (voce|vc))?$|^(bem|otimo|otima|melhor agora)( gracas a deus| obrigad[oa])?$/.test(p))
     return [abre + um(['Que bom! Quer dar uma olhada em alguma coisa do mês?', 'Boa! Se quiser, vejo o que vence esta semana.']), 'feliz'];
   if(/^(eu )?(to|tou|estou|ando)?( meio| muito| bem| um pouco)? ?(mal|triste|cansad[oa]|preocupad[oa]|ansios[oa]|estressad[oa]|desanimad[oa]|nao muito bem|mais ou menos|apertad[oa])$/.test(p))
@@ -7460,7 +7459,7 @@ function respostaMascote(pergunta){
   const hoje = todayStr(), mesReal = mesAtualReal();
   const abertasDoMes = () => (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id)));
 
-  const papo = papoDoNick(pergunta, sobra, entrou);
+  const papo = papoDoNick(pergunta);
   if(papo) return R(papo[0], papo[1]);
   if(/^(quem e voce|o que voce (faz|sabe)|ajuda|me ajuda|o que posso perguntar)/.test(p))
     return R(`Eu sou o ${NICO.nome}. Sei dizer quanto sobra no mês, o que falta pagar, o que vence, como está a fatura, as parcelas e as metas. Faço contas de guardar e de parcelas. E mostro onde fica cada coisa no app: pergunte "como cadastro um cartão?".`, 'acenando');
@@ -7481,7 +7480,7 @@ function respostaMascote(pergunta){
     if(/(ganhar mais|ganhar dinheiro|renda extra|aumentar (a |minha )?renda|fazer dinheiro|ganho extra|bico)/.test(p))
       return R(`Para ganhar mais, o caminho costuma ser vender algo que você já sabe fazer: um serviço nas horas vagas, revender, cozinhar, consertar, dar aula. Comece pequeno, sem gastar para começar, e anote cada entrada aqui como receita, para ver se vale a pena. ${entrou > 0 ? 'Neste mês entrou ' + BRL(entrou) + '. ' : ''}E enquanto a renda não cresce, cortar o que mais pesa no mês ajuda tanto quanto.`, 'explicando');
     if(/(ficar rico|enriquec|milionari|ganhar muito dinheiro|ficar milion)/.test(p))
-      return R(`Atalho não existe, e desconfie de quem promete. O que funciona é gastar menos do que entra, todo mês, e deixar a diferença rendendo por anos. ${sobra > 0 ? 'Neste mês, depois das contas, sobram ' + BRL(sobra) + '. ' : ''}Quer ver o efeito do tempo? Pergunte: "R$ 500 por mês por 10 anos".`, 'explicando');
+      return R(`Atalho não existe, e desconfie de quem promete. O que funciona é gastar menos do que entra, todo mês, e deixar a diferença rendendo por anos. Quer ver o efeito do tempo? Pergunte: "R$ 500 por mês por 10 anos".`, 'explicando');
     if(/(divida|endivid|nome sujo|negativad|sair do vermelho|no vermelho|cheque especial)/.test(p))
       return R('Comece listando todas as dívidas com o juro de cada uma. Pague primeiro a de juro mais alto, que costuma ser o rotativo do cartão e o cheque especial, e tente negociar: credor costuma dar desconto para quitar. Enquanto isso, cadastre as parcelas nas contas a pagar para nenhuma atrasar.', 'explicando', ['Abrir Contas a pagar', () => abrirFinancas('contas')]);
     if(/(reserva de emergencia|reserva emergencia|fundo de emergencia|reserva)/.test(p))
@@ -7779,8 +7778,16 @@ function arrastarNico(b){
   window.addEventListener('resize', () => posicionarNico(b, lerPosNico()));
 }
 // A conversa fica na tela, uma mensagem embaixo da outra, e continua ao fechar e
-// abrir o painel. Vive só na memória: fechou o app, começa outra.
-let _nickConversa = [], _nickPensando = 0;
+// abrir o painel. Vive só na memória e se limpa sozinha no mesmo prazo em que o
+// app volta para o Início (TELA_VALIDADE_MS): 5 minutos fora do app, ou 5
+// minutos sem mensagem com o painel fechado. Ninguém precisa limpar na mão.
+let _nickConversa = [], _nickPensando = 0, _nickUltima = 0, _nickSaiu = 0;
+function novaConversaNick(){ _nickAssunto = null; _nickConversa = []; _nickUltima = 0; }
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){ _nickSaiu = Date.now(); return; }
+  if(_nickSaiu && Date.now() - _nickSaiu > TELA_VALIDADE_MS){ novaConversaNick(); fecharMascote(); }
+  _nickSaiu = 0;
+});
 function desenharConversaNick(){
   const f = document.getElementById('nicoFala'); if(!f) return;
   f.innerHTML = '';
@@ -7797,7 +7804,6 @@ function desenharConversaNick(){
   if(_nickPensando > 0){ const d = document.createElement('div'); d.style.cssText = 'align-self:flex-start;padding:8px 14px;color:#7c8aa3;'; d.textContent = '...'; f.appendChild(d); }
   f.scrollTop = f.scrollHeight;
 }
-function limparConversaNick(){ _nickAssunto = null; _nickConversa = [{ de: 'nick', texto: 'Conversa limpa. O que você quer saber?' }]; desenharConversaNick(); }
 function abrirMascote(){
   estiloMascote();
   document.getElementById('nicoPainel')?.remove();
@@ -7809,7 +7815,7 @@ function abrirMascote(){
   t.innerHTML = `<div style="background:#0F1318;border-radius:24px 24px 0 0;border:1px solid rgba(255,255,255,.08);width:100%;max-width:520px;padding:14px 18px calc(18px + env(safe-area-inset-bottom));font-family:Sora,sans-serif;color:#fff;height:min(88vh,720px);height:min(88dvh,720px);display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.07);">
       <div id="nicoFig" style="flex-shrink:0;">${mascote('acenando', 60)}</div>
-      <div style="flex:1;min-width:0;"><div style="font-size:16px;font-weight:800;">${NICO.nome}</div><button id="nicoLimpar" onclick="limparConversaNick()" style="background:none;border:0;padding:4px 0;color:#7c8aa3;font:600 12px Sora,sans-serif;cursor:pointer;">Limpar conversa</button></div>
+      <div style="flex:1;min-width:0;"><div style="font-size:16px;font-weight:800;">${NICO.nome}</div></div>
       <button class="btn-fechar" onclick="fecharMascote()" style="background:none;border:0;color:#7c8aa3;font-size:26px;cursor:pointer;" aria-label="Fechar">×</button>
     </div>
     <div id="nicoFala" role="log" aria-live="polite" style="flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 0;display:flex;flex-direction:column;gap:10px;"></div>
@@ -7820,6 +7826,7 @@ function abrirMascote(){
     </div>
   </div>`;
   document.body.appendChild(t);
+  if(_nickUltima && Date.now() - _nickUltima > TELA_VALIDADE_MS) novaConversaNick();
   if(!_nickConversa.length) _nickConversa.push({ de: 'nick', texto: `Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.` });
   desenharConversaNick();
 }
@@ -7829,13 +7836,13 @@ function perguntarMascote(texto){
   const q = (texto || inp?.value || '').trim(); if(!q) return;
   if(inp) inp.value = '';
   const pose = e => { const f = document.getElementById('nicoFig'); if(f) f.innerHTML = mascote(e, 60); };
-  _nickConversa.push({ de: 'eu', texto: q }); _nickPensando++; pose('pensando'); desenharConversaNick();
+  _nickConversa.push({ de: 'eu', texto: q }); _nickUltima = Date.now(); _nickPensando++; pose('pensando'); desenharConversaNick();
   setTimeout(() => {
     // O Nick responde só com o que sabe no aparelho, na hora. A consulta ao
     // servidor (Gemini) foi tirada em 19/12: levava vários segundos e deixava
     // a conversa parada. O que ele não souber vai para a lista ff_nick_naosei.
     let r; try{ r = respostaMascote(q); }catch(e){ registrarErro('nick: resposta', e); r = { texto: 'Me enrolei nessa conta. Pergunte de outro jeito?', estado: 'pensando' }; }
-    _nickPensando--; _nickConversa.push({ de: 'nick', texto: r.texto, ir: r.ir }); _nickConversa = _nickConversa.slice(-60);
+    _nickUltima = Date.now(); _nickPensando--; _nickConversa.push({ de: 'nick', texto: r.texto, ir: r.ir }); _nickConversa = _nickConversa.slice(-60);
     pose(r.estado); desenharConversaNick();
     clearTimeout(window._nickVolta);
     window._nickVolta = setTimeout(() => pose('parado'), 6000);
