@@ -346,6 +346,8 @@
     .ff-pop{animation:ffPop .3s cubic-bezier(.2,.8,.3,1) both;}
     @keyframes ffSobePop{0%{transform:translateY(60px) scale(.7);opacity:0}70%{transform:translateY(-4px) scale(1.02);opacity:1}100%{transform:none;opacity:1}}
     .edit-modal-bg:not(.hidden) .edit-modal{animation:ffSobePop .3s cubic-bezier(.2,.8,.3,1) both;transform-origin:50% 100%;}
+    .alvo{position:relative;}.alvo::after{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-10px;}
+    .marca-op.primeira{border-color:rgba(43,197,152,.6)!important;background:rgba(43,197,152,.1)!important;}.sempre-op.on{border-color:#2BC598!important;background:rgba(43,197,152,.16)!important;color:#5fe0b7!important;}
     /* Gravando: o Parar vira o maior botão da tela, vermelho cheio e pulsando. */
     #vozLinha{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;}
     #vozLinha.ouvindo #voiceBtn{order:-1;flex:1 0 100%;padding:18px!important;font-size:18px;font-weight:800;border-radius:16px;background:#d92648!important;border-color:#ff8a9e!important;color:#fff!important;display:flex;align-items:center;justify-content:center;gap:12px;animation:vozPulsa 1.3s ease-out infinite;}
@@ -415,6 +417,8 @@
 .fixed-card-amount{font-size:14px!important}
 .fixed-btn{width:28px!important;height:28px!important;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center}
 .fixed-btn .ic-traco svg{width:15px;height:15px}
+.fixed-btn:not(.fixed-btn-del):not(.fixed-btn-edit){color:#9aa6b8}
+.cp-b{width:40px!important;height:40px!important}
 .fixed-badge{padding:2px 7px!important;font-size:12px!important}
 
 /* Toque: todo clique dá um retorno visível (sombra que se abre a partir do
@@ -3388,7 +3392,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261231005430';
+const VERSAO_APP = '20261231012908';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5235,8 +5239,8 @@ function cartaoSemComprovante(allFixed, paidIdx){
       <div style="font-size:12px;color:#4f9eff;font-weight:700;letter-spacing:.4px;margin-bottom:4px;">📎 COMPROVANTES</div>
       <div style="font-size:14px;color:#e8eef9;margin-bottom:10px;">${n === 1 ? '1 conta paga ainda está' : n + ' contas pagas ainda estão'} sem comprovante.</div>
       ${sem.slice(0, 4).map(f => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);font-size:14px;"><span>${escCli(f.name)}</span><button onclick="anexarComprovante('${f.id}','${state.month}')" style="background:rgba(79,158,255,.14);color:#4f9eff;border:1px solid rgba(79,158,255,.3);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">Anexar</button></div>`).join('')}
-      ${n > 4 ? `<div onclick="abrirFinancas('contas')" style="font-size:12px;color:#4f9eff;margin-top:6px;cursor:pointer;">Ver as outras ${n - 4} ›</div>` : ''}
-      <div onclick="localStorage.setItem('ff_semcomp_oculto','${state.month}');render()" style="font-size:12px;color:#7c8aa3;margin-top:8px;cursor:pointer;">Agora não</div>
+      ${n > 4 ? `<div onclick="abrirFinancas('contas')" class="alvo" style="font-size:12px;color:#4f9eff;margin-top:6px;cursor:pointer;">Ver as outras ${n - 4} ›</div>` : ''}
+      <div onclick="localStorage.setItem('ff_semcomp_oculto','${state.month}');render()" class="alvo" style="font-size:12px;color:#7c8aa3;margin-top:18px;cursor:pointer;">Agora não</div>
     </div>`;
   }catch(e){ return ''; }
 }
@@ -5589,7 +5593,7 @@ function renderDashboard(){
   setTimeout(() => { if(!nicoDaParabens()) nicoPuxaConversa(); }, 0);
   let html=renderStories() + `<div class="month-nav">
     <button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button>
-    <h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2>
+    <h2 class="alvo" onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2>
     <button aria-label="Próximo mês" onclick="navMonth(1)">›</button>
   </div>`;
 
@@ -6879,7 +6883,7 @@ function renderClientes(){
       <button class="btn btn-primary btn-sm" style="width:auto;padding:8px 14px;" onclick="abrirCliente()">+ Novo</button>
     </div>
     ${cartaoProfissao()}
-    <div class="month-nav" style="margin-bottom:12px;"><button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2><button aria-label="Próximo mês" onclick="navMonth(1)">›</button></div>`;
+    <div class="month-nav" style="margin-bottom:12px;"><button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button><h2 class="alvo" onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2><button aria-label="Próximo mês" onclick="navMonth(1)">›</button></div>`;
   if(!clientes().length){
     return html + `<div class="card" style="text-align:center;padding:34px 20px;">
       <div style="font-size:44px;margin-bottom:10px;">👥</div>
@@ -7327,6 +7331,8 @@ const AJUDA_NICK = [
     t:'Depois de ler notas de dois mercados, a Lista de compras mostra COMPARAR MERCADOS e diz onde cada item saiu mais barato.', ir:['Abrir Lista de compras', () => irDoMais('compras')] },
   { k:'lista-compras', re:/lista de compras|lista do mercado|lista de mercado/,
     t:'Mais > Lista de compras. Digite os itens separados por vírgula e toque em +. No mercado, marque o que pegou. No fim, toque em Terminei: ler a nota da compra, ou em Sem nota: digitar o valor.', ir:['Abrir Lista de compras', () => irDoMais('compras')] },
+  { k:'marcas-compra', re:/qual marca|que marca|marcas? (preferid|da casa|do produto|que)|marca para (comprar|levar)/,
+    t:'Na Lista de compras, toque em Dizer qual marca. Cabem até 3, na ordem de preferência, e o que não levar. No mercado, quem está comprando toca na marca que pegou, sem precisar ligar.', ir:['Abrir Lista de compras', () => irDoMais('compras')] },
   { k:'aprender', re:/\b(aula|aulas|curso|cursos|aprender|certificado)\b/,
     t:'Mais > Aprender. Toque em Começar, assista e marque como concluída. Concluindo todas as aulas, aparece Baixar meu certificado.', ir:['Abrir Aprender', () => irDoMais('aprender')] },
   { k:'graficos', re:/grafico|auditoria|relatorio|projecao/,
@@ -7967,7 +7973,7 @@ function renderHistory(){
   if(buscando && _histFilter==='monthly'){
     html+=`<div style="margin-bottom:12px;font-size:14px;color:#7c8aa3;">Buscando em todos os meses</div>`;
   } else if(_histFilter==='month'){
-    html+=`<div class="month-nav" style="margin-bottom:12px;"><button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button><div style="display:flex;align-items:center;gap:20px;"><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2>${olhoBtn()}</div><button aria-label="Próximo mês" onclick="navMonth(1)">›</button></div>`;
+    html+=`<div class="month-nav" style="margin-bottom:12px;"><button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button><div style="display:flex;align-items:center;gap:20px;"><h2 class="alvo" onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2>${olhoBtn()}</div><button aria-label="Próximo mês" onclick="navMonth(1)">›</button></div>`;
   } else if(_histFilter==='period'){
     const dBR = d => d ? d.split('-').reverse().join('/') : '';
     html+=`<div style="margin-bottom:12px;font-size:14px;color:#8892a4;">${_histFrom || _histTo ? 'De ' + (dBR(_histFrom) || 'o início') + ' até ' + (dBR(_histTo) || 'hoje') : 'Período: toque em Filtrar para escolher as datas'} · ${mtF.length} ${mtF.length === 1 ? 'lançamento' : 'lançamentos'}</div>`;
@@ -8122,7 +8128,7 @@ function renderCharts(){
   const mt=getMonthTx();
   const income=calcIncome(mt),expense=saidaDoMes(mt, state.month);
   const savRate=income>0?Math.round((income-expense)/income*100):0;
-  let html=`<div class="month-nav"><button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button><div style="display:flex;align-items:center;gap:20px;"><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2>${olhoBtn()}</div><button aria-label="Próximo mês" onclick="navMonth(1)">›</button></div>`;
+  let html=`<div class="month-nav"><button aria-label="Mês anterior" onclick="navMonth(-1)">‹</button><div style="display:flex;align-items:center;gap:20px;"><h2 class="alvo" onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m-1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2>${olhoBtn()}</div><button aria-label="Próximo mês" onclick="navMonth(1)">›</button></div>`;
   if(income>0||expense>0){
     html+=`<div class="card"><div class="section-title">RESUMO DO MÊS</div><div class="grid3">${[{l:'Receitas',v:BRL(income),c:'#2BC598'},{l:'Despesas',v:BRL(expense),c:'#ff4d6d'},{l:'Ainda em caixa',v:valoresOcultos()?'••':pctSobra(income,expense),c:savRate>=20?'#2BC598':'#ff4d6d'}].map(i=>`<div class="stat-box" style="text-align:center;"><div style="font-size:12px;color:#7c8aa3;margin-bottom:4px;">${i.l}</div><div style="font-size:14px;font-weight:700;color:${i.c};white-space:nowrap;">${i.v}</div></div>`).join('')}</div></div>`;
   }
@@ -10105,7 +10111,7 @@ function renderPlanning(){
     return `<div class="${entra ? 'fin-aberta' : ''}">
   <button class="fin-voltar" onclick="abrirPainelFinancas()"><span>‹</span> Finanças</button>
   <div class="fin-topo"><div class="fin-ic">${d.i}</div><div style="flex:1;min-width:0;"><div class="fin-tit">${d.t}</div><div class="fin-sub">${sub}</div></div>${['rende', 'guardar'].includes(aberta) ? '' : olhoBtn()}</div>
-  ${['contas', 'parcelas', 'orcamento'].includes(aberta) ? (([y, m]) => `<div class="month-nav fin-mes" style="margin:4px 0 14px;"><button onclick="navMonth(-1)" aria-label="Mês anterior">‹</button><h2 onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m - 1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2><button onclick="navMonth(1)" aria-label="Próximo mês">›</button></div>`)(state.month.split('-').map(Number)) : ''}
+  ${['contas', 'parcelas', 'orcamento'].includes(aberta) ? (([y, m]) => `<div class="month-nav fin-mes" style="margin:4px 0 14px;"><button onclick="navMonth(-1)" aria-label="Mês anterior">‹</button><h2 class="alvo" onclick="escolherMes()" style="cursor:pointer;">${MONTHS[m - 1]} ${y} <span style="font-size:12px;color:#7c8aa3;">▾</span></h2><button onclick="navMonth(1)" aria-label="Próximo mês">›</button></div>`)(state.month.split('-').map(Number)) : ''}
   ${aberta === 'contas' ? cartaoVenceHoje() : ''}
 ${SEC[aberta]().replace('<div class="card">', '<div class="card fin-sec">')}
   <button class="fin-voltar" style="margin:4px 0 90px;" onclick="state.financa=null;state.orcCat=null;state.cartaoAberto=null;render();window.scrollTo(0,0)"><span>‹</span> Voltar para Finanças</button>
@@ -12134,23 +12140,98 @@ function encerrarDesafio(){ state.settings.desafio = {}; salvarDesafio(); }
 // Uma lista da casa, compartilhada. Ao terminar, vira um lançamento.
 function listaCompras(){ return state.settings.compras || (state.settings.compras = []); }
 function salvarCompras(foco){
+  listaCompras().forEach(x => { if(!marcasCompra()[chaveMarca(x.nome)]) lembrarProduto(x.nome); });
   saveSettings(); saveFixedToFirestore(); render();
   if(foco){ const i = document.getElementById('cpNome'); if(i) i.focus(); }
 }
+// ── Marcas da casa ──
+// Para quem está no mercado não precisar ligar para casa: cada produto guarda até
+// 3 marcas em ordem de preferência, um detalhe (tamanho, tipo) e o que não levar.
+// Fica guardado mesmo depois que o item sai da lista, para comprar de novo num toque.
+// { chave: { n:nome, m1, m2, m3, d:detalhe, nao, v:vezes na lista } }
+function marcasCompra(){ return state.settings.marcasCompra || (state.settings.marcasCompra = {}); }
+function chaveMarca(nome){ return String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function fichaMarca(nome){ return marcasCompra()[chaveMarca(nome)] || null; }
+function marcasDe(f){ return f ? [f.m1, f.m2, f.m3].filter(Boolean) : []; }
+function lembrarProduto(nome, dados){
+  const k = chaveMarca(nome); if(!k) return null;
+  const mc = marcasCompra(), f = mc[k] = Object.assign({ n: nome, v: 0 }, mc[k]);
+  if(dados) Object.assign(f, dados); else f.v = (Number(f.v) || 0) + 1;
+  // Teto: os 300 produtos mais usados. Quem tem marca escolhida nunca sai.
+  const ks = Object.keys(mc);
+  if(ks.length > 300) ks.filter(x => x !== k && !marcasDe(mc[x]).length && !mc[x].nao && !mc[x].d).sort((a, b) => (mc[a].v || 0) - (mc[b].v || 0)).slice(0, ks.length - 300).forEach(x => delete mc[x]);
+  return f;
+}
+// "Café (Pilão, Melitta), arroz" vira dois itens, e o café já com as marcas.
+function lerItensCompra(texto){
+  return String(texto || '').split(/,(?![^(]*\))/).map(x => x.trim()).filter(Boolean).map(x => {
+    const m = x.match(/^([^(]+)\(([^)]*)\)?\s*$/);
+    return m && m[1].trim() ? { nome: m[1].trim().slice(0, 60), marcas: m[2].split(',').map(y => y.trim().slice(0, 30)).filter(Boolean).slice(0, 3) } : { nome: x.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60), marcas: [] };
+  }).filter(x => x.nome);
+}
+function porNaLista(nome){
+  const ja = listaCompras().find(x => chaveMarca(x.nome) === chaveMarca(nome));
+  if(ja){ if(ja.ok){ ja.ok = false; delete ja.levou; } delete ja.falta; return ja; }
+  const novo = { id: 'cp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), nome, ok: false };
+  listaCompras().push(novo); lembrarProduto(nome); return novo;
+}
 function addCompra(){
-  const el = document.getElementById('cpNome'); const nome = (el?.value || '').trim();
-  if(!nome) return;
-  nome.split(',').map(x => x.trim()).filter(Boolean).forEach((n, k) => listaCompras().push({ id: 'cp_' + Date.now() + '_' + k, nome: n.slice(0, 60), ok: false }));
+  const el = document.getElementById('cpNome'); const itens = lerItensCompra(el?.value);
+  if(!itens.length) return;
+  itens.forEach(x => { porNaLista(x.nome); if(x.marcas.length) lembrarProduto(x.nome, { m1: x.marcas[0] || '', m2: x.marcas[1] || '', m3: x.marcas[2] || '' }); });
   salvarCompras(true);
 }
-function marcarCompra(id){ const i = listaCompras().find(x => x.id === id); if(!i) return; i.ok = !i.ok; salvarCompras(false); }
-async function editarCompra(id){
+function marcarCompra(id){ const i = listaCompras().find(x => x.id === id); if(!i) return; i.ok = !i.ok; delete i.levou; delete i.falta; salvarCompras(false); }
+// Tocar na marca já marca o item e deixa escrito qual foi.
+function levarMarca(id, n){
   const i = listaCompras().find(x => x.id === id); if(!i) return;
-  const novo = await pedirValor('Editar item da lista', i.nome, 'texto');
-  if(novo === null) return;
-  const n = novo.trim().slice(0, 60);
-  if(!n){ removerCompra(id); return; }
-  i.nome = n; salvarCompras(false);
+  const m = marcasDe(fichaMarca(i.nome))[n]; if(!m) return;
+  i.ok = true; i.levou = m; delete i.falta; salvarCompras(false);
+  mostrarAviso(i.nome + ': ' + m, '#2BC598', 1800);
+}
+function naoAcheiCompra(id){ const i = listaCompras().find(x => x.id === id); if(!i) return; if(i.falta) delete i.falta; else i.falta = true; salvarCompras(false); }
+function alternarSempre(k){
+  const f = marcasCompra()[k]; if(!f) return;
+  const na = listaCompras().find(x => chaveMarca(x.nome) === k);
+  if(na && !na.ok) state.settings.compras = listaCompras().filter(x => x.id !== na.id); else porNaLista(f.n);
+  salvarCompras(false);
+}
+function textoDaLista(){
+  const l = listaCompras().filter(x => !x.ok);
+  return '🛒 Lista de compras\n\n' + l.map(i => { const f = fichaMarca(i.nome), ms = marcasDe(f); return '▫️ ' + i.nome + (f && f.d ? ' (' + f.d + ')' : '') + ms.map((m, k) => '\n     ' + (k + 1) + 'ª ' + m).join('') + (f && f.nao ? '\n     ✖ não levar: ' + f.nao : ''); }).join('\n');
+}
+// Editar um produto que não está na lista agora.
+async function escolherMarcas(){
+  const mc = marcasCompra(), ks = Object.keys(mc).sort((a, b) => mc[a].n.localeCompare(mc[b].n));
+  const k = await escolherNaFolha('Qual produto?', 'Toque para dizer as marcas.', ks.map(x => ({ v: x, t: mc[x].n + (marcasDe(mc[x]).length ? ': ' + marcasDe(mc[x]).join(', ') : '') })));
+  if(k && mc[k]) fichaCompra(mc[k].n, null);
+}
+function mandarLista(){ window.open('https://wa.me/?text=' + encodeURIComponent(textoDaLista()), '_blank'); }
+function editarCompra(id){ const i = listaCompras().find(x => x.id === id); if(i) fichaCompra(i.nome, id); }
+function fichaCompra(nome, id){
+  document.getElementById('fichaCompra')?.remove();
+  const f = fichaMarca(nome) || { n: nome }, t = document.createElement('div'); t.id = 'fichaCompra';
+  t.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;';
+  const campo = (cid, rot, v, ph, max, cor) => `<label for="${cid}" style="display:flex;align-items:center;gap:10px;background:#171C23;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:0 12px;margin-bottom:8px;"><span style="flex-shrink:0;min-width:74px;font-size:13px;font-weight:700;color:${cor || '#8892a4'};">${rot}</span><input id="${cid}" type="text" autocomplete="off" maxlength="${max}" placeholder="${ph}" value="${escCli(v || '')}" style="flex:1;min-width:0;height:46px;background:none;border:0;outline:none;color:#fff;font:500 16px inherit;font-family:inherit;"></label>`;
+  t.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Marcas de ${escCli(nome)}" style="width:100%;max-width:520px;max-height:92vh;overflow-y:auto;background:#0F1318;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));color:#e8edf5;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;"><div style="flex:1;font-size:17px;font-weight:700;">Qual marca levar?</div><button class="btn-fechar" id="fcX" aria-label="Fechar" style="background:none;border:0;color:#7c8aa3;font-size:24px;cursor:pointer;">×</button></div>
+    ${campo('fcNome', 'Produto', nome, '', 60)}${campo('fcD', 'Detalhe', f.d, '500 g, integral...', 60)}
+    <p class="muted small" style="margin:12px 0 8px;">Até 3 marcas, na ordem de preferência.</p>
+    ${campo('fc1', '1ª opção', f.m1, 'A preferida', 30, '#2BC598')}${campo('fc2', '2ª opção', f.m2, 'Se não tiver a primeira', 30)}${campo('fc3', '3ª opção', f.m3, 'Em último caso', 30)}${campo('fcNao', 'Não levar', f.nao, 'Marca que ninguém gosta', 60, '#ff6b81')}
+    <button id="fcOk" class="btn btn-primary" style="width:100%;margin-top:8px;">Salvar</button>
+    <button id="fcFora" class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;">${id ? 'Tirar da lista' : 'Esquecer este produto'}</button></div>`;
+  document.body.appendChild(t);
+  const v = x => t.querySelector('#' + x).value.trim(), fim = () => t.remove();
+  t.querySelector('#fcX').onclick = fim; t.addEventListener('click', e => { if(e.target === t) fim(); });
+  t.querySelector('#fcOk').onclick = () => {
+    const novo = v('fcNome').slice(0, 60) || nome, ms = [v('fc1'), v('fc2'), v('fc3')].filter(Boolean), k0 = chaveMarca(nome), k1 = chaveMarca(novo);
+    if(k1 && k0 !== k1){ const mc = marcasCompra(); if(mc[k0] && !mc[k1]){ mc[k1] = mc[k0]; } delete mc[k0]; }
+    lembrarProduto(novo, { n: novo, d: v('fcD'), m1: ms[0] || '', m2: ms[1] || '', m3: ms[2] || '', nao: v('fcNao') });
+    const i = id && listaCompras().find(x => x.id === id); if(i) i.nome = novo;
+    fim(); salvarCompras(false);
+  };
+  t.querySelector('#fcFora').onclick = () => { fim(); if(id) removerCompra(id); else { delete marcasCompra()[chaveMarca(nome)]; salvarCompras(false); } };
+  t.addEventListener('keydown', e => { if(e.key === 'Escape') fim(); if(e.key === 'Enter' && e.target.tagName === 'INPUT') t.querySelector('#fcOk').click(); });
 }
 function removerCompra(id){ state.settings.compras = listaCompras().filter(x => x.id !== id); salvarCompras(false); }
 function limparComprados(){ state.settings.compras = listaCompras().filter(x => !x.ok); salvarCompras(false); }
@@ -12471,17 +12552,25 @@ function renderComparacaoMercados(){
 function renderCompras(){
   const l = listaCompras(), falta = l.filter(x => !x.ok), feitos = l.filter(x => x.ok);
   const linha = i => {
-    const dica = !i.ok ? dicaPrecoItem(i.nome) : null;
-    return `<div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid rgba(255,255,255,.06);">
+    const f = fichaMarca(i.nome), ms = marcasDe(f), dica = !i.ok && !ms.length ? dicaPrecoItem(i.nome) : null, pos = i.levou ? ms.indexOf(i.levou) : -1;
+    return `<div style="border-top:1px solid rgba(255,255,255,.06);padding:11px 0;"><div style="display:flex;align-items:center;gap:12px;">
       <input type="checkbox" aria-label="${escCli(i.nome)}, ${i.ok ? 'já comprado' : 'falta comprar'}" ${i.ok ? 'checked' : ''} onchange="marcarCompra('${i.id}')" style="width:22px;height:22px;accent-color:#2BC598;cursor:pointer;flex-shrink:0;">
-      <span onclick="marcarCompra('${i.id}')" style="flex:1;min-width:0;cursor:pointer;">
-        <span style="display:block;font-size:16px;color:${i.ok ? '#7c8aa3' : '#fff'};${i.ok ? 'text-decoration:line-through;' : ''}">${escCli(i.nome)}</span>
+      <span onclick="marcarCompra('${i.id}')" style="flex:1;min-width:0;cursor:pointer;padding:8px 0;">
+        <span style="display:block;font-size:16px;color:${i.ok ? '#7c8aa3' : '#fff'};${i.ok ? 'text-decoration:line-through;' : ''}">${escCli(i.nome)}${f && f.d ? `<span style="color:#8892a4;font-size:14px;"> · ${escCli(f.d)}</span>` : ''}</span>
+        ${i.ok && i.levou ? `<span style="display:block;font-size:12.5px;color:#5fe0b7;margin-top:2px;">Levou ${escCli(i.levou)}${pos > 0 ? ', a ' + (pos + 1) + 'ª opção' : ''}</span>` : ''}
+        ${!i.ok && i.falta ? '<span style="display:block;font-size:12.5px;color:#fbbf24;margin-top:2px;">Não tinha nenhuma no mercado</span>' : ''}
         ${dica ? `<span style="display:block;font-size:12px;color:#8892a4;margin-top:2px;">💡 ${BRL(dica.p)} no ${escCli(nomeMercado(dica.cnpj))}, em ${dica.d.split('-').reverse().slice(0, 2).join('/')}</span>` : ''}
       </span>
-      <button class="fixed-btn" onclick="editarCompra('${i.id}')" aria-label="Editar ${escCli(i.nome)}">✏️</button>
-      <button class="fixed-btn fixed-btn-del" aria-label="Tirar ${escCli(i.nome)} da lista" onclick="removerCompra('${i.id}')">🗑️</button>
+      <button class="fixed-btn cp-b" onclick="editarCompra('${i.id}')" aria-label="Editar ${escCli(i.nome)}">✏️</button>
+      <button class="fixed-btn fixed-btn-del cp-b" aria-label="Tirar ${escCli(i.nome)} da lista" onclick="removerCompra('${i.id}')">🗑️</button></div>
+      ${i.ok ? '' : ms.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0 34px;">${ms.map((m, k) => { const pr = dicaPrecoItem(i.nome + ' ' + m); return `<button class="marca-op${k ? '' : ' primeira'}" onclick="levarMarca('${i.id}',${k})" aria-label="Levei ${escCli(i.nome)} ${escCli(m)}, ${k + 1}ª opção" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 8px;border-radius:14px;border:1px solid ${k ? 'rgba(255,255,255,.12)' : 'rgba(43,197,152,.5)'};background:${k ? 'transparent' : 'rgba(43,197,152,.1)'};color:#e8edf5;font:600 14px Sora,sans-serif;cursor:pointer;text-align:left;"><span style="width:26px;height:26px;border-radius:9px;display:grid;place-items:center;background:${k ? 'rgba(255,255,255,.08)' : '#2BC598'};color:${k ? '#c5cfdd' : '#04120d'};font-size:13px;font-weight:800;">${k + 1}</span><span>${escCli(m)}${pr ? `<span style="display:block;font-size:11px;font-weight:500;color:#8892a4;">${BRL(pr.p)}</span>` : ''}</span></button>`; }).join('')}
+        <button class="marca-op" onclick="naoAcheiCompra('${i.id}')" aria-pressed="${!!i.falta}" style="min-height:44px;padding:6px 14px;border-radius:14px;border:1px dashed ${i.falta ? '#fbbf24' : 'rgba(255,255,255,.16)'};background:transparent;color:${i.falta ? '#fbbf24' : '#8892a4'};font:600 13px Sora,sans-serif;cursor:pointer;">Não tinha</button></div>` : `<button onclick="editarCompra('${i.id}')" style="margin:6px 0 0 34px;min-height:32px;padding:0;border:0;background:none;color:#5fe0b7;font:600 13px Sora,sans-serif;cursor:pointer;">+ Dizer qual marca</button>`}
+      ${!i.ok && f && f.nao ? `<div style="margin:8px 0 0 34px;font-size:12.5px;color:#ff8a9e;">✖ Não levar: ${escCli(f.nao)}</div>` : ''}
     </div>`;
   };
+  // Sempre compramos: tudo que a casa já pôs na lista. Um toque põe ou tira.
+  const mc = marcasCompra(), sempre = Object.keys(mc).sort((x, y) => (mc[y].v || 0) - (mc[x].v || 0) || mc[x].n.localeCompare(mc[y].n)), mostra = window._cpTodos ? sempre : sempre.slice(0, 18);
+  const naLista = new Set(falta.map(x => chaveMarca(x.nome)));
   const nNotas = notasCompra().length;
   return `
   <h2 style="font-size:20px;font-weight:700;margin-bottom:4px;">Lista de compras</h2>
@@ -12491,12 +12580,20 @@ function renderCompras(){
       <input id="cpNome" class="input" aria-label="O que falta comprar" placeholder="Arroz, feijão, café..." maxlength="200" onkeydown="if(event.key==='Enter')addCompra()" style="flex:1;">
       <button class="btn btn-primary" style="width:auto;padding:0 18px;flex-shrink:0;" aria-label="Colocar na lista" onclick="addCompra()">+</button>
     </div>
-    <p class="muted small" style="margin:8px 0 0;">Separe por vírgula para colocar vários de uma vez.</p>
+    <p class="muted small" style="margin:8px 0 0;">Separe por vírgula. Para dizer as marcas, use parênteses: Café (primeira, segunda), arroz.</p>
   </div>
   <div class="card">
     <div class="section-title">🛒 FALTA COMPRAR · ${falta.length}</div>
     ${falta.length ? falta.map(linha).join('') : '<p class="muted small" style="margin:0;">' + (l.length ? 'Tudo marcado.' : 'A lista está vazia.') + '</p>'}
+    ${falta.length ? '<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:14px;" onclick="mandarLista()">Mandar a lista no WhatsApp</button>' : ''}
   </div>
+  ${sempre.length ? `<div class="card">
+    <div class="section-title">🔁 SEMPRE COMPRAMOS</div>
+    <p class="muted small" style="margin:0 0 12px;">Toque para pôr ou tirar da lista. As marcas ficam guardadas.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">${mostra.map(k => { const on = naLista.has(k), n = marcasDe(mc[k]).length; return `<button class="sempre-op${on ? ' on' : ''}" onclick="alternarSempre('${k}')" aria-pressed="${on}" style="min-height:42px;padding:8px 14px;border-radius:20px;border:1px solid ${on ? '#2BC598' : 'rgba(255,255,255,.12)'};background:${on ? 'rgba(43,197,152,.16)' : 'transparent'};color:${on ? '#5fe0b7' : '#c5cfdd'};font:600 14px Sora,sans-serif;cursor:pointer;">${on ? '✓ ' : '+ '}${escCli(mc[k].n)}${n ? `<span style="opacity:.65;font-weight:500;"> · ${plural(n, 'marca', 'marcas')}</span>` : ''}</button>`; }).join('')}</div>
+    ${sempre.length > 18 ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;" onclick="window._cpTodos=!window._cpTodos;render()">${window._cpTodos ? 'Ver menos' : 'Ver todos os ' + sempre.length}</button>` : ''}
+    <button style="margin-top:12px;min-height:36px;padding:0;border:0;background:none;color:#5fe0b7;font:600 13px Sora,sans-serif;cursor:pointer;" onclick="escolherMarcas()">Editar as marcas da casa</button>
+  </div>` : ''}
   ${feitos.length ? `<div class="card">
     <div class="section-title">✓ NO CARRINHO · ${feitos.length}</div>
     ${feitos.map(linha).join('')}
@@ -13388,7 +13485,7 @@ async function setupPushNotifications(){
 // compara três versões: a última que este aparelho viu na nuvem (base), a
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
-const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','faturaAjusteBase','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidAntes','paidDesconto','paidJuros','budgets','dividas','desafio'];
+const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','faturaAjusteBase','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidAntes','paidDesconto','paidJuros','budgets','dividas','desafio','marcasCompra'];
 // Comparação pelo conteúdo, com as chaves sempre na mesma ordem. A nuvem
 // devolve os campos em ordem alfabética; antes, a mesma conta com as chaves
 // em outra ordem parecia "mexida lá", e por isso a conta apagada voltava e o
@@ -13581,7 +13678,7 @@ function mesclar3(base, local, nuvem){
   return local;   // valor simples mudou dos dois lados: vale o deste aparelho
 }
 
-const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, faturaAjusteBase:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidAntes:{}, paidDesconto:{}, paidJuros:{}, budgets:{}, dividas:[], desafio:{}, assinaturas:[] };
+const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, marcasCompra:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, faturaAjusteBase:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidAntes:{}, paidDesconto:{}, paidJuros:{}, budgets:{}, dividas:[], desafio:{}, assinaturas:[] };
 function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
@@ -15444,7 +15541,8 @@ function montarDemoMercado(hoje){
   state.settings.precos = {};
   DEMO_PRODUTOS.forEach(([n, pa, pb]) => { state.settings.precos[normProd(n)] = { n, m: { [A]: [pa, dia(9)], [B]: [pb, dia(16)] } }; });
   state.settings.notasCompra = [ { id: 'demo1', m: A, d: dia(9), t: 412.37, q: 38 }, { id: 'demo2', m: B, d: dia(16), t: 538.10, q: 51 } ];
-  state.settings.compras = [ { id: 'cp_d1', nome: 'Café', ok: false }, { id: 'cp_d2', nome: 'Arroz', ok: false }, { id: 'cp_d3', nome: 'Leite', ok: false }, { id: 'cp_d4', nome: 'Feijão', ok: false }, { id: 'cp_d5', nome: 'Detergente', ok: false }, { id: 'cp_d6', nome: 'Banana', ok: false } ];
+  state.settings.compras = [ { id: 'cp_d1', nome: 'Café', ok: false }, { id: 'cp_d3', nome: 'Leite', ok: false }, { id: 'cp_d5', nome: 'Detergente', ok: false }, { id: 'cp_d2', nome: 'Arroz', ok: false }, { id: 'cp_d6', nome: 'Banana', ok: false } ];
+  state.settings.marcasCompra = { 'cafe': { n: 'Café', d: '500 g, tradicional', m1: '3 Corações', m2: 'Pilão', m3: 'Melitta', nao: 'extraforte', v: 9 }, 'leite': { n: 'Leite', d: 'integral', m1: 'Italac', m2: 'Piracanjuba', m3: '', nao: '', v: 8 }, 'detergente': { n: 'Detergente', d: 'neutro', m1: 'Ypê', m2: 'Limpol', m3: '', nao: '', v: 6 }, 'arroz': { n: 'Arroz', v: 7 }, 'banana': { n: 'Banana', v: 5 }, 'feijao': { n: 'Feijão', d: 'carioca, 1 kg', m1: 'Kicaldo', m2: 'Camil', m3: '', nao: '', v: 6 }, 'sabao em po': { n: 'Sabão em pó', m1: 'Omo', m2: 'Tixan', m3: '', nao: '', v: 4 }, 'papel higienico': { n: 'Papel higiênico', d: 'folha dupla', v: 4 }, 'margarina': { n: 'Margarina', d: 'com sal', m1: 'Qualy', m2: '', m3: '', nao: '', v: 3 } };
 }
 
 function faixaDemo(){
