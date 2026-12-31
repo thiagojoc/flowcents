@@ -6,6 +6,8 @@
 cd "$(git rev-parse --show-toplevel)" || exit 1
 G=$(git rev-parse --git-dir)
 marca(){ git ls-files -s -- app index.html ig scripts/check-and-notify.mjs | sha256sum | cut -d' ' -f1; }
+um(){ if timeout 900 python3 "scripts/$1" >"/tmp/$1.log" 2>&1; then echo "ok     $1"; else echo "FALHA  $1"; grep -E "FALHA|Error" "/tmp/$1.log" | head -5; fi; }
+if [ "$1" = "--um" ]; then um "$2"; exit; fi
 if [ "$1" = "--marca" ]; then marca; exit; fi
 cp scripts/gancho-envio.sh "$G/hooks/pre-push" && chmod +x "$G/hooks/pre-push"
 [ "$1" = "--instalar" ] && { echo "gancho instalado"; exit; }
@@ -14,9 +16,12 @@ M=$(marca); rm -f "$G/testado"; ruim=0
 curl -s -o /dev/null -m 3 http://localhost:8765/ || { (setsid nohup python3 -m http.server 8765 >/dev/null 2>&1 </dev/null &); sleep 1; }
 node --check scripts/check-and-notify.mjs && node --check app/firebase-messaging-sw.js || ruim=1
 cp scripts/testar-venda.js /tmp/testar-venda.cjs; if node /tmp/testar-venda.cjs greenn/webhook.gs >/tmp/venda.log 2>&1; then echo "ok     testar-venda.js"; else echo "FALHA  testar-venda.js"; grep FALHA /tmp/venda.log; ruim=1; fi
-for t in testar.py testar-barra.py testar-copia.py testar-sincronia.py testar-casa.py testar-saida.py testar-chaves.py testar-indique.py testar-painel.py testar-quitado.py testar-olhinho.py testar-acesso.py testar-totais.py testar-faturas.py testar-abas.py testar-abertura.py testar-festa.py testar-datas.py testar-convite.py testar-filtros.py testar-categorias.py testar-dinheiro.py testar-auditoria.py testar-primeiro-acesso.py simular-usuarios.py testar-site.py; do
-  if timeout 900 python3 "scripts/$t" >"/tmp/$t.log" 2>&1; then echo "ok     $t"; else echo "FALHA  $t"; grep -E "FALHA|Error" "/tmp/$t.log" | head -5; ruim=1; fi
-done
+# Vários ao mesmo tempo (JUNTOS=1 volta a um por vez). Os demorados saem na frente.
+# Cada teste tem a sua porta: teste novo precisa de um número que ninguém usa.
+# O da abertura mede tempo: roda sozinho, antes, para os outros não atrapalharem a medida.
+sh scripts/testar-tudo.sh --um testar-abertura.py | tee /tmp/bateria-itens.txt
+printf '%s\n' testar-festa.py testar-convite.py testar-primeiro-acesso.py testar-site.py simular-usuarios.py testar-sincronia.py testar-quitado.py testar-olhinho.py testar-acesso.py testar.py testar-faturas.py testar-abas.py testar-painel.py testar-chaves.py testar-saida.py testar-indique.py testar-casa.py testar-barra.py testar-copia.py testar-totais.py testar-datas.py testar-filtros.py testar-categorias.py testar-dinheiro.py testar-auditoria.py testar-nick.py testar-marcas.py | xargs -P "${JUNTOS:-3}" -n 1 sh scripts/testar-tudo.sh --um | tee -a /tmp/bateria-itens.txt
+[ "$(grep -c '^ok ' /tmp/bateria-itens.txt)" = 28 ] && ! grep -q '^FALHA' /tmp/bateria-itens.txt || ruim=1
 [ "$M" = "$(marca)" ] || { echo "Os arquivos mudaram durante o teste. Rode de novo."; exit 1; }
 [ $ruim = 0 ] || { echo "NÃO PUBLICAR"; exit 1; }
 echo "$M" > "$G/testado"; echo "TUDO TESTADO"

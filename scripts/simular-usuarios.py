@@ -15,7 +15,7 @@ import asyncio, os, socket, subprocess, sys, time, json
 from playwright.async_api import async_playwright
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORTA = 8797
+PORTA = 8873
 URL = f'http://127.0.0.1:{PORTA}/app/?demo=1&limpo=1'
 
 # Ajudantes injetados na página. As caixas do app (pedirValor, escolher na
