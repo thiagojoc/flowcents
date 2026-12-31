@@ -55,6 +55,9 @@ async def main():
             if '--foto' in sys.argv: await g.screenshot(path='/tmp/s_pin.png')
             await toca(g, 'Cancelar'); await g.wait_for_timeout(300); confere('esqueci o PIN e cancelei: continua travado', await g.evaluate("!!document.getElementById('pinTela')&&temPin()"))
             await toca(g, 'Esqueci a senha'); await toca(g, 'Confirmar'); foi = await saiu(g); confere('esqueci o PIN: sai com a trava ainda na frente', foi and g.m.get('_travaNaHora') == '[true,false,true]', g.m.get('_travaNaHora'))
+            # errou e já digitou de novo: conta uma tentativa por senha, não por número
+            g = await abre('ok'); await g.evaluate("async()=>{localStorage.setItem('ff_pin',await hashPin('1234'));localStorage.removeItem('ff_pin_erros');pedirPin();for(const n of '99999')await teclaPin(n)}")
+            confere('número tocado logo depois do erro não gasta tentativa', await g.evaluate("localStorage.getItem('ff_pin_erros')") == '1'); await g.evaluate("(async()=>{for(const n of 'x1234')await teclaPin(n)})()"); await g.wait_for_timeout(1200); confere('e a senha certa em seguida abre', await g.evaluate("!document.getElementById('pinTela')"))
             # cinco erros
             g = await abre('ok'); await g.evaluate("async()=>{localStorage.setItem('ff_pin',await hashPin('1234'));pedirPin()}")
             for _ in range(5):

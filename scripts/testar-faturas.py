@@ -3,7 +3,7 @@
 lançada não conta duas vezes e valor antigo digitado não ganha do novo."""
 import asyncio, os, subprocess, sys, time
 _p = os.path.dirname(os.path.abspath(__file__))
-_src = open(os.path.join(_p, 'testar-convite.py'), encoding='utf-8').read().split('\nasync def rodar()')[0].replace("'PORTA = 8841'", "'PORTA = 8853'")
+_src = open(os.path.join(_p, 'testar-convite.py'), encoding='utf-8').read().split('\nasync def rodar()')[0].replace("'PORTA = 8841'", "'PORTA = 8871'")
 exec(compile(_src.replace('__file__', repr(os.path.join(_p, 'testar-convite.py'))), 'convite', 'exec'))
 MONTA = """async()=>{
   state.settings.cards=[{nome:'Roxo',fechamento:2,vencimento:7},{nome:'Ouro',fechamento:25,vencimento:8,comprometido:{'2027-01':978.37,'2027-02':451.46}},{nome:'Azul',fechamento:2,vencimento:7}];

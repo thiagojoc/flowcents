@@ -3,7 +3,7 @@
 aparelho. E mudança feita sem internet continua subindo quando o app volta."""
 import asyncio, os, subprocess, sys, time
 _p = os.path.dirname(os.path.abspath(__file__))
-_src = open(os.path.join(_p, 'testar-convite.py'), encoding='utf-8').read().split('\nasync def rodar()')[0].replace("'PORTA = 8841'", "'PORTA = 8854'")
+_src = open(os.path.join(_p, 'testar-convite.py'), encoding='utf-8').read().split('\nasync def rodar()')[0].replace("'PORTA = 8841'", "'PORTA = 8872'")
 exec(compile(_src.replace('__file__', repr(os.path.join(_p, 'testar-convite.py'))), 'convite', 'exec'))
 async def espera(pg, ms=900): await pg.wait_for_timeout(ms)
 async def volta(pg): await pg.reload(); await pg.wait_for_function(VISTO, timeout=30000, polling=50); await espera(pg, 1800)

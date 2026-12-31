@@ -3379,7 +3379,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261229114852';
+const VERSAO_APP = '20261231001101';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -7363,8 +7363,39 @@ const NICK_PEDE_CAMINHO = /^(como|onde|aonde|cade|da pra|da para|tem como|consig
 function numerosDaPergunta(t){
   return (t.match(/\d[\d.]*(?:,\d+)?/g) || []).map(x => parseFloat(x.replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.'))).filter(n => !isNaN(n));
 }
+// Do que a conversa está falando: "e em transporte?", "e no mês passado?", "quais foram?".
+let _nickAssunto = null;
+function categoriaCitada(p){
+  const chaves = [...new Set([...Object.keys(CATS), ...(state.transactions || []).map(t => normCat(t.category || ''))])].filter(k => k && k.length > 2 && !['salario','freelance','beneficio','investimento','outros'].includes(k));
+  const palavra = x => x && new RegExp('(^|[^a-z0-9])' + x.replace(/[^a-z0-9 ]/g, '.') + '($|[^a-z0-9])').test(p);
+  const plano = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return chaves.find(k => palavra(k) || palavra(plano(CATS[k] && CATS[k].label))) || (/\b(mercado|supermercado|comida|feira)\b/.test(p) ? 'alimentacao' : /\b(roupas?|calcados?)\b/.test(p) ? 'vestuario' : /\b(gasolina|combustivel|uber)\b/.test(p) ? 'transporte' : /\b(ifood|delivery)\b/.test(p) ? 'restaurante' : null);
+}
+function mesCitado(p, base){
+  if(/(mes passado|mes anterior|ultimo mes)/.test(p)) return somarMes(base, -1);
+  if(/(este mes|neste mes|esse mes|nesse mes|mes atual)/.test(p)) return mesAtualReal();
+  const i = MONTHS.findIndex(m => new RegExp('\\b' + m.toLowerCase().replace('ç', 'c') + '\\b').test(p)); if(i < 0) return null;
+  const a = (p.match(/\b20\d\d\b/) || [])[0], hoje = mesAtualReal(), mm = '-' + String(i + 1).padStart(2, '0');
+  return a ? a + mm : (hoje.slice(0, 4) + mm > hoje ? (Number(hoje.slice(0, 4)) - 1) + mm : hoje.slice(0, 4) + mm);
+}
+// O número é o mesmo do Histórico: compras feitas no mês, pelo valor cheio. O que
+// pesa no mês é outro (parte do crédito vence depois), e o Nick diz a diferença.
+function gastoNaCategoria(cat, mes){
+  const c2 = n => Math.round(n * 100) / 100, eh = t => t.type === 'expense' && normCat(t.category || 'outros') === cat;
+  const ls = (state.transactions || []).filter(t => eh(t) && (t.date || '').startsWith(mes)), total = c2(ls.reduce((a, t) => a + (Number(t.value) || 0), 0));
+  const depois = c2(ls.reduce((a, t) => a + impactosDaTransacao(t).filter(i => i.mes > mes).reduce((x, i) => x + i.valor, 0), 0));
+  const contas = c2(contasComoDespesa(mes).filter(eh).reduce((a, t) => a + t.value, 0));
+  return { ls, total, depois, contas };
+}
+function falaDaCategoria(cat, mes){
+  const g = gastoNaCategoria(cat, mes), nome = nomeCat(cat), quando = 'Em ' + MONTHS[parseInt(mes.slice(5)) - 1].toLowerCase() + (mes.slice(0, 4) !== mesAtualReal().slice(0, 4) ? ' de ' + mes.slice(0, 4) : '');
+  const contas = g.contas > 0 ? ` ${g.ls.length ? 'Fora isso, você pagou' : 'Você pagou'} ${BRL(g.contas)} em contas dessa categoria.` : '';
+  if(!g.ls.length) return `${quando} não há compra lançada em ${nome}.${contas}`;
+  return `${quando} você gastou ${BRL(g.total)} em ${nome}, em ${plural(g.ls.length, 'compra', 'compras')}. É o mesmo valor do Histórico.${g.depois > 0 ? ` Desse total, ${BRL(g.depois)} é crédito que só vence nos próximos meses.` : ''}${contas}`;
+}
+function verCategoriaNoHistorico(cat, mes){ limparFiltrosHist(); _histFilter = 'month'; _histBusca = ''; _histTipo = 'expense'; _histCatF = cat; state.month = mes; navigate('history'); }
 function respostaMascote(pergunta){
-  const p = normCat(pergunta || ''), mes = state.month, mt = getMonthTx(mes);
+  const p = normCat(pergunta || '').replace(/[?!.]+$/, ''), mes = state.month, mt = getMonthTx(mes);
   const entrou = calcIncome(mt), saiu = saidaDoMes(mt, mes);
   const pagos = pagosDoMes(mes);
   const aPagar = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id))).reduce((s, f) => s + valorConta(f, mes), 0);
@@ -7498,7 +7529,18 @@ function respostaMascote(pergunta){
     if(!ls.length) return R(`${quando} não há nenhum gasto lançado.`, 'parado');
     return R(`${quando} você lançou ${BRL(tot)} em ${ls.length} gasto${ls.length > 1 ? 's' : ''}. Compra no crédito conta aqui pelo valor cheio, no dia da compra.`, 'pensando');
   }
-  if(/(mes passado|mes anterior|compar|em relacao)/.test(p) && !/mercado/.test(p)){
+  // Categoria: pergunta inteira ou continuação da anterior.
+  const segue = /^(e|mas e|entao)\b/.test(p) && p.length < 60, mCit = mesCitado(p, mes), catCit = categoriaCitada(p);
+  if(!/(hoje|ontem|semana|sair d|como )/.test(p) && ((catCit && (segue || /(gast|despes|lancei|comprei|quanto (foi|deu|saiu))/.test(p))) || (_nickAssunto && segue && mCit && !catCit))){
+    const cat = catCit || _nickAssunto.cat, m2 = mCit || (segue && _nickAssunto ? _nickAssunto.mes : mes);
+    _nickAssunto = { cat, mes: m2 };
+    return R(falaDaCategoria(cat, m2), 'pensando', ['Ver no Histórico', () => verCategoriaNoHistorico(cat, m2)]);
+  }
+  if(_nickAssunto && /^(e )?(quais|qual foi|com o que|detalh|mostra|me mostra|lista|onde|em que)\b/.test(p) && p.length < 45 && !catCit && !/(gast|categoria|conta|cartao|fatura|fica)/.test(p)){
+    const a = _nickAssunto, ls = gastoNaCategoria(a.cat, a.mes).ls.slice().sort((x, y) => y.value - x.value);
+    return R(ls.length ? `As maiores em ${nomeCat(a.cat)}: ${ls.slice(0, 5).map(t => (t.description || 'Compra') + ', ' + BRL(t.value) + ' (' + t.date.slice(8, 10) + '/' + t.date.slice(5, 7) + ')').join('; ')}.${ls.length > 5 ? ` E mais ${plural(ls.length - 5, 'compra', 'compras')}.` : ''}` : falaDaCategoria(a.cat, a.mes), 'pensando', ['Ver no Histórico', () => verCategoriaNoHistorico(a.cat, a.mes)]);
+  }
+  if(/(mes passado|mes anterior|compar|em relacao)/.test(p)){
     const ant = somarMes(mes, -1), saiuAnt = saidaDoMes(getMonthTx(ant), ant);
     if(!saiuAnt) return R(`Não tenho gastos do mês anterior para comparar. Neste mês já saiu ${BRL(saiu)}.`, 'pensando');
     const dif = saiu - saiuAnt;
@@ -7562,11 +7604,10 @@ function respostaMascote(pergunta){
     return R(`${contaCitada.name}: ${BRL(valorConta(contaCitada, mes))} neste mês${contaCitada.dueDay ? ', vence no dia ' + contaCitada.dueDay : ''}. ${paga ? 'Já está paga.' : 'Ainda está em aberto.'}`, paga ? 'feliz' : 'pensando', ['Abrir Contas a pagar', () => abrirFinancas('contas')]);
   }
   const tot = getCatTotals(mt);
-  const cat = tot.find(c => p.includes(normCat(c.name)) || p.includes(normCat(nomeCat(c.name)))) || (/(mercado|comida)/.test(p) ? tot.find(c => c.name === 'alimentacao') : null);
-  if(cat) return R(`Em ${nomeCat(cat.name)} foram ${BRL(cat.value)} neste mês${entrou > 0 ? ', o que dá ' + Math.round(cat.value / entrou * 100) + '% do que entrou' : ''}.`, 'pensando');
+  if(catCit){ _nickAssunto = { cat: catCit, mes: mCit || mes }; return R(falaDaCategoria(catCit, mCit || mes), 'pensando', ['Ver no Histórico', () => verCategoriaNoHistorico(catCit, mCit || mes)]); }
   if(/(mais gast|maior gasto|onde gast|para onde)/.test(p)){
     if(!tot.length) return R('Ainda não há gastos lançados neste mês.', 'parado');
-    return R(`O que mais pesou neste mês: ${tot.slice(0, 3).map(c => nomeCat(c.name) + ' com ' + BRL(c.value)).join(', ')}.`, 'pensando');
+    return R(`O que mais pesou neste mês: ${tot.slice(0, 3).map(c => nomeCat(c.name) + ' com ' + BRL(c.value)).join(', ')}. Aqui conto o que saiu do bolso neste mês: crédito que vence depois fica para o mês dele.`, 'pensando');
   }
   if(/(entrou|receb|ganhei|receita|renda)/.test(p)) return R(`Neste mês entrou ${BRL(entrou)}.`, entrou > 0 ? 'feliz' : 'parado');
   if(/(gastei|gasto total|saiu|despesa)/.test(p)) return R(`Neste mês já saiu ${BRL(saiu)} do seu bolso, contando contas e faturas pagas.`, 'pensando');
@@ -7677,6 +7718,26 @@ function arrastarNico(b){
   b.addEventListener('click', e => { if(arrastou){ arrastou = false; e.preventDefault(); e.stopPropagation(); return; } abrirMascote(); });
   window.addEventListener('resize', () => posicionarNico(b, lerPosNico()));
 }
+// A conversa fica na tela, uma mensagem embaixo da outra, e continua ao fechar e
+// abrir o painel. Vive só na memória: fechou o app, começa outra.
+let _nickConversa = [], _nickPensando = 0;
+function desenharConversaNick(){
+  const f = document.getElementById('nicoFala'); if(!f) return;
+  f.innerHTML = '';
+  _nickConversa.forEach(m => {
+    const d = document.createElement('div'), eu = m.de === 'eu'; d.className = eu ? 'nk-eu' : 'nk-nick';
+    d.style.cssText = `max-width:86%;align-self:${eu ? 'flex-end' : 'flex-start'};padding:11px 14px;font-size:14px;line-height:1.5;overflow-wrap:anywhere;border-radius:${eu ? '16px 16px 4px 16px' : '16px 16px 16px 4px'};background:${eu ? 'rgba(255,255,255,.08)' : 'rgba(43,197,152,.1)'};border:1px solid ${eu ? 'rgba(255,255,255,.1)' : 'rgba(43,197,152,.25)'};`;
+    d.textContent = m.texto;
+    if(m.ir){
+      const b = document.createElement('button'); b.className = 'btn btn-secondary btn-sm'; b.style.cssText = 'width:100%;margin-top:10px;'; b.textContent = m.ir[0];
+      b.onclick = () => { fecharMascote(); try{ m.ir[1](); }catch(e){ registrarErro('nick: atalho', e); } }; d.appendChild(b);
+    }
+    f.appendChild(d);
+  });
+  if(_nickPensando > 0){ const d = document.createElement('div'); d.style.cssText = 'align-self:flex-start;padding:8px 14px;color:#7c8aa3;'; d.textContent = '...'; f.appendChild(d); }
+  f.scrollTop = f.scrollHeight;
+}
+function limparConversaNick(){ _nickAssunto = null; _nickConversa = [{ de: 'nick', texto: 'Conversa limpa. O que você quer saber?' }]; desenharConversaNick(); }
 function abrirMascote(){
   estiloMascote();
   document.getElementById('nicoPainel')?.remove();
@@ -7685,56 +7746,39 @@ function abrirMascote(){
   t.id = 'nicoPainel';
   t.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(7,11,18,.72);display:flex;align-items:flex-end;justify-content:center;';
   t.onclick = e => { if(e.target === t) fecharMascote(); };
-  t.innerHTML = `<div style="background:#0F1318;border-radius:24px 24px 0 0;border:1px solid rgba(255,255,255,.08);width:100%;max-width:520px;padding:18px 18px 22px;font-family:Sora,sans-serif;color:#fff;max-height:88vh;overflow-y:auto;">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <span></span>
+  t.innerHTML = `<div style="background:#0F1318;border-radius:24px 24px 0 0;border:1px solid rgba(255,255,255,.08);width:100%;max-width:520px;padding:14px 18px calc(18px + env(safe-area-inset-bottom));font-family:Sora,sans-serif;color:#fff;height:min(88vh,720px);height:min(88dvh,720px);display:flex;flex-direction:column;">
+    <div style="display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.07);">
+      <div id="nicoFig" style="flex-shrink:0;">${mascote('acenando', 60)}</div>
+      <div style="flex:1;min-width:0;"><div style="font-size:16px;font-weight:800;">${NICO.nome}</div><button id="nicoLimpar" onclick="limparConversaNick()" style="background:none;border:0;padding:4px 0;color:#7c8aa3;font:600 12px Sora,sans-serif;cursor:pointer;">Limpar conversa</button></div>
       <button class="btn-fechar" onclick="fecharMascote()" style="background:none;border:0;color:#7c8aa3;font-size:26px;cursor:pointer;" aria-label="Fechar">×</button>
     </div>
-    <div style="display:flex;gap:12px;align-items:flex-end;margin:4px 0 14px;">
-      <div style="flex-shrink:0;position:relative;">
-        <div id="nicoFig">${mascote('acenando', 104)}</div>
-        <span style="position:absolute;right:4px;bottom:4px;color:#2BC598;font:600 12px Sora,sans-serif;letter-spacing:.3px;pointer-events:none;">${NICO.nome}</span>
-      </div>
-      <div id="nicoFala" style="flex:1;background:rgba(43,197,152,.1);border:1px solid rgba(43,197,152,.25);border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:14px;line-height:1.5;">Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.</div>
-    </div>
-    <div id="nicoIr" style="margin:-4px 0 12px;"></div>
-    <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;">${chips.map(c => `<button onclick="perguntarMascote('${c}')" style="flex-shrink:0;padding:8px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#c5cfdd;font:600 12px Sora,sans-serif;cursor:pointer;">${c}</button>`).join('')}</div>
-    <div style="display:flex;gap:8px;">
-      <input id="nicoPergunta" class="input" placeholder="Sua pergunta" maxlength="160" style="flex:1;" onkeydown="if(event.key==='Enter')perguntarMascote()">
+    <div id="nicoFala" role="log" aria-live="polite" style="flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 0;display:flex;flex-direction:column;gap:10px;"></div>
+    <div style="display:flex;gap:8px;overflow-x:auto;padding:4px 0;margin-bottom:10px;flex-shrink:0;">${chips.map(c => `<button onclick="perguntarMascote('${c}')" style="flex-shrink:0;padding:8px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#c5cfdd;font:600 12px Sora,sans-serif;cursor:pointer;">${c}</button>`).join('')}</div>
+    <div style="display:flex;gap:8px;flex-shrink:0;">
+      <input id="nicoPergunta" class="input" placeholder="Sua pergunta" maxlength="160" autocomplete="off" style="flex:1;" onkeydown="if(event.key==='Enter')perguntarMascote()">
       <button class="btn btn-primary" style="width:auto;padding:0 18px;" onclick="perguntarMascote()">Enviar</button>
     </div>
   </div>`;
   document.body.appendChild(t);
+  if(!_nickConversa.length) _nickConversa.push({ de: 'nick', texto: `Oi! Eu sou o ${NICO.nome}. Pergunte sobre o seu mês ou peça uma conta.` });
+  desenharConversaNick();
 }
 function fecharMascote(){ document.getElementById('nicoPainel')?.remove(); }
 function perguntarMascote(texto){
   const inp = document.getElementById('nicoPergunta');
   const q = (texto || inp?.value || '').trim(); if(!q) return;
   if(inp) inp.value = '';
-  const fig = document.getElementById('nicoFig'), fala = document.getElementById('nicoFala');
-  if(fig) fig.innerHTML = mascote('pensando', 104);
-  if(fala) fala.textContent = '...';
-  const irAntes = document.getElementById('nicoIr'); if(irAntes) irAntes.innerHTML = '';
-  setTimeout(async () => {
+  const pose = e => { const f = document.getElementById('nicoFig'); if(f) f.innerHTML = mascote(e, 60); };
+  _nickConversa.push({ de: 'eu', texto: q }); _nickPensando++; pose('pensando'); desenharConversaNick();
+  setTimeout(() => {
     // O Nick responde só com o que sabe no aparelho, na hora. A consulta ao
     // servidor (Gemini) foi tirada em 19/12: levava vários segundos e deixava
     // a conversa parada. O que ele não souber vai para a lista ff_nick_naosei.
-    const r = respostaMascote(q);
-    if(fig) fig.innerHTML = mascote(r.estado, 104);
-    if(fala) fala.textContent = r.texto;
-    const ir = document.getElementById('nicoIr');
-    if(ir){
-      ir.innerHTML = '';
-      if(r.ir){
-        const b = document.createElement('button');
-        b.className = 'btn btn-secondary btn-sm'; b.style.cssText = 'width:100%;';
-        b.textContent = r.ir[0];
-        b.onclick = () => { fecharMascote(); try{ r.ir[1](); }catch(e){ registrarErro('nick: atalho', e); } };
-        ir.appendChild(b);
-      }
-    }
+    let r; try{ r = respostaMascote(q); }catch(e){ registrarErro('nick: resposta', e); r = { texto: 'Me enrolei nessa conta. Pergunte de outro jeito?', estado: 'pensando' }; }
+    _nickPensando--; _nickConversa.push({ de: 'nick', texto: r.texto, ir: r.ir }); _nickConversa = _nickConversa.slice(-60);
+    pose(r.estado); desenharConversaNick();
     clearTimeout(window._nickVolta);
-    window._nickVolta = setTimeout(() => { const f = document.getElementById('nicoFig'); if(f) f.innerHTML = mascote('parado', 104); }, 6000);
+    window._nickVolta = setTimeout(() => pose('parado'), 6000);
   }, 550);
 }
 
@@ -10094,12 +10138,17 @@ function desenharPin(erro, aviso){
   const cad = document.querySelector('#pinTela .cadeado'); if(cad){ cad.classList.toggle('errou', !!erro); cad.style.setProperty('--luz', _pinDigitado.length); }
   el.innerHTML = [0,1,2,3].map(i => `<span style="width:16px;height:16px;border-radius:50%;border:2px solid ${erro?'#ff4d6d':'#2BC598'};background:${i < _pinDigitado.length ? (erro?'#ff4d6d':'#2BC598') : 'transparent'};"></span>`).join('');
 }
+// Quem erra e já começa a digitar de novo está na tentativa seguinte. Antes, cada
+// número tocado nesse meio segundo contava como mais um erro.
+let _pinErroT = 0, _pinErroFim = null;
 function pinErrado(aviso, voltarPara){
   desenharPin(true, aviso);
-  setTimeout(() => { _pinDigitado = ''; if(voltarPara){ _pinModo = voltarPara; _pinNovo = ''; } desenharPin(); }, 900);
+  clearTimeout(_pinErroT); _pinErroFim = () => { clearTimeout(_pinErroT); _pinErroFim = null; _pinDigitado = ''; if(voltarPara){ _pinModo = voltarPara; _pinNovo = ''; } };
+  _pinErroT = setTimeout(() => { if(_pinErroFim){ _pinErroFim(); desenharPin(); } }, 900);
 }
 async function teclaPin(n){
   if(document.getElementById('pinTela')?.dataset.saindo) return;
+  if(_pinErroFim) _pinErroFim(); else if(_pinDigitado.length === 4) return;
   if(n === 'x') _pinDigitado = _pinDigitado.slice(0,-1);
   else if(_pinDigitado.length < 4) _pinDigitado += n;
   desenharPin();
