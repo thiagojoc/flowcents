@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Monte o plano da sua meta para 2027 | FlowCents</title>
+<meta name="description" content="Escolha a meta, coloque o valor e veja quanto Guardar por mês, com um quadro para riscar. De graça e sem cadastro.">
+<link rel="canonical" href="https://flowcents.com.br/plano/">
+<link rel="icon" href="../icon-192.png">
+<meta name="theme-color" content="#05080b">
+<meta property="og:title" content="Monte o plano da sua meta">
+<meta property="og:description" content="Quanto Guardar por mês, com um quadro para riscar. De graça e sem cadastro.">
+<meta property="og:url" content="https://flowcents.com.br/plano/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:image" content="https://flowcents.com.br/icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--fundo:#05080b;--papel:#0d1419;--peca:#131c22;--linha:#22303a;--tinta:#e8efec;--apoio:#9aaaa5;--verde:#2BC598;--verm:#ff5c78}
+*{box-sizing:border-box}html{background:var(--fundo)}
+body{margin:0;color:var(--tinta);font:400 16px/1.5 Sora,system-ui,sans-serif;background:radial-gradient(70% 420px at 50% 0,#0c3a2d 0,#05080b00 100%) no-repeat;padding:max(18px,env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))}
+main,header{max-width:640px;margin:0 auto}
+header a{display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:700;font-size:18px;min-height:44px}header img{width:32px;height:32px;border-radius:9px}header b{color:var(--verde)}
+h1{font-size:clamp(30px,8.4vw,44px);line-height:1.08;letter-spacing:-.035em;margin:28px 0 10px;text-wrap:balance}
+.sub{color:var(--apoio);margin:0 0 24px;max-width:46ch}
+.dv{background:var(--papel);border:1px solid var(--linha);border-radius:18px;padding:14px;margin-bottom:12px}
+.dv .cab{display:flex;gap:8px;align-items:center}
+.dv .n3{display:grid;grid-template-columns:1.15fr .85fr 1fr;gap:8px;margin-top:10px}
+label{display:block;font-size:12px;color:var(--apoio);min-width:0}
+input{width:100%;font:500 16px Sora,system-ui,sans-serif;color:var(--tinta);background:var(--peca);border:1px solid var(--linha);border-radius:12px;padding:12px;margin-top:4px;min-height:48px;font-variant-numeric:tabular-nums}
+input::placeholder{color:#8296908c}input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--verde);outline-offset:2px}
+.cab input{margin:0;font-weight:600}.x{flex:none;width:48px;height:48px;border-radius:12px;border:1px solid var(--linha);background:none;color:var(--apoio);font-size:22px;cursor:pointer}
+input.ruim{border-color:var(--verm)}
+button{font:600 16px Sora,system-ui,sans-serif;cursor:pointer}
+.mais{width:100%;min-height:50px;border-radius:14px;border:1px dashed #35504a;background:none;color:var(--verde)}
+.sobra{margin:22px 0}.sobra label{font-size:15px;color:var(--tinta);font-weight:600}.sobra small{display:block;color:var(--apoio);font-weight:400;font-size:13px}
+.ir{width:100%;min-height:56px;border:0;border-radius:16px;background:var(--verde);color:#04150f;font-weight:700;font-size:17px}
+.ex{display:block;margin:12px auto 0;background:none;border:0;color:var(--apoio);text-decoration:underline;text-underline-offset:4px;min-height:44px;font-weight:500;font-size:14px}
+#erro{color:#ff8fa3;font-size:15px;margin:12px 0 0}#erro:empty{display:none}
+#res{margin-top:34px;scroll-margin-top:14px}
+#res h2{font-size:25px;letter-spacing:-.03em;margin:0 0 14px}
+.or{display:flex;align-items:center;gap:14px;background:var(--papel);border:1px solid var(--linha);border-radius:16px;padding:14px;margin-bottom:8px;animation:e .5s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes e{from{opacity:0;transform:translateX(40px)}}
+.or i{flex:none;width:40px;height:40px;border-radius:50%;background:#17352c;color:var(--verde);display:grid;place-items:center;font-style:normal;font-weight:700}
+.or.p{border-color:var(--verm)}.or.p i{background:var(--verm);color:#24040b}
+.or div{flex:1;min-width:0}.or b{display:block;overflow-wrap:anywhere}.or small{color:var(--apoio);font-size:13px}.or strong{font-variant-numeric:tabular-nums;text-align:right}.or strong small{display:block;font-weight:400}
+.nu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}.nu div{background:var(--papel);border-radius:16px;padding:16px}.nu b{display:block;font-size:clamp(20px,6vw,28px);letter-spacing:-.03em;font-variant-numeric:tabular-nums}.nu span{color:var(--apoio);font-size:13px}
+.av{border-radius:16px;padding:16px;background:#112a23;margin:0 0 12px}.av.r{background:#2c1118}.av b{display:block;margin-bottom:2px}
+.ac{display:flex;gap:8px;flex-wrap:wrap}.ac button{flex:1 1 180px;min-height:50px;border-radius:14px;border:1px solid var(--linha);background:var(--peca);color:var(--tinta)}
+.nt{color:var(--apoio);font-size:13px;margin:22px 0}.nt p{margin:0 0 10px}
+.man{display:flex;align-items:center;gap:16px;text-decoration:none;color:#fff;border-radius:22px;padding:20px;background:radial-gradient(120% 160% at 10% 0,#22b98a,#0b8a65 45%,#056246)}.man span{flex:1}.man b{display:block;font-size:18px;line-height:1.25;letter-spacing:-.02em}.man small{display:block;margin-top:6px;font-size:14px;color:#e4fff5}.man i{font-style:normal;font-size:26px}
+.app{border-top:1px solid var(--linha);padding-top:26px;margin-top:34px}.app p{margin:0 0 14px;color:var(--apoio)}.app h2{font-size:22px;letter-spacing:-.03em;margin:0 0 6px}.app a{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:14px;background:var(--verde);color:#04150f;font-weight:700;text-decoration:none}
+footer{max-width:640px;margin:34px auto 0;color:var(--apoio);font-size:13px}footer a{color:inherit}
+@media (max-width:430px){.dv .n3{grid-template-columns:1fr 1fr}.dv .n3 label:first-child{grid-column:1/-1}}
+@media (prefers-reduced-motion:reduce){.or{animation:none}}
+
+.met{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0;border:0}.met legend{font-weight:600;font-size:15px;padding:0;margin:0 0 10px}.met button{min-height:48px;padding:0 16px;border-radius:14px;border:1px solid var(--linha);background:var(--papel);color:var(--tinta);font-weight:500;font-size:15px}.met button[aria-pressed=true]{background:var(--verde);color:#04150f;border-color:var(--verde);font-weight:700}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g2 .t{grid-column:1/-1}form label{font-size:14px;margin-bottom:14px}select{width:100%;font:500 16px Sora,system-ui,sans-serif;color:var(--tinta);background:var(--peca);border:1px solid var(--linha);border-radius:12px;padding:12px;margin-top:4px;min-height:48px}select:focus-visible,summary:focus-visible{outline:2px solid var(--verde);outline-offset:2px}
+.gr{background:var(--papel);border:1px solid var(--linha);border-radius:20px;padding:22px 18px;margin-bottom:12px}.gr span{color:var(--apoio);font-size:15px}.gr b{display:block;font-size:clamp(38px,12vw,58px);letter-spacing:-.045em;line-height:1.05;color:var(--verde);font-variant-numeric:tabular-nums}
+.qd{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px;margin:12px 0}.qd.d10{grid-template-columns:repeat(10,1fr);gap:4px}.qd button{min-height:46px;padding:0;border-radius:10px;border:1px solid var(--linha);background:var(--papel);color:var(--tinta);font-weight:600;font-size:clamp(11px,3.2vw,15px);font-variant-numeric:tabular-nums}.qd button[aria-pressed=true]{background:#17352c;color:var(--verde);text-decoration:line-through;border-color:#2b5a4b}
+.pg{height:12px;border-radius:9px;background:var(--peca);overflow:hidden}.pg i{display:block;height:100%;width:0;background:var(--verde);border-radius:9px;transition:width .3s}#pt{font-size:14px;color:var(--apoio);margin:8px 0 0}
+.h3{font-size:19px;letter-spacing:-.02em;margin:26px 0 4px}.dica{background:#112a23;border-radius:16px;padding:16px;margin:14px 0}.dica b{display:block;margin-bottom:2px}
+#hora{border-top:1px solid var(--linha);margin-top:36px;padding-top:28px;scroll-margin-top:10px}#hora h2{font-size:25px;letter-spacing:-.03em;margin:0 0 6px}
+@media print{body{background:#fff;color:#000;padding:0}header,form,.ac,.nt,.man,.app,footer,#hora,.sub,.dica,#pt,.pg{display:none!important}h1{font-size:26px;margin:0 0 8px}.gr{border-color:#999;background:#fff;padding:10px}.gr b{color:#000;font-size:28px}.gr span{color:#333}.qd button{background:#fff!important;color:#000!important;border:1px solid #777!important;min-height:38px}.h3{color:#000}}
+</style>
+</head>
+<body>
+<header><a href="../"><img src="../icon-192.png" alt="" width="32" height="32"><span>Flow<b>Cents</b></span></a></header>
+<main>
+<h1>Monte o plano da sua meta</h1>
+<p class="sub">Escolhe a meta, coloca o valor e veja quanto Guardar por mês. No fim tem um quadro para você riscar. Nada do que você digita sai do seu aparelho.</p>
+<form id="f" novalidate>
+<fieldset class="met" id="met"><legend>O que você quer em 2027?</legend></fieldset>
+<div class="g2"><label class="t">Quanto custa?<input id="valor" inputmode="numeric" placeholder="R$ 6.000" autocomplete="off"></label>
+<label>Quanto você já tem?<input id="tem" inputmode="numeric" placeholder="R$ 0" autocomplete="off"></label>
+<label>Até quando?<select id="ate"></select></label></div>
+<button class="ir">Montar o meu plano</button><p id="erro" role="alert"></p></form>
+<section id="res" hidden aria-live="polite"></section>
+<section id="hora"><h2>Quanto vale a sua hora?</h2><p class="sub">Para quem tem carteira assinada e fazia 44 horas por semana. Desde 16/12/2026, o salário do mês é dividido por 210, e não mais por 220.</p>
+<form id="fh" novalidate><label>Salário do mês, sem descontos<input id="sal" inputmode="numeric" placeholder="R$ 2.310" autocomplete="off"></label><button class="ir">Calcular a minha hora</button><p id="erroh" role="alert" style="color:#ff8fa3;font-size:15px"></p></form><div id="rh" aria-live="polite"></div></section>
+<div class="nt" style="margin-top:28px"><p>O plano não inclui rendimento: se o Dinheiro ficar rendendo, você chega um pouco antes.</p><p>Hora de trabalho: Emenda Constitucional 141 e Decreto 13.173, de 2026. Alguns contratos e categorias têm regra própria. Na dúvida, pergunte ao RH.</p></div>
+<a class="man" href="../dividas/"><span><b>Tem Dívida? Começa por ela</b><small>Coloca as suas e veja qual pagar primeiro</small></span><i aria-hidden="true">→</i></a>
+<section class="app"><h2>O quadro mostra a meta. Falta o mês.</h2><p>O FlowCents mostra quanto sobra depois das contas, para o plano caber na sua vida.</p><a href="../">Conhecer o FlowCents</a></section>
+</main>
+<footer><a href="../privacidade.html">Privacidade</a> · suporte@flowcents.com.br</footer>
+<script src="../dividas/conta.js?v=1"></script>
+<script src="plano.js?v=1"></script>
+</body>
+</html>
