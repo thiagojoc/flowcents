@@ -1942,6 +1942,15 @@ function renderRendas(){
       <button class="btn btn-primary" onclick="addRenda()">+ Adicionar renda</button></div>
   </div>`;
 }
+// O triângulo na foto cobra o que falta no cadastro: a foto e a renda mensal. Fica até
+// a pessoa cadastrar ou dizer que não tem renda fixa.
+const TRIANGULO_FALTA = `<svg width="20" height="19" viewBox="0 0 20 19" style="position:absolute;right:1px;top:1px;" aria-hidden="true"><path d="M10 2.200 18 16.500H2z" fill="#FFB020" stroke="#070b12" stroke-width="2.600" stroke-linejoin="round" paint-order="stroke"/><path d="M10 7.200v4.200" stroke="#231500" stroke-width="1.900" stroke-linecap="round"/><circle cx="10" cy="14" r="1.100" fill="#231500"/></svg>`;
+function cobraRenda(){ try{ return (!MODO_DEMO || !!window.__simulador) && state.view !== 'setup' && faltaRenda(); }catch(e){ return false; } }
+async function abrirFaltasDoCadastro(){
+  const foto = !((_currentUser && _currentUser.photoURL) || localStorage.getItem('ff_avatar')), renda = cobraRenda();
+  const v = await escolherNaFolha('Falta no seu cadastro', renda ? 'Com a renda mensal, o app pergunta no dia se o Dinheiro caiu e mostra quanto sobra de verdade.' : '', [renda && { v: 'renda', t: 'Cadastrar a minha renda', cor: '#2BC598' }, foto && { v: 'foto', t: 'Colocar a minha foto' }, renda && { v: 'nao', t: 'Não tenho renda fixa' }, { v: 'perfil', t: 'Abrir o meu perfil' }, { v: null, t: 'Agora não' }].filter(Boolean));
+  if(v === 'renda') abrirFinancas('renda'); else if(v === 'foto'){ openProfile(); setTimeout(triggerAvatarUpload, 400); } else if(v === 'nao') naoTenhoRenda(); else if(v === 'perfil') openProfile();
+}
 // O lembrete de cadastrar volta todo dia até a pessoa cadastrar ou dizer que não tem.
 function faltaRenda(){
   const eu = euNaCasa(), s = state.settings; if((s.semRenda || {})[eu]) return false;
@@ -2527,11 +2536,13 @@ function render(){
   if(state.view==='setup'){app.innerHTML=renderSetup();return;}
   const personLabel=ehSolo()?((_currentUser&&_currentUser.displayName)||'Perfil'):(state.settings.person==='patrão'?'👑 Patrão':'👸 Patroa');
   const avatarUrl = (_currentUser && _currentUser.photoURL) || localStorage.getItem('ff_avatar') || '';
-  const avatarHtml = avatarUrl
+  const semRenda = cobraRenda();
+  const avatarHtml = avatarUrl && !semRenda
     ? `<img src="${avatarUrl}" style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #2BC598;cursor:pointer;" onclick="openProfile()">`
-    : `<button id="semFoto" onclick="openProfile();setTimeout(triggerAvatarUpload,400)" aria-label="Falta a sua foto. Toque para colocar" style="position:relative;width:44px;height:44px;margin:-7px -5px -7px 0;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer;">
+    : avatarUrl ? `<button id="faltaNoCadastro" onclick="abrirFaltasDoCadastro()" aria-label="Falta a sua renda mensal. Toque para cadastrar" style="position:relative;width:44px;height:44px;margin:-7px -5px -7px 0;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer;"><img src="${avatarUrl}" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #2BC598;">${TRIANGULO_FALTA}</button>`
+    : `<button id="semFoto" onclick="${semRenda ? 'abrirFaltasDoCadastro()' : 'openProfile();setTimeout(triggerAvatarUpload,400)'}" aria-label="${semRenda ? 'Faltam a sua foto e a sua renda mensal. Toque para completar' : 'Falta a sua foto. Toque para colocar'}" style="position:relative;width:44px;height:44px;margin:-7px -5px -7px 0;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer;">
         <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true"><circle cx="15" cy="15" r="13.8" fill="#171c23" stroke="#5b6675" stroke-width="2" stroke-dasharray="3.6 3"/><circle cx="15" cy="12" r="4.200" fill="#8892a4"/><path d="M7.200 23.200c1.400-4 4.300-5.600 7.800-5.600s6.400 1.600 7.800 5.600" fill="#8892a4"/></svg>
-        <svg width="20" height="19" viewBox="0 0 20 19" style="position:absolute;right:1px;top:1px;" aria-hidden="true"><path d="M10 2.200 18 16.500H2z" fill="#FFB020" stroke="#070b12" stroke-width="2.600" stroke-linejoin="round" paint-order="stroke"/><path d="M10 7.200v4.200" stroke="#231500" stroke-width="1.900" stroke-linecap="round"/><circle cx="10" cy="14" r="1.100" fill="#231500"/></svg>
+        ${TRIANGULO_FALTA}
        </button>`;
   const naoLidas = contarNaoLidas();
   const sinoHtml = `<button onclick="abrirNotificacoes()" style="position:relative;background:none;border:none;cursor:pointer;padding:4px 4px;line-height:1;color:#c8d4e8;display:flex;" aria-label="Notificações">
@@ -3570,7 +3581,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20270101161610';
+const VERSAO_APP = '20270101163851';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
