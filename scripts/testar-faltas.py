@@ -15,6 +15,7 @@ T = [('Rápido vazio', "_launchTab='quick';_qTipo='expense';_qPlace='';_qPay='';
   ('Conta nova', "abrirFinancas('contas')", 'addFixed()', ['fName', 'fAmount', 'fDay']),
   ('Cartão novo', "abrirFinancas('cartoes');setTimeout(()=>document.getElementById('btnNovoCartao')?.click(),100)", 'addCartao()', ['cdNome', 'cdFecha', 'cdVence']),
   ('Assinatura', "abrirFinancas('assinaturas')", 'addAssinatura()', ['asNome', 'asValor', 'asDia']),
+  ('Renda mensal', "abrirFinancas('renda')", 'addRenda()', ['reNome', 'reValor', 'reDia']),
   ('Investimento', "abrirFinancas('investimentos')", 'addInvestimento()', ['invNome', 'invValor']),
   ('Me devem', "abrirFinancas('devendo')", 'addDivida()', ['divQuem', 'divValor']),
   ('Meta nova', "navigate('metas');abrirFormMeta(null)", 'salvarFormMeta()', ['mNome', 'mAlvo']),
@@ -33,7 +34,10 @@ async def rodar():
                 await pg.goto(f'http://127.0.0.1:{PORTA}/app/?demo=1&limpo=1'); await pg.evaluate("localStorage.setItem('ff_festa',todayStr()+'|3|0|*');window.abrirEd=()=>{const i=state.settings.fixedExpenses.findIndex(f=>!f.fatura);editFixed(i);efName.value='';efAmount.value='';efDay.value=''}"); await pg.wait_for_timeout(2600)
                 for t, prep, acao, esp in T:
                     await pg.evaluate(LIMPA); await pg.evaluate(f"(()=>{{{prep}}})()"); await pg.wait_for_timeout(450); antes = await pg.evaluate("state.transactions.length+state.settings.fixedExpenses.length")
-                    await pg.evaluate(f"(()=>{{{acao}}})()"); await pg.wait_for_timeout(350); v = await pg.evaluate(VER); tx = await pg.evaluate(TXT)
+                    await pg.evaluate(f"(()=>{{{acao}}})()"); await pg.wait_for_timeout(350)
+                    try: await pg.wait_for_function("(()=>{const v=(%s)();return v.length&&v.every(x=>x[1])})()" % VER, timeout=4000)   # a cor entra com transição; máquina ocupada demora
+                    except Exception: pass
+                    v = await pg.evaluate(VER); tx = await pg.evaluate(TXT)
                     ok([x[0] for x in v] == esp and all(x[1] for x in v) and len(tx) == len(esp), f'{t}: {v} {tx}')
                     ok(await pg.evaluate("state.transactions.length+state.settings.fixedExpenses.length") == antes and await pg.evaluate("document.documentElement.scrollWidth<=innerWidth") and await pg.evaluate("(()=>{const r=document.querySelector('.falta').getBoundingClientRect();return r.top>=0&&r.top<innerHeight})()"), f'{t}: nada foi salvo, cabe na tela e o primeiro está visível')
                     tortos = await pg.evaluate("()=>[...document.querySelectorAll('input.falta')].filter(i=>{const r=[...i.parentElement.children].find(x=>x!==i&&x.textContent.trim()==='R$'&&getComputedStyle(x).position==='absolute');if(!r)return false;const a=i.getBoundingClientRect(),b=r.getBoundingClientRect();return Math.abs((a.top+a.bottom-b.top-b.bottom)/2)>3}).map(i=>i.id)")

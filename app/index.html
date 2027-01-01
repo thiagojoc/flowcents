@@ -311,7 +311,7 @@
     .gira{display:inline-block;width:22px;height:22px;border:3px solid #070b12;border-right-color:transparent;border-radius:50%;animation:girar .7s linear infinite;vertical-align:middle}
     .onda-toque{position:absolute;border-radius:50%;background:rgba(255,255,255,.4);width:20px;height:20px;margin:-10px 0 0 -10px;animation:ondaToque .6s ease-out forwards;pointer-events:none}@keyframes ondaToque{from{transform:scale(0)}to{transform:scale(32);opacity:0}}
     @media(max-height:700px){#cfgCasa .ceu{height:38%}#cfgCasa.form .ceu{height:28%}#cfgCasa h1,#telaInst h1{font-size:22px}#cfgCasa h2{font-size:18px}#cfgCasa .cp{padding:10px 20px}#cfgCasa .it div{min-height:38px}#cfgCasa .bt button,#telaInst .bt button{min-height:48px}}
-    @media(max-height:600px){#cfgCasa .ceu{height:32%}#cfgCasa.form .ceu{height:24%}}
+    @media(max-height:600px){#cfgCasa .ceu{height:30%}#cfgCasa.form .ceu{height:24%}#cfgCasa .it{margin-top:8px}#cfgCasa .it div{min-height:32px;font-size:13px}}
     #ffBoas{position:fixed;inset:0;z-index:2147483200;background:#060a10;color:#ffffff;font-family:'Sora',sans-serif;cursor:pointer;animation:cfgEntra .5s ease}#ffBoas.sai{opacity:0;transition:opacity 1.2s;pointer-events:none}@keyframes cfgEntra{from{opacity:0}}
     #ffBoas video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#ffBoas .so{position:absolute;inset:0;background:linear-gradient(rgba(5,7,12,.5),rgba(5,7,12,.08) 22%,rgba(5,7,12,.12) 42%,rgba(5,7,12,.78) 66%,rgba(5,7,12,.95))}
     .cfgMarca{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.3px}.cfgMarca img{width:34px;border-radius:9px}.cfgMarca b{color:#2BC598;font-weight:800}#ffBoas .cfgMarca{position:absolute;top:calc(28px + env(safe-area-inset-top));left:0;right:0;justify-content:center}
@@ -855,7 +855,6 @@ const DAILY_QUOTES = [
   {q:"A sua poupança é a distância entre o seu ego e a sua renda.",a:"Morgan Housel"},
   {q:"Não procure a agulha no palheiro. Compre o palheiro.",a:"John Bogle"},
   {q:"O maior problema do investidor, e até o seu pior inimigo, provavelmente é ele mesmo.",a:"Benjamin Graham"},
-  {q:"No curto prazo, o mercado é uma máquina de votar. No longo prazo, é uma balança.",a:"Benjamin Graham"},
   {q:"Saiba o que você tem e saiba por que tem.",a:"Peter Lynch"},
   {q:"A primeira regra dos juros compostos: nunca interrompa sem necessidade.",a:"Charlie Munger"},
   {q:"Disciplina é a ponte entre metas e realizações.",a:"Jim Rohn"},
@@ -885,7 +884,35 @@ const DAILY_QUOTES = [
   {q:"Quem tem um porquê para viver suporta quase qualquer como.",a:"Friedrich Nietzsche"},
   {q:"A sorte favorece a mente preparada.",a:"Louis Pasteur"},
   {q:"A melhor hora para plantar uma árvore foi há 20 anos. A segunda melhor é agora.",a:"Provérbio chinês"},
-  {q:"Caia sete vezes, levante oito.",a:"Provérbio japonês"}
+  {q:"Caia sete vezes, levante oito.",a:"Provérbio japonês"},
+  {q:"Sofremos mais na imaginação do que na realidade.",a:"Sêneca"},
+  {q:"Enquanto adiamos, a vida passa.",a:"Sêneca"},
+  {q:"Para quem não sabe a que porto se dirige, nenhum vento é favorável.",a:"Sêneca"},
+  {q:"Nenhuma árvore fica firme se o vento não a castiga muitas vezes.",a:"Sêneca"},
+  {q:"O que está no caminho vira o caminho.",a:"Marco Aurélio"},
+  {q:"Não viva como se tivesse dez mil anos pela frente.",a:"Marco Aurélio"},
+  {q:"Não são as coisas que nos perturbam, mas a opinião que temos delas.",a:"Epicteto"},
+  {q:"Primeiro diga a si mesmo o que quer ser. Depois faça o que precisa fazer.",a:"Epicteto"},
+  {q:"Quem conhece os outros é sábio. Quem conhece a si mesmo é iluminado.",a:"Lao-Tsé"},
+  {q:"Quem sabe que tem o bastante é rico.",a:"Lao-Tsé"},
+  {q:"Cuide do fim como cuidou do começo, e nada se perde.",a:"Lao-Tsé"},
+  {q:"Errar e não corrigir: isso, sim, é errar.",a:"Confúcio"},
+  {q:"Grandes coisas não se fazem por impulso, mas pela soma de pequenas coisas.",a:"Vincent van Gogh"},
+  {q:"A vida só se entende olhando para trás, mas só se vive olhando para a frente.",a:"Søren Kierkegaard"},
+  {q:"Nada de grande jamais foi feito sem entusiasmo.",a:"Ralph Waldo Emerson"},
+  {q:"Quando não dá mais para mudar uma situação, o desafio é mudar a nós mesmos.",a:"Viktor Frankl"},
+  {q:"No meio do inverno, aprendi enfim que havia em mim um verão invencível.",a:"Albert Camus"},
+  {q:"Você precisa fazer aquilo que acha que não consegue fazer.",a:"Eleanor Roosevelt"},
+  {q:"O curioso é que, quando me aceito como sou, então posso mudar.",a:"Carl Rogers"},
+  {q:"Como passamos os nossos dias é, no fim, como passamos a nossa vida.",a:"Annie Dillard"},
+  {q:"Amadores esperam a inspiração. Os outros levantam e vão trabalhar.",a:"Stephen King"},
+  {q:"Quase tudo volta a funcionar se você desligar da tomada por uns minutos. Inclusive você.",a:"Anne Lamott"},
+  {q:"Entusiasmo é comum. Persistência é rara.",a:"Angela Duckworth"},
+  {q:"Tornar-se é melhor do que ser.",a:"Carol Dweck"},
+  {q:"Você não sobe ao nível das suas metas. Você cai ao nível dos seus sistemas.",a:"James Clear"},
+  {q:"Cada ação é um voto no tipo de pessoa que você quer ser.",a:"James Clear"},
+  {q:"Se você não definir as prioridades da sua vida, alguém define por você.",a:"Greg McKeown"},
+  {q:"Clareza sobre o que importa traz clareza sobre o que não importa.",a:"Cal Newport"}
 ];
 
 function getDailyQuote(){
@@ -1811,11 +1838,15 @@ function vencimentoDaFatura(c, mes){
 function faturaDoCartao(nomeCartao, mes){
   const itens = comprasDoMes(mes).filter(t => t._naFatura && (cartaoDaCompra(t)||{}).nome === nomeCartao);
   const comprometido = comprometidoDoCartao(nomeCartao, mes);
-  const previstas = assinaturasPrevistas(nomeCartao, mes);
+  // Total copiado do banco é o total, em toda tela. A assinatura que ainda vai ser
+  // cobrada não soma em cima: entra no dia da cobrança, como qualquer compra.
+  const porCobrar = assinaturasPrevistas(nomeCartao, mes), previstas = faturasInformadas(cartaoPorNome(nomeCartao)) ? [] : porCobrar;
   const prev = previstas.reduce((s, x) => s + x.valor, 0);
   const sobra = sobraDaAnterior(nomeCartao, mes);
-  return { itens, comprometido, previstas, sobra, total: itens.reduce((s,t)=>s+t.value,0) + sobra + comprometido + prev };
+  return { itens, comprometido, previstas, porCobrar, sobra, total: itens.reduce((s,t)=>s+t.value,0) + sobra + comprometido + prev };
 }
+// Cartão em que a pessoa copiou as faturas do banco: vale o que ela preencheu, mês a mês, inclusive o mês em branco.
+function faturasInformadas(c){ return !!c && Object.values(c.comprometido || {}).some(v => Number(v) > 0); }
 // O que já está lançado aqui e cai nesta fatura.
 function lancadoNaFatura(nomeCartao, mes){
   const f = faturaDoCartao(nomeCartao, mes); return f.itens.reduce((t, x) => t + x.value, 0) + f.sobra;
@@ -1864,6 +1895,100 @@ function lancarAssinaturas(){
   });
   if(n){ state.transactions.sort((x, y) => (y.date || '').localeCompare(x.date || '') || (y.timestamp || 0) - (x.timestamp || 0)); saveTxLocally(); }
   return n;
+}
+// ── Renda mensal ────────────────────────────────────
+// O que entra todo mês, com valor e dia. O app não soma sozinho: salário atrasa
+// e muda de valor. No dia ele pergunta "Caiu?", e só o toque vira lançamento.
+const rendaNoMes = (r, mes) => r && r.ativa !== false && (!r.desde || mes >= r.desde) && (!r.ate || mes <= r.ate) && !(r.pulados || []).includes(mes);
+function rendaRecebida(r, mes){
+  const tx = state.transactions || []; if(tx.some(t => t.renda === r.id && t.rendaMes === mes)) return true;
+  // Quem lançou por conta própria não é perguntado de novo: mesma pessoa, valor parecido, sem ser de outra renda.
+  const v = Number(r.valor) || 0;
+  return tx.some(t => t.type === 'income' && !t.renda && !foraDoMes(t) && String(t.date || '').startsWith(mes) && (ehSolo() || t.person === r.pessoa) && Math.abs(t.value - v) <= v * .2 && !(state.settings.rendas || []).some(o => o.id !== r.id && o.pessoa === r.pessoa && Math.abs(t.value - o.valor) < Math.abs(t.value - v)));
+}
+const rendasAReceber = mes => (state.settings.rendas || []).filter(r => rendaNoMes(r, mes) && !rendaRecebida(r, mes));
+const nomeDaRenda = r => r.nome + (ehSolo() ? '' : r.pessoa === 'esposa' ? ' da Patroa' : ' do Patrão');
+function renderRendas(){
+  const mes = mesAtualReal(), todas = state.settings.rendas || [], lista = todas.filter(r => r.ativa !== false && !(r.ate && r.ate < mes)), falta = rendasAReceber(mes), tot = lista.reduce((a, r) => a + (Number(r.valor) || 0), 0);
+  return `<div class="card">
+    <div class="section-title">💰 Renda mensal</div>
+    ${lista.length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;"><span style="font-size:14px;color:#c8d4e8;">Por mês</span><span style="font-size:20px;font-weight:800;">${BRLo(tot)}</span></div>
+    ${lista.map(r => { const i = todas.indexOf(r), rec = rendaNoMes(r, mes) && !falta.includes(r), vem = falta.includes(r); return `<div data-renda="${escCli(r.id)}" style="border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;"><b style="font-size:16px;min-width:0;overflow-wrap:anywhere;">${escCli(r.nome)}</b><b style="white-space:nowrap;font-size:16px;">${BRLo(r.valor)}</b></div>
+      <div style="font-size:12px;color:#8892a4;margin:4px 0 12px;">${ehSolo() ? '' : (r.pessoa === 'esposa' ? 'Patroa' : 'Patrão') + ' · '}Todo dia ${r.dia} · ${rec ? '<span style="color:#2BC598;">já entrou este mês</span>' : vem ? '<span style="color:#f59e0b;">ainda não entrou este mês</span>' : 'começa em ' + MONTHS[parseInt(proximoMesRenda(r).slice(5)) - 1].toLowerCase()}</div>
+      <div style="display:flex;gap:8px;">${vem ? `<button class="btn btn-primary btn-sm" style="flex:1;" onclick="rendaCaiu('${escCli(r.id)}')">Caiu</button>` : ''}<button class="btn btn-secondary btn-sm" style="flex:1;" onclick="mudarRenda(${i})">Mudar valor</button><button class="btn btn-sm" style="flex:1;background:rgba(255,77,109,.1);color:#ff4d6d;border:1px solid rgba(255,77,109,.3);" onclick="tirarRenda(${i})" aria-label="Não recebo mais ${escCli(r.nome)}">Tirar</button></div>
+    </div>`; }).join('')}` : ''}
+    <p class="muted small" style="line-height:1.5;">Salário, aposentadoria, pensão, aluguel que você recebe. No dia, o app pergunta se caiu, e um toque já lança a entrada. Até lá, o valor não entra no saldo.</p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
+      <div class="section-title" style="margin:0;">+ Nova renda</div>
+      <div><div class="input-label">NOME</div><input id="reNome" class="input" maxlength="40" placeholder="Salário, aposentadoria, aluguel..."></div>
+      <div class="grid2"><div><div class="input-label">VALOR</div><input id="reValor" class="input" inputmode="numeric" placeholder="0,00" oninput="maskMoney(this)"></div><div><div class="input-label">CAI NO DIA</div>${seletorDia('reDia', '', 'Escolha')}</div></div>
+      ${ehSolo() ? '' : `<div><div class="input-label">DE QUEM É</div><select id="rePessoa" class="input"><option value="eu"${euNaCasa() === 'eu' ? ' selected' : ''}>👑 Patrão</option><option value="esposa"${euNaCasa() === 'esposa' ? ' selected' : ''}>👸 Patroa</option></select></div>`}
+      <button class="btn btn-primary" onclick="addRenda()">+ Adicionar renda</button></div>
+  </div>`;
+}
+// O lembrete de cadastrar volta todo dia até a pessoa cadastrar ou dizer que não tem.
+function faltaRenda(){
+  const eu = euNaCasa(), s = state.settings; if((s.semRenda || {})[eu]) return false;
+  return !(s.rendas || []).some(r => (ehSolo() || r.pessoa === eu) && r.ativa !== false && !(r.ate && r.ate < mesAtualReal())) && ((state.transactions || []).length > 0 || (s.fixedExpenses || []).length > 0);
+}
+function naoTenhoRenda(){ const s = state.settings; s.semRenda = { ...(s.semRenda || {}), [euNaCasa()]: true }; saveSettings(); saveFixedToFirestore(); mostrarAviso('Certo. Lance cada entrada quando o Dinheiro cair', '#2BC598', 3500); render(); }
+function proximoMesRenda(r){ for(let k = 0, m = mesAtualReal(); k < 14; k++, m = somarMes(m, 1)) if(rendaNoMes(r, m)) return m; return r.desde || mesAtualReal(); }
+async function addRenda(){
+  const nome = document.getElementById('reNome')?.value?.trim(), valor = parseMaskedMoney(document.getElementById('reValor')?.value) || 0, dia = parseInt(document.getElementById('reDia')?.value) || null;
+  if(!nome || !(valor > 0) || !dia) return faltou([!nome && ['reNome', 'Falta o nome'], !(valor > 0) && ['reValor', 'Falta o valor'], !dia && ['reDia', 'Falta o dia em que cai']], 'Falta preencher o que está em vermelho');
+  const mes = mesAtualReal(), r = { id: 're' + Date.now().toString(36), nome, valor, dia, pessoa: ehSolo() ? euNaCasa() : document.getElementById('rePessoa').value, desde: mes };
+  let lancar = false;
+  // O dia já chegou e não há entrada parecida: só a pessoa sabe se esse Dinheiro já está no app.
+  if(diaDaCobranca(r, mes) <= todayStr() && !rendaRecebida(r, mes)){
+    const q = await escolherNaFolha('E a de ' + MONTHS[parseInt(mes.slice(5)) - 1].toLowerCase() + ', já caiu?', nome + ' · ' + BRL(valor) + ' · dia ' + dia, [
+      { v: 'lancar', t: 'Caiu, lançar agora', cor: '#2BC598' }, { v: 'ja', t: 'Caiu, e já está no meu saldo' }, { v: 'nao', t: 'Ainda não caiu' }, { v: null, t: 'Cancelar' } ]);
+    if(!q) return; lancar = q === 'lancar'; if(q === 'ja') r.pulados = [mes];
+  }
+  if((state.settings.semRenda || {})[r.pessoa]) state.settings.semRenda = { ...state.settings.semRenda, [r.pessoa]: false };
+  (state.settings.rendas = state.settings.rendas || []).push(r); saveSettings(); saveFixedToFirestore();
+  if(lancar) return lancarRenda(r, mes, r.valor);
+  mostrarAviso(nome + ': todo dia ' + dia + ' o app pergunta se caiu', '#2BC598', 3500); render();
+}
+async function lancarRenda(r, mes, valor){
+  const cat = semAcento(r.nome);
+  await saveTx({ type: 'income', value: valor, description: r.nome, category: /salario|aposent|pensao|pro-?labore|comiss/.test(cat) ? 'salario' : /freela/.test(cat) ? 'freelance' : /vale|beneficio/.test(cat) ? 'beneficio' : 'outros', paymentMethod: null, cardName: null, installments: 1, person: r.pessoa, date: todayStr(), time: nowTimeStr(), renda: r.id, rendaMes: mes, valid: true });
+  animarReceita(valor); render();
+}
+async function rendaCaiu(id, mes){
+  const r = (state.settings.rendas || []).find(x => x.id === id); mes = mes || mesAtualReal(); if(!r || rendaRecebida(r, mes)) return render();
+  const x = await pedirValor('Quanto caiu de ' + nomeDaRenda(r) + '?\nMudou este mês? Corrija antes de confirmar.', campoDinheiro(r.valor), 'dinheiro', v => lerValor(v) > 0 ? '' : 'Digite quanto caiu');
+  if(x === null || rendaRecebida(r, mes)) return;
+  await lancarRenda(r, mes, lerValor(x));
+}
+function rendaDepois(id, mes){ try{ localStorage.setItem('ff_renda_depois', JSON.stringify({ ...JSON.parse(localStorage.getItem('ff_renda_depois') || '{}'), [id + mes]: todayStr() })); }catch(e){} render(); }
+function rendaNoSaldo(id, mes){ const r = (state.settings.rendas || []).find(x => x.id === id); if(!r) return; r.pulados = (r.pulados || []).concat(mes); saveSettings(); saveFixedToFirestore(); mostrarAviso('Certo, não lancei de novo', '#2BC598', 2500); render(); }
+async function mudarRenda(i){
+  const r = (state.settings.rendas || [])[i]; if(!r) return;
+  const x = await pedirValor('Novo valor de ' + nomeDaRenda(r) + '?\nVale daqui para frente.', campoDinheiro(r.valor), 'dinheiro', v => lerValor(v) > 0 ? '' : 'Digite o valor'); if(x === null) return;
+  r.valor = lerValor(x); saveSettings(); saveFixedToFirestore(); render();
+}
+async function tirarRenda(i){
+  const r = (state.settings.rendas || [])[i]; if(!r || !await confirmar('Não recebe mais ' + r.nome + '? O que já entrou continua no histórico.')) return;
+  r.ate = somarMes(mesAtualReal(), -1); saveSettings(); saveFixedToFirestore(); mostrarAviso(r.nome + ' saiu da renda mensal', '#2BC598', 3000); render();
+}
+// No Início: a pergunta do dia. A renda do fim do mês passado ainda é perguntada na primeira semana.
+function cartaoRenda(){
+  const hoje = todayStr(), real = mesAtualReal(); if(state.month !== real) return '';
+  let dep = {}; try{ dep = JSON.parse(localStorage.getItem('ff_renda_depois') || '{}'); }catch(e){}
+  const ant = somarMes(real, -1), q = [];
+  (parseInt(hoje.slice(8)) <= 7 ? [ant, real] : [real]).forEach(m => rendasAReceber(m).forEach(r => { const d = diaDaCobranca(r, m);
+    if(d <= hoje && (m === real || parseInt(d.slice(8)) >= 24) && (ehSolo() || r.pessoa === euNaCasa()) && dep[r.id + m] !== hoje) q.push({ r, m, d }); }));
+  return q.slice(0, 3).map(({ r, m, d }) => `<div class="card" data-fixo="1" data-rendacaiu="${escCli(r.id)}" style="border-color:rgba(43,197,152,.35);margin-bottom:12px;padding:14px 16px;">
+    <div style="font-weight:700;font-size:16px;color:#fff;">${escCli(r.nome)}: já caiu?</div>
+    <div style="font-size:14px;color:#8892a4;margin:3px 0 12px;">${BRLo(r.valor)} · ${d === hoje ? 'hoje' : 'dia ' + parseInt(d.slice(8)) + (m === real ? '' : ' de ' + MONTHS[parseInt(m.slice(5)) - 1].toLowerCase())}</div>
+    <div style="display:flex;gap:8px;"><button class="btn btn-primary btn-sm" style="flex:1;" onclick="rendaCaiu('${escCli(r.id)}','${m}')">Caiu</button><button class="btn btn-secondary btn-sm" style="flex:1;" onclick="rendaDepois('${escCli(r.id)}','${m}')">Ainda não</button></div>
+    <button onclick="rendaNoSaldo('${escCli(r.id)}','${m}')" style="background:none;border:0;color:#8892a4;font-size:12px;padding:12px 0 2px;width:100%;cursor:pointer;font-family:inherit;">Já está no meu saldo</button></div>`).join('');
+}
+function linhaAindaEntra(mes, sobra){
+  if(mes !== mesAtualReal()) return ''; const l = rendasAReceber(mes); if(!l.length) return '';
+  const v = Math.round(l.reduce((a, r) => a + (Number(r.valor) || 0), 0) * 100) / 100, com = Math.round((sobra + v) * 100) / 100, L = (a, b, c) => `<div style="display:flex;justify-content:space-between;gap:12px;font-size:14px;color:#8892a4;margin-top:6px;"><span>${a}</span><b style="color:${c};white-space:nowrap;">${b}</b></div>`;
+  return `<div data-entra="${v}" data-com="${com}" role="button" tabindex="0" onclick="abrirFinancas('renda')" style="cursor:pointer;margin-top:6px;">${L('Ainda vai entrar', BRLo(v) + ' ›', '#2BC598')}${L('Contando com isso', (com < 0 ? '− ' : '') + BRLo(Math.abs(com)), '#c8d4e8')}</div>`;
 }
 let _restaurando = false;   // restauração pedida pela pessoa: a trava contra apagão não se aplica
 let _assAberta = null;
@@ -3424,7 +3549,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20270101142733';
+const VERSAO_APP = '20270101154420';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4914,7 +5039,7 @@ function passosIniciais(){
 
 // ── Primeiro acesso: boas-vindas e a casa que se constrói ──────────────
 // Quem abre o app pela primeira vez vê o vídeo de boas-vindas e responde
-// quatro perguntas: contas, cartões, assinaturas e o saldo de hoje. A cada
+// cinco perguntas: contas, cartões, assinaturas, a renda de todo mês e o saldo de hoje. A cada
 // resposta uma parte da casa é construída na tela. No fim, o número mostrado
 // é o mesmo da tela inicial, lido dela.
 const CFG_CONTAS = [
@@ -4924,7 +5049,8 @@ const CFG_CONTAS = [
 const CFG_CARTOES = ['Nubank', 'Inter', 'Itaú', 'Bradesco', 'Santander', 'Banco do Brasil', 'Caixa', 'C6', 'Mercado Pago', 'PicPay'];
 const CFG_ASS = ['Netflix', 'Spotify', 'YouTube Premium', 'Prime Video', 'Globoplay', 'HBO Max', 'Disney+', 'iCloud', 'Google One', 'ChatGPT'];
 // Quadros da construção em que está tudo assentado: início e 1, 2 ou 3 respostas de cada etapa.
-const CFG_QUADROS = [[1, 1, 1, 1], [1, 29, 57, 85], [85, 111, 137, 169], [169, 189, 209, 229], [229, 255, 285, 325], [325, 325, 325, 325]];
+const CFG_RENDAS = ['Salário', 'Aposentadoria', 'Pensão', 'Pró-labore', 'Aluguel recebido', 'Benefício'];
+const CFG_QUADROS = [[1, 1, 1, 1], [1, 29, 57, 85], [85, 111, 137, 169], [169, 189, 209, 229], [229, 255, 285, 285], [285, 285, 285, 325], [325, 325, 325, 325]];
 const CASA_V = '1';
 let _cfg = null, _casaArq = {}, _cfgLaco = 0, _cfgAlvo = 1;
 // Vídeos baixados uma vez, só por quem está criando a conta. Internet lenta ou economia de dados: ficam as fotos.
@@ -4960,12 +5086,12 @@ async function boasVindas(depois){
   depois(); t.classList.add('sai'); setTimeout(() => { v.pause(); t.remove(); }, 1300);
 }
 function configurarCasa(rasc){
-  _cfg = { passo: 0, contas: {}, cartoes: {}, ass: {}, saldo: { valor: '', neg: false }, outras: [], outrasAss: [] };
+  _cfg = { passo: 0, contas: {}, cartoes: {}, ass: {}, rendas: {}, semRenda: false, saldo: { valor: '', neg: false }, outras: [], outrasAss: [], outrasRendas: [] };
   if(rasc && rasc.contas) Object.assign(_cfg, rasc);
   delete _cfg.ent; if(!_cfg.saldo) _cfg.saldo = { valor: '', neg: false };
   document.getElementById('cfgCasa')?.remove();
   const t = document.createElement('div'); t.id = 'cfgCasa';
-  t.innerHTML = `<div class="ceu"><div class="bar">${'<i></i>'.repeat(5)}</div><img alt="" src="casa/etapa0.jpg?v=${CASA_V}"><video muted playsinline preload="auto"></video></div><div class="pal"><div class="cp"></div></div><div class="bt"></div>`;
+  t.innerHTML = `<div class="ceu"><div class="bar">${'<i></i>'.repeat(6)}</div><img alt="" src="casa/etapa0.jpg?v=${CASA_V}"><video muted playsinline preload="auto"></video></div><div class="pal"><div class="cp"></div></div><div class="bt"></div>`;
   document.body.appendChild(t);
   const v = t.querySelector('video'), viu = () => t.classList.add('viu');
   // O iPhone só desenha o vídeo depois que ele toca. Até lá aparece a foto da etapa, por baixo.
@@ -4976,7 +5102,7 @@ function configurarCasa(rasc){
   t.addEventListener('input', () => { cfgLerCampos(); cfgGuardar(); });
   desenharConfig(1);
 }
-function cfgGuardar(){ try{ if(_cfg && _cfg.passo < 5) localStorage.setItem('ff_cfg_rascunho', JSON.stringify(_cfg)); }catch(e){} }
+function cfgGuardar(){ try{ if(_cfg && _cfg.passo < 6) localStorage.setItem('ff_cfg_rascunho', JSON.stringify(_cfg)); }catch(e){} }
 // A construção anda até o quadro pedido, para a frente ou para trás.
 function cfgObra(q){
   _cfgAlvo = q; cancelAnimationFrame(_cfgLaco);
@@ -4998,25 +5124,29 @@ function cfgObra(q){
 function _cfgNum(v){ const n = parseFloat(String(v || '').replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return n > 0 ? n : 0; }
 function _cfgDia(v){ const n = parseInt(v); return n >= 1 && n <= 31 ? n : 0; }
 const _cfgHoje = () => parseInt(todayStr().slice(8));
-const CFG_TIPOS = { conta: 'contas', cartao: 'cartoes', ass: 'ass' };
-const _cfgGrupo = p => [null, _cfg.contas, _cfg.cartoes, _cfg.ass, null, null][p];
+const CFG_TIPOS = { conta: 'contas', cartao: 'cartoes', ass: 'ass', renda: 'rendas' };
+const CFG_OUTRAS = { conta: 'outras', ass: 'outrasAss', renda: 'outrasRendas' };
+const _cfgGrupo = p => [null, _cfg.contas, _cfg.cartoes, _cfg.ass, _cfg.rendas, null, null][p];
 // Zero também é resposta: a pessoa digitou 0,00.
 const _cfgSaldoDito = () => /\d/.test(String(_cfg.saldo.valor || ''));
-// Casa que já tem lançamentos não responde o saldo de novo: a montagem termina nas assinaturas.
-const _cfgUltimo = () => (state.transactions || []).length ? 3 : 4;
-function cfgSaldoDigitando(){ cfgLerCampos(); cfgGuardar(); const b = document.querySelector('#cfgCasa .bt .b'), dito = _cfgSaldoDito(); if(b) b.textContent = dito ? 'Continuar' : 'Agora não'; cfgObra(CFG_QUADROS[4][dito ? 3 : 0]); }
+// Casa que já tem lançamentos não responde o saldo de novo: a montagem termina na renda.
+const _cfgUltimo = () => (state.transactions || []).length ? 4 : 5;
+function cfgSaldoDigitando(){ cfgLerCampos(); cfgGuardar(); const b = document.querySelector('#cfgCasa .bt .b'), dito = _cfgSaldoDito(); if(b) b.textContent = dito ? 'Continuar' : 'Agora não'; cfgObra(CFG_QUADROS[5][dito ? 3 : 0]); }
 function cfgLerCampos(){
   if(!_cfg) return;
   const sd = document.getElementById('cfgSaldo'), sn = document.getElementById('cfgNeg'); if(sd) _cfg.saldo = { valor: sd.value, neg: !!(sn && sn.checked) };
-  [['c', 'contas'], ['k', 'cartoes'], ['a', 'ass']].forEach(([d, g]) => document.querySelectorAll(`#cfgCasa .cp [data-${d}]`).forEach(el => { const [nome, campo] = el.dataset[d].split('|'); if(_cfg[g][nome]) _cfg[g][nome][campo] = el.type === 'checkbox' ? el.checked : el.value; }));
+  [['c', 'contas'], ['k', 'cartoes'], ['a', 'ass'], ['r', 'rendas']].forEach(([d, g]) => document.querySelectorAll(`#cfgCasa .cp [data-${d}]`).forEach(el => { const [nome, campo] = el.dataset[d].split('|'); if(_cfg[g][nome]) _cfg[g][nome][campo] = el.type === 'checkbox' ? el.checked : el.value; }));
   // "Já paguei" só existe para vencimento que já chegou neste mês.
   document.querySelectorAll('#cfgCasa .cp [data-paga]').forEach(el => { const d = _cfgDia(_cfg.contas[el.dataset.paga]?.dia); el.style.display = d && d <= _cfgHoje() ? '' : 'none'; });
+  document.querySelectorAll('#cfgCasa .cp [data-caiu]').forEach(el => { const d = _cfgDia(_cfg.rendas[el.dataset.caiu]?.dia); el.style.display = d && d <= _cfgHoje() ? '' : 'none'; });
 }
+function cfgSemRenda(){ cfgLerCampos(); _cfg.semRenda = !_cfg.semRenda; if(_cfg.semRenda) _cfg.rendas = {}; desenharConfig(0); }
 function cfgAlterna(tipo, nome){
   cfgLerCampos();
   const alvo = _cfg[CFG_TIPOS[tipo]], novo = !alvo[nome];
+  if(tipo === 'renda') _cfg.semRenda = false;
   if(!novo) delete alvo[nome];
-  else alvo[nome] = tipo === 'cartao' ? { fecha: '', vence: '' } : tipo === 'ass' ? { valor: '', dia: '', cartao: Object.keys(_cfg.cartoes)[0] || '' } : { valor: '', dia: '' };
+  else alvo[nome] = tipo === 'cartao' ? { fecha: '', vence: '' } : tipo === 'ass' ? { valor: '', dia: '', cartao: Object.keys(_cfg.cartoes)[0] || '' } : tipo === 'renda' ? { valor: '', dia: '', caiu: true } : { valor: '', dia: '' };
   desenharConfig(0, novo ? nome : '');
 }
 function cfgOutra(tipo){
@@ -5024,8 +5154,9 @@ function cfgOutra(tipo){
   const n = (document.getElementById('cfgOutra')?.value || '').trim().replace(/[|"<>]/g, '').slice(0, 40), g = _cfg[CFG_TIPOS[tipo]];
   if(!n) return faltou([['cfgOutra', 'Escreva o nome']]);
   if(g[n]) return faltou([['cfgOutra', n + ' já está na lista']]);
-  if(!(tipo === 'conta' ? CFG_CONTAS.map(c => c[0]) : CFG_ASS).includes(n)) (tipo === 'conta' ? _cfg.outras : _cfg.outrasAss).push(n);
-  g[n] = tipo === 'conta' ? { valor: '', dia: '' } : { valor: '', dia: '', cartao: Object.keys(_cfg.cartoes)[0] || '' };
+  if(tipo === 'renda') _cfg.semRenda = false;
+  if(!(tipo === 'conta' ? CFG_CONTAS.map(c => c[0]) : tipo === 'renda' ? CFG_RENDAS : CFG_ASS).includes(n) && !_cfg[CFG_OUTRAS[tipo]].includes(n)) _cfg[CFG_OUTRAS[tipo]].push(n);
+  g[n] = tipo === 'conta' ? { valor: '', dia: '' } : tipo === 'renda' ? { valor: '', dia: '', caiu: true } : { valor: '', dia: '', cartao: Object.keys(_cfg.cartoes)[0] || '' };
   desenharConfig(0, n);
 }
 function cfgFalta(p){
@@ -5034,11 +5165,12 @@ function cfgFalta(p){
   if(p === 1 && (x = acha(_cfg.contas, c => _cfgNum(c.valor) && _cfgDia(c.dia)))) return 'Falta o valor ou o dia de vencimento de ' + x[0];
   if(p === 2 && (x = acha(_cfg.cartoes, c => _cfgDia(c.fecha) && _cfgDia(c.vence)))) return 'Falta o dia de fechamento ou de vencimento do ' + x[0];
   if(p === 3 && (x = acha(_cfg.ass, c => _cfgNum(c.valor) && _cfgDia(c.dia)))) return 'Falta o valor ou o dia da cobrança de ' + x[0];
+  if(p === 4 && (x = acha(_cfg.rendas, c => _cfgNum(c.valor) && _cfgDia(c.dia)))) return 'Falta o valor ou o dia em que cai: ' + x[0];
   return '';
 }
 // Todos os campos vazios do passo, e não só o primeiro.
 function cfgCamposFaltando(p){
-  const [d, g, campos] = { 1: ['c', _cfg.contas, { valor: 'valor', dia: 'dia do vencimento' }], 2: ['k', _cfg.cartoes, { fecha: 'dia em que fecha', vence: 'dia em que vence' }], 3: ['a', _cfg.ass, { valor: 'valor', dia: 'dia da cobrança' }] }[p] || ['', {}, {}], out = [];
+  const [d, g, campos] = { 1: ['c', _cfg.contas, { valor: 'valor', dia: 'dia do vencimento' }], 2: ['k', _cfg.cartoes, { fecha: 'dia em que fecha', vence: 'dia em que vence' }], 3: ['a', _cfg.ass, { valor: 'valor', dia: 'dia da cobrança' }], 4: ['r', _cfg.rendas, { valor: 'valor', dia: 'dia em que cai' }] }[p] || ['', {}, {}], out = [];
   document.querySelectorAll(`#cfgCasa .cp [data-${d || 'nada'}]`).forEach(el => { const [n, c] = el.dataset[d].split('|'); if(campos[c] && g[n] && !(c === 'valor' ? _cfgNum(g[n][c]) : _cfgDia(g[n][c]))) out.push([el, (el.value.trim() && c !== 'valor' ? 'Use um dia de 1 a 31 em ' : 'Falta o ' + campos[c] + ': ') + n]); });
   return out;
 }
@@ -5054,7 +5186,7 @@ async function cfgIr(d){
     try{ await cfgSalvar(); } finally { _cfgSalvando = false; }
   }
   if(!_cfg) return;
-  _cfg.passo = d > 0 && _cfg.passo === fim ? 5 : Math.max(0, Math.min(5, _cfg.passo + d)); cfgGuardar();
+  _cfg.passo = d > 0 && _cfg.passo === fim ? 6 : Math.max(0, Math.min(6, _cfg.passo + d)); cfgGuardar();
   desenharConfig(d);
 }
 // dir: 1 avança, -1 volta, 0 só atualiza a etapa em que já está.
@@ -5067,11 +5199,12 @@ function desenharConfig(dir, novo){
   const linhas = (g, f) => Object.keys(g).reverse().map(n => `<div class="li${n === novo ? ' nv' : ''}"><div class="nm">${escCli(n)}</div><div class="cs">${f(n, g[n])}</div></div>`).join('');
   const outra = (tipo, ph) => `<div class="ou"><input id="cfgOutra" class="input" placeholder="${ph}" maxlength="40" enterkeyhint="done" onkeydown="if(event.key==='Enter')cfgOutra('${tipo}')"><button type="button" onclick="cfgOutra('${tipo}')" aria-label="Adicionar">+</button></div>`;
   let c = '';
-  if(p === 0) c = `<h1>Vamos montar a sua casa no FlowCents</h1><p>Leva 1 minuto. Você pode pular o que não usa.</p><div class="it">${[['recibo', 'Suas contas'], ['cartao', 'Seus cartões'], ['repete', 'Suas assinaturas'], ['carteira', 'O seu saldo de hoje']].slice(0, _cfgUltimo()).map(x => `<div>${svgIcone(ICONES[x[0]] ? x[0] : 'recibo', 21)}<span>${x[1]}</span></div>`).join('')}</div>`;
+  if(p === 0) c = `<h1>Vamos montar a sua casa no FlowCents</h1><p>Leva 1 minuto. Você pode pular o que não usa.</p><div class="it">${[['recibo', 'Suas contas'], ['cartao', 'Seus cartões'], ['repete', 'Suas assinaturas'], ['maleta', 'O que você recebe'], ['carteira', 'O seu saldo de hoje']].slice(0, _cfgUltimo()).map(x => `<div>${svgIcone(ICONES[x[0]] ? x[0] : 'recibo', 21)}<span>${x[1]}</span></div>`).join('')}</div>`;
   else if(p === 1) c = `<h2>Quais contas chegam todo mês?</h2><p>O valor muda? Use o da última que chegou.</p>${chips('conta', CFG_CONTAS.map(x => x[0]).concat(_cfg.outras))}${linhas(_cfg.contas, (n, x) => din('c', n, x.valor) + dia('c', n, 'dia', 'Vence dia', x.dia) + `<label class="pg" data-paga="${escCli(n)}" style="display:none"><input type="checkbox" data-c="${escCli(n)}|paga"${x.paga ? ' checked' : ''}> Já paguei este mês</label>`)}${outra('conta', 'Outra conta')}`;
   else if(p === 2) c = `<h2>Quais cartões você usa?</h2><p>Assim cada compra cai na fatura certa. As datas estão no app do cartão.</p>${chips('cartao', CFG_CARTOES)}${linhas(_cfg.cartoes, (n, x) => dia('k', n, 'fecha', 'Fecha dia', x.fecha) + dia('k', n, 'vence', 'Vence dia', x.vence))}`;
   else if(p === 3){ const cs = Object.keys(_cfg.cartoes); c = `<h2>Quais assinaturas você paga?</h2><p>São pequenas, mas somadas pesam no mês.</p>${chips('ass', CFG_ASS.concat(_cfg.outrasAss))}${linhas(_cfg.ass, (n, x) => din('a', n, x.valor) + dia('a', n, 'dia', 'Cobra dia', x.dia) + (cs.length ? `<select class="input" data-a="${escCli(n)}|cartao" aria-label="Onde ${escCli(n)} é cobrada">${cs.map(k => `<option value="${escCli(k)}"${k === x.cartao ? ' selected' : ''}>No ${escCli(k)}</option>`).join('')}<option value=""${x.cartao ? '' : ' selected'}>Fora do cartão</option></select>` : ''))}${outra('ass', 'Outra assinatura')}`; }
-  else if(p === 4) c = `<h2>Quanto você tem na conta hoje?</h2><p>Abra o app do banco e copie o saldo.</p>
+  else if(p === 4) c = `<h2>O que você recebe todo mês?</h2><p>No dia, o app pergunta se caiu. Um toque, e a entrada está lançada.</p>${chips('renda', CFG_RENDAS.concat(_cfg.outrasRendas)).replace(/<\/div>$/, `<button type="button" aria-pressed="${!!_cfg.semRenda}" class="${_cfg.semRenda ? 'on' : ''}" onclick="cfgSemRenda()">Não tenho renda fixa</button></div>`)}${_cfg.semRenda ? '<p>Tudo bem. Lance cada entrada quando o Dinheiro cair. Sem elas, o app não sabe quanto sobra.</p>' : ''}${linhas(_cfg.rendas, (n, x) => din('r', n, x.valor) + dia('r', n, 'dia', 'Cai dia', x.dia) + `<label class="pg" data-caiu="${escCli(n)}" style="display:none"><input type="checkbox" data-r="${escCli(n)}|caiu"${x.caiu ? ' checked' : ''}> Já caiu este mês</label>`)}${outra('renda', 'Outra renda')}`;
+  else if(p === 5) c = `<h2>Quanto você tem na conta hoje?</h2><p>Abra o app do banco e copie o saldo.</p>
     <label class="input din sal"><span>R$</span><input id="cfgSaldo" inputmode="numeric" placeholder="0,00" aria-label="Saldo de hoje" value="${escCli(_cfg.saldo.valor || '')}" oninput="maskMoney(this);cfgSaldoDigitando()"></label>
     <label class="pg"><input type="checkbox" id="cfgNeg"${_cfg.saldo.neg ? ' checked' : ''} onchange="cfgSaldoDigitando()"> Minha conta está no negativo</label>
     ${porqueDoSaldo()}`;
@@ -5080,17 +5213,17 @@ function desenharConfig(dir, novo){
     c = `<h1>É assim que se constrói: uma conta de cada vez.</h1>${n ? `<div class="res"><small>${n.rot}</small><b id="cfgSobra" class="${n.v < 0 ? 'neg' : ''}">${BRL(n.v)}</b></div><p>${n.txt}</p>` : '<p>Sua casa está pronta para receber o primeiro lançamento.</p>'}${av ? '' : '<button type="button" class="sd" onclick="requestNotifPermission()">Quero ser avisado antes de cada conta vencer</button>'}`;
   }
   const cp = t.querySelector('.cp'), rol = cp.scrollTop;
-  if(dir){ const v = cp.cloneNode(true); v.className = 'vai'; v.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); v.querySelectorAll('[data-c],[data-k],[data-a]').forEach(e => ['c', 'k', 'a'].forEach(k => e.removeAttribute('data-' + k))); v.inert = true; t.querySelector('.pal').appendChild(v); setTimeout(() => v.remove(), 420); }
+  if(dir){ const v = cp.cloneNode(true); v.className = 'vai'; v.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); v.querySelectorAll('[data-c],[data-k],[data-a],[data-r]').forEach(e => ['c', 'k', 'a', 'r'].forEach(k => e.removeAttribute('data-' + k))); v.inert = true; t.querySelector('.pal').appendChild(v); setTimeout(() => v.remove(), 420); }
   t.style.setProperty('--d', dir < 0 ? -1 : 1);
   const novoCp = document.createElement('div'); novoCp.className = 'cp' + (dir ? '' : ' q'); novoCp.innerHTML = c; cp.replaceWith(novoCp); if(!dir) novoCp.scrollTop = rol;
-  t.classList.toggle('form', p > 0 && p < 5);
-  t.querySelectorAll('.bar i').forEach((x, i) => x.classList.toggle('on', p >= i && (i < 5) && (i === 0 || p > i || p === 5)));
-  const g = _cfgGrupo(p), vaz = p === 4 ? !_cfgSaldoDito() : g && !Object.keys(g).length;
-  const A = p === 0 ? 'Depois' : p === 5 ? '' : 'Voltar', B = p === 0 ? 'Começar' : p === 5 ? 'Ver minha casa' : vaz ? ['', 'Agora não', 'Não uso', 'Não tenho', 'Agora não'][p] : 'Continuar';
-  const bt = t.querySelector('.bt'); if(bt.dataset.k !== A + B){ bt.dataset.k = A + B; bt.innerHTML = (A ? `<button type="button" class="a" onclick="${p === 0 ? 'fecharConfig(false)' : 'cfgIr(-1)'}">${A}</button>` : '') + `<button type="button" class="b" onclick="${p === 5 ? 'concluirConfig()' : 'cfgIr(1)'}">${B}</button>`; } else { const b = bt.querySelector('.b'); if(b.textContent !== B) b.textContent = B; }
+  t.classList.toggle('form', p > 0 && p < 6);
+  t.querySelectorAll('.bar i').forEach((x, i) => x.classList.toggle('on', p >= i && (i < 6) && (i === 0 || p > i || p === 6)));
+  const g = _cfgGrupo(p), vaz = p === 5 ? !_cfgSaldoDito() : p === 4 && _cfg.semRenda ? false : g && !Object.keys(g).length;
+  const A = p === 0 ? 'Depois' : p === 6 ? '' : 'Voltar', B = p === 0 ? 'Começar' : p === 6 ? 'Ver minha casa' : vaz ? ['', 'Agora não', 'Não uso', 'Não tenho', 'Agora não', 'Agora não'][p] : 'Continuar';
+  const bt = t.querySelector('.bt'); if(bt.dataset.k !== A + B){ bt.dataset.k = A + B; bt.innerHTML = (A ? `<button type="button" class="a" onclick="${p === 0 ? 'fecharConfig(false)' : 'cfgIr(-1)'}">${A}</button>` : '') + `<button type="button" class="b" onclick="${p === 6 ? 'concluirConfig()' : 'cfgIr(1)'}">${B}</button>`; } else { const b = bt.querySelector('.b'); if(b.textContent !== B) b.textContent = B; }
   cfgLerCampos(); cfgGuardar();
-  cfgObra(CFG_QUADROS[p][g ? Math.min(3, Object.keys(g).length) : p === 4 && !vaz ? 3 : 0]);
-  if(p === 5) cfgContar();
+  cfgObra(CFG_QUADROS[p][g ? Math.min(3, Object.keys(g).length) : p === 5 && !vaz ? 3 : 0]);
+  if(p === 6) cfgContar();
 }
 // O número do fim é lido da própria tela inicial: nunca pode ser diferente do que a pessoa vai ver.
 function cfgNumeros(){
@@ -5124,6 +5257,14 @@ async function cfgSalvar(){
     // Casa que já tinha lançamentos pode ter esta cobrança no app: começa no mês que vem, para nunca contar duas vezes.
     s.assinaturas.push({ id: 'as' + Date.now().toString(36) + i, nome: n, valor: _cfgNum(a.valor), cartao: a.cartao, dia, category: 'assinaturas', desde: passou && tinhaLanc ? somarMes(real, 1) : real });
   });
+  // Renda que já caiu está dentro do saldo informado: este mês não é perguntada. Sem saldo, o Início pergunta.
+  Object.entries(_cfg.rendas).forEach(([n, r], i) => {
+    const eu = euNaCasa(), dia = _cfgDia(r.dia); s.rendas = s.rendas || [];
+    if(s.rendas.some(x => x.nome === n && x.pessoa === eu && !x.ate)) return;
+    const caiu = r.caiu && diaDaCobranca({ dia }, real) <= todayStr();
+    s.rendas.push({ id: 're' + Date.now().toString(36) + i, nome: n, valor: _cfgNum(r.valor), dia, pessoa: eu, desde: real, ...(caiu && (_cfgSaldoDito() || tinhaLanc) ? { pulados: [real] } : {}) });
+  });
+  if(_cfg.semRenda) s.semRenda = { ...(s.semRenda || {}), [euNaCasa()]: true };
   prepararFaturas();
   try{ lancarAssinaturas(); }catch(e){ registrarErro('config: assinaturas', e); }
   saveSettings();
@@ -5149,10 +5290,10 @@ const casaComDois = () => !ehSolo() && ((_casaDoc?.membros) || []).length >= 2;
 const ehRepasse = t => !!t && /^Repasse (para o Patrão|para a Patroa|do Patrão|da Patroa)$/.test(t.description || '');
 const foraDoMes = t => ehSaldoInicial(t) || ehRepasse(t);
 // ── O saldo continua de um mês para o outro ─────────
-// O que sobrou em janeiro abre fevereiro. Antes de janeiro de 2027 cada mês
-// começava do zero, e esses meses ficam como estavam. Quem informa o saldo
+// O que sobrou em dezembro de 2026 abre janeiro, e assim por diante. Antes de
+// dezembro cada mês começava do zero, e esses meses ficam como estavam. Quem informa o saldo
 // acerta a conta dali em diante: o valor informado vale mais que o acumulado.
-const SALDO_CONTINUA_DESDE = '2027-01';
+const SALDO_CONTINUA_DESDE = '2026-12';
 const _baldes = () => ({ eu: 0, esposa: 0, casa: 0 });
 // O que entrou e saiu no mês, por pessoa. "casa" é conta paga sem dizer por quem.
 function movimentoPorPessoa(mes, comFora){
@@ -5237,6 +5378,7 @@ function porqueDoSaldo(){
 // mês, casa que já lança gasto e nenhuma entrada recebe um aviso no Início.
 function lancarEntrada(){ _launchTab = 'quick'; _qTipo = 'income'; _qPlace = ''; _qFonte = ''; _qPay = ''; navigate('launch'); }
 function faltaEntrada(){
+  if(rendasAReceber(mesAtualReal()).length) return false;   // a renda mensal já pergunta no dia
   const mes = mesAtualReal(), hoje = todayStr(); if(parseInt(hoje.slice(8)) < 7) return false;
   const tx = (state.transactions || []).filter(t => String(t.date || '').startsWith(mes)), vivos = tx.filter(t => !foraDoMes(t));
   if(!vivos.some(t => t.type === 'expense') || vivos.some(t => t.type === 'income')) return false;
@@ -5279,7 +5421,7 @@ function passosTutorial(){
     { v:'dashboard', q:'.card-hero .big-num', t:'O seu saldo', x:'É o que você já tinha, mais o que entrou, menos o que saiu. O que sobrar abre o mês seguinte.' },
     { v:'dashboard', q:'[data-sobra="contas"]', t:'Depois das contas', x:'O que sobra depois de pagar tudo o que ainda vence no mês. Olhe este número antes de gastar.', se:1 },
     { v:'launch', antes:() => { _launchTab = 'text'; }, q:'#cmdInput', t:'Lance falando ou escrevendo', x:'Diga "mercado 150 no pix". O app entende o valor, a categoria e como você pagou.' },
-    { v:'launch', antes:() => { _launchTab = 'quick'; _qTipo = 'income'; }, q:'#qRecebi', t:'Recebeu? Lance também', x:'Salário, pix, venda: tudo o que entrar. Sem as entradas, o app não sabe quanto sobra.' },
+    { v:'launch', antes:() => { _launchTab = 'quick'; _qTipo = 'income'; }, q:'#qRecebi', t:'Recebeu? Lance também', x:'Salário, pix, venda: tudo o que entrar. Se cai todo mês, cadastre em Finanças, Renda mensal.' },
     { v:'history', q:nav('history'), t:'Errou? É aqui', x:'O Histórico guarda tudo. Toque em um lançamento para corrigir ou apagar.' },
     { v:'dashboard', q:nav('planning'), t:'Contas, cartões e orçamento', x:'Em Finanças ficam as contas a pagar, os cartões, as assinaturas e o limite de cada categoria.' },
     convida ? { v:'settings', q:'#cardCasa', t:'Chame quem divide a casa', x:'Com o código de convite, a outra pessoa entra na mesma casa. Cada um lança do próprio celular e os dois veem tudo.' } : null,
@@ -5357,7 +5499,8 @@ function pendenciasCasa(){
     }
   });
   if(vale('saldo') && faltaMeuSaldo()) out.push({ k: 'saldo', icone: '👛', titulo: 'Quanto você tem na conta hoje?', texto: casaComDois() ? 'O saldo da casa soma o que cada um tem. Falta o seu.' : 'É do seu saldo que o app começa a contar quanto sobra no mês.', bot: 'Informar saldo', acao: 'informarSaldo()' });
-  if(vale('entradas') && faltaEntrada()) out.push({ k: 'entradas', icone: '💰', titulo: 'Nenhuma entrada em ' + MONTHS[parseInt(mesReal.slice(5)) - 1].toLowerCase(), texto: 'Você lançou o que gastou, mas não o que recebeu. Sem as entradas, o app não sabe quanto sobra de verdade.', bot: 'Lançar o que recebi', acao: 'lancarEntrada()' });
+  if(vale('renda') && faltaRenda()) out.push({ k: 'renda', icone: '💰', titulo: 'Você recebe algo todo mês?', texto: 'Cadastre o valor e o dia do salário, aposentadoria ou pensão. No dia, o app pergunta se caiu e um toque lança a entrada.', bot: 'Cadastrar renda', acao: "abrirFinancas('renda')", bot2: 'Não tenho renda fixa', acao2: 'naoTenhoRenda()' });
+  else if(vale('entradas') && faltaEntrada()) out.push({ k: 'entradas', icone: '💰', titulo: 'Nenhuma entrada em ' + MONTHS[parseInt(mesReal.slice(5)) - 1].toLowerCase(), texto: 'Você lançou o que gastou, mas não o que recebeu. Sem as entradas, o app não sabe quanto sobra de verdade.', bot: 'Lançar o que recebi', acao: 'lancarEntrada()' });
   if(!apelidoUsuario() && vale('apelido') && (state.transactions || []).length) out.push({ k: 'apelido', icone: '👋', titulo: 'Como você quer ser chamado(a)?', texto: 'Os lembretes e o Nick passam a te chamar pelo nome ou apelido que você escolher.', bot: 'Escolher', acao: 'definirApelido()' });
   const contas = (state.settings.fixedExpenses || []).filter(f => !f.fatura);
   if(!contas.length && vale('sem_contas')) out.push({ k: 'sem_contas', icone: '🧾', titulo: 'Você ainda não cadastrou as contas a pagar', texto: 'Aluguel, luz, internet, escola. O app avisa antes de vencer e mostra o que falta pagar.', bot: 'Cadastrar contas', acao: 'configurarCasa()' });
@@ -5895,6 +6038,8 @@ function renderDashboard(){
     }
   }
 
+  html += cartaoRenda();
+
   // Sync badge
   if(syncOk){
     const sc={idle:'sync-pending',syncing:'sync-pending',ok:'sync-ok',error:'sync-err'}[state.syncStatus];
@@ -5934,7 +6079,7 @@ function renderDashboard(){
       <div style="font-size:12px;color:${cor};font-weight:700;letter-spacing:.4px;">DEPOIS DAS CONTAS</div>
       <div style="font-weight:700;font-size:20px;line-height:1.2;margin-top:3px;color:${cor};">${ok?'':'− '}${BRLo(Math.abs(sobra))}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.06);font-size:12px;color:#8892a4;"><span>Falta pagar este mês</span><span style="color:#f59e0b;font-weight:700;">${BRLo(aPagar)} ›</span></div>
-    </div>`; })():''}
+    </div>`; })():''}${linhaAindaEntra(state.month, balance - aPagar)}
   </div>`;
 
   { const rt = ritmoDoMes(balance - aPagar);
@@ -7592,7 +7737,7 @@ const AJUDA_NICK = [
   { k:'vale', ja:1, re:/vale.?(alimentacao|refeicao)|ticket (alimentacao|refeicao)/,
     t:'Quando o vale cair, lance como entrada: Lançar > Rápido > Recebi > Benefício. O que você comprar com ele, lance como gasto normal.', ir:['Abrir Lançar', () => { _launchTab = 'quick'; navigate('launch'); }] },
   { k:'receita-automatica', ja:1, re:/(salario|receita|renda|entrada).*(automatic|todo mes|recorrent|se repete|sozinh|fix[ao])/,
-    t:'Hoje a entrada não se repete sozinha. Lance no dia em que o Dinheiro cair: assim o saldo só conta o que entrou de verdade. Basta dizer "recebi 3000 de salário".', ir:['Abrir Lançar', () => navigate('launch')] },
+    t:'Cadastre em Finanças > Renda mensal, com o valor e o dia. No dia o app pergunta se caiu, e um toque em Caiu lança a entrada. Ele não lança sozinho: se o salário atrasar, o saldo continua certo.', ir:['Abrir Renda mensal', () => abrirFinancas('renda')] },
   { k:'receita-precisa', ja:1, re:/(preciso|precisa|tenho que|devo|obrigad|necessario|por que|pra que|para que).*(lanc|anot|registr|inform|coloc).*(salario|receita|entrada|renda|que recebo|que recebi|que ganho)/,
     t:'Precisa, sim. O saldo é o que você já tinha, mais o que entrou, menos o que saiu. Se só os gastos forem lançados, o número fica menor do que é. Basta dizer "recebi 3000 de salário" no dia em que cair.', ir:['Lançar o que recebi', () => lancarEntrada()] },
   { k:'receita-lancar', ja:1, re:/(como|onde).*(coloc|lanc|anot|registr|inform|adicion).*(salario|receita|entrada|renda|que recebi)|(recebi|caiu).*(como|onde) (eu )?(coloc|lanc|anot|registr)/,
@@ -8988,7 +9133,7 @@ function informarComprometido(i){
     const f = faturaDoCartao(c.nome, m), lanc = cent(lancadoNaFatura(c.nome, m)), aj = fat ? ajusteDaFatura(fat, m) : undefined;
     const paga = !!fat && pagosDoMes(m).includes(fat.id);
     linhas[m] = { lanc, paga, valor: paga ? valorConta(fat, m) : aj !== undefined ? aj : cent(lanc + f.comprometido), briga: !paga && aj !== undefined && aj < f.comprometido - .004 ? f.comprometido : 0,
-      prev: !paga && m >= aberta ? cent(f.previstas.reduce((a, x) => a + x.valor, 0)) : 0 };
+      prev: !paga && m >= aberta ? cent(f.porCobrar.reduce((a, x) => a + x.valor, 0)) : 0 };
   });
   const t = document.createElement('div'); t.id = 'folhaComp';
   t.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;';
@@ -9001,7 +9146,7 @@ function informarComprometido(i){
     ${meses.map(m => { const L = linhas[m]; return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
       <div style="flex:0 0 132px;white-space:nowrap;"><div style="font-size:14px;font-weight:700;">${MONTHS[parseInt(m.slice(5)) - 1].slice(0, 3)} ${m.slice(0, 4)}</div><div style="font-size:12px;color:${m === aberta ? '#2BC598' : '#8892a4'};margin-top:1px;">${L.paga ? 'paga · ' : m === aberta ? 'aberta · ' : m < aberta ? 'fechada · ' : ''}vence ${vencimentoDaFatura(c, m)}</div></div>
       <div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:#171C23;border:1px solid rgba(43,197,152,.25);border-radius:12px;padding:0 12px;"><span style="color:#8892a4;font-weight:700;font-size:14px;">R$</span>
-      <input data-mes="${m}" type="text" inputmode="numeric" autocomplete="off" placeholder="" value="${campoDinheiro(L.valor)}" ${L.paga ? 'disabled' : ''} style="flex:1;min-width:0;background:none;border:0;outline:none;color:${L.paga ? '#8892a4' : '#fff'};font:700 16px Sora,sans-serif;padding:10px 0;"></div></div>${L.briga ? `<div class="compBriga" style="font-size:12px;color:#f5c26b;line-height:1.45;margin:-2px 0 12px;">Aqui você tinha informado ${BRLo(L.briga)}, mas o total digitado na fatura é ${BRLo(L.valor)}. Confira no banco e deixe o certo.</div>` : L.prev ? `<div style="font-size:12px;color:#8892a4;margin:-2px 0 10px;">${BRLo(L.prev)} em assinaturas ainda não cobradas. Se o banco não mostra, some aqui.</div>` : ''}`; }).join('')}
+      <input data-mes="${m}" type="text" inputmode="numeric" autocomplete="off" placeholder="" value="${campoDinheiro(L.valor)}" ${L.paga ? 'disabled' : ''} style="flex:1;min-width:0;background:none;border:0;outline:none;color:${L.paga ? '#8892a4' : '#fff'};font:700 16px Sora,sans-serif;padding:10px 0;"></div></div>${L.briga ? `<div class="compBriga" style="font-size:12px;color:#f5c26b;line-height:1.45;margin:-2px 0 12px;">Aqui você tinha informado ${BRLo(L.briga)}, mas o total digitado na fatura é ${BRLo(L.valor)}. Confira no banco e deixe o certo.</div>` : L.prev ? `<div style="font-size:12px;color:#8892a4;margin:-2px 0 10px;">${BRLo(L.prev)} em assinaturas entram no dia em que forem cobradas.</div>` : ''}`; }).join('')}
     </div>
     <div style="padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.08);background:#0F1318;">
       <div style="display:flex;justify-content:space-between;font-size:12px;color:#c8d4e8;margin-bottom:10px;"><span>Total informado nos 12 meses</span><span id="compTotal" style="font-weight:800;color:#fff;">R$ 0,00</span></div>
@@ -9110,7 +9255,7 @@ function renderCartaoDetalhe(nome){
     const f = faturaDoCartao(c.nome, m);
     const pago = fat ? pagosDoMes(m).includes(fat.id) : false;
     const total = fat ? valorConta(fat, m) : f.total;
-    if(k === 0 || f.itens.length || total > 0) meses.push({ m, itens: f.itens, comp: f.comprometido, prev: f.previstas, sobra: f.sobra, total, pago, ajuste: fat && ((state.settings.faturaAjuste || {})[m] || {})[fat.id] !== undefined });
+    if(k === 0 || f.itens.length || total > 0 || f.porCobrar.length) meses.push({ m, itens: f.itens, comp: f.comprometido, prev: fat && ajusteDaFatura(fat, m) !== undefined ? [] : f.previstas, porCobrar: pago ? 0 : f.porCobrar.reduce((a, y) => a + y.valor, 0), sobra: f.sobra, total, pago, ajuste: fat && ((state.settings.faturaAjuste || {})[m] || {})[fat.id] !== undefined });
   }
   const futuro = meses.reduce((a, x) => a + (x.pago ? 0 : x.total), 0);
   // Assinatura dos próximos meses entra no que falta pagar, mas o banco só tira do limite no dia da cobrança.
@@ -9126,9 +9271,9 @@ function renderCartaoDetalhe(nome){
         <div><div style="font-size:12px;color:#8892a4;">${fechamentoDaFatura(c, x.m) !== null ? 'Fecha ' + ddmm(fechamentoDaFatura(c, x.m)) + ' · vence ' + vencimentoDaFatura(c, x.m) : 'Vence ' + dataVence(x.m)}</div>
         <div style="font-size:16px;font-weight:700;margin-top:2px;">${MONTHS[parseInt(x.m.slice(5)) - 1]} ${x.m.slice(0, 4)}</div></div>
         <div style="text-align:right;"><div style="font-size:16px;font-weight:800;color:${x.pago && x.total > 0 ? '#2BC598' : '#c8d4e8'};">${BRLo(x.total)}</div>
-        <div style="font-size:12px;color:${x.pago && x.total > 0 ? '#2BC598' : '#8892a4'};">${x.pago && x.total > 0 ? 'Paga' : !(x.total > 0) ? 'Sem compras' : x.ajuste ? 'valor que você informou' : (x.itens.length ? x.itens.length + (x.itens.length === 1 ? ' compra' : ' compras') + (x.comp ? ' + já comprometido' : '') : x.comp ? 'já comprometido' : x.prev.length ? (x.prev.length === 1 ? '1 assinatura' : x.prev.length + ' assinaturas') : x.sobra > 0 ? ateOndeVai(c, x.m).toLowerCase() : '0 compras')}</div></div>
+        <div style="font-size:12px;color:${x.pago && x.total > 0 ? '#2BC598' : '#8892a4'};">${x.pago && x.total > 0 ? 'Paga' : !(x.total > 0) ? (x.porCobrar ? BRLo(Math.round(x.porCobrar * 100) / 100) + ' a cobrar' : 'Sem compras') : x.ajuste ? 'valor que você informou' : (x.itens.length ? x.itens.length + (x.itens.length === 1 ? ' compra' : ' compras') + (x.comp ? ' + já comprometido' : '') : x.comp ? 'já comprometido' : x.prev.length ? (x.prev.length === 1 ? '1 assinatura' : x.prev.length + ' assinaturas') : x.sobra > 0 ? ateOndeVai(c, x.m).toLowerCase() : '0 compras')}</div></div>
       </summary>
-      <div style="margin-top:8px;">${x.sobra > 0 ? `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);"><div style="font-size:14px;font-weight:600;">${ateOndeVai(c, x.m)}</div><div style="font-size:14px;font-weight:700;white-space:nowrap;">${BRLo(x.sobra)}</div></div>` : ''}${x.comp ? `<div onclick="informarComprometido(${i})" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);cursor:pointer;"><div><div style="font-size:14px;font-weight:600;">Parcelas de antes do app</div><div style="font-size:12px;color:#8892a4;">total do banco menos o que você lançou aqui</div></div><div style="font-size:14px;font-weight:700;white-space:nowrap;">${BRLo(x.comp)}</div></div>` : ''}${x.prev.map(y => `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);"><div style="min-width:0;"><div style="font-size:14px;font-weight:600;">${escCli(y.nome)}</div><div style="font-size:12px;color:#8892a4;">assinatura · cobra em ${y.data.slice(8, 10)}/${y.data.slice(5, 7)}</div></div><div style="font-size:14px;font-weight:700;white-space:nowrap;">${BRLo(y.valor)}</div></div>`).join('')}${x.itens.length ? x.itens.map(item).join('') : x.comp || x.prev.length ? '' : '<div style="font-size:12px;color:#8892a4;padding:6px 0;">Nenhuma compra lançada nesta fatura.</div>'}</div>
+      <div style="margin-top:8px;">${x.sobra > 0 ? `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);"><div style="font-size:14px;font-weight:600;">${ateOndeVai(c, x.m)}</div><div style="font-size:14px;font-weight:700;white-space:nowrap;">${BRLo(x.sobra)}</div></div>` : ''}${x.comp ? `<div onclick="informarComprometido(${i})" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);cursor:pointer;"><div><div style="font-size:14px;font-weight:600;">Parcelas de antes do app</div><div style="font-size:12px;color:#8892a4;">total do banco menos o que você lançou aqui</div></div><div style="font-size:14px;font-weight:700;white-space:nowrap;">${BRLo(x.comp)}</div></div>` : ''}${x.porCobrar && !x.prev.length ? `<div style="font-size:12px;color:#8892a4;line-height:1.45;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);">${BRLo(Math.round(x.porCobrar * 100) / 100)} em assinaturas entram no dia em que forem cobradas.</div>` : ''}${x.prev.map(y => `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.05);"><div style="min-width:0;"><div style="font-size:14px;font-weight:600;">${escCli(y.nome)}</div><div style="font-size:12px;color:#8892a4;">assinatura · cobra em ${y.data.slice(8, 10)}/${y.data.slice(5, 7)}</div></div><div style="font-size:14px;font-weight:700;white-space:nowrap;">${BRLo(y.valor)}</div></div>`).join('')}${x.itens.length ? x.itens.map(item).join('') : x.comp || x.prev.length ? '' : '<div style="font-size:12px;color:#8892a4;padding:6px 0;">Nenhuma compra lançada nesta fatura.</div>'}</div>
     </details>`;
   return `<div class="card">
     <button class="fin-voltar" onclick="fecharCartao()" style="margin:0 0 16px;"><span>‹</span> Cartões</button>
@@ -9225,7 +9370,7 @@ async function salvarCartoesNaNuvem(){
 function ponteDaFatura(nomeCartao, mes, somaAqui){
   const c = cartaoPorNome(nomeCartao); if(!c) return null;
   const r2 = v => Math.round(v * 100) / 100, fat = faturaContaDoCartao(c), fatura = r2(valorFaturaMes(c, mes));
-  const assin = r2(assinaturasPrevistas(c.nome, mes).reduce((a, x) => a + x.valor, 0)), resto = r2(fatura - somaAqui - assin);
+  const assin = r2(faturaDoCartao(c.nome, mes).previstas.reduce((a, x) => a + x.valor, 0)), resto = r2(fatura - somaAqui - assin);
   if(!assin && !resto) return null;
   const paga = !!fat && pagosDoMes(mes).includes(fat.id);
   return { fatura, assin, resto, motivo: paga ? 'Valor que você informou ao pagar' : fat && ajusteDaFatura(fat, mes) !== undefined ? 'Ajuste que você fez na fatura' : 'Outros valores da fatura' };
@@ -10362,6 +10507,7 @@ function irParaConta(id){
 const SECOES_FIN = [
   { k:'contas',        i:'🧾', t:'Contas a pagar', s:() => { const pi = getPaidFixed(), n = (state.settings.fixedExpenses||[]).filter(f => contaNoMes(f) && !fixedPago(f, pi)).length; return n ? n + (n > 1 ? ' em aberto' : ' em aberto') : 'Tudo pago no mês'; } },
   { k:'assinaturas',   i:'🔁', t:'Assinaturas',    s:() => { const t = totalAssinaturas(); return t ? BRLo(t) + ' por mês' : 'Cobradas no cartão'; } },
+  { k:'renda',         i:'💰', t:'Renda mensal',   s:() => { const m = mesAtualReal(), l = (state.settings.rendas || []).filter(r => r.ativa !== false && !(r.ate && r.ate < m)); return l.length ? BRLo(l.reduce((a, r) => a + (Number(r.valor) || 0), 0)) + ' por mês' : 'O que você recebe todo mês'; } },
   { k:'cartoes',       i:'💳', t:'Cartões',        s:() => { const n = (state.settings.cards||[]).length; return n ? n + (n > 1 ? ' cartões' : ' cartão') : 'Fatura e fechamento'; } },
   { k:'parcelas',      i:'📆', t:'Parcelas',       s:() => 'O que já está comprometido' },
   { k:'orcamento',     i:'📊', t:'Orçamento',      s:() => 'Limite por categoria' },
@@ -10419,6 +10565,7 @@ function renderPlanning(){
     </div>
   </div>` + blocoProximos('cartoes'),
     assinaturas: () => renderAssinaturas(),
+    renda: () => renderRendas(),
     parcelas: () => `
   <div class="card">
     <div class="section-title">📆 Parcelas já assumidas</div>
@@ -11439,7 +11586,7 @@ function buscarNoApp(q){
     { t: 'Lançar', s: 'Registrar gasto ou receita', f: () => tocarNav('launch'), p: 'lancar gasto receita registrar voz extrato' },
     { t: 'Histórico', s: 'Todos os lançamentos', f: () => tocarNav('history'), p: 'historico lancamentos extrato editar excluir exportar planilha' },
     { t: 'Finanças', s: 'Contas, cartões, orçamento e mais', f: () => tocarNav('planning'), p: 'financas' }
-  ].concat(SECOES_FIN.map(x => ({ t: x.t, s: 'Em Finanças', f: () => abrirFinancas(x.k), p: semAcento(x.t) + ' ' + x.k + (x.k === 'cartoes' ? ' cartao credito fatura limite' : x.k === 'contas' ? ' conta boleto vencimento fixa' : x.k === 'assinaturas' ? ' assinatura netflix streaming' : x.k === 'parcelas' ? ' parcela parcelado' : x.k === 'investimentos' ? ' investimento aplicacao' : x.k === 'orcamento' ? ' limite categoria' : x.k === 'cartoes_' ? '' : x.k === 'devendo' ? ' divida emprestimo' : x.k === 'guardar' ? ' poupar reserva' : '') })))
+  ].concat(SECOES_FIN.map(x => ({ t: x.t, s: 'Em Finanças', f: () => abrirFinancas(x.k), p: semAcento(x.t) + ' ' + x.k + (x.k === 'renda' ? ' salario receita entrada recebo aposentadoria pensao' : x.k === 'cartoes' ? ' cartao credito fatura limite' : x.k === 'contas' ? ' conta boleto vencimento fixa' : x.k === 'assinaturas' ? ' assinatura netflix streaming' : x.k === 'parcelas' ? ' parcela parcelado' : x.k === 'investimentos' ? ' investimento aplicacao' : x.k === 'orcamento' ? ' limite categoria' : x.k === 'cartoes_' ? '' : x.k === 'devendo' ? ' divida emprestimo' : x.k === 'guardar' ? ' poupar reserva' : '') })))
    .concat([
     { t: 'Metas', s: 'No Mais', f: () => irDoMais('metas'), p: 'metas objetivos sonho' },
     { t: 'Aprender', s: 'Aulas em vídeo', f: () => irDoMais('aprender'), p: 'aprender aulas curso video educacao' },
@@ -13840,7 +13987,7 @@ async function setupPushNotifications(){
 // compara três versões: a última que este aparelho viu na nuvem (base), a
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
-const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','faturaAjusteBase','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidAntes','paidDesconto','paidJuros','budgets','dividas','desafio','marcasCompra'];
+const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','faturaAjusteBase','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidAntes','paidDesconto','paidJuros','budgets','dividas','desafio','marcasCompra','rendas','semRenda'];
 // Comparação pelo conteúdo, com as chaves sempre na mesma ordem. A nuvem
 // devolve os campos em ordem alfabética; antes, a mesma conta com as chaves
 // em outra ordem parecia "mexida lá", e por isso a conta apagada voltava e o
@@ -14033,7 +14180,7 @@ function mesclar3(base, local, nuvem){
   return local;   // valor simples mudou dos dois lados: vale o deste aparelho
 }
 
-const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, marcasCompra:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, faturaAjusteBase:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidAntes:{}, paidDesconto:{}, paidJuros:{}, budgets:{}, dividas:[], desafio:{}, assinaturas:[] };
+const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, marcasCompra:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, faturaAjusteBase:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidAntes:{}, paidDesconto:{}, paidJuros:{}, budgets:{}, dividas:[], desafio:{}, assinaturas:[], rendas:[], semRenda:{} };
 function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
@@ -15809,6 +15956,7 @@ function montarDemo(){
 
   state.settings = {
     person: 'patrão', scriptUrl: '',
+    rendas: [ { id:'d_re1', nome:'Salário', valor:5200, dia:5, pessoa:'eu' }, { id:'d_re2', nome:'Salário', valor:3400, dia:5, pessoa:'esposa' } ],
     budgets: { alimentacao:1400, restaurante:1300, beleza:250, transporte:1300, saude:700, lazer:600, moradia:2400, educacao:1300, vestuario:1000, servicos:300, outros:700 },
     cards: [ { nome:'Nubank', fechamento:28, vencimento:5, limite:8000 }, { nome:'Inter', fechamento:20, vencimento:27, limite:4000 } ],
     assinaturas: [
@@ -15841,8 +15989,8 @@ function montarDemo(){
     const [y, m] = mes.split('-').map(Number);
     const ultimo = atras === 0 ? diaHoje : new Date(y, m, 0).getDate();
     const dia = (d) => mes + '-' + String(Math.min(d, ultimo)).padStart(2,'0');
-    empurra({ type:'income', value:5200, category:'salario', description:'Salário', person:'eu', paymentMethod:'pix', date:dia(5), time:'08:10' });
-    empurra({ type:'income', value:3400, category:'salario', description:'Salário', person:'esposa', paymentMethod:'pix', date:dia(5), time:'08:25' });
+    empurra({ type:'income', value:5200, category:'salario', description:'Salário', person:'eu', paymentMethod:'pix', date:dia(5), time:'08:10', renda:'d_re1', rendaMes:mes });
+    empurra({ type:'income', value:3400, category:'salario', description:'Salário', person:'esposa', paymentMethod:'pix', date:dia(5), time:'08:25', renda:'d_re2', rendaMes:mes });
     if(atras % 2 === 1) empurra({ type:'income', value:Math.round(entre(450,900)), category:'freelance', description:'Trabalho extra', person:'eu', paymentMethod:'pix', date:dia(18), time:'19:40' });
     // O mês retrasado gasta mais em lazer e alimentação, para a auditoria ter o que dizer.
     const quantos = Math.round((atras === 0 ? 22 : 34) * (ultimo / 30)) + (atras === 1 ? 6 : 0);
