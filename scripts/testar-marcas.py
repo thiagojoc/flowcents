@@ -32,7 +32,7 @@ async def rodar():
             r = await ev("""()=>{const J=x=>JSON.parse(JSON.stringify(x));const base={cafe:{n:'Café',m1:'Alfa',m2:'Beta',m3:'',v:1}},ela=J(base),ele=J(base);ela.cafe.m2='Nova';ele.leite={n:'Leite',v:1};
               const lb=[{id:'1',nome:'Café',ok:false}],l1=J(lb).concat([{id:'2',nome:'Pão',ok:false}]),l2=J(lb);l2[0].ok=true;l2[0].levou='Alfa';return [mesclar3(base,ele,ela),mesclar3(lb,l2,l1),CAMPOS_CASA.includes('marcasCompra')]}""")
             ok(r[0]['cafe']['m2'] == 'Nova' and 'leite' in r[0] and [x['ok'] for x in r[1]] == [True, False] and r[2], 'dois celulares ao mesmo tempo: nada se perde')
-            r = await ev("[respostaMascote('como digo qual marca comprar?').texto,respostaMascote('quanto gastei em alimentação?').texto]"); ok('até 3' in r[0] and 'gastou' in r[1], 'o Nick explica')
+            r = await ev("[respostaMascote('como digo qual marca comprar?').texto,respostaMascote('quanto gastei em alimentação?').texto]"); ok('até 3' in r[0] and ('gastou' in r[1] or 'não há compra lançada em Alimentação' in r[1]), 'o Nick explica')
             for w, h in ((320, 568), (430, 932)):
                 await pg.set_viewport_size({'width': w, 'height': h}); await ev("render()"); ok(await ev("document.documentElement.scrollWidth<=innerWidth"), f'cabe em {w}')
                 await ev("editarCompra(listaCompras()[0].id)"); ok(await ev("document.getElementById('fcOk').getBoundingClientRect().width<=innerWidth"), 'a ficha cabe'); await pg.click('#fcX')

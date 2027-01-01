@@ -302,6 +302,11 @@
     #cfgCasa .bt,#telaInst .bt{display:flex;gap:10px;padding:10px 20px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}#cfgCasa .bt button,#telaInst .bt button{font-weight:700;font-size:16px;border:0;border-radius:99px;min-height:52px;cursor:pointer;padding:0 18px;transition:transform .18s cubic-bezier(.2,.8,.2,1)}#cfgCasa .bt button:active,#telaInst .bt button:active,.login-btn:active{transform:scale(.97)}#cfgCasa .a{flex:1;background:#171c23;color:#8892a4}#cfgCasa .b,#telaInst .b{flex:2;background:#2BC598;color:#070b12}
     .cfgLink,#cfgCasa .sd,#telaInst .sd{display:block;margin:14px auto 0;background:none;border:0;color:#8892a4;font:500 14px 'Sora',sans-serif;min-height:44px;padding:0 12px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
     #cfgCasa button:focus-visible,#telaInst button:focus-visible{outline:3px solid #2BC598;outline-offset:2px}
+    .din.sal{display:flex;align-items:center;gap:10px;margin:14px 0 0!important}.din.sal span{color:#8892a4;font-weight:700;font-size:20px}.din.sal input{flex:1;min-width:0;width:100%;background:none;border:0;outline:none;color:#fff;font:700 26px 'Sora',sans-serif;letter-spacing:-.02em;padding:4px 0}#folhaSaldo .pg input{width:20px!important;height:20px!important;flex:none;margin:0}#folhaSaldo .pg{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;color:#c8d4e8;cursor:pointer}
+    .pq{border-top:1px solid #262d38;margin-top:10px;padding-top:12px;font-size:14px;line-height:1.5;color:#8892a4}.pq b{display:block;color:#fff;font-weight:700;margin-bottom:2px}.pq div{margin-top:6px}
+    #tutorial{position:fixed;inset:0;z-index:2147483100;font-family:'Sora',sans-serif;overflow:hidden;animation:cfgEntra .3s ease}#tutorial .luz{position:absolute;border-radius:18px;box-shadow:0 0 0 9999px rgba(3,6,12,.82);outline:2px solid #2BC598;transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1),width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1)}
+    #tutorial .bl{position:absolute;left:0;right:0;margin:0 auto;width:calc(100% - 28px);max-width:420px;box-sizing:border-box;background:#0f1318;border:1px solid #262d38;border-radius:20px;padding:16px;transition:top .35s cubic-bezier(.2,.8,.2,1)}#tutorial .cb{display:flex;gap:12px;align-items:flex-start}#tutorial .fg{flex:none}#tutorial .tt b{display:block;color:#fff;font-weight:800;font-size:16px;line-height:1.3}#tutorial .tt span{display:block;color:#c8d4e8;font-size:14px;line-height:1.5;margin-top:4px}
+    #tutorial .pt{display:flex;gap:5px;margin:14px 0}#tutorial .pt i{flex:1;height:4px;border-radius:9px;background:#262d38}#tutorial .pt i.on{background:#2BC598}#tutorial .bs{display:flex;gap:10px}#tutorial .bs button{border:0;border-radius:99px;min-height:48px;font:700 14px 'Sora',sans-serif;cursor:pointer;flex:1}#tutorial .bs .a{background:#171c23;color:#c8d4e8;flex:.6}#tutorial .bs .b{background:#2BC598;color:#070b12}#tutorial button:focus-visible{outline:3px solid #fff;outline-offset:2px}@media(prefers-reduced-motion:reduce){#tutorial *{transition:none!important}}
     .gira{display:inline-block;width:22px;height:22px;border:3px solid #070b12;border-right-color:transparent;border-radius:50%;animation:girar .7s linear infinite;vertical-align:middle}
     .onda-toque{position:absolute;border-radius:50%;background:rgba(255,255,255,.4);width:20px;height:20px;margin:-10px 0 0 -10px;animation:ondaToque .6s ease-out forwards;pointer-events:none}@keyframes ondaToque{from{transform:scale(0)}to{transform:scale(32);opacity:0}}
     @media(max-height:700px){#cfgCasa .ceu{height:38%}#cfgCasa.form .ceu{height:28%}#cfgCasa h1,#telaInst h1{font-size:22px}#cfgCasa h2{font-size:18px}#cfgCasa .cp{padding:10px 20px}#cfgCasa .it div{min-height:38px}#cfgCasa .bt button,#telaInst .bt button{min-height:48px}}
@@ -3413,7 +3418,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20261231223820';
+const VERSAO_APP = '20270101114447';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4861,7 +4866,7 @@ function celebratePaid(fixedId){
 // já fez de verdade, sem guardar lista de tarefas: lançou algo, está feito.
 // Some sozinho quando tudo estiver feito, ou quando a pessoa dispensa.
 function passosIniciais(){
-  const temLanc   = (state.transactions||[]).length > 0;
+  const temLanc   = (state.transactions||[]).some(t => !ehSaldoInicial(t));
   const temConta  = (state.settings.fixedExpenses||[]).length > 0;
   let lembretes = ('Notification' in window) && Notification.permission === 'granted';
   try{ if(localStorage.getItem('ff_lembretes_ok') === '1') lembretes = true; }catch(e){}
@@ -4879,7 +4884,7 @@ function passosIniciais(){
 
 // ── Primeiro acesso: boas-vindas e a casa que se constrói ──────────────
 // Quem abre o app pela primeira vez vê o vídeo de boas-vindas e responde
-// quatro perguntas: contas, cartões, assinaturas e o que já entrou. A cada
+// quatro perguntas: contas, cartões, assinaturas e o saldo de hoje. A cada
 // resposta uma parte da casa é construída na tela. No fim, o número mostrado
 // é o mesmo da tela inicial, lido dela.
 const CFG_CONTAS = [
@@ -4888,7 +4893,6 @@ const CFG_CONTAS = [
 ];
 const CFG_CARTOES = ['Nubank', 'Inter', 'Itaú', 'Bradesco', 'Santander', 'Banco do Brasil', 'Caixa', 'C6', 'Mercado Pago', 'PicPay'];
 const CFG_ASS = ['Netflix', 'Spotify', 'YouTube Premium', 'Prime Video', 'Globoplay', 'HBO Max', 'Disney+', 'iCloud', 'Google One', 'ChatGPT'];
-const CFG_ENTRADAS = [['Salário', 'salario'], ['Freela', 'freelance'], ['Benefício', 'beneficio'], ['Aluguel recebido', 'outros'], ['Outra entrada', 'outros']];
 // Quadros da construção em que está tudo assentado: início e 1, 2 ou 3 respostas de cada etapa.
 const CFG_QUADROS = [[1, 1, 1, 1], [1, 29, 57, 85], [85, 111, 137, 169], [169, 189, 209, 229], [229, 255, 285, 325], [325, 325, 325, 325]];
 const CASA_V = '1';
@@ -4926,8 +4930,9 @@ async function boasVindas(depois){
   depois(); t.classList.add('sai'); setTimeout(() => { v.pause(); t.remove(); }, 1300);
 }
 function configurarCasa(rasc){
-  _cfg = { passo: 0, contas: {}, cartoes: {}, ass: {}, ent: {}, outras: [], outrasAss: [] };
+  _cfg = { passo: 0, contas: {}, cartoes: {}, ass: {}, saldo: { valor: '', neg: false }, outras: [], outrasAss: [] };
   if(rasc && rasc.contas) Object.assign(_cfg, rasc);
+  delete _cfg.ent; if(!_cfg.saldo) _cfg.saldo = { valor: '', neg: false };
   document.getElementById('cfgCasa')?.remove();
   const t = document.createElement('div'); t.id = 'cfgCasa';
   t.innerHTML = `<div class="ceu"><div class="bar">${'<i></i>'.repeat(5)}</div><img alt="" src="casa/etapa0.jpg?v=${CASA_V}"><video muted playsinline preload="auto"></video></div><div class="pal"><div class="cp"></div></div><div class="bt"></div>`;
@@ -4963,11 +4968,17 @@ function cfgObra(q){
 function _cfgNum(v){ const n = parseFloat(String(v || '').replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return n > 0 ? n : 0; }
 function _cfgDia(v){ const n = parseInt(v); return n >= 1 && n <= 31 ? n : 0; }
 const _cfgHoje = () => parseInt(todayStr().slice(8));
-const CFG_TIPOS = { conta: 'contas', cartao: 'cartoes', ass: 'ass', ent: 'ent' };
-const _cfgGrupo = p => [null, _cfg.contas, _cfg.cartoes, _cfg.ass, _cfg.ent, null][p];
+const CFG_TIPOS = { conta: 'contas', cartao: 'cartoes', ass: 'ass' };
+const _cfgGrupo = p => [null, _cfg.contas, _cfg.cartoes, _cfg.ass, null, null][p];
+// Zero também é resposta: a pessoa digitou 0,00.
+const _cfgSaldoDito = () => /\d/.test(String(_cfg.saldo.valor || ''));
+// Casa que já tem lançamentos não responde o saldo de novo: a montagem termina nas assinaturas.
+const _cfgUltimo = () => (state.transactions || []).length ? 3 : 4;
+function cfgSaldoDigitando(){ cfgLerCampos(); cfgGuardar(); const b = document.querySelector('#cfgCasa .bt .b'), dito = _cfgSaldoDito(); if(b) b.textContent = dito ? 'Continuar' : 'Agora não'; cfgObra(CFG_QUADROS[4][dito ? 3 : 0]); }
 function cfgLerCampos(){
   if(!_cfg) return;
-  [['c', 'contas'], ['k', 'cartoes'], ['a', 'ass'], ['e', 'ent']].forEach(([d, g]) => document.querySelectorAll(`#cfgCasa .cp [data-${d}]`).forEach(el => { const [nome, campo] = el.dataset[d].split('|'); if(_cfg[g][nome]) _cfg[g][nome][campo] = el.type === 'checkbox' ? el.checked : el.value; }));
+  const sd = document.getElementById('cfgSaldo'), sn = document.getElementById('cfgNeg'); if(sd) _cfg.saldo = { valor: sd.value, neg: !!(sn && sn.checked) };
+  [['c', 'contas'], ['k', 'cartoes'], ['a', 'ass']].forEach(([d, g]) => document.querySelectorAll(`#cfgCasa .cp [data-${d}]`).forEach(el => { const [nome, campo] = el.dataset[d].split('|'); if(_cfg[g][nome]) _cfg[g][nome][campo] = el.type === 'checkbox' ? el.checked : el.value; }));
   // "Já paguei" só existe para vencimento que já chegou neste mês.
   document.querySelectorAll('#cfgCasa .cp [data-paga]').forEach(el => { const d = _cfgDia(_cfg.contas[el.dataset.paga]?.dia); el.style.display = d && d <= _cfgHoje() ? '' : 'none'; });
 }
@@ -4975,7 +4986,7 @@ function cfgAlterna(tipo, nome){
   cfgLerCampos();
   const alvo = _cfg[CFG_TIPOS[tipo]], novo = !alvo[nome];
   if(!novo) delete alvo[nome];
-  else alvo[nome] = tipo === 'cartao' ? { fecha: '', vence: '' } : tipo === 'ent' ? { valor: '', dia: String(_cfgHoje()) } : tipo === 'ass' ? { valor: '', dia: '', cartao: Object.keys(_cfg.cartoes)[0] || '' } : { valor: '', dia: '' };
+  else alvo[nome] = tipo === 'cartao' ? { fecha: '', vence: '' } : tipo === 'ass' ? { valor: '', dia: '', cartao: Object.keys(_cfg.cartoes)[0] || '' } : { valor: '', dia: '' };
   desenharConfig(0, novo ? nome : '');
 }
 function cfgOutra(tipo){
@@ -4992,8 +5003,6 @@ function cfgFalta(p){
   if(p === 1 && (x = acha(_cfg.contas, c => _cfgNum(c.valor) && _cfgDia(c.dia)))) return 'Falta o valor ou o dia de vencimento de ' + x[0];
   if(p === 2 && (x = acha(_cfg.cartoes, c => _cfgDia(c.fecha) && _cfgDia(c.vence)))) return 'Falta o dia de fechamento ou de vencimento do ' + x[0];
   if(p === 3 && (x = acha(_cfg.ass, c => _cfgNum(c.valor) && _cfgDia(c.dia)))) return 'Falta o valor ou o dia da cobrança de ' + x[0];
-  if(p === 4 && (x = acha(_cfg.ent, c => _cfgNum(c.valor) && _cfgDia(c.dia)))) return 'Falta o valor ou o dia de ' + x[0];
-  if(p === 4 && (x = acha(_cfg.ent, c => _cfgDia(c.dia) <= _cfgHoje()))) return x[0] + ': esse dia ainda não chegou. Coloque só o que já caiu';
   return '';
 }
 let _cfgSalvando = false;
@@ -5002,12 +5011,13 @@ async function cfgIr(d){
   cfgLerCampos();
   if(d > 0){ const f = cfgFalta(_cfg.passo); if(f){ mostrarAviso(f, '#f59e0b', 4000); return; } }
   document.activeElement?.blur?.();
-  if(d > 0 && _cfg.passo === 4){
+  const fim = _cfgUltimo();
+  if(d > 0 && _cfg.passo === fim){
     _cfgSalvando = true; const b = document.querySelector('#cfgCasa .bt .b'); if(b) b.innerHTML = '<span class="gira"></span>';
     try{ await cfgSalvar(); } finally { _cfgSalvando = false; }
   }
   if(!_cfg) return;
-  _cfg.passo = Math.max(0, Math.min(5, _cfg.passo + d)); cfgGuardar();
+  _cfg.passo = d > 0 && _cfg.passo === fim ? 5 : Math.max(0, Math.min(5, _cfg.passo + d)); cfgGuardar();
   desenharConfig(d);
 }
 // dir: 1 avança, -1 volta, 0 só atualiza a etapa em que já está.
@@ -5020,33 +5030,36 @@ function desenharConfig(dir, novo){
   const linhas = (g, f) => Object.keys(g).reverse().map(n => `<div class="li${n === novo ? ' nv' : ''}"><div class="nm">${escCli(n)}</div><div class="cs">${f(n, g[n])}</div></div>`).join('');
   const outra = (tipo, ph) => `<div class="ou"><input id="cfgOutra" class="input" placeholder="${ph}" maxlength="40" enterkeyhint="done" onkeydown="if(event.key==='Enter')cfgOutra('${tipo}')"><button type="button" onclick="cfgOutra('${tipo}')" aria-label="Adicionar">+</button></div>`;
   let c = '';
-  if(p === 0) c = `<h1>Vamos montar a sua casa no FlowCents</h1><p>Leva 1 minuto. Você pode pular o que não usa.</p><div class="it">${[['recibo', 'Suas contas'], ['cartao', 'Seus cartões'], ['repete', 'Suas assinaturas'], ['carteira', 'O que já entrou']].map(x => `<div>${svgIcone(ICONES[x[0]] ? x[0] : 'recibo', 21)}<span>${x[1]}</span></div>`).join('')}</div>`;
+  if(p === 0) c = `<h1>Vamos montar a sua casa no FlowCents</h1><p>Leva 1 minuto. Você pode pular o que não usa.</p><div class="it">${[['recibo', 'Suas contas'], ['cartao', 'Seus cartões'], ['repete', 'Suas assinaturas'], ['carteira', 'O seu saldo de hoje']].slice(0, _cfgUltimo()).map(x => `<div>${svgIcone(ICONES[x[0]] ? x[0] : 'recibo', 21)}<span>${x[1]}</span></div>`).join('')}</div>`;
   else if(p === 1) c = `<h2>Quais contas chegam todo mês?</h2><p>O valor muda? Use o da última que chegou.</p>${chips('conta', CFG_CONTAS.map(x => x[0]).concat(_cfg.outras))}${linhas(_cfg.contas, (n, x) => din('c', n, x.valor) + dia('c', n, 'dia', 'Vence dia', x.dia) + `<label class="pg" data-paga="${escCli(n)}" style="display:none"><input type="checkbox" data-c="${escCli(n)}|paga"${x.paga ? ' checked' : ''}> Já paguei este mês</label>`)}${outra('conta', 'Outra conta')}`;
   else if(p === 2) c = `<h2>Quais cartões você usa?</h2><p>Assim cada compra cai na fatura certa. As datas estão no app do cartão.</p>${chips('cartao', CFG_CARTOES)}${linhas(_cfg.cartoes, (n, x) => dia('k', n, 'fecha', 'Fecha dia', x.fecha) + dia('k', n, 'vence', 'Vence dia', x.vence))}`;
   else if(p === 3){ const cs = Object.keys(_cfg.cartoes); c = `<h2>Quais assinaturas você paga?</h2><p>São pequenas, mas somadas pesam no mês.</p>${chips('ass', CFG_ASS.concat(_cfg.outrasAss))}${linhas(_cfg.ass, (n, x) => din('a', n, x.valor) + dia('a', n, 'dia', 'Cobra dia', x.dia) + (cs.length ? `<select class="input" data-a="${escCli(n)}|cartao" aria-label="Onde ${escCli(n)} é cobrada">${cs.map(k => `<option value="${escCli(k)}"${k === x.cartao ? ' selected' : ''}>No ${escCli(k)}</option>`).join('')}<option value=""${x.cartao ? '' : ' selected'}>Fora do cartão</option></select>` : ''))}${outra('ass', 'Outra assinatura')}`; }
-  else if(p === 4) c = `<h2>O que já caiu na conta este mês?</h2><p>Só o que já entrou de verdade. O que ainda vai cair você lança no dia.</p>${chips('ent', CFG_ENTRADAS.map(x => x[0]))}${linhas(_cfg.ent, (n, x) => din('e', n, x.valor) + dia('e', n, 'dia', 'Caiu dia', x.dia))}`;
+  else if(p === 4) c = `<h2>Quanto você tem na conta hoje?</h2><p>Abra o app do banco e copie o saldo.</p>
+    <label class="input din sal"><span>R$</span><input id="cfgSaldo" inputmode="numeric" placeholder="0,00" aria-label="Saldo de hoje" value="${escCli(_cfg.saldo.valor || '')}" oninput="maskMoney(this);cfgSaldoDigitando()"></label>
+    <label class="pg"><input type="checkbox" id="cfgNeg"${_cfg.saldo.neg ? ' checked' : ''} onchange="cfgSaldoDigitando()"> Minha conta está no negativo</label>
+    ${porqueDoSaldo()}`;
   else {
     const n = cfgNumeros(), av = 'Notification' in window && Notification.permission === 'granted';
     c = `<h1>É assim que se constrói: uma conta de cada vez.</h1>${n ? `<div class="res"><small>${n.rot}</small><b id="cfgSobra" class="${n.v < 0 ? 'neg' : ''}">${BRL(n.v)}</b></div><p>${n.txt}</p>` : '<p>Sua casa está pronta para receber o primeiro lançamento.</p>'}${av ? '' : '<button type="button" class="sd" onclick="requestNotifPermission()">Quero ser avisado antes de cada conta vencer</button>'}`;
   }
   const cp = t.querySelector('.cp'), rol = cp.scrollTop;
-  if(dir){ const v = cp.cloneNode(true); v.className = 'vai'; v.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); v.querySelectorAll('[data-c],[data-k],[data-a],[data-e]').forEach(e => ['c', 'k', 'a', 'e'].forEach(k => e.removeAttribute('data-' + k))); v.inert = true; t.querySelector('.pal').appendChild(v); setTimeout(() => v.remove(), 420); }
+  if(dir){ const v = cp.cloneNode(true); v.className = 'vai'; v.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); v.querySelectorAll('[data-c],[data-k],[data-a]').forEach(e => ['c', 'k', 'a'].forEach(k => e.removeAttribute('data-' + k))); v.inert = true; t.querySelector('.pal').appendChild(v); setTimeout(() => v.remove(), 420); }
   t.style.setProperty('--d', dir < 0 ? -1 : 1);
   const novoCp = document.createElement('div'); novoCp.className = 'cp' + (dir ? '' : ' q'); novoCp.innerHTML = c; cp.replaceWith(novoCp); if(!dir) novoCp.scrollTop = rol;
   t.classList.toggle('form', p > 0 && p < 5);
   t.querySelectorAll('.bar i').forEach((x, i) => x.classList.toggle('on', p >= i && (i < 5) && (i === 0 || p > i || p === 5)));
-  const g = _cfgGrupo(p), vaz = g && !Object.keys(g).length;
-  const A = p === 0 ? 'Depois' : p === 5 ? '' : 'Voltar', B = p === 0 ? 'Começar' : p === 5 ? 'Ver minha casa' : vaz ? ['', 'Agora não', 'Não uso', 'Não tenho', 'Ainda não caiu'][p] : 'Continuar';
+  const g = _cfgGrupo(p), vaz = p === 4 ? !_cfgSaldoDito() : g && !Object.keys(g).length;
+  const A = p === 0 ? 'Depois' : p === 5 ? '' : 'Voltar', B = p === 0 ? 'Começar' : p === 5 ? 'Ver minha casa' : vaz ? ['', 'Agora não', 'Não uso', 'Não tenho', 'Agora não'][p] : 'Continuar';
   const bt = t.querySelector('.bt'); if(bt.dataset.k !== A + B){ bt.dataset.k = A + B; bt.innerHTML = (A ? `<button type="button" class="a" onclick="${p === 0 ? 'fecharConfig(false)' : 'cfgIr(-1)'}">${A}</button>` : '') + `<button type="button" class="b" onclick="${p === 5 ? 'concluirConfig()' : 'cfgIr(1)'}">${B}</button>`; } else { const b = bt.querySelector('.b'); if(b.textContent !== B) b.textContent = B; }
   cfgLerCampos(); cfgGuardar();
-  cfgObra(CFG_QUADROS[p][g ? Math.min(3, Object.keys(g).length) : 0]);
+  cfgObra(CFG_QUADROS[p][g ? Math.min(3, Object.keys(g).length) : p === 4 && !vaz ? 3 : 0]);
   if(p === 5) cfgContar();
 }
 // O número do fim é lido da própria tela inicial: nunca pode ser diferente do que a pessoa vai ver.
 function cfgNumeros(){
   const s = document.querySelector('[data-sobra="saldo"]'), k = document.querySelector('[data-sobra="contas"]'); if(!s) return null;
   const entrou = Number(s.dataset.entrou) || 0;
-  if(!entrou) return k ? { v: Number(k.dataset.falta), rot: 'Falta pagar este mês', txt: 'Quando o Dinheiro cair, lance e o app mostra quanto sobra.' } : null;
+  if(!entrou && !(state.transactions || []).some(ehSaldoInicial)) return k ? { v: Number(k.dataset.falta), rot: 'Falta pagar este mês', txt: 'Informe o seu saldo quando quiser e o app mostra quanto sobra.' } : null;
   return { v: Number(k ? k.dataset.v : s.dataset.v), rot: k ? 'Depois das contas deste mês' : 'Saldo do mês', txt: 'Entrou mais Dinheiro ou saiu um gasto? Lance, e este número muda na hora.' };
 }
 function cfgContar(){
@@ -5058,6 +5071,7 @@ function fecharConfig(feita){
   if(t){ t.id = ''; t.classList.add('cfgSai'); t.inert = true; setTimeout(() => t.remove(), feita && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 450 : 0); }
   try{ localStorage.setItem('ff_config_feita', '1'); localStorage.removeItem('ff_cfg_rascunho'); }catch(e){}
   _cfg = null;
+  if(!feita && !(state.transactions || []).length){ try{ localStorage.setItem('ff_saldo_falta', '1'); }catch(e){} if(tutorialNoPrimeiroAcesso()) return; }
   if(!feita) mostrarAviso('Quando quiser, as contas ficam em Finanças', '#c8d4e8', 3500);
 }
 async function cfgSalvar(){
@@ -5078,17 +5092,132 @@ async function cfgSalvar(){
   saveSettings();
   if(pagas.length) setPaidFixed([...getPaidFixed(), ...pagas]);
   const nuvem = saveFixedToFirestore(); if(nuvem && nuvem.catch) nuvem.catch(e => registrarErro('config: contas', e));
-  for(const [n, x] of Object.entries(_cfg.ent)){
-    const cat = (CFG_ENTRADAS.find(y => y[0] === n) || [])[1] || 'outros';
-    try{ await saveTx({ type: 'income', value: _cfgNum(x.valor), description: n, category: cat, paymentMethod: null, date: real + '-' + String(_cfgDia(x.dia)).padStart(2, '0'), time: '', valid: true }); }catch(e){ registrarErro('config: entrada', e); }
-    await new Promise(r => setTimeout(r, 4)); // o id do lançamento é a hora: dois nunca podem sair iguais
-  }
+  // O saldo entra por último: as contas que a pessoa disse que já pagou saíram dele antes.
+  if(!tinhaLanc){ if(_cfgSaldoDito()) try{ await guardarSaldoInicial(_cfgNum(_cfg.saldo.valor) * (_cfg.saldo.neg ? -1 : 1)); }catch(e){ registrarErro('config: saldo', e); } else try{ localStorage.setItem('ff_saldo_falta', '1'); }catch(e){} }
   // Quem usa pelo navegador volta a ver o convite para instalar: no iPhone o aviso só chega com o app instalado.
   if(Object.keys(_cfg.contas).length) try{ localStorage.removeItem('ff_instalar_depois'); }catch(e){}
   try{ localStorage.setItem('ff_config_feita', '1'); localStorage.removeItem('ff_cfg_rascunho'); }catch(e){}
   navigate('dashboard');
 }
-function concluirConfig(){ fecharConfig(true); mostrarAviso('Casa montada. Agora é só lançar os gastos do dia a dia.', '#2BC598', 4500); }
+function concluirConfig(){ fecharConfig(true); if(!tutorialNoPrimeiroAcesso()) mostrarAviso('Casa montada. Agora é só lançar os gastos do dia a dia.', '#2BC598', 4500); }
+
+// ── Saldo inicial ───────────────────────────────────
+// O app começa a contar do saldo que a pessoa tem hoje. O que já foi lançado ou
+// marcado como pago no mês já saiu (ou entrou) nesse saldo, então só a diferença
+// é guardada: o número da tela fica igual ao que ela informou.
+const ehSaldoInicial = t => !!t && /^(Saldo inicial|Ajuste do saldo inicial)$/.test(t.description || '');
+const euNaCasa = () => state.settings.person === 'patrão' ? 'eu' : 'esposa';
+const casaComDois = () => !ehSolo() && ((_casaDoc?.membros) || []).length >= 2;
+function movimentoAteHoje(mes){
+  const mt = getMonthTx(mes).filter(t => !ehSaldoInicial(t));
+  if(!casaComDois()) return calcIncome(mt) - saidaDoMes(mt, mes);
+  // Na casa com duas pessoas, só o que passou pela conta de quem está respondendo.
+  const eu = euNaCasa(), meus = mt.filter(t => !t._conta && t.person === eu);
+  const pagas = pagamentosDoMes(mes).filter(x => pagoPorDe(x.f.id, x.mes) === eu).reduce((a, x) => a + x.valor, 0);
+  return calcIncome(meus) - meus.filter(t => t.type === 'expense' && !t._naFatura).reduce((a, t) => a + t.value, 0) - pagas;
+}
+async function guardarSaldoInicial(valor){
+  const mes = mesAtualReal(), eu = euNaCasa(), dif = Math.round((valor - movimentoAteHoje(mes)) * 100) / 100;
+  // Informou de novo: o valor novo substitui o anterior.
+  const velhos = (state.transactions || []).filter(t => ehSaldoInicial(t) && (!casaComDois() || t.person === eu) && String(t.date || '').startsWith(mes));
+  if(velhos.length){ state.transactions = state.transactions.filter(t => !velhos.includes(t)); saveTxLocally(); velhos.forEach(t => { nuvemApagarTx(t.id, mesDoLancamento(t)).catch(() => {}); deleteTxFromSheets(t.id).catch(() => {}); }); }
+  try{ localStorage.removeItem('ff_saldo_falta'); localStorage.setItem('ff_saldo_dito', '1'); }catch(e){}
+  if(!dif) return;
+  await saveTx({ type: dif > 0 ? 'income' : 'expense', value: Math.abs(dif), description: dif > 0 ? 'Saldo inicial' : 'Ajuste do saldo inicial', category: 'outros', paymentMethod: dif > 0 ? null : 'pix', installments: 1, person: eu, date: todayStr(), time: '', valid: true });
+}
+function porqueDoSaldo(){
+  return `<div class="pq"><b>Por que perguntamos?</b><div>É daqui que o app começa a contar. Com esse número ele mostra quanto sobra depois das contas que ainda faltam.</div>
+    <div>O salário que já caiu está dentro do saldo. Lance só o que entrar daqui para frente.</div>
+    <div>${ehSolo() ? 'Tem mais de uma conta? Some todas.' : 'Some só as suas contas. Quem divide a casa informa as dela no próprio celular, e o app junta as duas.'} Investimentos ficam de fora.</div></div>`;
+}
+// Quem pulou a pergunta no cadastro, ou entrou depois na casa de alguém, responde por aqui.
+function faltaMeuSaldo(){
+  try{ if(localStorage.getItem('ff_saldo_dito') === '1') return false; if(localStorage.getItem('ff_saldo_falta') === '1') return true; }catch(e){ return false; }
+  const l = (state.transactions || []).filter(t => ehSaldoInicial(t) && String(t.date || '').startsWith(mesAtualReal()));
+  return casaComDois() && l.length > 0 && !l.some(t => t.person === euNaCasa());
+}
+function informarSaldo(){
+  document.getElementById('folhaSaldo')?.remove();
+  const d = document.createElement('div'); d.id = 'folhaSaldo';
+  d.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(3,6,12,.72);display:flex;align-items:flex-end;justify-content:center;';
+  d.innerHTML = `<div style="width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#0F1318;border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));">
+    <div style="font-weight:800;font-size:20px;color:#fff;margin-bottom:4px;">Quanto você tem na conta hoje?</div><p class="muted" style="font-size:14px;margin:0 0 14px;">Abra o app do banco e copie o saldo.</p>
+    <label class="input din sal"><span>R$</span><input id="saldoValor" inputmode="numeric" placeholder="0,00" aria-label="Saldo de hoje" oninput="maskMoney(this)"></label>
+    <label class="pg"><input type="checkbox" id="saldoNeg"> Minha conta está no negativo</label>${porqueDoSaldo()}
+    <div style="display:flex;gap:8px;margin-top:16px;"><button class="btn btn-secondary" style="flex:1;" onclick="document.getElementById('folhaSaldo').remove()">Cancelar</button><button class="btn btn-primary" style="flex:1;" id="saldoOk">Salvar</button></div></div>`;
+  d.onclick = e => { if(e.target === d) d.remove(); };
+  document.body.appendChild(d);
+  const ok = d.querySelector('#saldoOk'); ok.onclick = async () => {
+    const txt = d.querySelector('#saldoValor').value; if(!/\d/.test(txt)){ mostrarAviso('Digite o saldo de hoje. Se for zero, digite 0', '#f59e0b', 3500); return; }
+    ok.disabled = true; const v = _cfgNum(txt) * (d.querySelector('#saldoNeg').checked ? -1 : 1);
+    try{ state.month = mesAtualReal(); await guardarSaldoInicial(v); d.remove(); navigate('dashboard'); mostrarAviso('Saldo informado: ' + BRL(v), '#2BC598', 3500); }
+    catch(e){ registrarErro('saldo inicial', e); ok.disabled = false; mostrarAviso('Não consegui salvar. Tente de novo.', '#ff4d6d', 4000); }
+  };
+  setTimeout(() => d.querySelector('#saldoValor')?.focus(), 80);
+}
+
+// ── Tutorial ────────────────────────────────────────
+// Passa pelas telas de verdade e ilumina cada parte. Abre sozinho uma vez, no
+// primeiro acesso, e fica em Ajustes para ver de novo. O Nick também abre.
+let _tut = null;
+function passosTutorial(){
+  const nav = id => `.nav-btn[data-nav="${id}"]`, convida = !ehSolo() && !MODO_DEMO && ((_casaDoc?.membros) || []).length < 2;
+  return [
+    { v:'dashboard', q:'.card-hero .big-num', t:'O seu saldo', x:'É o que entrou menos o que já saiu no mês. Cada lançamento muda este número na hora.' },
+    { v:'dashboard', q:'[data-sobra="contas"]', t:'Depois das contas', x:'O que sobra depois de pagar tudo o que ainda vence no mês. Olhe este número antes de gastar.', se:1 },
+    { v:'launch', antes:() => { _launchTab = 'text'; }, q:'#cmdInput', t:'Lance falando ou escrevendo', x:'Diga "mercado 150 no pix". O app entende o valor, a categoria e como você pagou.' },
+    { v:'history', q:nav('history'), t:'Errou? É aqui', x:'O Histórico guarda tudo. Toque em um lançamento para corrigir ou apagar.' },
+    { v:'dashboard', q:nav('planning'), t:'Contas, cartões e orçamento', x:'Em Finanças ficam as contas a pagar, os cartões, as assinaturas e o limite de cada categoria.' },
+    convida ? { v:'settings', q:'#cardCasa', t:'Chame quem divide a casa', x:'Com o código de convite, a outra pessoa entra na mesma casa. Cada um lança do próprio celular e os dois veem tudo.' } : null,
+    { v:'dashboard', q:nav('mais'), t:'O resto está no Mais', x:'Metas, lista de compras, aulas, gráficos e Ajustes. Este tutorial também fica lá, em Ajustes.' },
+    { v:'dashboard', q:'#nicoBotao', t:'Ficou com dúvida? Me pergunte', x:'Eu sou o Nick. Pergunte do seu jeito, por exemplo: "como cadastro um cartão?"' }
+  ].filter(Boolean);
+}
+function tutorialNoPrimeiroAcesso(){
+  try{ if(MODO_DEMO || localStorage.getItem('ff_tutorial') === '1') return false; }catch(e){ return false; }
+  setTimeout(() => { if(_currentUser && !document.getElementById('cfgCasa')) abrirTutorial(); }, 900);
+  return true;
+}
+function abrirTutorial(){
+  fecharTutorial(); fecharMais(); document.getElementById('nicoPainel')?.remove(); document.getElementById('ffNicoBalao')?.remove();
+  try{ localStorage.setItem('ff_tutorial', '1'); }catch(e){}
+  estiloMascote(); state.month = mesAtualReal();
+  const d = document.createElement('div'); d.id = 'tutorial'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Tutorial do app');
+  d.innerHTML = `<div class="luz"></div><div class="bl"><div class="cb"><div class="fg">${mascote('explicando', 52)}</div><div class="tt" aria-live="polite"></div></div><div class="pt"></div><div class="bs"></div></div>`;
+  document.body.appendChild(d);
+  _tut = { i: 0, l: passosTutorial(), laco: setInterval(tutorialPosicao, 250), de: 1 };
+  d._tecla = e => { if(e.key === 'Escape') fecharTutorial(); else if(e.key === 'ArrowRight') tutorialIr(1); else if(e.key === 'ArrowLeft') tutorialIr(-1); };
+  document.addEventListener('keydown', d._tecla); window.addEventListener('resize', tutorialPosicao);
+  tutorialIr(0);
+}
+function fecharTutorial(){
+  const d = document.getElementById('tutorial'); if(_tut) clearInterval(_tut.laco); _tut = null;
+  if(d){ document.removeEventListener('keydown', d._tecla); window.removeEventListener('resize', tutorialPosicao); d.remove(); }
+}
+function tutorialIr(n){
+  if(!_tut) return; const d = document.getElementById('tutorial'); let k = _tut.i + n;
+  const entra = p => { if(p.antes) p.antes(); if(state.view !== p.v || p.antes) navigate(p.v); };
+  if(k >= _tut.l.length) return tutorialFim();
+  k = Math.max(0, k); entra(_tut.l[k]);
+  // Passo que depende de algo que esta casa ainda não tem (nenhuma conta aberta) é pulado.
+  while(_tut.l[k].se && !document.querySelector(_tut.l[k].q)){ k += n < 0 ? -1 : 1; entra(_tut.l[k]); }
+  _tut.i = k; const p = _tut.l[k], fim = k === _tut.l.length - 1;
+  d.querySelector('.tt').innerHTML = `<b>${escCli(p.t)}</b><span>${escCli(p.x)}</span>`;
+  d.querySelector('.pt').innerHTML = _tut.l.map((_, i) => `<i class="${i <= k ? 'on' : ''}"></i>`).join('');
+  d.querySelector('.bs').innerHTML = `<button type="button" class="a" onclick="${k ? 'tutorialIr(-1)' : 'fecharTutorial()'}">${k ? 'Voltar' : 'Pular'}</button><button type="button" class="b" onclick="tutorialIr(1)">${fim ? 'Lançar um gasto' : 'Próximo'}</button>`;
+  const el = document.querySelector(p.q); if(el && !el.closest('.nav') && el.id !== 'nicoBotao') el.scrollIntoView({ block: 'center' });
+  tutorialPosicao(); setTimeout(() => d.querySelector('.b')?.focus({ preventScroll: true }), 30);
+}
+function tutorialFim(){ fecharTutorial(); _launchTab = 'text'; navigate('launch'); }
+function tutorialPosicao(){
+  const d = document.getElementById('tutorial'); if(!d || !_tut) return;
+  const el = document.querySelector(_tut.l[_tut.i].q), luz = d.querySelector('.luz'), bl = d.querySelector('.bl'), H = innerHeight;
+  if(!el){ luz.style.opacity = 0; bl.style.top = Math.round((H - bl.offsetHeight) / 2) + 'px'; return; }
+  const r = el.getBoundingClientRect(), m = 8, cima = Math.max(4, r.top - m), baixo = Math.min(H - 4, r.bottom + m);
+  Object.assign(luz.style, { opacity: 1, left: Math.max(4, r.left - m) + 'px', top: cima + 'px', width: Math.min(innerWidth - 8, r.width + 2 * m) + 'px', height: Math.max(0, baixo - cima) + 'px' });
+  const h = bl.offsetHeight, embaixo = H - baixo - 16 >= h + 8;
+  bl.style.top = Math.round(embaixo ? baixo + 14 : Math.max(12, cima - h - 14)) + 'px';
+}
 
 // ── Pendências que travam a conta certa ─────────────────
 // Cartão sem fechamento confirmado, fechamento que pode ter mudado no mês e
@@ -5113,6 +5242,7 @@ function pendenciasCasa(){
       if(vale(k)) out.push({ k, icone: '🗓️', titulo: 'A fatura do ' + c.nome + ' fecha dia ' + df + ' este mês?', texto: 'O app calcula o fechamento de cada mês pelo vencimento. Confira uma vez no app do cartão.', bot: 'Sim, dia ' + df, acao: `confirmarFechamento(${i})`, bot2: 'Mudou', acao2: `conferirDatasCartao(${i})` });
     }
   });
+  if(vale('saldo') && faltaMeuSaldo()) out.push({ k: 'saldo', icone: '👛', titulo: 'Quanto você tem na conta hoje?', texto: casaComDois() ? 'O saldo da casa soma o que cada um tem. Falta o seu.' : 'É do seu saldo que o app começa a contar quanto sobra no mês.', bot: 'Informar saldo', acao: 'informarSaldo()' });
   if(!apelidoUsuario() && vale('apelido') && (state.transactions || []).length) out.push({ k: 'apelido', icone: '👋', titulo: 'Como você quer ser chamado(a)?', texto: 'Os lembretes e o Nick passam a te chamar pelo nome ou apelido que você escolher.', bot: 'Escolher', acao: 'definirApelido()' });
   const contas = (state.settings.fixedExpenses || []).filter(f => !f.fatura);
   if(!contas.length && vale('sem_contas')) out.push({ k: 'sem_contas', icone: '🧾', titulo: 'Você ainda não cadastrou as contas a pagar', texto: 'Aluguel, luz, internet, escola. O app avisa antes de vencer e mostra o que falta pagar.', bot: 'Cadastrar contas', acao: 'configurarCasa()' });
@@ -5120,7 +5250,7 @@ function pendenciasCasa(){
 }
 function adiarPendencia(k){
   let a = {}; try{ a = JSON.parse(localStorage.getItem('ff_pend_adiadas') || '{}'); }catch(e){}
-  a[k] = k === 'apelido' ? 'sempre' : todayStr(); try{ localStorage.setItem('ff_pend_adiadas', JSON.stringify(a)); }catch(e){}
+  a[k] = k === 'apelido' || k === 'saldo' ? 'sempre' : todayStr(); try{ localStorage.setItem('ff_pend_adiadas', JSON.stringify(a)); }catch(e){}
   render();
 }
 function renderPendenciasCasa(){
@@ -5553,7 +5683,7 @@ function ritmoDoMes(sobraDepoisContas){
   const dia = hoje.getDate(), diasMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
   if(dia < 5 || dia >= diasMes) return null;
   const doDia = (state.transactions || []).filter(t => t.type === 'expense' && String(t.date || '').slice(0, 7) === mes
-    && t.paymentMethod !== 'crédito' && (parseInt(t.installments) || 1) <= 1 && !t.fixedId && !t.contaFixa && normCat(t.category) !== 'investimento');   // aporte já saiu do saldo, mas não é gasto de todo dia
+    && t.paymentMethod !== 'crédito' && (parseInt(t.installments) || 1) <= 1 && !t.fixedId && !t.contaFixa && !ehSaldoInicial(t) && normCat(t.category) !== 'investimento');   // aporte já saiu do saldo, mas não é gasto de todo dia
   const total = doDia.reduce((a, t) => a + (Number(t.value) || 0), 0);
   if(doDia.length < 3 || total <= 0) return null;
   const porDia = total / dia, faltam = diasMes - dia;
@@ -5568,7 +5698,7 @@ function mesQueVem(){
   const pg = pagosDoMes(prox), contas = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, prox) && !pg.includes(f.id));
   const comprometido = contas.reduce((a, f) => a + (Number(valorConta(f, prox)) || 0), 0);
   const faturas = contas.filter(f => f.fatura).reduce((a, f) => a + (Number(valorConta(f, prox)) || 0), 0);
-  const ult = [1, 2, 3].map(k => calcIncome(getMonthTx(somarMes(mesAtualReal(), -k)))).filter(v => v > 0);
+  const ult = [1, 2, 3].map(k => calcIncome(getMonthTx(somarMes(mesAtualReal(), -k)).filter(t => !ehSaldoInicial(t)))).filter(v => v > 0);
   const media = ult.length ? ult.reduce((a, b) => a + b, 0) / ult.length : 0;
   return { prox, comprometido, faturas, contas: comprometido - faturas, media, pct: media > 0 ? Math.round(comprometido / media * 100) : null };
 }
@@ -5677,6 +5807,7 @@ function renderDashboard(){
       <div style="background:rgba(43,197,152,0.07);border-radius:12px;padding:12px 14px;">
         <div style="font-size:12px;color:#2BC598;font-weight:600;margin-bottom:4px;">↑ RECEITAS</div>
         <div style="font-weight:700;font-size:16px;">${BRLo(income)}</div>
+        ${(v => v > 0 ? `<div style="font-size:12px;color:#8892a4;margin-top:2px;">${BRL(v)} de saldo inicial</div>` : '')(calcIncome(getMonthTx(state.month).filter(ehSaldoInicial)))}
       </div>
       <div role="button" tabindex="0" aria-label="Despesas do mês. Toque para ver do que é feito esse total" onclick="abrirComposicao()" onkeydown="if(event.key==='Enter')abrirComposicao()" style="background:rgba(255,77,109,0.07);border-radius:12px;padding:12px 14px;cursor:pointer;">
         <div style="font-size:12px;color:#c8d4e8;font-weight:600;margin-bottom:4px;">↓ DESPESAS ›</div>
@@ -7284,6 +7415,84 @@ function tocarNicks(){
 // Cada item: k (nome), re (como reconhecer a pergunta, texto sem acento),
 // t (resposta), ir (botão opcional: rótulo e para onde leva).
 const AJUDA_NICK = [
+  // ja: dúvida sobre o próprio app. Responde antes dos números e dos conselhos,
+  // senão "por que meu saldo está errado" virava só o valor do saldo.
+  { k:'tutorial', ja:1, re:/tutorial|passeio pelo app|(^|\b)como (eu )?(comeco|comecar|uso|usar|usa|funciona)( a usar)?( o| esse| este)?( app| aplicativo| flowcents)?$/,
+    t:'O tutorial passa pelas telas e mostra onde fica cada coisa, em 1 minuto. Ele também fica em Mais > Ajustes > Tutorial.', ir:['Ver o tutorial', () => abrirTutorial()] },
+  { k:'saldo-inicial', ja:1, re:/saldo inicial|(por ?que|pra que|para que|porque).*(pergunt|pede|pediu|pedem|quer saber|precisa).*saldo|(inform|coloc|cadastr|digit).*(meu |o )?saldo/,
+    t:'O saldo que você tem hoje é o ponto de partida: dele o app tira as contas que faltam e mostra quanto sobra. O salário que já caiu está dentro do saldo, então não lance de novo. Se errou o valor, informe outra vez: o novo substitui o anterior.', ir:['Informar saldo', () => informarSaldo()] },
+  { k:'saldo-casal', ja:1, re:/saldo.*\bcasa\b|(saldo|salario|receita|renda).*(casal|nos dois|dos dois|cada um|espos|marid|dela\b|dele\b)|separ.*(dinheiro|saldo|gasto).*(dela|dele|casal|espos|marid)/,
+    t:'Na casa com duas pessoas, o saldo é um só: soma o que entrou para os dois e tira o que os dois gastaram. Cada um lança o que recebeu e gastou no próprio celular. Para ver só um dos dois, vá em Histórico > Filtrar > Quem. O saldo separado de cada um o app ainda não mostra.', ir:['Abrir Histórico', () => navigate('history')] },
+  { k:'saldo-errado', ja:1, re:/saldo.*(errad|nao bate|diferente|nao confere|corrig|corrij|ajust|acert)|(corrig|corrij|ajust|acert|mud|alter|arrum).*saldo/,
+    t:'O saldo sai do que foi lançado. Abra o Histórico e procure o que faltou, entrou em dobro ou foi com valor errado: toque no lançamento para corrigir. Compra no Crédito só sai do saldo quando a fatura é paga. E, se a casa tem duas pessoas, o saldo soma os dois e não bate com o extrato de um só.', ir:['Abrir Histórico', () => navigate('history')] },
+  { k:'saldo-o-que', ja:1, re:/(o que (e|eh|significa)|como (e |eh )?(calculad|calcul|funciona|feito)|entender).*saldo/,
+    t:'SALDO DO MÊS é tudo o que entrou no mês menos o que já saiu. Gasto no pix, débito ou Dinheiro sai na hora; no Crédito, sai quando a fatura é paga. Ele recomeça a cada mês.', ir:['Abrir Início', () => navigate('dashboard')] },
+  { k:'depois-das-contas', ja:1, re:/(o que (e|eh|significa|quer dizer)|como (funciona|e calculad)|entender).*depois das contas/,
+    t:'DEPOIS DAS CONTAS é o saldo do mês menos tudo o que ainda falta pagar. É o que sobra de verdade para gastar ou Guardar.', ir:['Abrir Início', () => navigate('dashboard')] },
+  { k:'posso-comprar', ja:1, re:/(como (funciona|uso|usar)|o que (e|eh)|onde fica|cade).*posso comprar/,
+    t:'No Início, toque em Posso comprar?, digite o valor e como vai pagar. O app mostra como fica o mês com essa compra, sem lançar nada. O botão aparece quando já existe alguma entrada no mês.', ir:['Abrir Início', () => navigate('dashboard')] },
+  { k:'casal-ve', ja:1, re:/(espos|marid|namorad|parceir|outra pessoa|\b(ele|ela|meu amor)\b).*(\b(ve|ver|vendo|veem)\b|enxerga).*(gast|lanc|tudo|meu|minha|cart)/,
+    t:'Sim. Na mesma casa, os dois veem tudo: lançamentos, contas, cartões e metas. Quem está fora da casa não vê nada.' },
+  { k:'quem-ve', ja:1, re:/quem (pode |consegue )?(ve|ver|vendo|veem|enxerga|tem acesso)|(dados|informac|app|aplicativo).*(segur|protegid|vazar|privad)|segur(anca|o|os).*(dados|app|aplicativo|informac)|privacidade|\blgpd\b/,
+    t:'Só quem está na sua casa vê os seus lançamentos. O app não entra no seu banco, não pede senha de banco e não vende dados. Para ninguém abrir no seu celular, ligue a senha de 4 dígitos ou o Face ID em Mais > Ajustes.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'banco', ja:1, re:/(conect|ligad|integr|acess|entra|puxa|sincroniz|ligar).*(banco|conta bancaria)|open finance|open banking/,
+    t:'Não. O app não se conecta ao banco e nunca pede a senha dele. Você lança falando ou escrevendo, ou traz o arquivo do extrato em Lançar > Extrato.', ir:['Abrir Lançar', () => navigate('launch')] },
+  { k:'offline', ja:1, re:/(sem|nao tem|nao tenho|acabou a|caiu a) (internet|sinal|wi ?fi|conexao|rede)|offline/,
+    t:'Funciona. Sem internet, o que você lançar fica guardado no aparelho e sobe sozinho quando a conexão voltar.' },
+  { k:'aparelhos', ja:1, re:/(em|no|nos) (dois|2|outro|outros|mais de um) (celular|celulares|aparelho|aparelhos|telefone)|(troquei|mudei|perdi|roubaram).*(celular|aparelho|telefone)|(us(o|ar)|abr(o|ir)|acess\w*|entr(o|ar)|funciona).*no (computador|tablet|notebook)/,
+    t:'Entre com o mesmo e-mail e senha no outro aparelho: o que já subiu para a nuvem aparece lá. Os lembretes e o Face ID você liga de novo em cada aparelho.' },
+  { k:'backup', ja:1, re:/backup|copias? de seguranca|restaur(o|ar|acao)\b/,
+    t:'Mais > Ajustes > Cópias de segurança. O aparelho guarda cartões, contas e ajustes dos últimos 7 dias; toque em Restaurar no dia que quiser. Os lançamentos ficam salvos na nuvem.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'excluir-cadastro', ja:1, re:/(apag|exclu|delet|encerr|cancel).*(minha conta( (do|no) (app|flowcents))?$|conta do app|meu cadastro|meus dados|(todos )?os dados)/,
+    t:'Para excluir o seu cadastro e os seus dados, escreva para suporte@flowcents.com.br com o e-mail da sua conta: tudo é removido em até 30 dias. O botão Apagar dados locais, em Ajustes, limpa só este aparelho.' },
+  { k:'reembolso', ja:1, re:/reembols|(cancel|desist|arrepend).*(da |a |minha )?compra( do app)?$|dinheiro de volta/,
+    t:'Em até 7 dias da compra, escreva para suporte@flowcents.com.br pedindo o reembolso, com o e-mail usado na compra.' },
+  { k:'preco', ja:1, re:/(quanto custa|preco|valor) (d?o |desse |deste )?(app|aplicativo|flowcents)|(tem|cobra\w*|existe) mensalidade( (do|no) (app|flowcents))?$|(app|flowcents).*(e pago|gratis|de graca|mensal)|pagamento unico/,
+    t:'O FlowCents é pago uma vez só. Não tem mensalidade nem cobrança que volta depois.' },
+  { k:'plano', ja:1, re:/(mud|troc|pass|virar|quero|contrat).*plano (casal|individual)|(mud|troc)\w* (de|o meu|meu) plano$|plano casal/,
+    t:'Mais > Ajustes > A casa. No plano individual aparece o botão Quero o plano casal, que fala com o suporte.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'convidar', ja:1, re:/convid|convite|(coloc|adicion|inclu|bot).*(espos|marid|namorad|outra pessoa)/,
+    t:'Mais > Ajustes > A casa. No plano casal aparece o CÓDIGO DE CONVITE: mande por e-mail ou pelo WhatsApp. A outra pessoa cria a conta com o código e entra na mesma casa.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'categoria-mudar', ja:1, re:/(mud|troc|alter|corrig|edit).*categoria/,
+    t:'Histórico, no menu de baixo: toque no lançamento, em Editar, e troque a CATEGORIA.', ir:['Abrir Histórico', () => navigate('history')] },
+  { k:'categoria-nova', ja:1, re:/(cri(ar|o)|adicion|nova|inclu|cadastr|outra).*categoria/,
+    t:'As categorias são fixas, para os gráficos e limites baterem. O que dá para criar é um lugar seu: em Lançar > Rápido, toque em Não achei, vou escrever, dê o nome e escolha o grupo.', ir:['Abrir Lançar', () => { _launchTab = 'quick'; navigate('launch'); }] },
+  { k:'gasto-por-categoria', ja:1, re:/(ver|vejo|onde|mostra).*(gast\w*|saiu).*(por|cada|de cada) categoria/,
+    t:'No Início, a parte Por categoria mostra quanto já foi em cada uma. Em Finanças > Orçamento aparece também o limite. Ou me pergunte: quanto gastei em alimentação?', ir:['Abrir Orçamento', () => abrirFinancas('orcamento')] },
+  { k:'cartao-apagar', ja:1, re:/(apag|exclu|remov|delet|tir(o|ar)|encerr|cancel).*cartao/,
+    t:'Finanças > Cartões. Na linha do cartão, toque na lixeira. As compras que já foram lançadas continuam no Histórico.', ir:['Abrir Cartões', () => abrirFinancas('cartoes')] },
+  { k:'cartao-fechamento', ja:1, re:/(o que (e|eh|significa)|como (funciona|sei|descubro|vejo)|qual (e |eh )?(a )?diferenca).*(fechamento|fecha|melhor dia)/,
+    t:'FECHA DIA é quando o banco encerra a fatura do mês. Compra feita depois dele só vence na fatura seguinte. VENCE DIA é quando você paga. Os dois estão no app do seu cartão.', ir:['Abrir Cartões', () => abrirFinancas('cartoes')] },
+  { k:'cartao-limite', ja:1, re:/(coloc|inform|cadastr|mud|alter|ajust).*limite.*cart/,
+    t:'Finanças > Cartões > toque no cartão > Informar o limite. O app desconta a fatura aberta e as parcelas que ainda vêm, e mostra o que está livre.', ir:['Abrir Cartões', () => abrirFinancas('cartoes')] },
+  { k:'conta-valor-mes', ja:1, re:/(conta|boleto|luz|energia|agua|aluguel).*(veio|mud|chegou|aument|diferente|outro|maior|menor).*valor|valor.*(veio|mudou|diferente).*(conta|boleto|luz|energia|agua)|pag(uei|ar).*(outro|mais|menos|diferente).*valor|pag(uei|ar).*valor (diferente|maior|menor|errado)/,
+    t:'Em Finanças > Contas a pagar, toque no nome da conta. Depois de marcada como paga, VALOR PAGO muda só aquele mês. Para mudar dos próximos meses em diante, use Editar conta.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'conta-vencimento', ja:1, re:/(mud|alter|troc|corrig|edit).*(vencimento|dia d[ae] conta|dia que vence)/,
+    t:'Em Finanças > Contas a pagar, toque no nome da conta e em Editar conta. Lá dá para trocar nome, valor, dia e forma de pagar. Se for a fatura, o dia muda em Finanças > Cartões.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'conta-adiantar', ja:1, re:/(adiant(ar|o|ei)|antecip\w*|pag(ar|uei|o) antes)\b.*(conta|boleto|fatura|mes que vem)/,
+    t:'Em Finanças > Contas a pagar, avance para o mês da conta pelas setas do topo e marque como paga. O Dinheiro sai do saldo do mês em que você pagou.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
+  { k:'transferencia', ja:1, re:/transfer|entre (as |minhas |as minhas )?contas|de uma conta (pra|para) (a )?outra/,
+    t:'Passar Dinheiro de uma conta sua para outra não é gasto nem entrada: não precisa lançar. O saldo do app já soma tudo.' },
+  { k:'saque', ja:1, re:/^(?!.*(fgts|limite|credito|cartao)).*\b(saqu(e|es|ei)|sacar)\b/,
+    t:'Não lance o saque: o Dinheiro continua sendo seu. Lance cada gasto quando usar as notas, escolhendo Dinheiro como forma de pagamento.', ir:['Abrir Lançar', () => navigate('launch')] },
+  { k:'lancar-antigo', ja:1, re:/(lanc|anot|registr|coloc).*(antig|de ontem|de outro dia|outra data|data passada|esqueci)|esqueci de (lancar|anotar)/,
+    t:'Diga o dia na frase: "gastei 50 na farmácia ontem". Ou use Lançar > Manual e escolha a DATA.', ir:['Abrir Lançar', () => { _launchTab = 'manual'; navigate('launch'); }] },
+  { k:'dinheiro-vivo', ja:1, re:/(dinheiro vivo|em especie|dinheiro em maos|nota e moeda)/,
+    t:'Lance normal e diga que foi em Dinheiro: "gastei 20 na feira em dinheiro". Ele sai do saldo na hora.', ir:['Abrir Lançar', () => navigate('launch')] },
+  { k:'vale', ja:1, re:/vale.?(alimentacao|refeicao)|ticket (alimentacao|refeicao)/,
+    t:'Quando o vale cair, lance como entrada: Lançar > Rápido > Recebi > Benefício. O que você comprar com ele, lance como gasto normal.', ir:['Abrir Lançar', () => { _launchTab = 'quick'; navigate('launch'); }] },
+  { k:'receita-automatica', ja:1, re:/(salario|receita|renda|entrada).*(automatic|todo mes|recorrent|se repete|sozinh|fix[ao])/,
+    t:'Hoje a entrada não se repete sozinha. Lance no dia em que o Dinheiro cair: assim o saldo só conta o que entrou de verdade. Basta dizer "recebi 3000 de salário".', ir:['Abrir Lançar', () => navigate('launch')] },
+  { k:'receita-lancar', ja:1, re:/(como|onde).*(coloc|lanc|anot|registr|inform|adicion).*(salario|receita|entrada|renda|que recebi)|(recebi|caiu).*(como|onde) (eu )?(coloc|lanc|anot|registr)/,
+    t:'Em Lançar, diga ou escreva "recebi 3000 de salário". Ou use a aba Rápido, toque em Recebi, digite o valor e escolha de onde veio.', ir:['Abrir Lançar', () => navigate('launch')] },
+  { k:'lista-uso', ja:1, re:/(como|onde).*(us(o|ar)|funciona|faco|fazer|cri(o|ar)|abr(o|ir)).*lista/,
+    t:'Mais > Lista de compras. Digite os itens separados por vírgula e toque em +. Dá para dizer a marca entre parênteses: café (primeira opção, segunda opção). No mercado, marque o que pegou. Quem mora com você vê a mesma lista.', ir:['Abrir Lista de compras', () => irDoMais('compras')] },
+  { k:'mes-anterior', ja:1, re:/(como|onde).*(ver|vejo|olh|volt|abr).*(mes|meses) (anterior|anteriores|passad)/,
+    t:'Use as setas ao lado do nome do mês, no Início. Tocando no nome do mês você escolhe qualquer um.', ir:['Abrir Início', () => navigate('dashboard')] },
+  { k:'aviso-nao-chega', ja:1, re:/(nao (recebo|recebi|chega|chegou|esta chegando|estou recebendo|aparece)|parou de chegar).*(notific|aviso|lembrete)/,
+    t:'Confira três coisas: Lembretes neste aparelho ligado em Mais > Ajustes, as notificações do FlowCents permitidas nos ajustes do celular e, no iPhone, o app instalado na Tela de Início. Depois toque em Testar agora.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
+  { k:'apelido', ja:1, re:/apelido|como (voce|vc|o app) me chama|(mud|troc|alter).*meu nome/,
+    t:'Toque na sua foto, no alto. No Perfil você troca o nome e escolhe o apelido que eu uso para falar com você.' },
   { k:'cartao-compras-antigas', re:/(cartao|fatura|parcela).*(ja tenho|ja tinha|ja tem|antig|anterior|em andamento|ja exist|ja compr|ja fiz|de antes|antes de)|(ja tenho|ja tinha|antig|em andamento).*(cartao|fatura|parcela)/,
     t:'Dá, de dois jeitos. Compra parcelada antiga: em Lançar > Manual, escolha Crédito, o cartão, o total de parcelas e, em DATA, o dia em que a compra foi feita. O app distribui as parcelas a partir dali. Mais rápido: em Finanças > Cartões, abra o cartão e toque em "Informar as próximas faturas". Copie do app do banco o total de cada fatura futura e pronto, sem lançar parcela por parcela. A fatura deste mês você acerta tocando no valor dela.', ir:['Abrir Cartões', () => { state.financa = 'cartoes'; navigate('planning'); }] },
   { k:'cartao-cadastrar', re:/(cadastr|adicion|cri(ar|o)|novo|inclu|coloc).*cartao|cartao.*(cadastr|adicion|novo)/,
@@ -7370,7 +7579,7 @@ const AJUDA_NICK = [
     t:'Mais > Ajustes > A CASA. No plano casal aparecem o CÓDIGO DE CONVITE e o botão Convidar por e-mail: digite o e-mail da outra pessoa e o app manda o convite com o código e um link que já abre o cadastro preenchido. Também dá para Enviar pelo WhatsApp. Quem já tem conta entra pelo mesmo lugar, em Entrar em outra casa. No plano individual, o botão Quero o plano casal fala com o suporte.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
   { k:'avisos', re:/notific|lembrete|aviso|avisar|\bpush\b|sininho/,
     t:'Mais > Ajustes > LEMBRETES DE CONTAS > Ativar lembretes. Em O QUE O CELULAR AVISA dá para ligar e desligar cada tipo de aviso. O sininho, no alto, mostra o que está vencendo.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
-  { k:'som', re:/\b(som|sons|barulho|mudo|silenci\w*)\b/,
+  { k:'som', re:/\b(som|sons|barulho|silenci\w*)\b|\b(no|modo|app|ficar) mudo\b/,
     t:'Mais > Ajustes > SOM DO APP. Dá para desligar tudo ou cada som separado.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
   { k:'senha', re:/senha|face id|trava|bloque/,
     t:'A senha de 4 dígitos e o Face ID ficam em Mais > Ajustes. A senha da conta troca no Perfil: toque na sua foto, no alto, e em Alterar senha.', ir:['Abrir Ajustes', () => irDoMais('settings')] },
@@ -7482,6 +7691,7 @@ function respostaMascote(pergunta){
 
   const papo = papoDoNick(pergunta);
   if(papo) return R(papo[0], papo[1]);
+  const duvida = AJUDA_NICK.find(a => a.ja && a.re.test(p)); if(duvida) return R(duvida.t, 'explicando', duvida.ir);
   if(/^(quem e voce|o que voce (faz|sabe)|ajuda|me ajuda|o que posso perguntar)/.test(p))
     return R(`Eu sou o ${NICO.nome}. Sei dizer quanto sobra no mês, o que falta pagar, o que vence, como está a fatura, as parcelas e as metas. Faço contas de Guardar e de parcelas. E mostro onde fica cada coisa no app: pergunte "como cadastro um cartão?".`, 'acenando');
 
@@ -7828,7 +8038,7 @@ function desenharConversaNick(){
 function abrirMascote(){
   estiloMascote();
   document.getElementById('nicoPainel')?.remove();
-  const chips = ['Quanto sobra este mês?', 'O que vence esta semana?', 'Onde mais gastei?', 'Como está a fatura?', 'Como cadastro um cartão?', 'Como estão minhas metas?'];
+  const chips = ['Quanto sobra este mês?', 'O que vence esta semana?', 'Onde mais gastei?', 'Como está a fatura?', 'Como cadastro um cartão?', 'Ver o tutorial', 'Como estão minhas metas?'];
   const t = document.createElement('div');
   t.id = 'nicoPainel';
   t.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(7,11,18,.72);display:flex;align-items:flex-end;justify-content:center;';
@@ -10285,6 +10495,12 @@ function renderSettings(){
   <h2 style="font-size:20px;font-weight:700;margin-bottom:20px;">Ajustes</h2>
 
   <div class="card">
+    <div class="section-title">📘 Tutorial</div>
+    <p class="muted small" style="margin-bottom:14px;">Um passeio pelas telas, mostrando onde fica cada coisa. Leva 1 minuto.</p>
+    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="abrirTutorial()">Ver o tutorial</button>
+  </div>
+
+  <div class="card">
     <div class="section-title">💼 Modo profissional</div>
     <p class="muted small" style="margin-bottom:14px;">${modoPro() ? 'Ativado. A aba Clientes aparece no menu.' : 'Para quem atende clientes e cobra por mês. Cadastre clientes, controle quem pagou, receba lembrete de vencimento e aniversário e mande a cobrança pronta pelo WhatsApp.'}</p>
     <button class="btn ${modoPro() ? 'btn-secondary' : 'btn-primary'} btn-sm" style="width:100%;" onclick="alternarModoPro()">${modoPro() ? 'Desativar' : 'Ativar modo profissional'}</button>
@@ -10732,7 +10948,7 @@ async function confirmarEntrarCasa(){
     ]);
     await sincronizarLancamentos(true).catch(()=>{});
     render();
-    mostrarAviso('Pronto. Vocês agora veem as mesmas contas.', '#2BC598', 6000);
+    tutorialNoPrimeiroAcesso(); mostrarAviso('Pronto. Vocês agora veem as mesmas contas.', '#2BC598', 6000);
   }catch(e){
     mostrarAviso(e?.message || 'Não consegui entrar nessa casa.', '#ff4d6d', 7000);
   }
@@ -14957,7 +15173,7 @@ async function convitePendente(){
     { v: 'sim', t: 'Entrar na casa', cor: '#2BC598' }, { v: 'nao', t: 'Agora não' } ]);
   try{ localStorage.removeItem('ff_convite'); }catch(e){}
   if(r !== 'sim') return;
-  try{ await entrarNaCasa(cv); await Promise.all([loadFixedFromFirestore().catch(()=>{}), loadPaidFixedFromFirestore().catch(()=>{})]); await sincronizarLancamentos(true).catch(()=>{}); render(); mostrarAviso('Pronto. Vocês agora veem as mesmas contas.', '#2BC598', 6000); }
+  try{ await entrarNaCasa(cv); await Promise.all([loadFixedFromFirestore().catch(()=>{}), loadPaidFixedFromFirestore().catch(()=>{})]); await sincronizarLancamentos(true).catch(()=>{}); render(); tutorialNoPrimeiroAcesso(); mostrarAviso('Pronto. Vocês agora veem as mesmas contas.', '#2BC598', 6000); }
   catch(e){ mostrarAviso(e?.message || 'Não consegui entrar nessa casa.', '#ff4d6d', 7000); }
 }
 function alternarModoLogin(){
