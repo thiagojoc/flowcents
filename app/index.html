@@ -358,6 +358,7 @@
     #vozLinha{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;}
     #vozLinha.ouvindo #voiceBtn{order:-1;flex:1 0 100%;padding:18px!important;font-size:18px;font-weight:800;border-radius:16px;background:#d92648!important;border-color:#ff4d6d!important;color:#fff!important;display:flex;align-items:center;justify-content:center;gap:12px;animation:vozPulsa 1.3s ease-out infinite;}
     #vozLinha.ouvindo .btn-primary{opacity:.35;}
+    .btn-falar{flex:1;background:rgba(43,197,152,.24);color:#fff;box-shadow:inset 0 0 0 2px #2BC598;gap:10px;display:inline-flex;align-items:center;justify-content:center;}.btn-falar svg{color:#2BC598;flex:none;}
     #voiceBtn .qd{width:18px;height:18px;border-radius:4px;background:#fff;}
     #voiceBtn .ondas{display:inline-flex;align-items:center;gap:3px;height:22px;}#voiceBtn .ondas i{width:4px;height:100%;border-radius:3px;background:#fff;animation:vozOnda .7s ease-in-out infinite alternate;}#voiceBtn .ondas i:nth-child(2){animation-delay:.2s}#voiceBtn .ondas i:nth-child(3){animation-delay:.4s}
     @keyframes vozPulsa{0%{box-shadow:0 0 0 0 rgba(255,77,109,.65)}100%{box-shadow:0 0 0 18px rgba(255,77,109,0)}}
@@ -1136,8 +1137,24 @@ function milharFalado(text){
   const ini = m.index + m[1].length;
   return { text: s.slice(0, ini) + (x * 1000 + y) + s.slice(m.index + m[0].length) };
 }
+// "em três vezes" vira "em 3 vezes": quem fala não diz algarismo. Só com "em", "de" ou "parcelei"
+// antes, para "fui duas vezes ao mercado" continuar sendo só uma frase.
+function parcelasFaladas(text){
+  const s = String(text || '').normalize('NFC'), n = [...s].map(c => c.normalize('NFD')[0]).join('').toLowerCase();
+  if(n.length !== s.length) return s;
+  const P = { dois:2, duas:2, tres:3, quatro:4, cinco:5, seis:6, sete:7, oito:8, nove:9, dez:10, onze:11, doze:12, treze:13, quatorze:14, catorze:14, quinze:15, dezesseis:16, dezessete:17, dezoito:18, dezenove:19, vinte:20, 'vinte e uma':21, 'vinte e um':21, 'vinte e duas':22, 'vinte e dois':22, 'vinte e tres':23, 'vinte e quatro':24 };
+  const m = new RegExp('\\b(?:em|de|por|parcelei|parcelado|parcelada|parcelamos|dividi|dividido|dividida|dividimos)\\s+(?:em\\s+|por\\s+)?(' + Object.keys(P).sort((a, b) => b.length - a.length).join('|') + ')\\s+(?:vezes|parcelas|x)\\b').exec(n);
+  if(!m) return s;
+  const i = m.index + m[0].lastIndexOf(m[1]);
+  return s.slice(0, i) + P[m[1]] + s.slice(i + m[1].length);
+}
+// A pessoa já disse como pagou a compra no Crédito?
+function disseParcelas(text){
+  return /(\d+)\s*(x|vezes|parcelas?)\b|\ba vista\b|\bavista\b|parcela unica|\b(?:em|de)\s+(?:uma|1)\s+(?:so\s+)?(?:vez|parcela)\b|uma vez so|sem parcelar/.test(_semAcento(parcelasFaladas(text)));
+}
 function callAI(text){
   return new Promise(resolve=>{
+    text = parcelasFaladas(text);
     const revisar = msg => resolve({ valid:false, value:0, review:msg });
     const comData = separarData(text);
     if(comData.erro) return revisar(comData.erro);
@@ -1957,6 +1974,15 @@ function faltaRenda(){
   return !(s.rendas || []).some(r => (ehSolo() || r.pessoa === eu) && r.ativa !== false && !(r.ate && r.ate < mesAtualReal())) && ((state.transactions || []).length > 0 || (s.fixedExpenses || []).length > 0);
 }
 function naoTenhoRenda(){ const s = state.settings; s.semRenda = { ...(s.semRenda || {}), [euNaCasa()]: true }; saveSettings(); saveFixedToFirestore(); mostrarAviso('Certo. Lance cada entrada quando o Dinheiro cair', '#2BC598', 3500); render(); }
+// Orçamento sem nenhum limite: triângulo no quadrado em Finanças e um aviso por mês no
+// sino. Some com o primeiro limite ou quando a pessoa diz que não quer usar.
+function faltaOrcamento(){
+  const s = state.settings; if((s.semOrcamento || {})[euNaCasa()] || Object.values(s.budgets || {}).some(v => Number(v) > 0)) return false;
+  return (state.transactions || []).filter(t => t.type === 'expense').length >= 3;
+}
+function cobraOrcamento(){ try{ return (!MODO_DEMO || !!window.__simulador) && faltaOrcamento(); }catch(e){ return false; } }
+function naoQueroOrcamento(){ const s = state.settings; s.semOrcamento = { ...(s.semOrcamento || {}), [euNaCasa()]: true }; saveSettings(); saveFixedToFirestore(); mostrarAviso('Certo. Se mudar de ideia, é só definir um limite', '#2BC598', 3500); render(); }
+const avisoNoQuadrado = k => k === 'orcamento' && cobraOrcamento() ? `<span data-faltaorc role="img" aria-label="Falta definir" style="position:absolute;right:12px;top:12px;width:22px;height:21px;">${TRIANGULO_FALTA}</span>` : '';
 function proximoMesRenda(r){ for(let k = 0, m = mesAtualReal(); k < 14; k++, m = somarMes(m, 1)) if(rendaNoMes(r, m)) return m; return r.desde || mesAtualReal(); }
 async function addRenda(){
   const nome = document.getElementById('reNome')?.value?.trim(), valor = parseMaskedMoney(document.getElementById('reValor')?.value) || 0, dv = document.getElementById('reDia')?.value || '', dia = ehDiaUtil(dv) ? dv : parseInt(dv) || null;
@@ -3581,7 +3607,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20270101163851';
+const VERSAO_APP = '20270101182918';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -4601,6 +4627,8 @@ function gerarNotificacoes(){
     }
   });
 
+  if(cobraOrcamento()) out.push({ id:'orc_'+mesISO, icone:'📊', cor:'#c8d4e8', titulo:'Defina o seu primeiro limite', texto:'Escolha uma categoria. O app avisa em 80%.', quando: hojeZero, ir: "abrirFinancas('orcamento')", bot: 'Definir' });
+
   // Movimentações dos últimos 7 dias
   const limite = hojeZero - 7*24*60*60*1000;
   (state.transactions||[]).forEach(t => {
@@ -4756,7 +4784,7 @@ function abrirNotificacoes(){
             </div>
             <div style="font-size:12px;color:#8892a4;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escCli(n.texto)}</div>
           </div>
-          ${n.fid?`<button ${clicavel} style="flex-shrink:0;background:none;border:none;color:#2BC598;font-size:12px;font-weight:700;cursor:pointer;padding:2px 0;">Paguei</button>`:''}
+          ${n.fid?`<button ${clicavel} style="flex-shrink:0;background:none;border:none;color:#2BC598;font-size:12px;font-weight:700;cursor:pointer;padding:2px 0;">Paguei</button>`:n.ir?`<button onclick="event.stopPropagation();marcarUmaLida('${n.id}');fecharNotificacoes();${n.ir}" style="flex-shrink:0;background:none;border:none;color:#2BC598;font-size:12px;font-weight:700;cursor:pointer;padding:2px 0;">${n.bot}</button>`:''}
         </div>`;
       }).join('')
     : '<div style="text-align:center;padding:30px 0;color:#8892a4;font-size:14px;">Nada por aqui. Tudo em dia.</div>';
@@ -6617,13 +6645,13 @@ function renderLaunch(){
         <div id="quickCardFields" style="display:none;background:#0F1318;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
           <div style="font-size:12px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO · confirme:</div>
           <div class="grid2">
-            <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
-            <div><div class="input-label">PARCELAS</div><select id="quickInstallments" class="input"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
+            <div><div class="input-label">CARTÃO</div><select id="quickCard" class="input" onchange="this.dataset.mexeu=1">${cartoesAtivos().length ? cartoesAtivos().map(c=>`<option value="${escCli(c.nome)}">${escCli(c.nome)}</option>`).join('') : '<option value="">Cadastre em Finanças &gt; Cartões</option>'}</select></div>
+            <div><div class="input-label">PARCELAS</div><select id="quickInstallments" class="input" onchange="this.dataset.mexeu=1"><option value="1">À vista (1x)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x</option><option value="6">6x</option><option value="7">7x</option><option value="8">8x</option><option value="9">9x</option><option value="10">10x</option><option value="11">11x</option><option value="12">12x</option></select></div>
           </div>
         </div>
         <div id="vozLinha" class="${_vozAberta ? 'ouvindo' : ''}">
           <button class="btn btn-primary" style="flex:1;" onclick="handleTextSubmit()">Lançar →</button>
-          <button id="voiceBtn" class="btn btn-secondary btn-sm" onclick="alternarVoz(event)" aria-label="${_vozAberta ? 'Parar de gravar' : 'Falar o gasto'}" style="width:auto;padding:0 18px;user-select:none;">${rotuloVoz()}</button>
+          <button id="voiceBtn" class="btn btn-falar" onclick="alternarVoz(event)" aria-label="${_vozAberta ? 'Parar de gravar' : 'Falar o gasto'}" style="user-select:none;">${rotuloVoz()}</button>
         </div>
       </div>`;
     }
@@ -10542,7 +10570,7 @@ const SECOES_FIN = [
   { k:'renda',         i:'💰', t:'Renda mensal',   s:() => { const m = mesAtualReal(), l = (state.settings.rendas || []).filter(r => r.ativa !== false && !(r.ate && r.ate < m)); return l.length ? BRLo(l.reduce((a, r) => a + (Number(r.valor) || 0), 0)) + ' por mês' : 'O que você recebe todo mês'; } },
   { k:'cartoes',       i:'💳', t:'Cartões',        s:() => { const n = (state.settings.cards||[]).length; return n ? n + (n > 1 ? ' cartões' : ' cartão') : 'Fatura e fechamento'; } },
   { k:'parcelas',      i:'📆', t:'Parcelas',       s:() => 'O que já está comprometido' },
-  { k:'orcamento',     i:'📊', t:'Orçamento',      s:() => 'Limite por categoria' },
+  { k:'orcamento',     i:'📊', t:'Orçamento',      s:() => { const n = Object.values(state.settings.budgets || {}).filter(v => Number(v) > 0).length; return n ? n + (n > 1 ? ' limites definidos' : ' limite definido') : cobraOrcamento() ? 'Defina o primeiro limite' : 'Limite por categoria'; } },
   { k:'investimentos', i:'📈', t:'Investimentos',  s:() => 'O que você já tem guardado' },
   { k:'rende',         i:'🧮', t:'Quanto rende',   s:() => 'Compare as aplicações' },
   { k:'guardar',       i:'💚', t:'Guardar',  s:() => 'Quanto Guardar no mês e no ano' },
@@ -10626,6 +10654,7 @@ function renderPlanning(){
   <div class="card">
     <div class="section-title">🎯 Orçamento do mês</div>
     <p class="muted small" style="margin-bottom:14px;">Toque no limite de uma categoria para definir ou mudar. O gasto é o mesmo do Início: contas pagas e faturas do mês.</p>
+    ${cobraOrcamento() ? `<div id="dicaOrc" style="background:rgba(255,176,32,.08);border:1px solid rgba(255,176,32,.28);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px;line-height:1.45;color:#c8d4e8;">Comece por uma só: a categoria que mais escapa. O app avisa em 80% e quando passar do limite.<button onclick="naoQueroOrcamento()" style="display:block;background:none;border:0;color:#8892a4;font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:12px 0 2px;min-height:44px;cursor:pointer;">Não quero usar limites</button></div>` : ''}
     <div id="budgetTable">${renderBudgetTable(s)}</div>
     ${state.settings.scriptUrl && !String(state.settings.scriptUrl).includes('SEU_SCRIPT') ? `<button class="btn btn-secondary" style="margin-top:8px;width:100%;" onclick="syncBudgetFromSheet()">↕️ Sincronizar limites da planilha</button>` : ''}
   </div>`,
@@ -10652,7 +10681,7 @@ ${SEC[aberta]().replace('<div class="card">', '<div class="card fin-sec">')}
   <p class="muted small" style="margin-bottom:16px;">Contas, cartões, orçamento e Investimentos</p>
   ${cartaoVenceHoje()}
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:90px;">
-    ${SECOES_FIN.map(x => { let sub = ''; try{ sub = x.s(); }catch(e){} return `<button onclick="abrirFinancas('${x.k}')" style="text-align:left;background:linear-gradient(155deg,rgba(255,255,255,0.045),rgba(255,255,255,0.012));border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:16px 14px;color:#fff;font-family:inherit;cursor:pointer;min-height:112px;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:12px;">
+    ${SECOES_FIN.map(x => { let sub = ''; try{ sub = x.s(); }catch(e){} return `<button onclick="abrirFinancas('${x.k}')" style="position:relative;text-align:left;background:linear-gradient(155deg,rgba(255,255,255,0.045),rgba(255,255,255,0.012));border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:16px 14px;color:#fff;font-family:inherit;cursor:pointer;min-height:112px;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:12px;">${avisoNoQuadrado(x.k)}
       <span style="font-size:26px;line-height:1;align-self:flex-start;">${x.i}</span>
       <span><span style="display:block;font-size:16px;font-weight:700;">${x.t}</span><span style="display:block;font-size:12px;color:#8892a4;margin-top:3px;line-height:1.35;">${sub}</span></span>
     </button>`; }).join('')}
@@ -11558,8 +11587,8 @@ function abrirPainelFinancas(){
     <div style="width:40px;height:4px;border-radius:4px;background:rgba(255,255,255,.18);margin:0 auto 14px;"></div>
     <div style="font-size:16px;font-weight:800;margin:0 2px 12px;">Finanças</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-      ${SECOES_FIN.map(x => { let sub = ''; try{ sub = x.s(); }catch(e){} return `<button onclick="fecharMais();abrirFinancas('${x.k}')" style="text-align:left;background:${aberta === x.k ? 'rgba(43,197,152,.10)' : 'rgba(255,255,255,.04)'};border:1px solid ${aberta === x.k ? 'rgba(43,197,152,.4)' : 'rgba(255,255,255,.08)'};border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;">
-        <div style="font-size:26px;line-height:1;margin-bottom:8px;">${x.i}</div>
+      ${SECOES_FIN.map(x => { let sub = ''; try{ sub = x.s(); }catch(e){} return `<button onclick="fecharMais();abrirFinancas('${x.k}')" style="position:relative;text-align:left;background:${aberta === x.k ? 'rgba(43,197,152,.10)' : 'rgba(255,255,255,.04)'};border:1px solid ${aberta === x.k ? 'rgba(43,197,152,.4)' : 'rgba(255,255,255,.08)'};border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;">
+        ${avisoNoQuadrado(x.k)}<div style="font-size:26px;line-height:1;margin-bottom:8px;">${x.i}</div>
         <div style="font-size:14px;font-weight:700;">${x.t}</div>
         <div style="font-size:12px;color:#8892a4;margin-top:3px;line-height:1.35;">${sub}</div>
       </button>`; }).join('')}
@@ -13181,6 +13210,7 @@ function setMonthRefFromSelects(){
 }
 
 function detectCreditInText(text){
+  text=parcelasFaladas(text);
   const t=text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   const citado=cartaoCitado(t);
   const isCredit=/credito|cartao|nubank|\binter\b|\bbb\b/.test(t) || !!citado;
@@ -13202,7 +13232,7 @@ function detectCreditInText(text){
         const n=Math.max(1,Math.min(24,parseInt(m[1])));
         if(!instEl.querySelector('option[value="'+n+'"]')){ const o=document.createElement('option'); o.value=n; o.textContent=n+'x'; instEl.appendChild(o); }
         instEl.value=n;
-      }
+      } else if(!instEl.dataset.mexeu) instEl.value='1';
     }
   }
 }
@@ -13378,16 +13408,14 @@ async function handleTextSubmit(){
   const text=input?.value?.trim();
   if(state.processing) return;
   if(!text) return faltou([['cmdInput', 'Escreva ou fale o gasto primeiro']]);
+  // O que a pessoa escolheu na caixa do Crédito é lido ANTES de a tela trocar: depois a caixa não existe mais.
+  const _cx=document.getElementById('quickCardFields'), _vis=_cx&&_cx.style.display!=='none';
+  const _qc=document.getElementById('quickCard'), _qi=document.getElementById('quickInstallments');
+  const cartaoEscolhido=_vis&&_qc&&_qc.dataset.mexeu?_qc.value:'', parcelasEscolhidas=_vis&&_qi&&_qi.dataset.mexeu?parseInt(_qi.value)||0:0;
   state.processing=true;state.lastResult=null;render();
   try{
     const parsed=await callAI(text);
-    // Grab card fields from quick selector if visible
-    const quickCard=document.getElementById('quickCard');
-    const quickInst=document.getElementById('quickInstallments');
-    const quickFields=document.getElementById('quickCardFields');
-    if(quickFields&&quickFields.style.display!=='none'&&parsed.paymentMethod==='crédito'){
-      if(quickInst) parsed.installments=parseInt(quickInst.value)||1;
-    }
+    if(parcelasEscolhidas && parsed.paymentMethod==='crédito') parsed.installments=parcelasEscolhidas;
     if(parsed.valid && parsed.paymentMethod==='crédito'){
       if(!(state.settings.cards||[]).length){
         // Nenhum cartão ainda: cadastra ali mesmo, sem largar o lançamento.
@@ -13398,13 +13426,12 @@ async function handleTextSubmit(){
         if(!nome){ state.processing=false; render(); return; }
       }
       const tn = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      const disseCartao = !!cartaoCitado(tn) || (state.settings.cards||[]).length === 1;
-      const qual = await cartaoDaFrase(text);
+      const disseCartao = !!cartaoEscolhido || !!cartaoCitado(tn) || (state.settings.cards||[]).length === 1;
+      const qual = cartaoEscolhido || await cartaoDaFrase(text);
       if(!qual){ state.processing=false; render(); return; }
       parsed.cardName = qual;
-      const disseParcelas = /(\d+)\s*(x|vezes|parcelas?)\b|a vista|avista|parcela unica|uma vez so/.test(tn);
       let perguntou = !disseCartao;
-      if(!disseParcelas && !(quickFields&&quickFields.style.display!=='none')){
+      if(!parcelasEscolhidas && !disseParcelas(text)){
         perguntou = true;
         let n = await escolherNaFolha('À vista ou parcelado?', 'No ' + qual + ', ' + BRL(parsed.value) + ' no total.', [
           { v: 1, t: 'À vista', cor: '#2BC598' }, { v: 2, t: '2x' }, { v: 3, t: '3x' }, { v: 4, t: '4x' }, { v: 6, t: '6x' }, { v: 10, t: '10x' }, { v: 12, t: '12x' }, { v: 'outro', t: 'Outro número de parcelas' } ]);
@@ -14019,7 +14046,7 @@ async function setupPushNotifications(){
 // compara três versões: a última que este aparelho viu na nuvem (base), a
 // deste aparelho (local) e a que está na nuvem agora. Só o que mudou aqui
 // é levado; o que o parceiro mudou lá é mantido.
-const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','faturaAjusteBase','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidAntes','paidDesconto','paidJuros','budgets','dividas','desafio','marcasCompra','rendas','semRenda'];
+const CAMPOS_CASA = ['locaisProprios','fixedExpenses','paidValores','paidEm','compras','mercados','precos','notasCompra','prodDiferentes','faturaAjuste','faturaAjusteBase','investimentos','metas','objetivos','modoPro','clientes','clientesPagos','agenda','profissao','termoPro','cards','assinaturas','paidFixed','paidPor','paidAntes','paidDesconto','paidJuros','budgets','dividas','desafio','marcasCompra','rendas','semRenda','semOrcamento'];
 // Comparação pelo conteúdo, com as chaves sempre na mesma ordem. A nuvem
 // devolve os campos em ordem alfabética; antes, a mesma conta com as chaves
 // em outra ordem parecia "mexida lá", e por isso a conta apagada voltava e o
@@ -14212,7 +14239,7 @@ function mesclar3(base, local, nuvem){
   return local;   // valor simples mudou dos dois lados: vale o deste aparelho
 }
 
-const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, marcasCompra:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, faturaAjusteBase:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidAntes:{}, paidDesconto:{}, paidJuros:{}, budgets:{}, dividas:[], desafio:{}, assinaturas:[], rendas:[], semRenda:{} };
+const PADRAO_CASA = { locaisProprios:[], fixedExpenses:[], paidValores:{}, paidEm:{}, marcasCompra:{}, compras:[], mercados:{}, precos:{}, notasCompra:[], prodDiferentes:{}, faturaAjuste:{}, faturaAjusteBase:{}, investimentos:[], metas:{}, objetivos:[], modoPro:false, clientes:[], clientesPagos:{}, agenda:[], profissao:'', termoPro:'aula', cards:[], paidFixed:{}, paidPor:{}, paidAntes:{}, paidDesconto:{}, paidJuros:{}, budgets:{}, dividas:[], desafio:{}, assinaturas:[], rendas:[], semRenda:{}, semOrcamento:{} };
 function valorLocalCasa(f){
   const v = f === 'paidFixed' ? _paidFixedCloud : state.settings[f];
   return v === undefined || v === null ? PADRAO_CASA[f] : (f === 'modoPro' ? !!v : v);
@@ -14811,7 +14838,7 @@ async function saveEdit(){
 // ── iOS Safari voice — hold to record ─────────────────────────────
 let _voiceRec = null;
 var _vozAberta = false;
-function rotuloVoz(){ return _vozAberta ? '<span class="qd"></span><span>Toque para parar</span><span class="ondas"><i></i><i></i><i></i></span>' : '🎤 Falar'; }
+function rotuloVoz(){ return _vozAberta ? '<span class="qd"></span><span>Toque para parar</span><span class="ondas"><i></i><i></i><i></i></span>' : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22"/></svg><span>Falar</span>'; }
 function pintarVoz(ligada){
   _vozAberta = ligada;
   document.getElementById('vozLinha')?.classList.toggle('ouvindo', ligada);
