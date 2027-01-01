@@ -1206,9 +1206,10 @@ var CADENCIA = [
     'Ele entende o valor, onde foi e como você pagou. Dá para fazer na fila, antes de guardar o celular.',
     'Faça o teste com o próximo gasto de hoje. Se ele entender errado, conte para a gente o que você escreveu, que a gente corrige.'
   ]); } },
-  { dia: 6, assunto: 'E aí, o mês está se comportando?', selo: 'Quase uma semana', titulo: 'E aí, o mês está<br>se comportando?', botao: 'Ver o meu mês', corpo: function () { return paragrafos([
+  { dia: 6, assunto: 'Você já sabe quanto sobra este mês?', selo: 'Quase uma semana', titulo: 'Você já sabe<br>quanto sobra este mês?', botao: 'Ver o meu mês', corpo: function () { return paragrafos([
     'Quase uma semana de FlowCents. Já dá para o app te contar umas verdades.',
     'Na tela inicial, o <b>Saldo do mês</b> mostra o que entrou, o que saiu e o que ainda falta pagar. Em <b>Mais</b>, depois <b>Gráficos</b>, a auditoria diz em português claro o que subiu e o que caiu.',
+    'Para esse número valer, lance também o que você recebe. No dia em que o salário cair, diga ao app: <b>recebi 3000 de salário</b>. Sem as entradas, ele não sabe quanto sobra.',
     'Tem gente que leva um susto na primeira vez. Faz parte. Melhor o susto agora do que no fim do mês.',
     'E conte uma coisa para a gente: tem algo no app que você não entendeu ou que te irritou? Responda este e-mail com uma linha. É assim que ele melhora.'
   ]); } },
@@ -1218,15 +1219,159 @@ var CADENCIA = [
     listaNumerada(['Responda este e-mail contando o que mudou nas suas contas desde que começou. Uma frase já ajuda. Se a gente puder mostrar para outras pessoas, avise na resposta.', 'Conhece alguém que vive esquecendo boleto? Mande para essa pessoa: <a href="' + SITE + '" style="color:#0f9f77;font-weight:bold">flowcents.com.br</a>']),
     'O FlowCents é feito por pouca gente e cresce no boca a boca. A sua indicação pesa de verdade.',
     'Obrigado por estar aqui.'
+  ]); } },
+  { dia: 21, assunto: 'A lista do mercado também fica no app', selo: 'No mercado', titulo: 'A lista do mercado<br>também fica no app', botao: 'Montar a minha lista', corpo: function () { return paragrafos([
+    'Lista no papel some. Lista no WhatsApp se perde no meio da conversa.',
+    'No FlowCents ela fica em <b>Mais</b>, depois <b>Lista de compras</b>. Escreva tudo de uma vez, separando por vírgula:',
+    destaque('arroz, feijão, café, sabão em pó'),
+    'Dá para dizer qual marca você prefere. E quem mora com você vê a mesma lista no celular dela, sem ninguém precisar mandar foto.',
+    'Experimente na próxima ida ao mercado.'
+  ]); } },
+  { dia: 28, assunto: 'Antes de gastar, olhe este número', selo: 'Um mês juntos', titulo: 'Antes de gastar,<br>olhe este número', botao: 'Ver depois das contas', corpo: function () { return paragrafos([
+    'O saldo do banco mostra quanto tem hoje. Ele não conta que a energia vence na quinta.',
+    'Por isso existe o <b>Depois das contas</b>, na tela inicial. É o seu saldo menos tudo o que ainda falta pagar no mês.',
+    'Se esse número está positivo, dá para gastar com calma. Se está negativo, melhor saber agora do que no dia do vencimento.',
+    'Para ele ficar certo, as contas do mês precisam estar cadastradas e as que você já pagou, marcadas. Vale conferir hoje.'
+  ]); } },
+  { dia: 35, assunto: 'Quais assinaturas você ainda usa?', selo: 'Cinco minutos', titulo: 'Quais assinaturas<br>você ainda usa?', botao: 'Ver as minhas assinaturas', corpo: function () { return paragrafos([
+    'Assinatura é barata no mês e cara no ano. Uma de R$ 30 por mês custa R$ 360 por ano.',
+    'Faça assim:',
+    listaNumerada(['Abra a última fatura do cartão.', 'Anote tudo o que se repete: streaming, música, aplicativo, academia.', 'Cadastre em <b>Finanças</b>, depois <b>Assinaturas</b>.']),
+    'O app soma quanto sai por mês. Aí a pergunta fica fácil: qual delas você não usou nas últimas semanas?',
+    'Cancele direto com a empresa e, no app, toque em <b>Cancelei</b>.'
+  ]); } },
+  { dia: 42, assunto: 'Quanto você quer gastar com lazer este mês?', selo: 'Orçamento', titulo: 'Quanto você quer<br>gastar com lazer?', botao: 'Definir os meus limites', corpo: function () { return paragrafos([
+    'Lazer não é desperdício. O problema é só descobrir o valor no fim do mês.',
+    'Em <b>Finanças</b>, depois <b>Orçamento</b>, toque no limite de uma categoria e escreva quanto ela pode gastar.',
+    'Comece por uma só, aquela que mais te surpreende. O app avisa quando você chega perto do limite e quando passa dele.',
+    'Um limite que você cumpre vale mais do que dez que você ignora.'
+  ]); } },
+  { dia: 49, assunto: 'Dá para comprar? Pergunte antes de pagar', selo: 'Antes da compra', titulo: 'Dá para comprar?<br>Pergunte antes de pagar', botao: 'Testar uma compra', corpo: function () { return paragrafos([
+    'Sabe aquela compra que você está pensando em fazer? Coloque no app antes de passar o cartão.',
+    'Na tela inicial, toque em <b>Posso comprar?</b>, digite o valor e diga se é à vista ou parcelado.',
+    'Ele mostra como o mês ficaria com ela e, se for no cartão, em que fatura ela entra e quando cai a última parcela.',
+    'Nada é lançado. É só a conta, e a decisão continua sendo sua.'
+  ]); } },
+  { dia: 56, assunto: 'O melhor dia para comprar no cartão', selo: 'Cartão', titulo: 'O melhor dia para<br>comprar no cartão', botao: 'Conferir os meus cartões', corpo: function () { return paragrafos([
+    'Todo cartão tem um dia de fechamento. Quem compra na véspera paga já na próxima fatura. Quem compra logo depois dele ganha quase um mês a mais para pagar.',
+    'O preço é o mesmo. Muda só o tempo que você tem.',
+    'Procure o dia de fechamento no aplicativo do seu cartão e confira se está igual em <b>Finanças</b>, depois <b>Cartões</b>.',
+    'Com a data certa, o app coloca cada compra na fatura certa.'
+  ]); } },
+  { dia: 63, assunto: 'O que você quer conquistar este ano?', selo: 'Metas', titulo: 'O que você quer<br>conquistar este ano?', botao: 'Criar uma meta', corpo: function () { return paragrafos([
+    'Guardar sem motivo é difícil. Guardar para alguma coisa é bem mais fácil.',
+    'Em <b>Mais</b>, depois <b>Metas</b>, toque em <b>+ Nova meta</b>. Dê um nome, o valor e o mês em que quer chegar lá.',
+    'A partir daí você enxerga quanto falta, e cada valor que você Guarda aparece na conta.',
+    'Pode ser uma viagem, trocar a geladeira ou só ter uma reserva. Qual vai ser a sua?'
+  ]); } },
+  { dia: 70, assunto: 'Onde está o comprovante daquela conta?', selo: 'Comprovantes', titulo: 'Onde está o comprovante<br>daquela conta?', botao: 'Anexar um comprovante', corpo: function () { return paragrafos([
+    'Cobrança repetida acontece. Quem acha o comprovante resolve rápido.',
+    'Quando marcar uma conta como paga, toque em <b>Anexar comprovante</b> e escolha a foto ou a captura da tela.',
+    'Ele fica guardado dentro da própria conta. Daqui a seis meses, você abre <b>Finanças</b>, vai em <b>Contas a pagar</b>, volta até aquele mês e ele está lá.'
+  ]); } },
+  { dia: 77, assunto: 'Pergunte ao Nick', selo: 'Dúvida de Dinheiro', titulo: 'Não sabe onde fica?<br>Pergunte ao Nick', botao: 'Falar com o Nick', corpo: function () { return paragrafos([
+    'O Nick é o rapaz de óculos no canto da tela. Ele responde sobre os seus números e sobre como usar o app.',
+    'Algumas perguntas para testar:',
+    listaNumerada(['Quanto sobra este mês?', 'O que vence esta semana?', 'Quanto gastei em alimentação?', 'Como cadastro um cartão?']),
+    'Escreva do seu jeito, como escreveria para um amigo. E se ele não souber responder, conte para a gente, que a gente ensina.'
+  ]); } },
+  { dia: 84, assunto: 'Quem paga o quê aí na sua casa?', selo: 'Casa', titulo: 'Quem paga o quê<br>aí na sua casa?', botao: 'Abrir o FlowCents', corpo: function () { return paragrafos([
+    'Muita discussão por Dinheiro começa com uma frase: “achei que você tinha pago”.',
+    'Se você divide a casa com alguém, combinem três coisas esta semana:',
+    listaNumerada(['Quais contas são dos dois.', 'Quem paga cada uma.', 'Um dia fixo do mês para olhar tudo juntos, sem pressa.']),
+    'No plano casal, cada um usa o próprio celular e os dois veem as mesmas contas. Quando um paga, o outro já vê que está pago.'
+  ]); } },
+  { dia: 91, assunto: 'Três meses depois, o que mudou?', selo: 'Três meses', titulo: 'Três meses depois,<br>o que mudou?', botao: 'Comparar os meus meses', corpo: function () { return paragrafos([
+    'Com três meses de lançamentos já dá para comparar de verdade.',
+    'Abra <b>Mais</b>, depois <b>Gráficos</b>. Ali você vê o que subiu, o que caiu e os últimos seis meses lado a lado.',
+    'Procure uma coisa só: a categoria que mais cresceu. Às vezes tem motivo bom. Às vezes é um hábito que entrou sem avisar.',
+    'E conte para a gente o que você descobriu. É só responder este e-mail.'
+  ]); } },
+  { dia: 98, assunto: 'Quanto do mês que vem já está gasto?', selo: 'Parcelas', titulo: 'Quanto do mês que vem<br>já está gasto?', botao: 'Ver as minhas parcelas', corpo: function () { return paragrafos([
+    'Parcela pequena engana. Sozinha ela cabe. Junto com as outras, ela toma o salário antes de ele cair.',
+    'Em <b>Finanças</b>, depois <b>Parcelas</b>, o app soma quanto já está comprometido em cada um dos próximos meses.',
+    'Antes de parcelar de novo, olhe o mês em que as atuais terminam. Talvez valha esperar.'
+  ]); } },
+  { dia: 105, assunto: 'As contas que só aparecem uma vez por ano', selo: 'Planejamento', titulo: 'As contas que só aparecem<br>uma vez por ano', botao: 'Me preparar para a próxima', corpo: function () { return paragrafos([
+    'IPVA, matrícula, seguro, material escolar. Elas vêm todo ano, e todo ano pegam muita gente de surpresa.',
+    'O jeito de não sofrer é dividir antes. Uma conta de R$ 1.200 daqui a dez meses pesa R$ 120 por mês.',
+    'Crie uma meta com o nome da conta em <b>Mais</b>, depois <b>Metas</b>, e coloque o mês do vencimento.',
+    'Quando ela chegar, o Dinheiro já está separado.'
+  ]); } },
+  { dia: 112, assunto: 'Pagar o mínimo da fatura sai caro', selo: 'Fatura', titulo: 'Pagar o mínimo<br>da fatura sai caro', botao: 'Ver a minha fatura', corpo: function () { return paragrafos([
+    'Quando você paga só o mínimo, o resto da fatura vira Dívida, com juros que estão entre os mais altos do país.',
+    'Se este mês não vai dar para pagar tudo, faça nesta ordem:',
+    listaNumerada(['Pague o máximo que conseguir, não o mínimo.', 'Pergunte ao banco quanto custa parcelar o restante.', 'Compare com um empréstimo de juros menores antes de aceitar.', 'Pare de usar esse cartão até a conta fechar.']),
+    'E peça sempre o valor total a pagar, não só o da parcela. É ele que mostra o que está mais barato.'
+  ]); } },
+  { dia: 119, assunto: 'O cupom do mercado guarda os preços', selo: 'Nota fiscal', titulo: 'O cupom do mercado<br>guarda os preços', botao: 'Ler a minha nota', corpo: function () { return paragrafos([
+    'No rodapé do cupom fiscal tem um QR. Com ele, o app lê a compra inteira: o mercado, os itens e o total.',
+    'Abra <b>Mais</b>, depois <b>Lista de compras</b>, e toque em <b>Ler a nota</b>. Aponte a câmera e pronto.',
+    'O gasto é lançado sem você digitar item por item. E, com mais de uma nota guardada, fica fácil ver o que subiu de preço.',
+    'Se alguma nota não for lida, mande a foto para a gente respondendo este e-mail.'
+  ]); } },
+  { dia: 126, assunto: 'Quem está te devendo?', selo: 'Entre amigos', titulo: 'Quem está<br>te devendo?', botao: 'Anotar agora', corpo: function () { return paragrafos([
+    'O almoço que você pagou para todo mundo. O Dinheiro que emprestou para o primo. Se não está anotado, some.',
+    'Em <b>Finanças</b>, depois <b>Me devem e devo</b>, escolha se alguém te deve ou se é você quem deve, escreva o nome e o valor.',
+    'Serve para cobrar sem constrangimento e também para não esquecer de pagar quem te ajudou.'
+  ]); } },
+  { dia: 133, assunto: 'Ficou uns dias sem anotar? Volte de onde está', selo: 'Recomeço', titulo: 'Ficou uns dias sem anotar?<br>Volte de onde está', botao: 'Voltar hoje', corpo: function () { return paragrafos([
+    'Todo mundo para alguns dias. Viagem, correria, cansaço.',
+    'Você não precisa lembrar de cada gasto que passou. Escolha um destes caminhos:',
+    listaNumerada(['Lance só o total dos dias que faltaram, de uma vez.', 'Traga o extrato do banco em <b>Lançar</b>, na aba <b>Extrato</b>.', 'Ou comece de hoje e siga em frente.']),
+    'Anotar quase tudo já ajuda muito mais do que não anotar nada.'
+  ]); } },
+  { dia: 140, assunto: 'Se o salário atrasasse, quanto tempo daria?', selo: 'Reserva', titulo: 'Se o salário atrasasse,<br>quanto tempo daria?', botao: 'Começar a minha reserva', corpo: function () { return paragrafos([
+    'Essa é a pergunta que a reserva de emergência responde.',
+    'Some o que é indispensável em um mês: moradia, comida, contas e transporte. Esse é o valor de um mês de reserva.',
+    'Comece por ele, e não por seis meses. Ter um mês guardado já muda a forma como você lida com um imprevisto.',
+    'Deixe em um lugar que renda e de onde dê para tirar no mesmo dia.'
+  ]); } },
+  { dia: 147, assunto: 'Tem mais de uma Dívida? Comece por esta', selo: 'Dívida', titulo: 'Tem mais de uma Dívida?<br>Comece por esta', botao: 'Abrir o FlowCents', corpo: function () { return paragrafos([
+    'A tentação é pagar primeiro a que mais incomoda. O que costuma sair mais barato é pagar primeiro a que tem os juros mais altos.',
+    listaNumerada(['Escreva todas, com o valor e os juros de cada uma.', 'Mantenha o pagamento combinado em todas.', 'O que sobrar vai inteiro para a de juros mais altos.', 'Quando ela acabar, passe para a próxima.']),
+    'Negociar também vale. Peça desconto para pagar à vista e só feche um acordo que caiba no seu mês.',
+    'Uma Dívida com plano já pesa menos.'
+  ]); } },
+  { dia: 154, assunto: 'Uma conversa de 15 minutos sobre Dinheiro', selo: 'Em casa', titulo: 'Uma conversa de 15 minutos<br>sobre Dinheiro', botao: 'Abrir o FlowCents', corpo: function () { return paragrafos([
+    'Falar de Dinheiro em casa quase sempre acontece na hora errada: quando falta.',
+    'Escolha um dia tranquilo desta semana e leve só três perguntas:',
+    listaNumerada(['O que pesou mais no mês passado?', 'O que a gente quer fazer até o fim do ano?', 'O que cada um topa mudar?']),
+    'Sem procurar culpado. Quinze minutos por mês evitam muita conversa difícil depois.'
+  ]); } },
+  { dia: 161, assunto: 'Espere até amanhã', selo: 'Compra por impulso', titulo: 'Espere<br>até amanhã', botao: 'Ver se cabe no mês', corpo: function () { return paragrafos([
+    'Viu, gostou, quis comprar na hora? Coloque no carrinho e espere um dia.',
+    'Se amanhã você ainda quiser, e se couber no mês, compre tranquilo. Muitas vezes a vontade passa.',
+    'Promoção que acaba em dez minutos quer decidir por você. Quase sempre aparece outra.',
+    'Na dúvida, o <b>Posso comprar?</b> faz a conta.'
+  ]); } },
+  { dia: 168, assunto: 'Uma aula curta por semana', selo: 'Aprender', titulo: 'Uma aula curta<br>por semana', botao: 'Escolher uma aula', corpo: function () { return paragrafos([
+    'Ninguém ensinou a gente a cuidar de Dinheiro na escola. Dá para aprender agora, aos poucos.',
+    'Em <b>Mais</b>, depois <b>Aprender</b>, tem aulas em vídeo sobre orçamento, Dívida, Investimento e mais.',
+    'Escolha uma por semana e assista enquanto toma café. Quem conclui todas recebe um certificado.'
+  ]); } },
+  { dia: 175, assunto: 'Cinco minutos para deixar tudo em ordem', selo: 'Revisão', titulo: 'Cinco minutos para<br>deixar tudo em ordem', botao: 'Fazer a revisão', corpo: function () { return paragrafos([
+    'De tempos em tempos vale dar uma arrumada. Abra o app e confira:',
+    listaNumerada(['O saldo bate com o do banco?', 'Alguma conta mudou de valor?', 'Tem assinatura que você já cancelou e continua lá?', 'Os lembretes estão ligados em <b>Mais</b>, depois <b>Ajustes</b>?']),
+    'São cinco minutos, e os números voltam a ser de confiança.'
+  ]); } },
+  { dia: 182, assunto: 'Seis meses de FlowCents', selo: 'Seis meses', titulo: 'Seis meses<br>de FlowCents', botao: 'Ver os meus seis meses', corpo: function () { return paragrafos([
+    'Faz seis meses que você começou. Obrigado por continuar com a gente.',
+    'Abra <b>Mais</b>, depois <b>Gráficos</b>, e compare o primeiro mês com o último. O que mudou é mérito seu.',
+    'Queríamos te pedir uma coisa: responda este e-mail contando o que mais te ajudou e o que ainda falta no app.',
+    'A gente lê tudo e usa para decidir o que melhorar primeiro.'
   ]); } }
 ];
+// Os 4 primeiros são as boas-vindas. Do quinto em diante é um por semana, sempre no
+// mesmo dia da semana da compra, para quem ficou para trás não receber um por dia.
+var BOAS_VINDAS = 4;
 function instalarCadencia() {
   // Só liga se o link de parar de receber já estiver no ar.
   var teste = UrlFetchApp.fetch(URL_SCRIPT + '?acao=sair', { muteHttpExceptions: true }).getContentText();
   if (teste.indexOf('palavra sair') < 0) throw new Error('Falta implantar a nova versão: Implantar > Gerenciar implantações > lápis > Nova versão > Implantar. Depois rode de novo.');
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cadencia') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('cadencia').timeBased().everyDays(1).atHour(9).inTimezone('America/Sao_Paulo').create();
-  Logger.log('PRONTO: os 4 e-mails estão ligados e saem todo dia às 9h.');
+  Logger.log('PRONTO: ' + CADENCIA.length + ' e-mails ligados. Saem às 9h: 4 de boas-vindas e depois um por semana.');
 }
 function desligarCadencia() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cadencia') ScriptApp.deleteTrigger(t); });
@@ -1243,6 +1388,7 @@ function cadencia() {
     var passo = CADENCIA[feito];
     var dias = Math.floor((agora - quando.getTime()) / 86400000);
     if (dias < passo.dia) continue;
+    if (feito >= BOAS_VINDAS && dias % 7 !== 0) continue;
     // Quem comprou há muito tempo e ficou para trás não recebe a fila toda de uma vez: um por dia.
     try {
       enviarCadencia(email, String(v[i][4] || ''), passo);
@@ -1263,7 +1409,7 @@ function enviarCadencia(email, nome, passo) {
   });
   enviarParaCliente({ to: email, subject: passo.assunto, htmlBody: html });
 }
-// Manda o e-mail de entrega e os quatro da cadência para o seu próprio e-mail, para ler antes de ligar.
+// Manda o e-mail de entrega e todos os da cadência para o seu próprio e-mail, para ler antes de ligar.
 function testarCadencia() {
   var para = Session.getEffectiveUser().getEmail();
   enviarEmail(para, 'Maria', 'FCTESTE12345', 'casal');

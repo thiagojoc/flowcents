@@ -303,6 +303,7 @@
     .cfgLink,#cfgCasa .sd,#telaInst .sd{display:block;margin:14px auto 0;background:none;border:0;color:#8892a4;font:500 14px 'Sora',sans-serif;min-height:44px;padding:0 12px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
     #cfgCasa button:focus-visible,#telaInst button:focus-visible{outline:3px solid #2BC598;outline-offset:2px}
     .din.sal{display:flex;align-items:center;gap:10px;margin:14px 0 0!important}.din.sal span{color:#8892a4;font-weight:700;font-size:20px}.din.sal input{flex:1;min-width:0;width:100%;background:none;border:0;outline:none;color:#fff;font:700 26px 'Sora',sans-serif;letter-spacing:-.02em;padding:4px 0}#folhaSaldo .pg input{width:20px!important;height:20px!important;flex:none;margin:0}#folhaSaldo .pg{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;color:#c8d4e8;cursor:pointer}
+    [data-falta].falta,#cliDias.falta,#avEstrelas.falta{padding:10px!important}.falta:not(#x#x){border:1px solid #FF4D6D!important;box-shadow:0 0 0 3px rgba(255,77,109,.18)!important}.falta:not(input):not(select):not(textarea):not(.din){border-radius:14px}.faltaTxt{color:#FF4D6D;font-size:13px;font-weight:600;line-height:1.4;margin:6px 2px 8px;width:100%;flex:1 1 100%;text-align:left}
     .pq{border-top:1px solid #262d38;margin-top:10px;padding-top:12px;font-size:14px;line-height:1.5;color:#8892a4}.pq b{display:block;color:#fff;font-weight:700;margin-bottom:2px}.pq div{margin-top:6px}
     #tutorial{position:fixed;inset:0;z-index:2147483100;font-family:'Sora',sans-serif;overflow:hidden;animation:cfgEntra .3s ease}#tutorial .luz{position:absolute;border-radius:18px;box-shadow:0 0 0 9999px rgba(3,6,12,.82);outline:2px solid #2BC598;transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1),width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1)}
     #tutorial .bl{position:absolute;left:0;right:0;margin:0 auto;width:calc(100% - 28px);max-width:420px;box-sizing:border-box;background:#0f1318;border:1px solid #262d38;border-radius:20px;padding:16px;transition:top .35s cubic-bezier(.2,.8,.2,1)}#tutorial .cb{display:flex;gap:12px;align-items:flex-start}#tutorial .fg{flex:none}#tutorial .tt b{display:block;color:#fff;font-weight:800;font-size:16px;line-height:1.3}#tutorial .tt span{display:block;color:#c8d4e8;font-size:14px;line-height:1.5;margin-top:4px}
@@ -1762,7 +1763,7 @@ function comprasDoMes(alvo){
 
 function getMonthTx(m){
   const alvo = m || state.month;
-  return contasComoDespesa(alvo).concat(comprasDoMes(alvo));
+  return contasComoDespesa(alvo).concat(comprasDoMes(alvo)).filter(t => !foraDoMes(t));
 }
 
 // Fatura de um cartão num mês: a soma das compras que caem nela
@@ -1921,8 +1922,7 @@ function renderAssinaturas(){
 async function addAssinatura(){
   const nome = document.getElementById('asNome')?.value?.trim(), valor = parseMaskedMoney(document.getElementById('asValor')?.value) || 0;
   const dia = parseInt(document.getElementById('asDia')?.value) || null, cartao = document.getElementById('asCartao')?.value;
-  if(!nome || !valor){ alert('Preencha o nome e o valor.'); return; }
-  if(!(dia >= 1 && dia <= 31)){ alert('Escolha o dia da cobrança.'); return; }
+  if(!nome || !valor || !(dia >= 1 && dia <= 31)) return faltou([!nome && ['asNome', 'Falta o nome'], !valor && ['asValor', 'Falta o valor'], !(dia >= 1 && dia <= 31) && ['asDia', 'Falta o dia da cobrança']], 'Falta preencher o que está em vermelho');
   // Cobrança deste mês que já passou: só a pessoa sabe se ela já está no app.
   // O app pergunta em vez de supor, para nunca contar duas vezes nem deixar de contar.
   const real = mesAtualReal(), base = state.month > real ? state.month : real;
@@ -2108,7 +2108,7 @@ function confirmar(msg, sim, nao, op){
   });
 }
 
-function pedirValor(msg, inicial, tipo){
+function pedirValor(msg, inicial, tipo, conferir){
   return new Promise(resolve => {
     document.getElementById('caixaValor')?.remove();
     const dia = tipo === 'dia' || tipo === 'numero', texto = tipo === 'texto';
@@ -2117,7 +2117,7 @@ function pedirValor(msg, inicial, tipo){
     const msgHtml = String(msg || '').split('\n').map(l => l.replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))).join('<br>');
     t.innerHTML = `<div style="width:100%;max-width:520px;background:#0F1318;border:1px solid rgba(255,255,255,.1);border-bottom:none;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));color:#c8d4e8;font-family:inherit;">
       <div style="font-size:16px;font-weight:700;line-height:1.45;margin-bottom:14px;">${msgHtml}</div>
-      <div style="display:flex;align-items:center;gap:8px;background:#171C23;border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:4px 14px;margin-bottom:14px;">
+      <div data-caixa style="display:flex;align-items:center;gap:8px;background:#171C23;border:1px solid rgba(43,197,152,.35);border-radius:14px;padding:4px 14px;margin-bottom:14px;">
         ${dia || texto ? '' : '<span style="color:#8892a4;font-weight:700;">R$</span>'}
         <input id="caixaValorIn" type="text" inputmode="${texto ? 'text' : 'numeric'}" autocomplete="off" placeholder="${texto ? '' : tipo === 'numero' ? 'nº' : dia ? 'dia' : '0,00'}" style="flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:700 20px Sora,sans-serif;padding:10px 0;">
       </div>
@@ -2133,10 +2133,16 @@ function pedirValor(msg, inicial, tipo){
       inp.addEventListener('input', () => maskMoney(inp));
     } else inp.value = inicial == null ? '' : String(inicial);
     const fim = v => { t.remove(); resolve(v); };
-    t.querySelector('#caixaValorOk').onclick = () => fim(inp.value);
+    const livre = /em branco/i.test(msg), aceita = () => {
+      const x = inp.value.trim(), n = parseInt(x);
+      const erro = conferir ? conferir(x) : dia ? (tipo === 'dia' ? (n >= 1 && n <= 31 ? '' : 'Digite um dia de 1 a 31') : n > 0 ? '' : 'Digite um número') : texto ? (x || livre ? '' : 'Preencha aqui') : !x ? (livre ? '' : 'Digite o valor') : '';
+      if(erro) return faltou([[inp, erro]]);
+      fim(inp.value);
+    };
+    t.querySelector('#caixaValorOk').onclick = aceita;
     t.querySelector('#caixaValorNao').onclick = () => fim(null);
     t.addEventListener('click', e => { if(e.target === t) fim(null); });
-    inp.addEventListener('keydown', e => { if(e.key === 'Enter') fim(inp.value); if(e.key === 'Escape') fim(null); });
+    inp.addEventListener('keydown', e => { if(e.key === 'Enter') aceita(); if(e.key === 'Escape') fim(null); });
     setTimeout(() => { inp.focus(); try{ inp.select(); }catch(e){} }, 60);
   });
 }
@@ -3418,7 +3424,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20270101114447';
+const VERSAO_APP = '20270101142733';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -3550,7 +3556,7 @@ function textoRelato(){
 }
 async function enviarRelato(como){
   const el = document.getElementById('relatoTxt'), er = document.getElementById('relatoErro');
-  if(!el.value.trim()){ er.textContent = 'Escreva o que aconteceu primeiro.'; return; }
+  if(!el.value.trim()) return faltou([['relatoTxt', 'Escreva o que aconteceu primeiro']]);
   const corpo = textoRelato();
   if(como === 'copiar'){
     try{ await navigator.clipboard.writeText(corpo); mostrarAviso('Texto copiado. Cole no WhatsApp ou no e-mail.', '#2BC598', 3500); document.getElementById('telaRelato').remove(); }
@@ -3634,6 +3640,30 @@ async function carregarCodigosTeste(){
   window.alert = function(msg){ fila.push(msg); if(document.body) proximo(); else document.addEventListener('DOMContentLoaded', proximo, { once: true }); };
 })();
 
+// ── Campo que falta fica vermelho ──────────────────
+// Não deu para avançar: cada campo com problema ganha borda vermelha e a razão
+// escrita embaixo, a tela vai até o primeiro. O vermelho sai quando a pessoa mexe nele.
+// faltou([['idDoCampo', 'Falta o valor'], ...], 'mensagem'). Sempre devolve undefined.
+function limparFaltas(raiz){ (raiz || document).querySelectorAll('.falta').forEach(e => { e.classList.remove('falta'); e.querySelectorAll('[aria-invalid]').forEach(x => x.removeAttribute('aria-invalid')); e.removeAttribute('aria-invalid'); }); (raiz || document).querySelectorAll('.faltaTxt').forEach(e => e.remove()); }
+function faltou(campos, msg){
+  limparFaltas();
+  let primeiro = null;
+  (campos || []).filter(Boolean).forEach(c => {
+    const [q, txt] = Array.isArray(c) ? c : [c, 'Preencha aqui'], el = typeof q === 'string' ? (document.getElementById(q) || (/^[\[#.]/.test(q) ? document.querySelector(q) : null)) : q;
+    if(!el || !el.getClientRects().length) return;
+    const cx = el.closest('.din,[data-caixa]') || el, alvo = el.matches('input,select,textarea') ? el : null;
+    cx.classList.add('falta'); (alvo || cx).setAttribute('aria-invalid', 'true');
+    // Dentro de uma linha com campos lado a lado, o texto vai embaixo da linha.
+    let on = cx; if(on.parentElement && [...on.parentElement.children].some(x => x !== on && getComputedStyle(x).position === 'absolute' && x.textContent.trim() === 'R$')) on = on.parentElement; for(let k = 0; k < 3 && on.parentElement; k++){ const d = getComputedStyle(on.parentElement); if(!(d.display.includes('flex') && !d.flexDirection.startsWith('column')) && !d.display.includes('grid')) break; on = on.parentElement; }
+    const t = document.createElement('div'); t.className = 'faltaTxt'; t.textContent = txt; if(on.nextElementSibling?.classList.contains('faltaTxt')){ let u = on.nextElementSibling; while(u.nextElementSibling?.classList.contains('faltaTxt')) u = u.nextElementSibling; u.after(t); } else on.after(t);
+    const sai = () => { cx.classList.remove('falta'); (alvo || cx).removeAttribute('aria-invalid'); t.remove(); ['input', 'change', 'click'].forEach(ev => cx.removeEventListener(ev, ve)); };
+    const ve = ev => { if(ev.type === 'click' && alvo && alvo.tagName !== 'SELECT' && !['date', 'time', 'checkbox'].includes(alvo.type)) return; if(ev.type === 'click' && alvo) return; sai(); };
+    ['input', 'change', 'click'].forEach(ev => cx.addEventListener(ev, ve));
+    if(!primeiro) primeiro = alvo || cx;
+  });
+  if(primeiro){ try{ primeiro.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); if(primeiro.matches('input,textarea')) primeiro.focus({ preventScroll: true }); }catch(e){} }
+  if(msg) mostrarAviso(msg, '#ff4d6d', 3500);
+}
 function mostrarAviso(texto, cor, duracao, embaixo){
   try{
     cor = cor || '#c8d4e8';
@@ -3784,7 +3814,7 @@ function projecaoDoMes(mes){
   const doMes = getMonthTx(mes), gasto = saidaDoMes(doMes, mes), entrou = calcIncome(doMes);
   const pagos = getPaidFixed();
   const aPagar = (state.settings.fixedExpenses || []).reduce((s, f) => (contaNoMes(f, mes) && !fixedPago(f, pagos)) ? s + valorConta(f, mes) : s, 0);
-  const rt = ritmoDoMes(entrou - gasto - aPagar);
+  const rt = ritmoDoMes(saldoDoMes(mes) - aPagar);
   if(!rt) return null;   // cedo demais, ou pouco lançamento, para projetar
   return { projetado: gasto + aPagar + rt.porDia * rt.faltam, saldo: rt.fim, gasto, aPagar, diaAtual: hoje.getDate(), diasNoMes };
 }
@@ -4992,7 +5022,8 @@ function cfgAlterna(tipo, nome){
 function cfgOutra(tipo){
   cfgLerCampos();
   const n = (document.getElementById('cfgOutra')?.value || '').trim().replace(/[|"<>]/g, '').slice(0, 40), g = _cfg[CFG_TIPOS[tipo]];
-  if(!n || g[n]) return;
+  if(!n) return faltou([['cfgOutra', 'Escreva o nome']]);
+  if(g[n]) return faltou([['cfgOutra', n + ' já está na lista']]);
   if(!(tipo === 'conta' ? CFG_CONTAS.map(c => c[0]) : CFG_ASS).includes(n)) (tipo === 'conta' ? _cfg.outras : _cfg.outrasAss).push(n);
   g[n] = tipo === 'conta' ? { valor: '', dia: '' } : { valor: '', dia: '', cartao: Object.keys(_cfg.cartoes)[0] || '' };
   desenharConfig(0, n);
@@ -5005,11 +5036,17 @@ function cfgFalta(p){
   if(p === 3 && (x = acha(_cfg.ass, c => _cfgNum(c.valor) && _cfgDia(c.dia)))) return 'Falta o valor ou o dia da cobrança de ' + x[0];
   return '';
 }
+// Todos os campos vazios do passo, e não só o primeiro.
+function cfgCamposFaltando(p){
+  const [d, g, campos] = { 1: ['c', _cfg.contas, { valor: 'valor', dia: 'dia do vencimento' }], 2: ['k', _cfg.cartoes, { fecha: 'dia em que fecha', vence: 'dia em que vence' }], 3: ['a', _cfg.ass, { valor: 'valor', dia: 'dia da cobrança' }] }[p] || ['', {}, {}], out = [];
+  document.querySelectorAll(`#cfgCasa .cp [data-${d || 'nada'}]`).forEach(el => { const [n, c] = el.dataset[d].split('|'); if(campos[c] && g[n] && !(c === 'valor' ? _cfgNum(g[n][c]) : _cfgDia(g[n][c]))) out.push([el, (el.value.trim() && c !== 'valor' ? 'Use um dia de 1 a 31 em ' : 'Falta o ' + campos[c] + ': ') + n]); });
+  return out;
+}
 let _cfgSalvando = false;
 async function cfgIr(d){
   if(_cfgSalvando) return;
   cfgLerCampos();
-  if(d > 0){ const f = cfgFalta(_cfg.passo); if(f){ mostrarAviso(f, '#f59e0b', 4000); return; } }
+  if(d > 0){ const f = cfgFalta(_cfg.passo); if(f) return faltou(cfgCamposFaltando(_cfg.passo), f); }
   document.activeElement?.blur?.();
   const fim = _cfgUltimo();
   if(d > 0 && _cfg.passo === fim){
@@ -5060,7 +5097,7 @@ function cfgNumeros(){
   const s = document.querySelector('[data-sobra="saldo"]'), k = document.querySelector('[data-sobra="contas"]'); if(!s) return null;
   const entrou = Number(s.dataset.entrou) || 0;
   if(!entrou && !(state.transactions || []).some(ehSaldoInicial)) return k ? { v: Number(k.dataset.falta), rot: 'Falta pagar este mês', txt: 'Informe o seu saldo quando quiser e o app mostra quanto sobra.' } : null;
-  return { v: Number(k ? k.dataset.v : s.dataset.v), rot: k ? 'Depois das contas deste mês' : 'Saldo do mês', txt: 'Entrou mais Dinheiro ou saiu um gasto? Lance, e este número muda na hora.' };
+  return { v: Number(k ? k.dataset.v : s.dataset.v), rot: k ? 'Depois das contas deste mês' : 'Saldo do mês', txt: 'Este número só fica certo se você lançar o que gasta e também o que recebe. Caiu o salário? Lance.' };
 }
 function cfgContar(){
   const el = document.getElementById('cfgSobra'), n = cfgNumeros(); if(!el || !n || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
@@ -5090,7 +5127,7 @@ async function cfgSalvar(){
   prepararFaturas();
   try{ lancarAssinaturas(); }catch(e){ registrarErro('config: assinaturas', e); }
   saveSettings();
-  if(pagas.length) setPaidFixed([...getPaidFixed(), ...pagas]);
+  if(pagas.length){ const pp = s.paidPor = s.paidPor || {}; pagas.forEach(id => { (pp[real] = pp[real] || {})[id] = euNaCasa(); }); saveSettings(); setPaidFixed([...getPaidFixed(), ...pagas]); }
   const nuvem = saveFixedToFirestore(); if(nuvem && nuvem.catch) nuvem.catch(e => registrarErro('config: contas', e));
   // O saldo entra por último: as contas que a pessoa disse que já pagou saíram dele antes.
   if(!tinhaLanc){ if(_cfgSaldoDito()) try{ await guardarSaldoInicial(_cfgNum(_cfg.saldo.valor) * (_cfg.saldo.neg ? -1 : 1)); }catch(e){ registrarErro('config: saldo', e); } else try{ localStorage.setItem('ff_saldo_falta', '1'); }catch(e){} }
@@ -5108,13 +5145,80 @@ function concluirConfig(){ fecharConfig(true); if(!tutorialNoPrimeiroAcesso()) m
 const ehSaldoInicial = t => !!t && /^(Saldo inicial|Ajuste do saldo inicial)$/.test(t.description || '');
 const euNaCasa = () => state.settings.person === 'patrão' ? 'eu' : 'esposa';
 const casaComDois = () => !ehSolo() && ((_casaDoc?.membros) || []).length >= 2;
+// Repasse: um passou Dinheiro para o outro. Muda o saldo de cada um, não o da casa.
+const ehRepasse = t => !!t && /^Repasse (para o Patrão|para a Patroa|do Patrão|da Patroa)$/.test(t.description || '');
+const foraDoMes = t => ehSaldoInicial(t) || ehRepasse(t);
+// ── O saldo continua de um mês para o outro ─────────
+// O que sobrou em janeiro abre fevereiro. Antes de janeiro de 2027 cada mês
+// começava do zero, e esses meses ficam como estavam. Quem informa o saldo
+// acerta a conta dali em diante: o valor informado vale mais que o acumulado.
+const SALDO_CONTINUA_DESDE = '2027-01';
+const _baldes = () => ({ eu: 0, esposa: 0, casa: 0 });
+// O que entrou e saiu no mês, por pessoa. "casa" é conta paga sem dizer por quem.
+function movimentoPorPessoa(mes, comFora){
+  const r = _baldes(), dono = p => p === 'eu' || p === 'esposa' ? p : 'casa';
+  comprasDoMes(mes).forEach(t => { if(t._naFatura || (!comFora && foraDoMes(t))) return; r[dono(t.person)] += (t.type === 'income' ? 1 : -1) * (Number(t.value) || 0); });
+  pagamentosDoMes(mes).forEach(x => { r[dono(pagoPorDe(x.f.id, x.mes))] -= x.valor; });
+  return r;
+}
+function _informouEm(mes){ const q = {}; (state.transactions || []).forEach(t => { if(ehSaldoInicial(t) && String(t.date || '').startsWith(mes)) q[t.person === 'esposa' ? 'esposa' : 'eu'] = true; }); return q; }
+function aberturaDoMes(mes){
+  const r = _baldes(); if(mes > mesAtualReal()) return r;   // mês que não começou: o que sobrar entra quando ele chegar
+  const dois = casaComDois() || (jaInformou('eu') && jaInformou('esposa')), vale = { eu: false, esposa: false, casa: false };
+  const primeiro = (state.transactions || []).reduce((a, t) => ehSaldoInicial(t) && t.date && t.date.slice(0, 7) < a ? t.date.slice(0, 7) : a, SALDO_CONTINUA_DESDE);
+  for(let m = primeiro; m <= mes; m = somarMes(m, 1)){
+    const inf = _informouEm(m), alguem = inf.eu || inf.esposa;
+    Object.keys(r).forEach(p => { if(dois ? (p === 'casa' ? inf.eu && inf.esposa : inf[p]) : alguem){ r[p] = 0; vale[p] = true; } if(m >= SALDO_CONTINUA_DESDE) vale[p] = true; });
+    if(m === mes) break;
+    const mv = movimentoPorPessoa(m, true); Object.keys(r).forEach(p => { if(vale[p]) r[p] += mv[p]; });
+  }
+  Object.keys(r).forEach(p => { r[p] = Math.round(r[p] * 100) / 100; });
+  return r;
+}
+function saldoPorPessoa(mes){ const a = aberturaDoMes(mes), m = movimentoPorPessoa(mes, true); Object.keys(a).forEach(p => { a[p] = Math.round((a[p] + m[p]) * 100) / 100; }); return a; }
+function saldoDoMes(mes){ const r = saldoPorPessoa(mes); return Math.round((r.eu + r.esposa + r.casa) * 100) / 100; }
+function saldoDeCadaUm(mes){ return casaComDois() && mes <= mesAtualReal() && mes >= SALDO_CONTINUA_DESDE ? saldoPorPessoa(mes) : null; }
+const jaInformou = p => (state.transactions || []).some(t => ehSaldoInicial(t) && (t.person === 'esposa' ? 'esposa' : 'eu') === p);
+const nomePessoa = p => p === 'eu' ? 'Patrão' : 'Patroa';
+// O que já tinha quando o mês abriu. Aparece só quando existe.
+function linhaAbertura(mes, veio){
+  const real = mesAtualReal(), ant = MONTHS[parseInt(somarMes(mes, -1).slice(5)) - 1].toLowerCase(), L = (a, b) => `<div data-abertura="${veio}" style="display:flex;justify-content:space-between;gap:12px;margin-top:12px;font-size:14px;color:#8892a4;"><span>${a}</span><b style="color:#c8d4e8;white-space:nowrap;">${b}</b></div>`;
+  let h = veio ? L(Object.keys(_informouEm(mes)).length ? 'Saldo de partida' : 'Veio de ' + ant, BRLo(veio)) : '';
+  // Conta do mês passado que ninguém marcou como paga: o saldo que veio ainda tem esse Dinheiro dentro.
+  if(mes === real && mes > SALDO_CONTINUA_DESDE && veio){
+    const am = somarMes(mes, -1), pg = pagosDoMes(am), ab = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, am) && !pg.includes(f.id)), v = ab.reduce((x, f) => x + valorConta(f, am), 0);
+    if(v > 0) h += `<button onclick="state.month='${am}';abrirFinancas('contas')" style="width:100%;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:none;border:0;padding:0;font:inherit;font-size:14px;color:#f59e0b;text-align:left;cursor:pointer;"><span>${plural(ab.length, 'conta', 'contas')} de ${ant} sem marcar como paga</span><b style="white-space:nowrap;">${BRLo(v)} ›</b></button>`;
+  }
+  return h;
+}
+function cartaoCadaUm(c){
+  if(!c) return '';
+  const q = p => `<div data-cada="${p}" data-v="${c[p]}" style="min-width:0;"><div style="font-size:12px;color:#8892a4;">${nomePessoa(p)}</div><div style="font-weight:700;font-size:16px;color:${c[p] < 0 ? '#f59e0b' : '#fff'};">${BRLo(c[p])}</div>${jaInformou(p) ? '' : '<div style="font-size:12px;color:#8892a4;line-height:1.35;">saldo não informado</div>'}</div>`;
+  return `<div role="button" tabindex="0" aria-label="Saldo de cada um. Toque para acertar" onclick="abrirSaldoDeCadaUm()" onkeydown="if(event.key==='Enter')abrirSaldoDeCadaUm()" style="margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);cursor:pointer;">
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:#c8d4e8;font-weight:700;margin-bottom:8px;"><span>Saldo de cada um</span><span aria-hidden="true">›</span></div><div class="grid2">${q('eu')}${q('esposa')}</div>
+    ${Math.abs(c.casa) >= .01 ? `<div style="font-size:12px;color:#8892a4;margin-top:8px;">${BRLo(Math.abs(c.casa))} em contas pagas sem dizer por quem</div>` : ''}</div>`;
+}
+async function abrirSaldoDeCadaUm(){
+  const eu = euNaCasa(), outro = eu === 'eu' ? 'esposa' : 'eu', para = outro === 'esposa' ? 'para a Patroa' : 'para o Patrão';
+  const v = await escolherNaFolha('Saldo de cada um', 'O saldo da casa é a soma dos dois. Cada um acerta o seu no próprio celular.', [{ t: 'Passei Dinheiro ' + para, v: 'repasse' }, { t: 'Acertar o meu saldo', v: 'acertar' }, { t: 'Fechar', v: null }]);
+  if(v === 'acertar') return informarSaldo();
+  if(v !== 'repasse') return;
+  const txt = await pedirValor('Quanto você passou ' + para + '?', '', '', x => lerValor(x) > 0 ? '' : 'Digite um valor maior que zero'); if(txt === null || txt === undefined) return;
+  const n = lerValor(txt); if(!(n > 0)) return mostrarAviso('Digite um valor maior que zero', '#f59e0b', 3000);
+  await guardarRepasse(n); navigate('dashboard'); mostrarAviso(BRL(n) + ' ' + para + '. O saldo da casa não muda.', '#2BC598', 3500);
+}
+async function guardarRepasse(n){
+  const eu = euNaCasa(), outro = eu === 'eu' ? 'esposa' : 'eu', b = { value: n, category: 'outros', paymentMethod: 'pix', installments: 1, date: todayStr(), time: nowTimeStr(), valid: true };
+  await saveTx({ ...b, type: 'expense', person: eu, description: 'Repasse ' + (outro === 'esposa' ? 'para a Patroa' : 'para o Patrão') });
+  await saveTx({ ...b, type: 'income', person: outro, description: 'Repasse ' + (eu === 'esposa' ? 'da Patroa' : 'do Patrão') });
+}
+// O outro lado do repasse: some junto quando um dos dois é apagado.
+function parDoRepasse(t){ return ehRepasse(t) ? (state.transactions || []).find(x => x !== t && ehRepasse(x) && x.type !== t.type && x.person !== t.person && x.value === t.value && x.date === t.date && Math.abs((x.timestamp || 0) - (t.timestamp || 0)) < 5000) : null; }
 function movimentoAteHoje(mes){
-  const mt = getMonthTx(mes).filter(t => !ehSaldoInicial(t));
-  if(!casaComDois()) return calcIncome(mt) - saidaDoMes(mt, mes);
-  // Na casa com duas pessoas, só o que passou pela conta de quem está respondendo.
-  const eu = euNaCasa(), meus = mt.filter(t => !t._conta && t.person === eu);
-  const pagas = pagamentosDoMes(mes).filter(x => pagoPorDe(x.f.id, x.mes) === eu).reduce((a, x) => a + x.valor, 0);
-  return calcIncome(meus) - meus.filter(t => t.type === 'expense' && !t._naFatura).reduce((a, t) => a + t.value, 0) - pagas;
+  const r = movimentoPorPessoa(mes, false);
+  // O repasse já passou pela conta de quem está respondendo.
+  const rep = comprasDoMes(mes).filter(ehRepasse).reduce((a, t) => { a[t.person === 'esposa' ? 'esposa' : 'eu'] += (t.type === 'income' ? 1 : -1) * t.value; return a; }, _baldes());
+  return casaComDois() ? r[euNaCasa()] + rep[euNaCasa()] : r.eu + r.esposa + r.casa;
 }
 async function guardarSaldoInicial(valor){
   const mes = mesAtualReal(), eu = euNaCasa(), dif = Math.round((valor - movimentoAteHoje(mes)) * 100) / 100;
@@ -5122,19 +5226,28 @@ async function guardarSaldoInicial(valor){
   const velhos = (state.transactions || []).filter(t => ehSaldoInicial(t) && (!casaComDois() || t.person === eu) && String(t.date || '').startsWith(mes));
   if(velhos.length){ state.transactions = state.transactions.filter(t => !velhos.includes(t)); saveTxLocally(); velhos.forEach(t => { nuvemApagarTx(t.id, mesDoLancamento(t)).catch(() => {}); deleteTxFromSheets(t.id).catch(() => {}); }); }
   try{ localStorage.removeItem('ff_saldo_falta'); localStorage.setItem('ff_saldo_dito', '1'); }catch(e){}
-  if(!dif) return;
-  await saveTx({ type: dif > 0 ? 'income' : 'expense', value: Math.abs(dif), description: dif > 0 ? 'Saldo inicial' : 'Ajuste do saldo inicial', category: 'outros', paymentMethod: dif > 0 ? null : 'pix', installments: 1, person: eu, date: todayStr(), time: '', valid: true });
+  await saveTx({ type: dif >= 0 ? 'income' : 'expense', value: Math.abs(dif), description: dif >= 0 ? 'Saldo inicial' : 'Ajuste do saldo inicial', category: 'outros', paymentMethod: dif >= 0 ? null : 'pix', installments: 1, person: eu, date: todayStr(), time: '', valid: true });
 }
 function porqueDoSaldo(){
   return `<div class="pq"><b>Por que perguntamos?</b><div>É daqui que o app começa a contar. Com esse número ele mostra quanto sobra depois das contas que ainda faltam.</div>
-    <div>O salário que já caiu está dentro do saldo. Lance só o que entrar daqui para frente.</div>
+    <div><b>Daqui para frente, lance tudo o que entrar:</b> salário, pix, venda. Sem as entradas, o app não sabe quanto sobra. O que já caiu na conta está dentro do saldo, não lance de novo.</div>
     <div>${ehSolo() ? 'Tem mais de uma conta? Some todas.' : 'Some só as suas contas. Quem divide a casa informa as dela no próprio celular, e o app junta as duas.'} Investimentos ficam de fora.</div></div>`;
+}
+// O saldo só faz sentido com as entradas lançadas. Passada a primeira semana do
+// mês, casa que já lança gasto e nenhuma entrada recebe um aviso no Início.
+function lancarEntrada(){ _launchTab = 'quick'; _qTipo = 'income'; _qPlace = ''; _qFonte = ''; _qPay = ''; navigate('launch'); }
+function faltaEntrada(){
+  const mes = mesAtualReal(), hoje = todayStr(); if(parseInt(hoje.slice(8)) < 7) return false;
+  const tx = (state.transactions || []).filter(t => String(t.date || '').startsWith(mes)), vivos = tx.filter(t => !foraDoMes(t));
+  if(!vivos.some(t => t.type === 'expense') || vivos.some(t => t.type === 'income')) return false;
+  const semana = new Date(Date.now() - 7 * 864e5), corte = `${semana.getFullYear()}-${String(semana.getMonth() + 1).padStart(2, '0')}-${String(semana.getDate()).padStart(2, '0')}`;
+  return !tx.some(t => ehSaldoInicial(t) && String(t.date) > corte);   // acabou de informar o saldo: o salário já está dentro dele
 }
 // Quem pulou a pergunta no cadastro, ou entrou depois na casa de alguém, responde por aqui.
 function faltaMeuSaldo(){
   try{ if(localStorage.getItem('ff_saldo_dito') === '1') return false; if(localStorage.getItem('ff_saldo_falta') === '1') return true; }catch(e){ return false; }
-  const l = (state.transactions || []).filter(t => ehSaldoInicial(t) && String(t.date || '').startsWith(mesAtualReal()));
-  return casaComDois() && l.length > 0 && !l.some(t => t.person === euNaCasa());
+  // Casa com movimento de antes: uma pergunta só, para o saldo bater com o banco.
+  return !(casaComDois() ? jaInformou(euNaCasa()) : jaInformou('eu') || jaInformou('esposa')) && (state.transactions || []).length > 0;
 }
 function informarSaldo(){
   document.getElementById('folhaSaldo')?.remove();
@@ -5148,7 +5261,7 @@ function informarSaldo(){
   d.onclick = e => { if(e.target === d) d.remove(); };
   document.body.appendChild(d);
   const ok = d.querySelector('#saldoOk'); ok.onclick = async () => {
-    const txt = d.querySelector('#saldoValor').value; if(!/\d/.test(txt)){ mostrarAviso('Digite o saldo de hoje. Se for zero, digite 0', '#f59e0b', 3500); return; }
+    const txt = d.querySelector('#saldoValor').value; if(!/\d/.test(txt)) return faltou([['saldoValor', 'Digite o saldo de hoje. Se for zero, digite 0']]);
     ok.disabled = true; const v = _cfgNum(txt) * (d.querySelector('#saldoNeg').checked ? -1 : 1);
     try{ state.month = mesAtualReal(); await guardarSaldoInicial(v); d.remove(); navigate('dashboard'); mostrarAviso('Saldo informado: ' + BRL(v), '#2BC598', 3500); }
     catch(e){ registrarErro('saldo inicial', e); ok.disabled = false; mostrarAviso('Não consegui salvar. Tente de novo.', '#ff4d6d', 4000); }
@@ -5158,18 +5271,19 @@ function informarSaldo(){
 
 // ── Tutorial ────────────────────────────────────────
 // Passa pelas telas de verdade e ilumina cada parte. Abre sozinho uma vez, no
-// primeiro acesso, e fica em Ajustes para ver de novo. O Nick também abre.
+// primeiro acesso, e fica no Mais para ver de novo. O Nick também abre.
 let _tut = null;
 function passosTutorial(){
   const nav = id => `.nav-btn[data-nav="${id}"]`, convida = !ehSolo() && !MODO_DEMO && ((_casaDoc?.membros) || []).length < 2;
   return [
-    { v:'dashboard', q:'.card-hero .big-num', t:'O seu saldo', x:'É o que entrou menos o que já saiu no mês. Cada lançamento muda este número na hora.' },
+    { v:'dashboard', q:'.card-hero .big-num', t:'O seu saldo', x:'É o que você já tinha, mais o que entrou, menos o que saiu. O que sobrar abre o mês seguinte.' },
     { v:'dashboard', q:'[data-sobra="contas"]', t:'Depois das contas', x:'O que sobra depois de pagar tudo o que ainda vence no mês. Olhe este número antes de gastar.', se:1 },
     { v:'launch', antes:() => { _launchTab = 'text'; }, q:'#cmdInput', t:'Lance falando ou escrevendo', x:'Diga "mercado 150 no pix". O app entende o valor, a categoria e como você pagou.' },
+    { v:'launch', antes:() => { _launchTab = 'quick'; _qTipo = 'income'; }, q:'#qRecebi', t:'Recebeu? Lance também', x:'Salário, pix, venda: tudo o que entrar. Sem as entradas, o app não sabe quanto sobra.' },
     { v:'history', q:nav('history'), t:'Errou? É aqui', x:'O Histórico guarda tudo. Toque em um lançamento para corrigir ou apagar.' },
     { v:'dashboard', q:nav('planning'), t:'Contas, cartões e orçamento', x:'Em Finanças ficam as contas a pagar, os cartões, as assinaturas e o limite de cada categoria.' },
     convida ? { v:'settings', q:'#cardCasa', t:'Chame quem divide a casa', x:'Com o código de convite, a outra pessoa entra na mesma casa. Cada um lança do próprio celular e os dois veem tudo.' } : null,
-    { v:'dashboard', q:nav('mais'), t:'O resto está no Mais', x:'Metas, lista de compras, aulas, gráficos e Ajustes. Este tutorial também fica lá, em Ajustes.' },
+    { v:'dashboard', q:nav('mais'), t:'O resto está no Mais', x:'Metas, lista de compras, aulas, gráficos e Ajustes. Este tutorial também fica lá.' },
     { v:'dashboard', q:'#nicoBotao', t:'Ficou com dúvida? Me pergunte', x:'Eu sou o Nick. Pergunte do seu jeito, por exemplo: "como cadastro um cartão?"' }
   ].filter(Boolean);
 }
@@ -5191,7 +5305,7 @@ function abrirTutorial(){
   tutorialIr(0);
 }
 function fecharTutorial(){
-  const d = document.getElementById('tutorial'); if(_tut) clearInterval(_tut.laco); _tut = null;
+  const d = document.getElementById('tutorial'); if(_tut){ clearInterval(_tut.laco); _qTipo = 'expense'; } _tut = null;
   if(d){ document.removeEventListener('keydown', d._tecla); window.removeEventListener('resize', tutorialPosicao); d.remove(); }
 }
 function tutorialIr(n){
@@ -5243,6 +5357,7 @@ function pendenciasCasa(){
     }
   });
   if(vale('saldo') && faltaMeuSaldo()) out.push({ k: 'saldo', icone: '👛', titulo: 'Quanto você tem na conta hoje?', texto: casaComDois() ? 'O saldo da casa soma o que cada um tem. Falta o seu.' : 'É do seu saldo que o app começa a contar quanto sobra no mês.', bot: 'Informar saldo', acao: 'informarSaldo()' });
+  if(vale('entradas') && faltaEntrada()) out.push({ k: 'entradas', icone: '💰', titulo: 'Nenhuma entrada em ' + MONTHS[parseInt(mesReal.slice(5)) - 1].toLowerCase(), texto: 'Você lançou o que gastou, mas não o que recebeu. Sem as entradas, o app não sabe quanto sobra de verdade.', bot: 'Lançar o que recebi', acao: 'lancarEntrada()' });
   if(!apelidoUsuario() && vale('apelido') && (state.transactions || []).length) out.push({ k: 'apelido', icone: '👋', titulo: 'Como você quer ser chamado(a)?', texto: 'Os lembretes e o Nick passam a te chamar pelo nome ou apelido que você escolher.', bot: 'Escolher', acao: 'definirApelido()' });
   const contas = (state.settings.fixedExpenses || []).filter(f => !f.fatura);
   if(!contas.length && vale('sem_contas')) out.push({ k: 'sem_contas', icone: '🧾', titulo: 'Você ainda não cadastrou as contas a pagar', texto: 'Aluguel, luz, internet, escola. O app avisa antes de vencer e mostra o que falta pagar.', bot: 'Cadastrar contas', acao: 'configurarCasa()' });
@@ -5358,7 +5473,7 @@ function cartaoHoje(sobra, catTotals, income){
     // Sempre o retrato do mês, mesmo quando as contas passam do que entrou.
     // O bloco "Para fechar o mês", com sugestão de corte, saiu.
     const iso = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
-    const doDia = (state.transactions || []).filter(t => String(t.date || '').slice(0, 10) === iso);
+    const doDia = (state.transactions || []).filter(t => !foraDoMes(t) && String(t.date || '').slice(0, 10) === iso);
     const entrou = doDia.filter(t => t.type === 'income').reduce((x, t) => x + (Number(t.value) || 0), 0);
     const pagasHoje = Object.entries(((state.settings.paidEm || {})[state.month]) || {})
       .filter(([id, em]) => em === iso && getPaidFixed().includes(id))
@@ -5407,7 +5522,7 @@ function dadosRetro(ano){
   const entrou = porMes.reduce((a, x) => a + x.entrou, 0), saiu = porMes.reduce((a, x) => a + x.saiu, 0);
   const cats = {}; porMes.forEach(x => x.cats.forEach(c => { cats[c.name] = (cats[c.name] || 0) + c.value; }));
   const topCats = Object.entries(cats).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v).slice(0, 3);
-  const txs = (state.transactions || []).filter(t => String(t.date || '').slice(0, 4) === String(ano));
+  const txs = (state.transactions || []).filter(t => !foraDoMes(t) && String(t.date || '').slice(0, 4) === String(ano));
   const gastos = txs.filter(t => t.type === 'expense');
   const maior = gastos.slice().sort((a, b) => (b.value || 0) - (a.value || 0))[0] || null;
   const dias = new Set(txs.map(t => t.date)).size;
@@ -5634,8 +5749,7 @@ function renderDividas(){
 }
 async function addDivida(){
   const quem = (document.getElementById('divQuem')?.value || '').trim(), valor = lerValor(document.getElementById('divValor')?.value || ''), obs = (document.getElementById('divObs')?.value || '').trim();
-  if(!quem){ alert('Escreva o nome da pessoa.'); return; }
-  if(!(valor > 0) || valor > 99999999){ alert('Informe o valor.'); return; }
+  const vOk = valor > 0 && valor <= 99999999; if(!quem || !vOk) return faltou([!quem && ['divQuem', 'Falta o nome da pessoa'], !vOk && ['divValor', 'Confira o valor']], 'Falta preencher o que está em vermelho');
   const d = { id: 'd' + Date.now().toString(36), quem, valor, dir: _divDir, data: todayStr(), obs: obs || null, pagos: [] };
   dividas().push(d); saveSettings(); saveFixedToFirestore(); render();
   const me = d.dir === 'me_deve';
@@ -5683,7 +5797,7 @@ function ritmoDoMes(sobraDepoisContas){
   const dia = hoje.getDate(), diasMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
   if(dia < 5 || dia >= diasMes) return null;
   const doDia = (state.transactions || []).filter(t => t.type === 'expense' && String(t.date || '').slice(0, 7) === mes
-    && t.paymentMethod !== 'crédito' && (parseInt(t.installments) || 1) <= 1 && !t.fixedId && !t.contaFixa && !ehSaldoInicial(t) && normCat(t.category) !== 'investimento');   // aporte já saiu do saldo, mas não é gasto de todo dia
+    && t.paymentMethod !== 'crédito' && (parseInt(t.installments) || 1) <= 1 && !t.fixedId && !t.contaFixa && !foraDoMes(t) && normCat(t.category) !== 'investimento');   // aporte já saiu do saldo, mas não é gasto de todo dia
   const total = doDia.reduce((a, t) => a + (Number(t.value) || 0), 0);
   if(doDia.length < 3 || total <= 0) return null;
   const porDia = total / dia, faltam = diasMes - dia;
@@ -5729,9 +5843,10 @@ function renderDashboard(){
   // As contas pagas já estão dentro de `expense`. O que ainda falta pagar
   // neste mês entra numa linha própria, com o que sobra depois de tudo.
   const aPagar=allFixed.reduce((s,f)=>(contaNoMes(f)&&!fixedPago(f,paidIdx))?s+valorConta(f):s,0);
-  const balance=income-expense;
-  const savRate=income>0?Math.round((income-expense)/income*100):null;
+  const balance=saldoDoMes(state.month), veio=Math.round((balance-income+expense)*100)/100;
+  const tinha=income+veio, savRate=tinha>0?Math.round(balance/tinha*100):null;
   const catTotals=getCatTotals(mt);
+  const cada=saldoDeCadaUm(state.month);
   const meExp=mt.filter(t=>t.type==='expense'&&t.person==='eu').reduce((s,t)=>s+t.value,0);
   const herExp=mt.filter(t=>t.type==='expense'&&t.person==='esposa').reduce((s,t)=>s+t.value,0);
   const totalPerson=meExp+herExp;
@@ -5802,18 +5917,18 @@ function renderDashboard(){
       ${olhoBtn()}
     </div>
     <div class="big-num ${balance>=0?'green':''}" ${balance>=0?'':'style="color:#f59e0b;"'}>${BRLo(balance)}</div>
-    ${savRate!==null?`<div style="margin-top:14px;"><div style="display:flex;gap:7px;font-size:12px;color:#8892a4;margin-bottom:5px;"><span>Do que entrou, ainda tem</span><span style="color:${savRate>=20?'#2BC598':'#ff4d6d'};font-weight:600;">${valoresOcultos()?'••':pctSobra(income,expense)}</span></div><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,Math.max(0,savRate))}%;background:${savRate>=20?'#2BC598':'#ff4d6d'};"></div></div></div>`:''}
+    ${savRate!==null?`<div style="margin-top:14px;"><div style="display:flex;gap:7px;font-size:12px;color:#8892a4;margin-bottom:5px;"><span>${veio?'Do que você tinha no mês, ainda tem':'Do que entrou, ainda tem'}</span><span style="color:${savRate>=20?'#2BC598':'#ff4d6d'};font-weight:600;">${valoresOcultos()?'••':pctSobra(tinha,expense)}</span></div><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,Math.max(0,savRate))}%;background:${savRate>=20?'#2BC598':'#ff4d6d'};"></div></div></div>`:''}
     <div class="grid2" style="margin-top:16px;">
-      <div style="background:rgba(43,197,152,0.07);border-radius:12px;padding:12px 14px;">
+      <div ${state.month===mesAtualReal()?`id="lancaEntrada" role="button" tabindex="0" aria-label="Receitas do mês. Toque para lançar o que você recebeu" onclick="lancarEntrada()" onkeydown="if(event.key==='Enter')lancarEntrada()" `:''}style="background:rgba(43,197,152,0.07);border-radius:12px;padding:12px 14px;${state.month===mesAtualReal()?'cursor:pointer;':''}">
         <div style="font-size:12px;color:#2BC598;font-weight:600;margin-bottom:4px;">↑ RECEITAS</div>
-        <div style="font-weight:700;font-size:16px;">${BRLo(income)}</div>
-        ${(v => v > 0 ? `<div style="font-size:12px;color:#8892a4;margin-top:2px;">${BRL(v)} de saldo inicial</div>` : '')(calcIncome(getMonthTx(state.month).filter(ehSaldoInicial)))}
+        <div style="font-weight:700;font-size:16px;">${BRLo(income)}</div>${state.month===mesAtualReal()?'<div style="font-size:12px;color:#2BC598;margin-top:4px;">+ Lançar entrada</div>':''}
       </div>
       <div role="button" tabindex="0" aria-label="Despesas do mês. Toque para ver do que é feito esse total" onclick="abrirComposicao()" onkeydown="if(event.key==='Enter')abrirComposicao()" style="background:rgba(255,77,109,0.07);border-radius:12px;padding:12px 14px;cursor:pointer;">
         <div style="font-size:12px;color:#c8d4e8;font-weight:600;margin-bottom:4px;">↓ DESPESAS ›</div>
         <div style="font-weight:700;font-size:16px;">${BRLo(expense)}</div>
       </div>
     </div>
+    ${linhaAbertura(state.month, veio)}${cartaoCadaUm(cada)}
     ${aPagar>0?(()=>{ const sobra = balance - aPagar, ok = sobra >= 0, cor = ok ? '#2BC598' : '#ff4d6d';
       return `<div data-sobra="contas" data-ok="${ok ? 1 : 0}" data-v="${sobra}" data-falta="${aPagar}" onclick="abrirFinancas('contas')" style="margin-top:12px;padding:12px 14px;border-radius:12px;cursor:pointer;background:${ok?'rgba(43,197,152,.07)':'rgba(255,77,109,.07)'};border:1px solid ${ok?'rgba(43,197,152,.22)':'rgba(255,77,109,.25)'};">
       <div style="font-size:12px;color:${cor};font-weight:700;letter-spacing:.4px;">DEPOIS DAS CONTAS</div>
@@ -5846,7 +5961,7 @@ function renderDashboard(){
   html += cartaoSemComprovante(allFixed, paidIdx);
   html += cartaoClientesInicio();
   html += cartaoMetasInicio();
-  html += renderMetaDashboard(balance - aPagar);
+  html += renderMetaDashboard(income - expense - aPagar);
 
   if(alerts.length) html += `<div class="card" style="padding:14px 14px 8px;"><div class="section-title">Orçamento</div>`;
   alerts.forEach(c=>{
@@ -5914,15 +6029,15 @@ function renderDashboard(){
 // Antes de gastar: quanto sobra depois da compra, em que fatura ela entra e até
 // que mês ela pesa. Só faz conta com o que está no app. A decisão é da pessoa.
 function botaoPossoComprar(){
-  if(state.month !== mesAtualReal() || !(calcIncome(getMonthTx()) > 0)) return '';
+  if(state.month !== mesAtualReal() || !(calcIncome(getMonthTx()) > 0 || saldoDoMes(state.month) > 0)) return '';
   return `<button id="btnPosso" onclick="abrirPossoComprar()" style="width:100%;display:flex;align-items:center;gap:12px;min-height:56px;margin:0 0 14px;padding:12px 16px;border-radius:14px;border:1px solid rgba(43,197,152,.3);background:rgba(43,197,152,.07);color:#c8d4e8;font-family:inherit;text-align:left;cursor:pointer;">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2BC598" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="m9.500 14 2 2 3.500-4"/></svg>
     <span style="flex:1;min-width:0;"><b style="display:block;font-size:14px;">Posso comprar?</b><span style="display:block;font-size:12px;color:#8892a4;margin-top:2px;">Veja quanto sobra antes de gastar</span></span><span style="color:#2BC598;font-size:20px;" aria-hidden="true">›</span></button>`;
 }
 function contaDaCompra(valor, cartao, parcelas){
-  const mes = mesAtualReal(), mt = getMonthTx(mes), pagos = getPaidFixed();
+  const mes = mesAtualReal(), pagos = getPaidFixed();
   const aPagar = (state.settings.fixedExpenses || []).reduce((x, f) => (contaNoMes(f, mes) && !fixedPago(f, pagos)) ? x + valorConta(f, mes) : x, 0);
-  const sobra = calcIncome(mt) - saidaDoMes(mt, mes) - aPagar;
+  const sobra = saldoDoMes(mes) - aPagar;
   const pesos = impactosDaTransacao({ type:'expense', value: valor, paymentMethod: cartao ? 'crédito' : 'pix', cardName: cartao || null, installments: cartao ? parcelas : 1, date: todayStr() });
   const agora = pesos.filter(x => x.mes === mes).reduce((x, y) => x + y.valor, 0), prox = pesos.find(x => x.mes === somarMes(mes, 1));
   const c = cartao ? cartaoPorNome(cartao) : null, lim = c ? limiteDoCartao(c) : null, mq = mesQueVem();
@@ -6194,7 +6309,7 @@ function criarLocal(){
   const nome = (document.getElementById('qLocalNome')?.value || '').trim().replace(/\s+/g,' ');
   const cat = document.getElementById('qLocalGrupo')?.value || '';
   if(!cat) return;
-  if(nome.length < 2){ const g = document.getElementById('qLocalGrupo'); if(g) g.value = ''; alert('Escreva o nome do lugar primeiro.'); document.getElementById('qLocalNome')?.focus(); return; }
+  if(nome.length < 2){ const g = document.getElementById('qLocalGrupo'); if(g) g.value = ''; return faltou([['qLocalNome', 'Escreva o nome do lugar primeiro']]); }
   const existe = locaisTodos().find(l => normCat(l.label) === normCat(nome));
   if(existe){ _qPlace = existe.id; redesenharLancamento(); return; }
   const id = 'p_' + normCat(nome).replace(/[^a-z0-9]+/g,'_').slice(0,24) + '_' + Date.now().toString(36).slice(-4);
@@ -6275,7 +6390,7 @@ function renderLaunch(){
       const ehReceita = _qTipo === 'income';
       html+=`<div style="display:flex;gap:7px;margin-bottom:16px;">
         <button onclick="selectQTipo('expense')" style="flex:1;background:${!ehReceita?'rgba(255,255,255,0.12)':'rgba(255,255,255,0.04)'};color:${!ehReceita?'#ffffff':'#8892a4'};border:1px solid ${!ehReceita?'rgba(255,255,255,0.32)':'rgba(255,255,255,0.08)'};border-radius:11px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">Gastei</button>
-        <button onclick="selectQTipo('income')" style="flex:1;background:${ehReceita?'rgba(43,197,152,0.14)':'rgba(255,255,255,0.04)'};color:${ehReceita?'#2BC598':'#8892a4'};border:1px solid ${ehReceita?'rgba(43,197,152,0.32)':'rgba(255,255,255,0.08)'};border-radius:11px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">Recebi</button>
+        <button id="qRecebi" onclick="selectQTipo('income')" style="flex:1;background:${ehReceita?'rgba(43,197,152,0.14)':'rgba(255,255,255,0.04)'};color:${ehReceita?'#2BC598':'#8892a4'};border:1px solid ${ehReceita?'rgba(43,197,152,0.32)':'rgba(255,255,255,0.08)'};border-radius:11px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">Recebi</button>
       </div>
 
       <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px;">
@@ -6283,7 +6398,7 @@ function renderLaunch(){
         <input id="qAmount" type="text" inputmode="numeric" class="amount-big" placeholder="0,00" autocomplete="off" style="width:220px;" oninput="maskMoney(this)">
       </div>
 
-      <div class="input-group">
+      <div data-falta="${ehReceita ? 'fonte' : 'lugar'}" class="input-group">
         ${ehReceita ? `<div class="input-label" style="display:flex;justify-content:space-between;align-items:center;">DE ONDE VEIO${linkAtalhos('qSelOrigem')}</div>
         <select id="qSelOrigem" class="input" onchange="_qFonte=this.value;marcarAtalho('qSelOrigem')">
           <option value="">Selecione...</option>
@@ -6292,7 +6407,7 @@ function renderLaunch(){
         ${gradeAtalhos('qSelOrigem', Q_FONTES, _qFonte)}` : `<div class="input-label">ONDE FOI</div>${painelLocais()}`}
       </div>
 
-      ${ehReceita ? '' : `<div class="input-group">
+      ${ehReceita ? '' : `<div data-falta="pagou" class="input-group">
         <div class="input-label" style="display:flex;justify-content:space-between;align-items:center;">PAGAMENTO${linkAtalhos('qSelPay')}</div>
         <select id="qSelPay" class="input" onchange="selectQPaySel(this.value);marcarAtalho('qSelPay')">
           <option value="">Selecione...</option>
@@ -6320,7 +6435,7 @@ function renderLaunch(){
 
     if(_launchTab==='text'){
       html+=`<div>
-        <textarea id="cmdInput" class="textarea" placeholder='Ex: "Gastei 89 no mercado no pix" ou "Comprei um tênis de 300 no Nubank em 3x"' rows="3" oninput="detectCreditInText(this.value)"></textarea>
+        <textarea id="cmdInput" class="textarea" placeholder='Ex: "Gastei 89 no mercado no pix", "Recebi 3000 de salário" ou "Tênis de 300 no Nubank em 3x"' rows="3" oninput="detectCreditInText(this.value)"></textarea>
         <p class="muted small" style="margin:8px 2px 0;line-height:1.45;">Fale ou escreva o valor, onde foi e <b style="color:#c8d4e8;">como pagou</b>: pix, débito, Dinheiro ou o cartão e as parcelas.</p>
         <div id="quickCardFields" style="display:none;background:#0F1318;border-radius:12px;padding:14px;margin-top:10px;border:1px solid rgba(79,158,255,0.2);">
           <div style="font-size:12px;color:#4f9eff;font-weight:700;margin-bottom:10px;">💳 COMPRA NO CRÉDITO · confirme:</div>
@@ -6403,13 +6518,13 @@ async function handleQuickSubmit(){
   const amountEl = document.getElementById('qAmount');
   if(state.processing) return;
   const value = parseMaskedMoney(amountEl?.value);
-  if(!value || value <= 0){ mostrarAviso('Digite o valor primeiro', '#ff4d6d'); amountEl?.focus(); return; }
-  if(value > 99999999){ alert('Esse valor é alto demais. Confira os números.'); amountEl?.focus(); return; }
+  const semValor = !(value > 0), qRec = _qTipo === 'income';
+  if(semValor || (qRec ? !_qFonte : !_qPlace || !_qPay)) return faltou([semValor && ['qAmount', 'Falta o valor'], qRec && !_qFonte && [document.querySelector('[data-falta=fonte]'), 'Escolha de onde veio'], !qRec && !_qPlace && [document.querySelector('[data-falta=lugar]'), 'Escolha onde foi'], !qRec && !_qPay && [document.querySelector('[data-falta=pagou]'), 'Escolha como pagou']], 'Falta preencher o que está em vermelho');
+  if(value > 99999999) return faltou([['qAmount', 'Valor alto demais. Confira os números']]);
   const obs = (document.getElementById('qObs')?.value || '').trim() || null;
 
   // Receita tem caminho próprio: origem em vez de local, sem forma de pagamento
   if(_qTipo === 'income'){
-    if(!_qFonte){ alert('Selecione de onde veio a receita.'); return; }
     const fonte = Q_FONTES.find(f=>f.id===_qFonte);
     if(!(await confirmarRepetido({ type:'income', value, description: fonte ? fonte.label : _qFonte, date: todayStr() }))) return;
     state.processing = true; state.lastResult = null; render();
@@ -6426,8 +6541,6 @@ async function handleQuickSubmit(){
     return;
   }
 
-  if(!_qPlace){ alert('Selecione o local onde gastou.'); return; }
-  if(!_qPay){  alert('Selecione a forma de pagamento.'); return; }
   if(_qPay === 'crédito' && !(state.settings.cards||[]).length){
     alert('Cadastre o cartão primeiro, em Finanças > Cartões, com o dia de fechamento e o de vencimento. Assim a compra entra na fatura certa.');
     return;
@@ -6780,7 +6893,7 @@ let _profEdit = false;
 function editarProfissao(){ _profEdit = true; _proAba = 'cobrancas'; _cliForm = null; state.view = 'clients'; render(); }
 function salvarProfissao(){
   const prof = (document.getElementById('profNome')?.value || '').trim();
-  if(!prof){ alert('Escreva a sua profissão.'); return; }
+  if(!prof) return faltou([['profNome', 'Escreva a sua profissão']]);
   state.settings.profissao = prof.slice(0, 40);
   state.settings.termoPro = document.getElementById('profTermo')?.value || 'aula';
   _profEdit = false; saveSettings(); saveFixedToFirestore(); mostrarAviso('Profissão salva', '#2BC598'); render();
@@ -6898,10 +7011,8 @@ async function salvarCliente(){
   const g = i => (document.getElementById(i)?.value || '').trim();
   const nome = g('cliNome'), valor = parseMaskedMoney(g('cliValor')) || 0, dia = parseInt(g('cliDia'));
   const cpf = g('cliCpf'), email = g('cliEmail');
-  if(!nome){ alert('Informe o nome.'); return; }
-  if(!(dia >= 1 && dia <= 31)){ alert('Informe o dia de vencimento, de 1 a 31.'); return; }
-  if(cpf && !cpfValido(cpf)){ alert('Esse CPF não é válido. Confira os números ou deixe em branco.'); return; }
-  if(email && !/^\S+@\S+\.\S+$/.test(email)){ alert('Esse e-mail não parece certo.'); return; }
+  const cE = [!nome && ['cliNome', 'Falta o nome'], !(dia >= 1 && dia <= 31) && ['cliDia', 'Falta o dia do vencimento, de 1 a 31'], cpf && !cpfValido(cpf) && ['cliCpf', 'CPF não é válido. Confira ou deixe em branco'], email && !/^\S+@\S+\.\S+$/.test(email) && ['cliEmail', 'E-mail não parece certo']].filter(Boolean);
+  if(cE.length) return faltou(cE, 'Falta acertar o que está em vermelho');
   const aulaDias = [...document.querySelectorAll('#cliDias [data-on="1"]')].map(b => Number(b.dataset.dia)).sort((a, b) => a - b);
   const aulaDur = parseInt(g('cliDur')) || 60;
   const naTela = _horasNaTela(), aulaHoras = {};
@@ -6911,9 +7022,9 @@ async function salvarCliente(){
     aulaHoras[d] = hs;
   });
   const semHora = aulaDias.filter(d => !aulaHoras[d].length);
-  if(semHora.length){ alert('Informe o horário de ' + semHora.map(d => DIAS_SEMANA[d]).join(', ') + '.'); return; }
+  if(semHora.length) return faltou([[document.getElementById('cliHora')?.getClientRects().length ? 'cliHora' : 'cliDias', 'Falta o horário de ' + semHora.map(d => DIAS_SEMANA[d]).join(', ')]], 'Falta o horário de ' + semHora.map(d => DIAS_SEMANA[d]).join(', '));
   const aulaHora = aulaDias.length ? aulaHoras[aulaDias[0]][0] : g('cliHora');
-  if(aulaHora && !aulaDias.length){ alert('Marque pelo menos um dia da semana para ' + artigoPro() + ' ' + termoPro() + ', ou apague o horário.'); return; }
+  if(aulaHora && !aulaDias.length) return faltou([['cliDias', 'Marque pelo menos um dia, ou apague o horário']], 'Falta marcar o dia da semana');
   const lembrar = document.getElementById('cliLembrar') ? !!document.getElementById('cliLembrar').checked : true;
   const dados = { nome, celular: g('cliFone'), email, cpf, nascimento: g('cliNasc'), valor, dia, obs: g('cliObs'), aulaDias, aulaHora, aulaHoras, aulaDur, lembrar };
   let cli;
@@ -7219,8 +7330,7 @@ async function salvarHorario(){
   const g = i => (document.getElementById(i)?.value || '').trim();
   const clienteId = g('agCliente'), titulo = g('agTitulo'), data = g('agData'), hora = g('agHora'), dur = parseInt(g('agDur')) || 60;
   const semanal = !!document.getElementById('agSemanal')?.checked;
-  if(!clienteId && !titulo){ alert('Escolha um cliente ou escreva um título.'); return; }
-  if(!data || !hora){ alert('Informe o dia e a hora.'); return; }
+  if((!clienteId && !titulo) || !data || !hora) return faltou([!clienteId && !titulo && ['agTitulo', 'Escolha um cliente ou escreva um título'], !data && ['agData', 'Falta o dia'], !hora && ['agHora', 'Falta a hora']], 'Falta preencher o que está em vermelho');
   const novo = { clienteId: clienteId || null, titulo, data, hora, dur, semanal, obs: g('agObs') };
   const velho = _agForm !== 'novo' && agenda().find(a => a.id === _agForm);
   if(velho && velho.semanal && semanal){ if(velho.ate) novo.ate = velho.ate; if(velho.excecoes) novo.excecoes = velho.excecoes.slice(); }
@@ -7418,15 +7528,15 @@ const AJUDA_NICK = [
   // ja: dúvida sobre o próprio app. Responde antes dos números e dos conselhos,
   // senão "por que meu saldo está errado" virava só o valor do saldo.
   { k:'tutorial', ja:1, re:/tutorial|passeio pelo app|(^|\b)como (eu )?(comeco|comecar|uso|usar|usa|funciona)( a usar)?( o| esse| este)?( app| aplicativo| flowcents)?$/,
-    t:'O tutorial passa pelas telas e mostra onde fica cada coisa, em 1 minuto. Ele também fica em Mais > Ajustes > Tutorial.', ir:['Ver o tutorial', () => abrirTutorial()] },
+    t:'O tutorial passa pelas telas e mostra onde fica cada coisa, em 1 minuto. Ele também fica em Mais > Tutorial.', ir:['Ver o tutorial', () => abrirTutorial()] },
   { k:'saldo-inicial', ja:1, re:/saldo inicial|(por ?que|pra que|para que|porque).*(pergunt|pede|pediu|pedem|quer saber|precisa).*saldo|(inform|coloc|cadastr|digit).*(meu |o )?saldo/,
     t:'O saldo que você tem hoje é o ponto de partida: dele o app tira as contas que faltam e mostra quanto sobra. O salário que já caiu está dentro do saldo, então não lance de novo. Se errou o valor, informe outra vez: o novo substitui o anterior.', ir:['Informar saldo', () => informarSaldo()] },
   { k:'saldo-casal', ja:1, re:/saldo.*\bcasa\b|(saldo|salario|receita|renda).*(casal|nos dois|dos dois|cada um|espos|marid|dela\b|dele\b)|separ.*(dinheiro|saldo|gasto).*(dela|dele|casal|espos|marid)/,
-    t:'Na casa com duas pessoas, o saldo é um só: soma o que entrou para os dois e tira o que os dois gastaram. Cada um lança o que recebeu e gastou no próprio celular. Para ver só um dos dois, vá em Histórico > Filtrar > Quem. O saldo separado de cada um o app ainda não mostra.', ir:['Abrir Histórico', () => navigate('history')] },
+    t:'Na casa com duas pessoas, o saldo é um só: soma o que entrou para os dois e tira o que os dois gastaram. Cada um lança o que recebeu e gastou no próprio celular. No Início, Saldo de cada um mostra quanto é de quem. Se um passou Dinheiro para o outro, toque ali em Passei Dinheiro.', ir:['Abrir Início', () => navigate('dashboard')] },
   { k:'saldo-errado', ja:1, re:/saldo.*(errad|nao bate|diferente|nao confere|corrig|corrij|ajust|acert)|(corrig|corrij|ajust|acert|mud|alter|arrum).*saldo/,
-    t:'O saldo sai do que foi lançado. Abra o Histórico e procure o que faltou, entrou em dobro ou foi com valor errado: toque no lançamento para corrigir. Compra no Crédito só sai do saldo quando a fatura é paga. E, se a casa tem duas pessoas, o saldo soma os dois e não bate com o extrato de um só.', ir:['Abrir Histórico', () => navigate('history')] },
+    t:'O saldo sai do que foi lançado. Abra o Histórico e procure o que faltou, entrou em dobro ou foi com valor errado: toque no lançamento para corrigir. Compra no Crédito só sai do saldo quando a fatura é paga. E, se a casa tem duas pessoas, o saldo soma os dois: compare o seu extrato com o Saldo de cada um.', ir:['Abrir Histórico', () => navigate('history')] },
   { k:'saldo-o-que', ja:1, re:/(o que (e|eh|significa)|como (e |eh )?(calculad|calcul|funciona|feito)|entender).*saldo/,
-    t:'SALDO DO MÊS é tudo o que entrou no mês menos o que já saiu. Gasto no pix, débito ou Dinheiro sai na hora; no Crédito, sai quando a fatura é paga. Ele recomeça a cada mês.', ir:['Abrir Início', () => navigate('dashboard')] },
+    t:'SALDO DO MÊS é o que veio do mês anterior, mais o que entrou, menos o que já saiu. Gasto no pix, débito ou Dinheiro sai na hora; no Crédito, sai quando a fatura é paga. O que sobrar abre o mês seguinte.', ir:['Abrir Início', () => navigate('dashboard')] },
   { k:'depois-das-contas', ja:1, re:/(o que (e|eh|significa|quer dizer)|como (funciona|e calculad)|entender).*depois das contas/,
     t:'DEPOIS DAS CONTAS é o saldo do mês menos tudo o que ainda falta pagar. É o que sobra de verdade para gastar ou Guardar.', ir:['Abrir Início', () => navigate('dashboard')] },
   { k:'posso-comprar', ja:1, re:/(como (funciona|uso|usar)|o que (e|eh)|onde fica|cade).*posso comprar/,
@@ -7472,7 +7582,7 @@ const AJUDA_NICK = [
   { k:'conta-adiantar', ja:1, re:/(adiant(ar|o|ei)|antecip\w*|pag(ar|uei|o) antes)\b.*(conta|boleto|fatura|mes que vem)/,
     t:'Em Finanças > Contas a pagar, avance para o mês da conta pelas setas do topo e marque como paga. O Dinheiro sai do saldo do mês em que você pagou.', ir:['Abrir Contas a pagar', () => abrirFinancas('contas')] },
   { k:'transferencia', ja:1, re:/transfer|entre (as |minhas |as minhas )?contas|de uma conta (pra|para) (a )?outra/,
-    t:'Passar Dinheiro de uma conta sua para outra não é gasto nem entrada: não precisa lançar. O saldo do app já soma tudo.' },
+    t:'Passar Dinheiro de uma conta sua para outra não é gasto nem entrada: não precisa lançar. O saldo do app já soma tudo. Se foi para quem divide a casa com você, toque em Saldo de cada um, no Início, e em Passei Dinheiro.' },
   { k:'saque', ja:1, re:/^(?!.*(fgts|limite|credito|cartao)).*\b(saqu(e|es|ei)|sacar)\b/,
     t:'Não lance o saque: o Dinheiro continua sendo seu. Lance cada gasto quando usar as notas, escolhendo Dinheiro como forma de pagamento.', ir:['Abrir Lançar', () => navigate('launch')] },
   { k:'lancar-antigo', ja:1, re:/(lanc|anot|registr|coloc).*(antig|de ontem|de outro dia|outra data|data passada|esqueci)|esqueci de (lancar|anotar)/,
@@ -7483,6 +7593,8 @@ const AJUDA_NICK = [
     t:'Quando o vale cair, lance como entrada: Lançar > Rápido > Recebi > Benefício. O que você comprar com ele, lance como gasto normal.', ir:['Abrir Lançar', () => { _launchTab = 'quick'; navigate('launch'); }] },
   { k:'receita-automatica', ja:1, re:/(salario|receita|renda|entrada).*(automatic|todo mes|recorrent|se repete|sozinh|fix[ao])/,
     t:'Hoje a entrada não se repete sozinha. Lance no dia em que o Dinheiro cair: assim o saldo só conta o que entrou de verdade. Basta dizer "recebi 3000 de salário".', ir:['Abrir Lançar', () => navigate('launch')] },
+  { k:'receita-precisa', ja:1, re:/(preciso|precisa|tenho que|devo|obrigad|necessario|por que|pra que|para que).*(lanc|anot|registr|inform|coloc).*(salario|receita|entrada|renda|que recebo|que recebi|que ganho)/,
+    t:'Precisa, sim. O saldo é o que você já tinha, mais o que entrou, menos o que saiu. Se só os gastos forem lançados, o número fica menor do que é. Basta dizer "recebi 3000 de salário" no dia em que cair.', ir:['Lançar o que recebi', () => lancarEntrada()] },
   { k:'receita-lancar', ja:1, re:/(como|onde).*(coloc|lanc|anot|registr|inform|adicion).*(salario|receita|entrada|renda|que recebi)|(recebi|caiu).*(como|onde) (eu )?(coloc|lanc|anot|registr)/,
     t:'Em Lançar, diga ou escreva "recebi 3000 de salário". Ou use a aba Rápido, toque em Recebi, digite o valor e escolha de onde veio.', ir:['Abrir Lançar', () => navigate('launch')] },
   { k:'lista-uso', ja:1, re:/(como|onde).*(us(o|ar)|funciona|faco|fazer|cri(o|ar)|abr(o|ir)).*lista/,
@@ -7637,7 +7749,7 @@ function gastoNaCategoria(cat, mes){
 function gastosDoMes(mes){
   const c2 = n => Math.round(n * 100) / 100, m = {}, soma = (k, v, cr) => { const x = m[k] || (m[k] = { nome: k, valor: 0, credito: 0 }); x.valor += v; if(cr) x.credito += v; };
   let compras = 0, credito = 0, contas = 0;
-  (state.transactions || []).filter(t => t.type === 'expense' && (t.date || '').startsWith(mes)).forEach(t => { const v = Number(t.value) || 0, cr = t.paymentMethod === 'crédito'; compras += v; if(cr) credito += v; soma(normCat(t.category || 'outros'), v, cr); });
+  (state.transactions || []).filter(t => !foraDoMes(t) && t.type === 'expense' && (t.date || '').startsWith(mes)).forEach(t => { const v = Number(t.value) || 0, cr = t.paymentMethod === 'crédito'; compras += v; if(cr) credito += v; soma(normCat(t.category || 'outros'), v, cr); });
   contasComoDespesa(mes).filter(t => t.type === 'expense').forEach(t => { contas += t.value; soma(normCat(t.category || 'outros'), t.value); });
   return { cats: Object.values(m).map(x => ({ nome: x.nome, valor: c2(x.valor), credito: c2(x.credito) })).sort((a, b) => b.valor - a.valor), compras: c2(compras), credito: c2(credito), contas: c2(contas), total: c2(compras + contas), quando: 'Em ' + MONTHS[parseInt(mes.slice(5)) - 1].toLowerCase() };
 }
@@ -7684,13 +7796,16 @@ function respostaMascote(pergunta){
   const entrou = calcIncome(mt), saiu = saidaDoMes(mt, mes);
   const pagos = pagosDoMes(mes);
   const aPagar = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id))).reduce((s, f) => s + valorConta(f, mes), 0);
-  const sobra = entrou - saiu - aPagar, nums = numerosDaPergunta(pergunta || '');
+  const sobra = saldoDoMes(mes) - aPagar, veio = Math.round((sobra + aPagar - entrou + saiu) * 100) / 100, nums = numerosDaPergunta(pergunta || '');
   const R = (texto, estado, ir) => ({ texto, estado: estado || 'parado', ir: ir || null });
   const hoje = todayStr(), mesReal = mesAtualReal();
   const abertasDoMes = () => (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id)));
 
   const papo = papoDoNick(pergunta);
   if(papo) return R(papo[0], papo[1]);
+  if(casaComDois() && mes === mesReal && /saldo|quanto .*tem\b/.test(p) && /cada um|nos dois|dos dois|dela\b|dele\b|patroa|patrao|espos|marid/.test(p) && !/como|por ?que|separ/.test(p)){
+    const c = saldoPorPessoa(mes); return R(`Patrão: ${BRL(c.eu)}. Patroa: ${BRL(c.esposa)}.${Math.abs(c.casa) >= .01 ? ' Mais ' + BRL(Math.abs(c.casa)) + ' em contas pagas sem dizer por quem.' : ''} Juntos, ${BRL(saldoDoMes(mes))}.`, 'feliz');
+  }
   const duvida = AJUDA_NICK.find(a => a.ja && a.re.test(p)); if(duvida) return R(duvida.t, 'explicando', duvida.ir);
   if(/^(quem e voce|o que voce (faz|sabe)|ajuda|me ajuda|o que posso perguntar)/.test(p))
     return R(`Eu sou o ${NICO.nome}. Sei dizer quanto sobra no mês, o que falta pagar, o que vence, como está a fatura, as parcelas e as metas. Faço contas de Guardar e de parcelas. E mostro onde fica cada coisa no app: pergunte "como cadastro um cartão?".`, 'acenando');
@@ -7810,7 +7925,7 @@ function respostaMascote(pergunta){
     const d = new Date(hoje + 'T12:00:00');
     const iso = x => { const y = new Date(d); y.setDate(y.getDate() - x); return y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0'); };
     const quer = /ontem/.test(p) ? [iso(1)] : /semana/.test(p) ? [0,1,2,3,4,5,6].map(iso) : [hoje];
-    const ls = (state.transactions || []).filter(t => t.type === 'expense' && quer.includes(t.date));
+    const ls = (state.transactions || []).filter(t => !foraDoMes(t) && t.type === 'expense' && quer.includes(t.date));
     const tot = ls.reduce((a, t) => a + (Number(t.value) || 0), 0);
     const quando = /ontem/.test(p) ? 'Ontem' : /semana/.test(p) ? 'Nos últimos 7 dias' : 'Hoje';
     if(!ls.length) return R(`${quando} não há nenhum gasto lançado.`, 'parado');
@@ -7873,7 +7988,7 @@ function respostaMascote(pergunta){
     return R(`Para o mês que vem já existem ${BRL(fixas)} em contas cadastradas${cs.length ? ' e ' + BRL(fat) + ' em faturas com o que foi lançado até agora' : ''}.`, 'pensando');
   }
   if(/(sobra|sobrou|saldo|quanto tenho|posso gastar)/.test(p))
-    return R(`Neste mês entrou ${BRL(entrou)} e já saiu ${BRL(saiu)}. Ainda faltam ${BRL(aPagar)} em contas. Depois de tudo, ${sobra >= 0 ? 'sobram ' + BRL(sobra) : 'faltam ' + BRL(-sobra)}.`, sobra >= 0 ? 'feliz' : 'preocupado');
+    return R(`${veio ? `O mês abriu com ${BRL(veio)}. Entrou ${BRL(entrou)}` : `Neste mês entrou ${BRL(entrou)}`} e já saiu ${BRL(saiu)}. O saldo é ${BRL(saldoDoMes(mes))}. Ainda faltam ${BRL(aPagar)} em contas. Depois de tudo, ${sobra >= 0 ? 'sobram ' + BRL(sobra) : 'faltam ' + BRL(-sobra)}.`, sobra >= 0 ? 'feliz' : 'preocupado');
   if(/(falta pagar|a pagar|contas|vence|atrasad|boleto)/.test(p)){
     const abertas = (state.settings.fixedExpenses || []).filter(f => contaNoMes(f, mes) && !(f.id && pagos.includes(f.id)));
     if(!abertas.length) return R('Todas as contas deste mês estão pagas. Mês quitado!', 'feliz');
@@ -8136,7 +8251,7 @@ function abrirFiltrosHist(){
     d.querySelector('#ffLimpar').onclick = () => { f.pag = f.cat = f.quem = ''; f.per = 'month'; f.de = f.ate = ''; desenhar(); };
     d.querySelector('#ffAplicar').onclick = () => {
       guardaDatas();
-      if(f.per === 'period' && f.de && f.ate && f.de > f.ate){ mostrarAviso('A data inicial está depois da final', '#ff4d6d'); return; }
+      if(f.per === 'period' && f.de && f.ate && f.de > f.ate) return faltou([...d.querySelectorAll('input[type=date]')].slice(0, 1).map(e => [e, 'A data inicial está depois da final']), 'A data inicial está depois da final');
       _histPag = f.pag; _histCatF = f.cat; _histQuem = f.quem; _histFilter = f.per; _histFrom = f.de; _histTo = f.ate;
       d.remove(); render();
     };
@@ -8150,7 +8265,7 @@ function abrirFiltrosHist(){
 async function acoesDoLancamento(id){
   const t = (state.transactions || []).find(x => String(x.id) === String(id)); if(!t) return;
   const r = await escolherNaFolha(t.description || nomeCat(t.category) || 'Lançamento', (t.type === 'income' ? '+' : '-') + BRL(t.value) + ' · ' + String(t.date || '').split('-').reverse().join('/'), [
-    { v: 'editar', t: 'Editar', cor: '#2BC598' }, { v: 'excluir', t: 'Excluir' }, { v: null, t: 'Fechar' } ]);
+    ...(ehRepasse(t) ? [] : [{ v: 'editar', t: ehSaldoInicial(t) ? 'Informar o saldo de novo' : 'Editar', cor: '#2BC598' }]), { v: 'excluir', t: 'Excluir' }, { v: null, t: 'Fechar' } ]);
   if(r === 'editar') openEdit(id); else if(r === 'excluir') handleDelete(id);
 }
 function setHistPag(v){ _histPag = v; render(); }
@@ -8189,7 +8304,7 @@ function renderHistory(){
   const mt = achados ? (noPeriodo ? achados.filter(t => noPeriodo.has(t)) : achados) : getHistTx();
   const doTipo = t => passaFiltroHist(t) && (!_histTipo || t.type === _histTipo);
   const deFora = achados ? achados.filter(doTipo).length - mt.filter(doTipo).length : 0;
-  const mtF = mt.filter(passaFiltroHist), income=calcIncome(mtF),expense=calcExpense(mtF);
+  const mtF = mt.filter(passaFiltroHist), mtSoma = mtF.filter(t => !foraDoMes(t)), income=calcIncome(mtSoma),expense=calcExpense(mtSoma);
 
   // Filtros
   let filterLabel = _histFilter==='all' ? 'Todos os lançamentos'
@@ -9042,10 +9157,9 @@ function addCartao(){
   const nome = (document.getElementById('cdNome')?.value||'').trim();
   const fecha = parseInt(document.getElementById('cdFecha')?.value);
   const vence = parseInt(document.getElementById('cdVence')?.value);
-  if(!nome){ alert('Dê um nome ao cartão.'); return; }
-  if(!fecha || fecha<1 || fecha>31 || !vence || vence<1 || vence>31){ alert('Informe os dias de fechamento e vencimento.'); return; }
+  const dOk = d => d >= 1 && d <= 31; if(!nome || !dOk(fecha) || !dOk(vence)) return faltou([!nome && ['cdNome', 'Falta o nome do cartão'], !dOk(fecha) && ['cdFecha', 'Falta o dia em que fecha, de 1 a 31'], !dOk(vence) && ['cdVence', 'Falta o dia em que vence, de 1 a 31']], 'Falta preencher o que está em vermelho');
   if(!state.settings.cards) state.settings.cards = [];
-  if(state.settings.cards.some(c=>c.nome.toLowerCase()===nome.toLowerCase())){ alert('Já existe cartão com esse nome.'); return; }
+  if(state.settings.cards.some(c=>c.nome.toLowerCase()===nome.toLowerCase())) return faltou([['cdNome', 'Já existe cartão com esse nome']]);
   const novo = {nome, fechamento:fecha, vencimento:vence, fechamentoConferido: mesAtualReal()};
   const donoSel = document.getElementById('cdDono')?.value; if(donoSel) novo.dono = donoSel;
   if(document.getElementById('cdViraNovo')?.value === 'proxima') novo.viraNoDia = true;
@@ -9310,13 +9424,12 @@ function salvarInvestimentos(){ saveSettings(); saveFixedToFirestore(); render()
 function addInvestimento(){
   const nome = (document.getElementById('invNome')?.value||'').trim();
   const valor = parseMaskedMoney(document.getElementById('invValor')?.value);
-  if(!nome){ alert('Diga onde o Dinheiro está.'); return; }
-  if(!(valor > 0)){ alert('Informe quanto tem hoje.'); return; }
+  if(!nome || !(valor > 0)) return faltou([!nome && ['invNome', 'Diga onde o Dinheiro está'], !(valor > 0) && ['invValor', 'Falta quanto tem hoje']], 'Falta preencher o que está em vermelho');
   state.settings.investimentos = state.settings.investimentos || [];
   const sai = document.getElementById('invSai')?.checked !== false;
   const tipo = document.getElementById('invTipo')?.value || '';
   const taxa = parseFloat(String(document.getElementById('invTaxa')?.value || '').replace(',', '.'));
-  if((tipo === 'cdi' || tipo === 'aa') && !(taxa > 0 && taxa <= 500)){ alert(tipo === 'cdi' ? 'Informe quantos % do CDI rende (ex: 100).' : 'Informe a taxa ao ano (ex: 12).'); return; }
+  if((tipo === 'cdi' || tipo === 'aa') && !(taxa > 0 && taxa <= 500)) return faltou([['invTaxa', tipo === 'cdi' ? 'Quantos % do CDI rende? Ex.: 100' : 'Qual a taxa ao ano? Ex.: 12']]);
   const novo = { id: 'inv_' + Date.now(), nome, valor, em: todayStr() };
   if(tipo) novo.rende = tipo === 'poup' ? { tipo } : { tipo, taxa };
   state.settings.investimentos.push(novo);
@@ -9849,14 +9962,12 @@ function gastoMensalMedio(){
 }
 function salvarFormMeta(id){
   const d = document.getElementById('formMeta'); if(!d) return;
-  const erro = t => { document.getElementById('mErro').textContent = t; };
   const nome = document.getElementById('mNome').value.trim().slice(0, 40);
   const alvo = parseMaskedMoney(document.getElementById('mAlvo').value) || 0;
   const inicial = Math.max(0, parseMaskedMoney(document.getElementById('mInicial').value) || 0);
   const prazo = document.getElementById('mPrazo').value || '';
-  if(!nome) return erro('Dê um nome para a meta');
-  if(!(alvo > 0)) return erro('Coloque o valor da meta');
-  if(prazo && prazo <= mesAtualReal()) return erro('O prazo precisa ser de um mês que ainda vem');
+  const mE = [!nome && ['mNome', 'Dê um nome para a meta'], !(alvo > 0) && ['mAlvo', 'Coloque o valor da meta'], prazo && prazo <= mesAtualReal() && ['mPrazo', 'Escolha um mês que ainda vem']].filter(Boolean);
+  if(mE.length) return faltou(mE, 'Falta preencher o que está em vermelho');
   const tipo = d.dataset.tipo || 'valor';
   const icone = document.getElementById('mIcone').value.trim() || TIPOS_META[tipo].i;
   const rende = document.getElementById('mRende').checked;
@@ -10495,12 +10606,6 @@ function renderSettings(){
   <h2 style="font-size:20px;font-weight:700;margin-bottom:20px;">Ajustes</h2>
 
   <div class="card">
-    <div class="section-title">📘 Tutorial</div>
-    <p class="muted small" style="margin-bottom:14px;">Um passeio pelas telas, mostrando onde fica cada coisa. Leva 1 minuto.</p>
-    <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="abrirTutorial()">Ver o tutorial</button>
-  </div>
-
-  <div class="card">
     <div class="section-title">💼 Modo profissional</div>
     <p class="muted small" style="margin-bottom:14px;">${modoPro() ? 'Ativado. A aba Clientes aparece no menu.' : 'Para quem atende clientes e cobra por mês. Cadastre clientes, controle quem pagou, receba lembrete de vencimento e aniversário e mande a cobrança pronta pelo WhatsApp.'}</p>
     <button class="btn ${modoPro() ? 'btn-secondary' : 'btn-primary'} btn-sm" style="width:100%;" onclick="alternarModoPro()">${modoPro() ? 'Desativar' : 'Ativar modo profissional'}</button>
@@ -10892,7 +10997,7 @@ async function prepararConvite(){
 }
 async function convidarPorEmail(){
   if(!_casaDoc?.codigo){ mostrarAviso('Sem código para enviar ainda.', '#f59e0b'); return; }
-  const r = await pedirValor('E-mail de quem vai entrar na casa\nA gente manda o convite com o código para essa pessoa.', '', 'texto');
+  const r = await pedirValor('E-mail de quem vai entrar na casa\nA gente manda o convite com o código para essa pessoa.', '', 'texto', x => !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(x) ? 'Esse e-mail não parece certo' : x.toLowerCase() === String(_currentUser?.email || '').toLowerCase() ? 'Esse é o seu e-mail. Digite o da outra pessoa' : '');
   if(r === null) return;
   const email = String(r).trim().toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email)){ mostrarAviso('Esse e-mail não parece certo. Confira e tente de novo.', '#f59e0b', 5000); return; }
@@ -10936,7 +11041,7 @@ async function compartilharCasa(){
 async function confirmarEntrarCasa(){
   const el = document.getElementById('inCodigoCasa');
   const codigo = (el?.value || '').trim().toUpperCase();
-  if(codigo.length !== 6 && codigo.length !== 9){ mostrarAviso('O código tem 9 caracteres.', '#f59e0b'); return; }
+  if(codigo.length !== 6 && codigo.length !== 9) return faltou([['inCodigoCasa', 'O código tem 9 letras e números']]);
   mostrarAviso('Entrando na casa...', '#c8d4e8');
   try{
     await entrarNaCasa(codigo);
@@ -11295,6 +11400,7 @@ function abrirMais(){
     { v:'charts',   i:'📊', t:'Gráficos', s:'Para onde o Dinheiro foi' },
     { v:'retro',    i:'📅', t:'Retrospectiva ' + anoDaRetro(), s:'O seu ano em números' },
     { v:'settings', i:'⚙️', t:'Ajustes', s:'Lembretes, som, senha, casa' },
+    { v:'tutorial', i:'💡', t:'Tutorial', s:'Onde fica cada coisa, em 1 minuto', f:'abrirTutorial()' },
   ];
   const p = document.createElement('div'); p.id = 'painelMais';
   p.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;';
@@ -11308,7 +11414,7 @@ function abrirMais(){
         <span style="font-size:26px;line-height:1;">🎁</span><span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:700;">Indique e ganhe</span><span style="display:block;font-size:12px;color:#8892a4;margin-top:3px;">${resumoIndique()}</span></span><span style="color:#2BC598;font-size:20px;">›</span></button>
       ${_souDono ? `<button id="btnPainel" onclick="irDoMais('painel')" style="grid-column:1/-1;display:flex;align-items:center;gap:14px;text-align:left;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;">
         <span style="font-size:26px;line-height:1;">📈</span><span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:700;">Painel de vendas</span></span><span style="color:#2BC598;font-size:20px;">›</span></button>` : ''}
-      ${blocos.map(b => `<button onclick="irDoMais('${b.v}')" style="text-align:left;background:${state.view === b.v ? 'rgba(43,197,152,.10)' : 'rgba(255,255,255,.04)'};border:1px solid ${state.view === b.v ? 'rgba(43,197,152,.4)' : 'rgba(255,255,255,.08)'};border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;">
+      ${blocos.map((b, i) => `<button onclick="${b.f || `irDoMais('${b.v}')`}" style="${i === blocos.length - 1 && blocos.length % 2 ? 'grid-column:1/-1;' : ''}text-align:left;background:${state.view === b.v ? 'rgba(43,197,152,.10)' : 'rgba(255,255,255,.04)'};border:1px solid ${state.view === b.v ? 'rgba(43,197,152,.4)' : 'rgba(255,255,255,.08)'};border-radius:16px;padding:14px;color:#fff;font-family:inherit;cursor:pointer;">
         <div style="font-size:26px;line-height:1;margin-bottom:8px;">${b.i}</div>
         <div style="font-size:14px;font-weight:700;">${b.t}</div>
         <div style="font-size:12px;color:#8892a4;margin-top:3px;">${b.s}</div>
@@ -11339,6 +11445,7 @@ function buscarNoApp(q){
     { t: 'Aprender', s: 'Aulas em vídeo', f: () => irDoMais('aprender'), p: 'aprender aulas curso video educacao' },
     { t: 'Lista de compras', s: 'No Mais', f: () => irDoMais('compras'), p: 'lista compras mercado feira' },
     { t: 'Gráficos', s: 'Para onde o Dinheiro foi', f: () => irDoMais('charts'), p: 'graficos grafico categorias' },
+    { t: 'Tutorial', s: 'Onde fica cada coisa', f: () => abrirTutorial(), p: 'tutorial ajuda passeio como usar comecar' },
     { t: 'Indique e ganhe', s: 'R$ 10 no Pix por amigo', f: () => irDoMais('indique'), p: 'indique indicar indicacao ganhe amigo pix codigo premio' },
     { t: 'Retrospectiva', s: 'O seu ano em números', f: () => irDoMais('retro'), p: 'retrospectiva ano' },
     { t: 'Ajustes', s: 'Lembretes, som, senha, casa', f: () => irDoMais('settings'), p: 'ajustes configuracoes som senha pin lembrete notificacao casa convite vibracao volume' }
@@ -11563,7 +11670,7 @@ function pedirAvaliacao(){
   d.querySelectorAll('#avEstrelas button').forEach(b => b.onclick = () => { nota = +b.dataset.n; d.querySelectorAll('#avEstrelas button').forEach(x => { x.style.color = +x.dataset.n <= nota ? '#f5b301' : '#3a475c'; }); });
   d.querySelector('#avNao').onclick = () => d.remove();
   d.querySelector('#avOk').onclick = () => {
-    if(!nota){ mostrarAviso('Toque nas estrelas para dar a nota', '#ff4d6d'); return; }
+    if(!nota) return faltou([['avEstrelas', 'Toque nas estrelas para dar a nota']]);
     const txt = d.querySelector('#avTxt').value.trim(), pode = d.querySelector('#avPode').checked;
     d.remove();
     contarProblema();
@@ -12977,8 +13084,8 @@ function abrirBuscaCategoria(sel){
 // A diferença é sempre a mesma: compra no cartão só sai quando a fatura é paga.
 function comporDespesas(mes){
   const c2 = v => Math.round(v * 100) / 100, som = l => c2(l.reduce((a, t) => a + (Number(t.value) || 0), 0));
-  const noMes = comprasDoMes(mes).filter(t => t.type === 'expense' && !t._naFatura);
-  const lanc = (state.transactions || []).filter(t => t.type === 'expense' && String(t.date || '').startsWith(mes));
+  const noMes = comprasDoMes(mes).filter(t => !foraDoMes(t) && t.type === 'expense' && !t._naFatura);
+  const lanc = (state.transactions || []).filter(t => !foraDoMes(t) && t.type === 'expense' && String(t.date || '').startsWith(mes));
   const avista = som(noMes.filter(t => t.paymentMethod !== 'crédito')), semCartao = som(noMes.filter(t => t.paymentMethod === 'crédito'));
   const contas = som(contasComoDespesa(mes).filter(t => t.type === 'expense' && !t._naFatura)), faturas = c2(faturasPagasTotal(mes));
   const credito = som(lanc.filter(t => t.paymentMethod === 'crédito'));
@@ -13091,7 +13198,7 @@ async function handleTextSubmit(){
   const input=document.getElementById('cmdInput');
   const text=input?.value?.trim();
   if(state.processing) return;
-  if(!text){ mostrarAviso('Escreva ou fale o gasto primeiro', '#ff4d6d'); input?.focus(); return; }
+  if(!text) return faltou([['cmdInput', 'Escreva ou fale o gasto primeiro']]);
   state.processing=true;state.lastResult=null;render();
   try{
     const parsed=await callAI(text);
@@ -13139,9 +13246,7 @@ async function handleTextSubmit(){
 
 async function handleManualSubmit(){
   const type=document.getElementById('mType')?.value,value=lerValor(document.getElementById('mValue')?.value),desc=document.getElementById('mDesc')?.value?.trim(),cat=document.getElementById('mCat')?.value,person=document.getElementById('mPerson')?.value,payment=document.getElementById('mPayment')?.value,date=document.getElementById('mDate')?.value||todayStr();
-  if(!value||value<=0){alert('Falta o valor.');document.getElementById('mValue')?.focus();return;}
-  if(!desc){alert('Falta a descrição.');document.getElementById('mDesc')?.focus();return;}
-  if(value>99999999){alert('Esse valor é alto demais. Confira os números.');return;}
+  if(!(value>0)||value>99999999||!desc) return faltou([!(value>0)?['mValue','Falta o valor']:value>99999999&&['mValue','Valor alto demais. Confira os números'],!desc&&['mDesc','Falta a descrição']],'Falta preencher o que está em vermelho');
   const cardName=payment==='crédito'?(document.getElementById('mCard')?.value||null):null;
   const installments=payment==='crédito'?parseInt(document.getElementById('mInstallments')?.value||'1'):1;
   const obs=(document.getElementById('mObs')?.value||'').trim()||null;
@@ -13202,7 +13307,7 @@ async function handleDelete(id){
   const alvoTx=state.transactions.find(t=>String(t.id)===String(id));
   const parc = alvoTx ? parseInt(alvoTx.installments) || 1 : 1, pgCli = pagamentoDaTx(id);
   const oQue = !alvoTx ? 'Excluir este lançamento?' : 'Excluir ' + (alvoTx.description || 'este lançamento') + ', ' + BRL(alvoTx.value) + '?';
-  if(!await confirmar(oQue + (parc > 1 ? '\nAs ' + parc + ' parcelas saem das faturas.' : '') + (pgCli ? '\nO pagamento de ' + pgCli.nome + ' em ' + pgCli.mes.split('-').reverse().join('/') + ' volta a ficar em aberto.' : ''))) return;
+  if(!await confirmar(oQue + (parDoRepasse(alvoTx) ? '\nOs dois lados do repasse saem juntos.' : '') + (parc > 1 ? '\nAs ' + parc + ' parcelas saem das faturas.' : '') + (pgCli ? '\nO pagamento de ' + pgCli.nome + ' em ' + pgCli.mes.split('-').reverse().join('/') + ' volta a ficar em aberto.' : ''))) return;
   if(pgCli){ delete state.settings.clientesPagos[pgCli.mes][pgCli.cid]; saveSettings(); saveFixedToFirestore(); }
   const inv = alvoTx && alvoTx.inv && (state.settings.investimentos || []).find(i => i.id === alvoTx.inv);
   if(inv && await confirmar('Tirar também ' + BRL(alvoTx.value) + ' de ' + inv.nome + '?\nEsse lançamento somou esse valor nos seus Investimentos.', 'Sim, tirar dos Investimentos', 'Não, o Dinheiro está lá')){
@@ -13214,6 +13319,8 @@ async function handleDelete(id){
     const a=(state.settings.assinaturas||[]).find(x=>x.id===alvoTx.assinatura), m=String(alvoTx.id).split('_').pop();
     if(a && /^\d{4}-\d{2}$/.test(m)){ a.pulados=(a.pulados||[]).concat([m]); saveSettings(); saveFixedToFirestore(); }
   }
+  const par = parDoRepasse(alvoTx);
+  if(par){ state.transactions = state.transactions.filter(t => t !== par); nuvemApagarTx(par.id, mesDoLancamento(par)).catch(() => {}); deleteTxFromSheets(par.id).catch(() => {}); }
   state.transactions=state.transactions.filter(t=>String(t.id)!==String(id));
   saveTxLocally();
   nuvemApagarTx(id, alvoTx ? mesDoLancamento(alvoTx) : null).catch(()=>{});
@@ -14146,7 +14253,7 @@ function checkBudgetAlertsPush(){
   const y = parseInt(state.month.split('-')[0]);
   const m = parseInt(state.month.split('-')[1]);
   const mt = state.transactions.filter(t=>{
-    if(t.type !== 'expense') return false;
+    if(t.type !== 'expense' || foraDoMes(t)) return false;
     const [ty,tm] = (t.date||'').split('-').map(Number);
     return ty===y && tm===m;
   });
@@ -14252,8 +14359,7 @@ function saveBudgets(){
 
 async function addFixed(){
   const name=document.getElementById('fName')?.value?.trim(),cat=document.getElementById('fCat')?.value,amount=parseMaskedMoney(document.getElementById('fAmount')?.value)||0,dueDay=parseInt(document.getElementById('fDay')?.value)||null,payment=document.getElementById('fPayment')?.value;
-  if(!name||!amount){alert('Preencha nome e valor.');return;}
-  if(!(dueDay>=1&&dueDay<=31)){alert('Informe o dia do vencimento, de 1 a 31.');return;}
+  if(!name||!amount||!(dueDay>=1&&dueDay<=31)) return faltou([!name&&['fName','Falta o nome da conta'],!amount&&['fAmount','Falta o valor'],!(dueDay>=1&&dueDay<=31)&&['fDay','Falta o dia do vencimento, de 1 a 31']],'Falta preencher o que está em vermelho');
   // A conta começa no mês que está na tela: cadastrada olhando janeiro, entra em janeiro.
   const ehFatura = !!document.getElementById('fFatura')?.checked, desde = state.month || mesAtualReal();
   // A conta se repete? Todo mês, só neste ou por alguns meses (carnê, parcelas de boleto).
@@ -14353,8 +14459,7 @@ function saveEditFixed(){
   const dueDay=parseInt(document.getElementById('efDay').value)||null;
   const payment=document.getElementById('efPayment').value;
   const cat=document.getElementById('efCat').value;
-  if(!name||!amount){alert('Preencha nome e valor.');return;}
-  if(!(dueDay>=1&&dueDay<=31)){alert('Informe o dia do vencimento, de 1 a 31.');return;}
+  if(!name||!amount||!(dueDay>=1&&dueDay<=31)) return faltou([!name&&['efName','Falta o nome da conta'],!amount&&['efAmount','Falta o valor'],!(dueDay>=1&&dueDay<=31)&&['efDay','Falta o dia do vencimento, de 1 a 31']],'Falta preencher o que está em vermelho');
   const antes = valorBaseConta(f, state.month), mudou = Math.abs(amount - antes) > 0.004;
   const nf = {...f,name,dueDay,paymentMethod:payment,category:cat,fatura:!!document.getElementById('efFatura')?.checked};
   if(mudou){
@@ -14444,6 +14549,9 @@ function openEditFromResult(){
 function openEdit(id){
   const tx = state.transactions.find(t=>String(t.id)===String(id));
   if(!tx) return;
+  // Saldo informado se troca informando de novo. Repasse tem dois lados: apaga e refaz.
+  if(ehSaldoInicial(tx)) return informarSaldo();
+  if(ehRepasse(tx)) return mostrarAviso('Para trocar o valor, exclua este repasse e lance de novo', '#f59e0b', 4000);
   const modal = document.getElementById('editModal');
   if(!modal) return;
   document.getElementById('editId').value = id;
@@ -14484,10 +14592,8 @@ async function saveEdit(){
   const idx = state.transactions.findIndex(t=>String(t.id)===String(id));
   if(idx === -1) return;
   { const v = lerValor(document.getElementById('editValue').value), d = document.getElementById('editDate').value;
-    if(!(v > 0)){ alert('Informe um valor maior que zero. Para tirar o lançamento, use Excluir.'); return; }
-    if(v > 99999999){ alert('Esse valor é alto demais. Confira os números.'); return; }
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ alert('Informe a data.'); return; }
-    if(!document.getElementById('editDesc').value.trim()){ alert('Escreva uma descrição.'); return; } }
+    const eE = [!(v > 0) ? ['editValue', 'Coloque um valor maior que zero. Para tirar, use Excluir'] : v > 99999999 && ['editValue', 'Valor alto demais. Confira os números'], !/^\d{4}-\d{2}-\d{2}$/.test(d) && ['editDate', 'Falta a data'], !document.getElementById('editDesc').value.trim() && ['editDesc', 'Falta a descrição']].filter(Boolean);
+    if(eE.length) return faltou(eE, 'Falta preencher o que está em vermelho');}
   const updated = {
     ...state.transactions[idx],
     description: document.getElementById('editDesc').value.trim(),
@@ -15107,7 +15213,7 @@ async function doLogin(){
   const btn   = document.getElementById('loginBtn');
   errEl.classList.remove('show');
   sucEl.classList.remove('show');
-  if(!email || !pwd){ _showLoginErr('Preencha e-mail e senha.'); return; }
+  if(!email || !pwd){ _showLoginErr('Preencha e-mail e senha.', [!email && ['loginEmail', 'Falta o e-mail'], !pwd && ['loginPassword', 'Falta a senha']]); return; }
   const criando = _modoLogin === 'criar';
   const codigo = normalizarCodigo(document.getElementById('loginCodigo')?.value);
   if(criando && pwd.length < 6){ _showLoginErr('A senha precisa de pelo menos 6 caracteres.'); return; }
@@ -15235,6 +15341,15 @@ function mostrarPassoCadastro(){
   const primeiro = camposDoPasso(_passoCad)[0].querySelector('input,select');
   if(primeiro && document.getElementById('loginCard').style.display !== 'none') setTimeout(() => { try{ if(!camposDoPasso(_passoCad).some(c => c && c.contains(document.activeElement))) primeiro.focus({ preventScroll: true }); }catch(e){} }, 60);   // nunca tira a pessoa do campo em que já está escrevendo
 }
+function camposDoErro(n){
+  const v = id => (document.getElementById(id)?.value || '').trim(), cel = v('loginCel').replace(/\D/g, ''), nasc = v('loginNasc');
+  return ({
+    1: [!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('loginEmail')) && ['loginEmail', 'Confira o e-mail'], (document.getElementById('loginPassword').value || '').length < 6 && ['loginPassword', 'Pelo menos 6 caracteres']],
+    2: [!normalizarCodigo(v('loginCodigo')) && [document.querySelector('#loginCodigoWrap .cxCod') || 'loginCodigo', 'Falta o código']],
+    3: [!v('loginNome') && ['loginNome', 'Falta o nome'], !v('loginSobrenome') && ['loginSobrenome', 'Falta o sobrenome'], (cel.length < 10 || cel.length > 11) && ['loginCel', 'Falta o celular com DDD']],
+    4: [(!nasc || nasc > todayStr() || nasc < '1900-01-01') && ['loginNasc', 'Falta a data de nascimento'], !v('loginUF') && ['loginUF', 'Falta o estado'], v('loginCidade').length < 2 && ['loginCidade', 'Falta a cidade']]
+  }[n] || []).filter(Boolean);
+}
 function erroDoPasso(n){
   const v = id => (document.getElementById(id)?.value || '').trim();
   if(n === 2 && !normalizarCodigo(v('loginCodigo'))) return 'Digite o código que você recebeu.';
@@ -15266,17 +15381,17 @@ function lerRascunhoCadastro(){
 function avancarCadastro(){
   if(_modoLogin !== 'criar') return doLogin();
   const erro = erroDoPasso(_passoCad);
-  if(erro){ _showLoginErr(erro); return; }
-  document.getElementById('loginError').classList.remove('show');
+  if(erro){ _showLoginErr(erro, camposDoErro(_passoCad)); return; }
+  document.getElementById('loginError').classList.remove('show'); limparFaltas(document.getElementById('loginCard'));
   guardarRascunhoCadastro();
   if(_passoCad < 5){ _passoCad++; mostrarPassoCadastro(); return; }
   // Antes de criar, confere tudo de novo: o primeiro passo com falta volta para a tela.
-  for(let n = 1; n <= 4; n++){ const e = erroDoPasso(n); if(e){ _passoCad = n; mostrarPassoCadastro(); _showLoginErr(e); return; } }
+  for(let n = 1; n <= 4; n++){ const e = erroDoPasso(n); if(e){ _passoCad = n; mostrarPassoCadastro(); _showLoginErr(e, camposDoErro(n)); return; } }
   doLogin();
 }
 function voltarCadastro(){
   if(_passoCad <= 1) return;
-  document.getElementById('loginError').classList.remove('show');
+  document.getElementById('loginError').classList.remove('show'); limparFaltas(document.getElementById('loginCard'));
   guardarRascunhoCadastro(); _passoCad--; mostrarPassoCadastro();
 }
 document.getElementById('loginCard').addEventListener('keydown', e => {
@@ -15299,7 +15414,8 @@ function mascaraCelular(v){
   if(d.length <= 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
   return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
 }
-function _showLoginErr(msg){
+function _showLoginErr(msg, campos){
+  limparFaltas(document.getElementById('loginCard')); if(campos && campos.length) faltou(campos);
   const el = document.getElementById('loginError');
   if(!el) return;
   el.textContent = msg;
@@ -15325,8 +15441,8 @@ async function doForgotPassword(){
   const sucEl = document.getElementById('loginSuccess');
   errEl.classList.remove('show');
   sucEl.classList.remove('show');
-  if(!email){ _showLoginErr('Digite seu e-mail primeiro.'); return; }
-  if(!/^\S+@\S+\.\S+$/.test(email)){ _showLoginErr('Esse e-mail não parece certo. Confira.'); return; }
+  if(!email){ _showLoginErr('Digite seu e-mail primeiro.', [['loginEmail', 'Falta o e-mail']]); return; }
+  if(!/^\S+@\S+\.\S+$/.test(email)){ _showLoginErr('Esse e-mail não parece certo. Confira.', [['loginEmail', 'Confira o e-mail']]); return; }
   // Primeiro pelo e-mail do suporte, com a nossa cara. Só se ele falhar,
   // usa o envio padrão do Firebase.
   try{
@@ -15641,7 +15757,7 @@ async function saveEditModal(){
 
     if(_editModalType==='name'){
       const val = document.getElementById('emField1').value.trim();
-      if(!val){ _showEditErr('Digite seu nome.'); return; }
+      if(!val){ _showEditErr('Digite seu nome.', [['emField1', 'Falta o nome']]); return; }
       await mods.updateProfile(auth.currentUser, { displayName: val });
       _populateProfileUI(auth.currentUser);
       closeEditModal();
@@ -15649,7 +15765,7 @@ async function saveEditModal(){
     } else if(_editModalType==='email'){
       const newEmail = document.getElementById('emField1').value.trim();
       const pwd      = document.getElementById('emField2').value;
-      if(!newEmail||!pwd){ _showEditErr('Preencha todos os campos.'); return; }
+      if(!newEmail||!pwd){ _showEditErr('Preencha todos os campos.', [!newEmail && ['emField1', 'Falta o e-mail novo'], !pwd && ['emField2', 'Falta a senha']]); return; }
       const cred = mods.EmailAuthProvider.credential(auth.currentUser.email, pwd);
       await mods.reauthenticateWithCredential(auth.currentUser, cred);
       await mods.updateEmail(auth.currentUser, newEmail);
@@ -15660,9 +15776,9 @@ async function saveEditModal(){
       const oldPwd  = document.getElementById('emField1').value;
       const newPwd  = document.getElementById('emField2').value;
       const confPwd = document.getElementById('emField3').value;
-      if(!oldPwd||!newPwd||!confPwd){ _showEditErr('Preencha todos os campos.'); return; }
-      if(newPwd!==confPwd){ _showEditErr('As senhas novas não coincidem.'); return; }
-      if(newPwd.length<6){ _showEditErr('A nova senha precisa ter no mínimo 6 caracteres.'); return; }
+      if(!oldPwd||!newPwd||!confPwd){ _showEditErr('Preencha todos os campos.', [!oldPwd && ['emField1', 'Falta a senha atual'], !newPwd && ['emField2', 'Falta a senha nova'], !confPwd && ['emField3', 'Repita a senha nova']]); return; }
+      if(newPwd!==confPwd){ _showEditErr('As senhas novas não coincidem.', [['emField3', 'Não é igual à senha nova']]); return; }
+      if(newPwd.length<6){ _showEditErr('A nova senha precisa ter no mínimo 6 caracteres.', [['emField2', 'Pelo menos 6 caracteres']]); return; }
       const cred = mods.EmailAuthProvider.credential(auth.currentUser.email, oldPwd);
       await mods.reauthenticateWithCredential(auth.currentUser, cred);
       await mods.updatePassword(auth.currentUser, newPwd);
@@ -15675,7 +15791,8 @@ async function saveEditModal(){
     btn.disabled=false; btn.textContent='Salvar';
   }
 }
-function _showEditErr(msg){
+function _showEditErr(msg, campos){
+  limparFaltas(); if(campos) faltou(campos);
   const el = document.getElementById('editModalErr');
   el.textContent=msg; el.classList.add('show');
 }
@@ -15748,11 +15865,16 @@ function montarDemo(){
   state.month = mesAtual;
   const pagas = state.settings.fixedExpenses.filter(f => f.dueDay < diaHoje - 1).map(f => f.id);
   localStorage.setItem(getPaidFixedKey(), JSON.stringify(pagas.slice(0, Math.max(0, pagas.length - 1))));
+  prepararFaturas();   // as faturas dos meses que passaram também estão pagas
   for(let a = 1; a <= 3; a++) localStorage.setItem('ff_paidfixed_' + somarMes(mesAtual, -a), JSON.stringify(state.settings.fixedExpenses.map(f => f.id)));
   // Na demonstração o sino começa com 3 avisos novos, não com uma pilha: o resto já aparece como lido.
   try{ localStorage.setItem('ff_notif_lidas', JSON.stringify(gerarNotificacoes().slice(3).map(n => n.id))); }catch(e){}
   // Uma casa de mentira com duas pessoas, para a tela da casa ter o que mostrar.
   _casaDoc = { codigo:'CASA24', membros:['demo-1','demo-2'] };
+  // Quem pagou cada conta, e um saldo que já vem do mês passado.
+  const pp = state.settings.paidPor = {}; for(let a = 0; a <= 3; a++) pp[somarMes(mesAtual, -a)] = Object.fromEntries(state.settings.fixedExpenses.map((f, i) => [f.id, i % 3 === 1 ? 'esposa' : 'eu']));
+  { const ant = somarMes(mesAtual, -1), mv = movimentoPorPessoa(ant, false);
+    [['eu', 640], ['esposa', 410]].forEach(([p, quer], i) => { const d = Math.round((quer - mv[p]) * 100) / 100; if(d) state.transactions.push({ id: 1700000900000 + i, timestamp: 1, atualizadoEm: 0, installments: 1, valid: true, type: d > 0 ? 'income' : 'expense', value: Math.abs(d), description: d > 0 ? 'Saldo inicial' : 'Ajuste do saldo inicial', category: 'outros', person: p, paymentMethod: 'pix', date: ant + '-01', time: '08:00' }); }); }
   montarDemoMercado(hoje);
   montarDemoMetas();
   state.view = 'dashboard';
