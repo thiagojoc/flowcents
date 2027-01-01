@@ -2,6 +2,7 @@
 import asyncio, os, subprocess, sys, time
 from playwright.async_api import async_playwright
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PORTA = 8903; falhas = []; FOTOS = os.environ.get('FOTOS')
+if subprocess.run(['sh', '-c', 'cp "%s/scripts/testar-renda-aviso.js" /tmp/tra.cjs && node /tmp/tra.cjs "%s/scripts/check-and-notify.mjs" "%s/app/index.html"' % (RAIZ, RAIZ, RAIZ)]).returncode: print('FALHA servidor'); sys.exit(1)
 def ok(c, t):
     print(('  ok   ' if c else '  FALHA ') + t)
     if not c: falhas.append(t)
@@ -47,9 +48,24 @@ async def rodar():
                 await pg.evaluate("adiarPendencia('renda')"); ok(q not in await tela(), 'Depois: some hoje'); await pg.evaluate("localStorage.setItem('ff_pend_adiadas',JSON.stringify({renda:'2027-02-09'}));render()"); ok(q in await tela(), 'amanhã volta')
                 await pg.get_by_role('button', name='Não tenho renda fixa').click(); await pg.wait_for_timeout(200); ok(q not in await tela() and await pg.evaluate("localStorage.removeItem('ff_pend_adiadas'),faltaRenda()") is False, 'Não tenho renda fixa: não lembra mais'); ok(await pg.evaluate("(()=>{state.settings.person='patroa';return faltaRenda()})()") is True, 'a resposta vale só para quem respondeu')
                 ok(not pg.erros, f'sem erro {pg.erros[:2]}'); await c.close()
+            # 5º dia útil
+            c, pg = await abre('2027-01-07'); ms = [(a, m) for a in range(2026, 2047) for m in range(1, 13)]; r = await pg.evaluate("l=>l.map(m=>diaUtil(m,5))", [f'{a}-{m:02d}' for a, m in ms]); e = [quinto(a, m) for a, m in ms]; ok(r == e, f'252 meses iguais ao calendário refeito por fora {[x for x in zip(r, e) if x[0] != x[1]][:3]}'); ok(r[ms.index((2026, 4))] == '2026-04-07' and r[ms.index((2027, 1))] == '2027-01-07', 'abril de 2026 dia 7 (Sexta-feira Santa) e janeiro de 2027 dia 7')
+            await pg.evaluate(CASA, [[['Salário', 3000, '5u']], [['income', 100, 'Saldo inicial', '2027-01-01']]]); await pg.wait_for_timeout(200); ok('5º dia útil, hoje' in await pg.inner_text('#content'), 'dia 7 de janeiro: pergunta'); ok(await pg.evaluate("(()=>{const f=window.todayStr;window.todayStr=()=>'2027-01-06';const x=cartaoRenda();window.todayStr=f;return x})()") == '', 'dia 6 ainda não'); ok(await pg.evaluate("[perguntaDaRenda({dia:'5u'},'2027-06'),dataDaRenda({dia:'5u'},'2027-06')]") == ['2027-06-04', '2027-06-05'], 'caiu no sábado: pergunta já na sexta')
+            await pg.evaluate("abrirFinancas('renda')"); await pg.wait_for_timeout(200); ok('5º dia útil · em janeiro, dia 7' in await pg.inner_text('#content'), 'a lista mostra a data do mês'); await pg.get_by_role('button', name='Mudar', exact=True).click(); await pg.get_by_role('button', name='Cai num dia fixo').click(); await pg.fill('#caixaValorIn', '20'); await pg.click('#caixaValorOk'); await pg.wait_for_timeout(200); ok(await pg.evaluate("state.settings.rendas[0].dia") == 20, 'troca para dia fixo'); await pg.get_by_role('button', name='Mudar', exact=True).click(); await pg.get_by_role('button', name='Cai no 5º dia útil').click(); await pg.wait_for_timeout(200); ok(await pg.evaluate("state.settings.rendas[0].dia") == '5u', 'e volta para o 5º dia útil')
+            await pg.evaluate("state.settings.rendas=[];render()"); await pg.fill('#reNome', 'Salário'); await pg.locator('#reValor').press_sequentially('300000'); await pg.select_option('#reDia', '5u'); await pg.get_by_role('button', name='+ Adicionar renda').click(); await pg.wait_for_timeout(200); await pg.get_by_role('button', name='Ainda não caiu').click(); await pg.wait_for_timeout(200); ok(await pg.evaluate("state.settings.rendas[0].dia") == '5u', 'cadastra pelo formulário')
+            if FOTOS: await pg.screenshot(path=f'{FOTOS}/renda-util-{nome}.png')
+            ok(not pg.erros, f'sem erro {pg.erros[:2]}'); await c.close()
             # virada do mês: a do dia 30 ainda é perguntada, e cai no mês certo
             c, pg = await abre('2027-03-02'); await pg.evaluate(CASA, [[['Salário', 3000, 31]], []]); await pg.wait_for_timeout(200); t = await pg.inner_text('#content'); ok('dia 28 de fevereiro' in t, 'virada: pergunta a de fevereiro, dia 31 vira 28')
             await pg.locator('[data-rendacaiu]').get_by_role('button', name='Caiu', exact=True).click(); await pg.click('#caixaValorOk'); await pg.wait_for_timeout(400); ok(await pg.evaluate("rendasAReceber('2027-02').length+'|'+rendasAReceber('2027-03').length+'|'+calcIncome(getMonthTx())") == '0|1|3000', 'conta como a de fevereiro, entra no saldo de março, e março continua a receber'); ok(not pg.erros, 'sem erro'); await c.close(); await b.close()
+def quinto(a, m):   # refeito por fora, com o calendário do Python
+    import datetime as dt
+    g=a%19; c=a//100; h=(19*g+c-c//4-(c-(c+8)//25+1)//3+15)%30; l=(32+2*(c%4)+2*((a%100)//4)-h-(a%100)%4)%7; k=(g+11*h+22*l)//451; pas=dt.date(a,(h+l-7*k+114)//31,(h+l-7*k+114)%31+1)
+    fer={dt.date(a,*x) for x in ((1,1),(4,21),(5,1),(9,7),(10,12),(11,2),(11,15),(11,20),(12,25))}|{pas-dt.timedelta(2)}; d=dt.date(a,m,1); n=0
+    while True:
+        if d.weekday()!=6 and d not in fer: n+=1
+        if n==5: return d.isoformat()
+        d+=dt.timedelta(1)
 srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA)], cwd=RAIZ, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 try: asyncio.run(rodar())
 finally: srv.terminate()

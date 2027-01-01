@@ -1899,6 +1899,21 @@ function lancarAssinaturas(){
 // ── Renda mensal ────────────────────────────────────
 // O que entra todo mês, com valor e dia. O app não soma sozinho: salário atrasa
 // e muda de valor. No dia ele pergunta "Caiu?", e só o toque vira lançamento.
+// Dia '5u' é o 5º dia útil. Para salário a contagem vai de segunda a sábado e pula
+// domingo e feriado nacional (CLT, art. 459). Feriado da cidade o app não conhece.
+function feriadoNacional(a, m, d){
+  const md = String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'); if(['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].includes(md)) return true;
+  const g = a % 19, c = Math.floor(a / 100), h = (c - Math.floor(c / 4) - Math.floor((8 * c + 13) / 25) + 19 * g + 15) % 30, i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - g) / 11));
+  const l = i - (a + Math.floor(a / 4) + i + 2 - c + Math.floor(c / 4)) % 7, pm = 3 + Math.floor((l + 40) / 44), pd = l + 28 - 31 * Math.floor(pm / 4), sx = new Date(a, pm - 1, pd - 2);
+  return sx.getMonth() + 1 === m && sx.getDate() === d;   // Sexta-feira Santa
+}
+function diaUtil(mes, n){ const [a, m] = mes.split('-').map(Number); for(let d = 1, k = 0; d <= 31; d++){ if(new Date(a, m - 1, d).getDay() !== 0 && !feriadoNacional(a, m, d) && ++k === n) return mes + '-' + String(d).padStart(2, '0'); } }
+const ehDiaUtil = d => /^\d+u$/.test(String(d));
+function dataDaRenda(r, mes){ return ehDiaUtil(r.dia) ? diaUtil(mes, parseInt(r.dia)) : diaDaCobranca(r, mes); }
+// Caiu no sábado: muita empresa paga na sexta, então a pergunta começa na sexta.
+function perguntaDaRenda(r, mes){ const d = dataDaRenda(r, mes); if(!ehDiaUtil(r.dia)) return d; const x = new Date(d + 'T12:00:00'); if(x.getDay() !== 6) return d; return mes + '-' + String(x.getDate() - 1).padStart(2, '0'); }
+const textoDiaRenda = (r, mes) => ehDiaUtil(r.dia) ? parseInt(r.dia) + 'º dia útil · em ' + MONTHS[parseInt(mes.slice(5)) - 1].toLowerCase() + ', dia ' + parseInt(dataDaRenda(r, mes).slice(8)) : 'Todo dia ' + r.dia;
+const opcoesDiaRenda = (v, vazio) => `<option value="">${vazio}</option><option value="5u"${v === '5u' ? ' selected' : ''}>5º dia útil</option>${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}"${String(v) === String(i + 1) ? ' selected' : ''}>Dia ${i + 1}</option>`).join('')}`;
 const rendaNoMes = (r, mes) => r && r.ativa !== false && (!r.desde || mes >= r.desde) && (!r.ate || mes <= r.ate) && !(r.pulados || []).includes(mes);
 function rendaRecebida(r, mes){
   const tx = state.transactions || []; if(tx.some(t => t.renda === r.id && t.rendaMes === mes)) return true;
@@ -1915,14 +1930,14 @@ function renderRendas(){
     ${lista.length ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;"><span style="font-size:14px;color:#c8d4e8;">Por mês</span><span style="font-size:20px;font-weight:800;">${BRLo(tot)}</span></div>
     ${lista.map(r => { const i = todas.indexOf(r), rec = rendaNoMes(r, mes) && !falta.includes(r), vem = falta.includes(r); return `<div data-renda="${escCli(r.id)}" style="border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px;margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;"><b style="font-size:16px;min-width:0;overflow-wrap:anywhere;">${escCli(r.nome)}</b><b style="white-space:nowrap;font-size:16px;">${BRLo(r.valor)}</b></div>
-      <div style="font-size:12px;color:#8892a4;margin:4px 0 12px;">${ehSolo() ? '' : (r.pessoa === 'esposa' ? 'Patroa' : 'Patrão') + ' · '}Todo dia ${r.dia} · ${rec ? '<span style="color:#2BC598;">já entrou este mês</span>' : vem ? '<span style="color:#f59e0b;">ainda não entrou este mês</span>' : 'começa em ' + MONTHS[parseInt(proximoMesRenda(r).slice(5)) - 1].toLowerCase()}</div>
-      <div style="display:flex;gap:8px;">${vem ? `<button class="btn btn-primary btn-sm" style="flex:1;" onclick="rendaCaiu('${escCli(r.id)}')">Caiu</button>` : ''}<button class="btn btn-secondary btn-sm" style="flex:1;" onclick="mudarRenda(${i})">Mudar valor</button><button class="btn btn-sm" style="flex:1;background:rgba(255,77,109,.1);color:#ff4d6d;border:1px solid rgba(255,77,109,.3);" onclick="tirarRenda(${i})" aria-label="Não recebo mais ${escCli(r.nome)}">Tirar</button></div>
+      <div style="font-size:12px;color:#8892a4;margin:4px 0 12px;">${ehSolo() ? '' : (r.pessoa === 'esposa' ? 'Patroa' : 'Patrão') + ' · '}${textoDiaRenda(r, proximoMesRenda(r))} · ${rec ? '<span style="color:#2BC598;">já entrou este mês</span>' : vem ? '<span style="color:#f59e0b;">ainda não entrou este mês</span>' : 'começa em ' + MONTHS[parseInt(proximoMesRenda(r).slice(5)) - 1].toLowerCase()}</div>
+      <div style="display:flex;gap:8px;">${vem ? `<button class="btn btn-primary btn-sm" style="flex:1;" onclick="rendaCaiu('${escCli(r.id)}')">Caiu</button>` : ''}<button class="btn btn-secondary btn-sm" style="flex:1;" onclick="mudarRenda(${i})">Mudar</button><button class="btn btn-sm" style="flex:1;background:rgba(255,77,109,.1);color:#ff4d6d;border:1px solid rgba(255,77,109,.3);" onclick="tirarRenda(${i})" aria-label="Não recebo mais ${escCli(r.nome)}">Tirar</button></div>
     </div>`; }).join('')}` : ''}
-    <p class="muted small" style="line-height:1.5;">Salário, aposentadoria, pensão, aluguel que você recebe. No dia, o app pergunta se caiu, e um toque já lança a entrada. Até lá, o valor não entra no saldo.</p>
+    <p class="muted small" style="line-height:1.5;">Salário, aposentadoria, pensão, aluguel que você recebe. No dia, chega um aviso no celular perguntando se caiu, e um toque já lança a entrada. Até lá, o valor não entra no saldo.</p>
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06);">
       <div class="section-title" style="margin:0;">+ Nova renda</div>
       <div><div class="input-label">NOME</div><input id="reNome" class="input" maxlength="40" placeholder="Salário, aposentadoria, aluguel..."></div>
-      <div class="grid2"><div><div class="input-label">VALOR</div><input id="reValor" class="input" inputmode="numeric" placeholder="0,00" oninput="maskMoney(this)"></div><div><div class="input-label">CAI NO DIA</div>${seletorDia('reDia', '', 'Escolha')}</div></div>
+      <div class="grid2"><div><div class="input-label">VALOR</div><input id="reValor" class="input" inputmode="numeric" placeholder="0,00" oninput="maskMoney(this)"></div><div><div class="input-label">CAI NO DIA</div><select id="reDia" class="input">${opcoesDiaRenda('', 'Escolha')}</select></div></div>
       ${ehSolo() ? '' : `<div><div class="input-label">DE QUEM É</div><select id="rePessoa" class="input"><option value="eu"${euNaCasa() === 'eu' ? ' selected' : ''}>👑 Patrão</option><option value="esposa"${euNaCasa() === 'esposa' ? ' selected' : ''}>👸 Patroa</option></select></div>`}
       <button class="btn btn-primary" onclick="addRenda()">+ Adicionar renda</button></div>
   </div>`;
@@ -1935,20 +1950,20 @@ function faltaRenda(){
 function naoTenhoRenda(){ const s = state.settings; s.semRenda = { ...(s.semRenda || {}), [euNaCasa()]: true }; saveSettings(); saveFixedToFirestore(); mostrarAviso('Certo. Lance cada entrada quando o Dinheiro cair', '#2BC598', 3500); render(); }
 function proximoMesRenda(r){ for(let k = 0, m = mesAtualReal(); k < 14; k++, m = somarMes(m, 1)) if(rendaNoMes(r, m)) return m; return r.desde || mesAtualReal(); }
 async function addRenda(){
-  const nome = document.getElementById('reNome')?.value?.trim(), valor = parseMaskedMoney(document.getElementById('reValor')?.value) || 0, dia = parseInt(document.getElementById('reDia')?.value) || null;
+  const nome = document.getElementById('reNome')?.value?.trim(), valor = parseMaskedMoney(document.getElementById('reValor')?.value) || 0, dv = document.getElementById('reDia')?.value || '', dia = ehDiaUtil(dv) ? dv : parseInt(dv) || null;
   if(!nome || !(valor > 0) || !dia) return faltou([!nome && ['reNome', 'Falta o nome'], !(valor > 0) && ['reValor', 'Falta o valor'], !dia && ['reDia', 'Falta o dia em que cai']], 'Falta preencher o que está em vermelho');
   const mes = mesAtualReal(), r = { id: 're' + Date.now().toString(36), nome, valor, dia, pessoa: ehSolo() ? euNaCasa() : document.getElementById('rePessoa').value, desde: mes };
   let lancar = false;
   // O dia já chegou e não há entrada parecida: só a pessoa sabe se esse Dinheiro já está no app.
-  if(diaDaCobranca(r, mes) <= todayStr() && !rendaRecebida(r, mes)){
-    const q = await escolherNaFolha('E a de ' + MONTHS[parseInt(mes.slice(5)) - 1].toLowerCase() + ', já caiu?', nome + ' · ' + BRL(valor) + ' · dia ' + dia, [
+  if(dataDaRenda(r, mes) <= todayStr() && !rendaRecebida(r, mes)){
+    const q = await escolherNaFolha('E a de ' + MONTHS[parseInt(mes.slice(5)) - 1].toLowerCase() + ', já caiu?', nome + ' · ' + BRL(valor) + ' · dia ' + parseInt(dataDaRenda(r, mes).slice(8)), [
       { v: 'lancar', t: 'Caiu, lançar agora', cor: '#2BC598' }, { v: 'ja', t: 'Caiu, e já está no meu saldo' }, { v: 'nao', t: 'Ainda não caiu' }, { v: null, t: 'Cancelar' } ]);
     if(!q) return; lancar = q === 'lancar'; if(q === 'ja') r.pulados = [mes];
   }
   if((state.settings.semRenda || {})[r.pessoa]) state.settings.semRenda = { ...state.settings.semRenda, [r.pessoa]: false };
   (state.settings.rendas = state.settings.rendas || []).push(r); saveSettings(); saveFixedToFirestore();
   if(lancar) return lancarRenda(r, mes, r.valor);
-  mostrarAviso(nome + ': todo dia ' + dia + ' o app pergunta se caiu', '#2BC598', 3500); render();
+  mostrarAviso(nome + ': no ' + (ehDiaUtil(dia) ? '5º dia útil' : 'dia ' + dia) + ' o app pergunta se caiu', '#2BC598', 3500); render();
 }
 async function lancarRenda(r, mes, valor){
   const cat = semAcento(r.nome);
@@ -1965,6 +1980,11 @@ function rendaDepois(id, mes){ try{ localStorage.setItem('ff_renda_depois', JSON
 function rendaNoSaldo(id, mes){ const r = (state.settings.rendas || []).find(x => x.id === id); if(!r) return; r.pulados = (r.pulados || []).concat(mes); saveSettings(); saveFixedToFirestore(); mostrarAviso('Certo, não lancei de novo', '#2BC598', 2500); render(); }
 async function mudarRenda(i){
   const r = (state.settings.rendas || [])[i]; if(!r) return;
+  const q = await escolherNaFolha(nomeDaRenda(r), BRL(r.valor) + ' · ' + textoDiaRenda(r, proximoMesRenda(r)), [{ v: 'valor', t: 'Mudar o valor', cor: '#2BC598' }, { v: 'util', t: 'Cai no 5º dia útil' }, { v: 'dia', t: 'Cai num dia fixo' }, { v: null, t: 'Fechar' }]); if(!q) return;
+  if(q !== 'valor'){
+    const d = q === 'util' ? '5u' : await pedirValor('Em que dia cai ' + nomeDaRenda(r) + '?', ehDiaUtil(r.dia) ? '' : r.dia, 'dia'); if(d === null) return;
+    r.dia = q === 'util' ? d : parseInt(d); saveSettings(); saveFixedToFirestore(); mostrarAviso(r.nome + ': ' + textoDiaRenda(r, proximoMesRenda(r)), '#2BC598', 3500); return render();
+  }
   const x = await pedirValor('Novo valor de ' + nomeDaRenda(r) + '?\nVale daqui para frente.', campoDinheiro(r.valor), 'dinheiro', v => lerValor(v) > 0 ? '' : 'Digite o valor'); if(x === null) return;
   r.valor = lerValor(x); saveSettings(); saveFixedToFirestore(); render();
 }
@@ -1977,11 +1997,11 @@ function cartaoRenda(){
   const hoje = todayStr(), real = mesAtualReal(); if(state.month !== real) return '';
   let dep = {}; try{ dep = JSON.parse(localStorage.getItem('ff_renda_depois') || '{}'); }catch(e){}
   const ant = somarMes(real, -1), q = [];
-  (parseInt(hoje.slice(8)) <= 7 ? [ant, real] : [real]).forEach(m => rendasAReceber(m).forEach(r => { const d = diaDaCobranca(r, m);
-    if(d <= hoje && (m === real || parseInt(d.slice(8)) >= 24) && (ehSolo() || r.pessoa === euNaCasa()) && dep[r.id + m] !== hoje) q.push({ r, m, d }); }));
+  (parseInt(hoje.slice(8)) <= 7 ? [ant, real] : [real]).forEach(m => rendasAReceber(m).forEach(r => { const d = dataDaRenda(r, m);
+    if(perguntaDaRenda(r, m) <= hoje && (m === real || parseInt(d.slice(8)) >= 24) && (ehSolo() || r.pessoa === euNaCasa()) && dep[r.id + m] !== hoje) q.push({ r, m, d }); }));
   return q.slice(0, 3).map(({ r, m, d }) => `<div class="card" data-fixo="1" data-rendacaiu="${escCli(r.id)}" style="border-color:rgba(43,197,152,.35);margin-bottom:12px;padding:14px 16px;">
     <div style="font-weight:700;font-size:16px;color:#fff;">${escCli(r.nome)}: já caiu?</div>
-    <div style="font-size:14px;color:#8892a4;margin:3px 0 12px;">${BRLo(r.valor)} · ${d === hoje ? 'hoje' : 'dia ' + parseInt(d.slice(8)) + (m === real ? '' : ' de ' + MONTHS[parseInt(m.slice(5)) - 1].toLowerCase())}</div>
+    <div style="font-size:14px;color:#8892a4;margin:3px 0 12px;">${BRLo(r.valor)} · ${ehDiaUtil(r.dia) ? '5º dia útil, ' : ''}${d === hoje ? 'hoje' : 'dia ' + parseInt(d.slice(8)) + (m === real ? '' : ' de ' + MONTHS[parseInt(m.slice(5)) - 1].toLowerCase())}</div>
     <div style="display:flex;gap:8px;"><button class="btn btn-primary btn-sm" style="flex:1;" onclick="rendaCaiu('${escCli(r.id)}','${m}')">Caiu</button><button class="btn btn-secondary btn-sm" style="flex:1;" onclick="rendaDepois('${escCli(r.id)}','${m}')">Ainda não</button></div>
     <button onclick="rendaNoSaldo('${escCli(r.id)}','${m}')" style="background:none;border:0;color:#8892a4;font-size:12px;padding:12px 0 2px;width:100%;cursor:pointer;font-family:inherit;">Já está no meu saldo</button></div>`).join('');
 }
@@ -3218,6 +3238,7 @@ function alternarSomEvento(ev){
 const AVISOS_ROTULO = [
   { k:'contas', t:'Contas vencendo e atrasadas' },
   { k:'quitado', t:'Quando todas as contas do mês estiverem pagas' },
+  { k:'renda', t:'No dia em que o salário ou outra renda deve cair' },
   { k:'aniversario', t:'Parabéns no seu aniversário' },
   { k:'clientes', t:'Clientes do dia', pro:true },
   { k:'agenda', t:'Agenda do dia', pro:true },
@@ -3549,7 +3570,7 @@ async function tocarMarca(){
 // Erro que acontece em silêncio é o pior tipo: a pessoa acha que deu certo.
 // Aqui fica o registro do que falhou, o aviso quando algo não foi salvo e
 // o relato que a pessoa pode mandar.
-const VERSAO_APP = '20270101154420';
+const VERSAO_APP = '20270101161610';
 
 // Versão nova publicada: o servidor guarda a página por até 10 minutos, então
 // o app confere o arquivo de versão (sem cache) ao abrir e ao voltar para a
@@ -5138,7 +5159,7 @@ function cfgLerCampos(){
   [['c', 'contas'], ['k', 'cartoes'], ['a', 'ass'], ['r', 'rendas']].forEach(([d, g]) => document.querySelectorAll(`#cfgCasa .cp [data-${d}]`).forEach(el => { const [nome, campo] = el.dataset[d].split('|'); if(_cfg[g][nome]) _cfg[g][nome][campo] = el.type === 'checkbox' ? el.checked : el.value; }));
   // "Já paguei" só existe para vencimento que já chegou neste mês.
   document.querySelectorAll('#cfgCasa .cp [data-paga]').forEach(el => { const d = _cfgDia(_cfg.contas[el.dataset.paga]?.dia); el.style.display = d && d <= _cfgHoje() ? '' : 'none'; });
-  document.querySelectorAll('#cfgCasa .cp [data-caiu]').forEach(el => { const d = _cfgDia(_cfg.rendas[el.dataset.caiu]?.dia); el.style.display = d && d <= _cfgHoje() ? '' : 'none'; });
+  document.querySelectorAll('#cfgCasa .cp [data-caiu]').forEach(el => { const x = _cfg.rendas[el.dataset.caiu]; el.style.display = x && _cfgDia(x.dia) && dataDaRenda(x, mesAtualReal()) <= todayStr() ? '' : 'none'; });
 }
 function cfgSemRenda(){ cfgLerCampos(); _cfg.semRenda = !_cfg.semRenda; if(_cfg.semRenda) _cfg.rendas = {}; desenharConfig(0); }
 function cfgAlterna(tipo, nome){
@@ -5203,7 +5224,7 @@ function desenharConfig(dir, novo){
   else if(p === 1) c = `<h2>Quais contas chegam todo mês?</h2><p>O valor muda? Use o da última que chegou.</p>${chips('conta', CFG_CONTAS.map(x => x[0]).concat(_cfg.outras))}${linhas(_cfg.contas, (n, x) => din('c', n, x.valor) + dia('c', n, 'dia', 'Vence dia', x.dia) + `<label class="pg" data-paga="${escCli(n)}" style="display:none"><input type="checkbox" data-c="${escCli(n)}|paga"${x.paga ? ' checked' : ''}> Já paguei este mês</label>`)}${outra('conta', 'Outra conta')}`;
   else if(p === 2) c = `<h2>Quais cartões você usa?</h2><p>Assim cada compra cai na fatura certa. As datas estão no app do cartão.</p>${chips('cartao', CFG_CARTOES)}${linhas(_cfg.cartoes, (n, x) => dia('k', n, 'fecha', 'Fecha dia', x.fecha) + dia('k', n, 'vence', 'Vence dia', x.vence))}`;
   else if(p === 3){ const cs = Object.keys(_cfg.cartoes); c = `<h2>Quais assinaturas você paga?</h2><p>São pequenas, mas somadas pesam no mês.</p>${chips('ass', CFG_ASS.concat(_cfg.outrasAss))}${linhas(_cfg.ass, (n, x) => din('a', n, x.valor) + dia('a', n, 'dia', 'Cobra dia', x.dia) + (cs.length ? `<select class="input" data-a="${escCli(n)}|cartao" aria-label="Onde ${escCli(n)} é cobrada">${cs.map(k => `<option value="${escCli(k)}"${k === x.cartao ? ' selected' : ''}>No ${escCli(k)}</option>`).join('')}<option value=""${x.cartao ? '' : ' selected'}>Fora do cartão</option></select>` : ''))}${outra('ass', 'Outra assinatura')}`; }
-  else if(p === 4) c = `<h2>O que você recebe todo mês?</h2><p>No dia, o app pergunta se caiu. Um toque, e a entrada está lançada.</p>${chips('renda', CFG_RENDAS.concat(_cfg.outrasRendas)).replace(/<\/div>$/, `<button type="button" aria-pressed="${!!_cfg.semRenda}" class="${_cfg.semRenda ? 'on' : ''}" onclick="cfgSemRenda()">Não tenho renda fixa</button></div>`)}${_cfg.semRenda ? '<p>Tudo bem. Lance cada entrada quando o Dinheiro cair. Sem elas, o app não sabe quanto sobra.</p>' : ''}${linhas(_cfg.rendas, (n, x) => din('r', n, x.valor) + dia('r', n, 'dia', 'Cai dia', x.dia) + `<label class="pg" data-caiu="${escCli(n)}" style="display:none"><input type="checkbox" data-r="${escCli(n)}|caiu"${x.caiu ? ' checked' : ''}> Já caiu este mês</label>`)}${outra('renda', 'Outra renda')}`;
+  else if(p === 4) c = `<h2>O que você recebe todo mês?</h2><p>No dia, o app pergunta se caiu. Um toque, e a entrada está lançada.</p>${chips('renda', CFG_RENDAS.concat(_cfg.outrasRendas)).replace(/<\/div>$/, `<button type="button" aria-pressed="${!!_cfg.semRenda}" class="${_cfg.semRenda ? 'on' : ''}" onclick="cfgSemRenda()">Não tenho renda fixa</button></div>`)}${_cfg.semRenda ? '<p>Tudo bem. Lance cada entrada quando o Dinheiro cair. Sem elas, o app não sabe quanto sobra.</p>' : ''}${linhas(_cfg.rendas, (n, x) => din('r', n, x.valor) + `<div class="cx" style="flex:1 1 140px;"><small>Cai</small><select class="input" data-r="${escCli(n)}|dia" aria-label="Quando cai, ${escCli(n)}">${opcoesDiaRenda(x.dia, 'dia')}</select></div>` + `<label class="pg" data-caiu="${escCli(n)}" style="display:none"><input type="checkbox" data-r="${escCli(n)}|caiu"${x.caiu ? ' checked' : ''}> Já caiu este mês</label>`)}${outra('renda', 'Outra renda')}`;
   else if(p === 5) c = `<h2>Quanto você tem na conta hoje?</h2><p>Abra o app do banco e copie o saldo.</p>
     <label class="input din sal"><span>R$</span><input id="cfgSaldo" inputmode="numeric" placeholder="0,00" aria-label="Saldo de hoje" value="${escCli(_cfg.saldo.valor || '')}" oninput="maskMoney(this);cfgSaldoDigitando()"></label>
     <label class="pg"><input type="checkbox" id="cfgNeg"${_cfg.saldo.neg ? ' checked' : ''} onchange="cfgSaldoDigitando()"> Minha conta está no negativo</label>
@@ -5259,9 +5280,9 @@ async function cfgSalvar(){
   });
   // Renda que já caiu está dentro do saldo informado: este mês não é perguntada. Sem saldo, o Início pergunta.
   Object.entries(_cfg.rendas).forEach(([n, r], i) => {
-    const eu = euNaCasa(), dia = _cfgDia(r.dia); s.rendas = s.rendas || [];
+    const eu = euNaCasa(), dia = ehDiaUtil(r.dia) ? r.dia : _cfgDia(r.dia); s.rendas = s.rendas || [];
     if(s.rendas.some(x => x.nome === n && x.pessoa === eu && !x.ate)) return;
-    const caiu = r.caiu && diaDaCobranca({ dia }, real) <= todayStr();
+    const caiu = r.caiu && dataDaRenda({ dia }, real) <= todayStr();
     s.rendas.push({ id: 're' + Date.now().toString(36) + i, nome: n, valor: _cfgNum(r.valor), dia, pessoa: eu, desde: real, ...(caiu && (_cfgSaldoDito() || tinhaLanc) ? { pulados: [real] } : {}) });
   });
   if(_cfg.semRenda) s.semRenda = { ...(s.semRenda || {}), [euNaCasa()]: true };
@@ -7737,7 +7758,7 @@ const AJUDA_NICK = [
   { k:'vale', ja:1, re:/vale.?(alimentacao|refeicao)|ticket (alimentacao|refeicao)/,
     t:'Quando o vale cair, lance como entrada: Lançar > Rápido > Recebi > Benefício. O que você comprar com ele, lance como gasto normal.', ir:['Abrir Lançar', () => { _launchTab = 'quick'; navigate('launch'); }] },
   { k:'receita-automatica', ja:1, re:/(salario|receita|renda|entrada).*(automatic|todo mes|recorrent|se repete|sozinh|fix[ao])/,
-    t:'Cadastre em Finanças > Renda mensal, com o valor e o dia. No dia o app pergunta se caiu, e um toque em Caiu lança a entrada. Ele não lança sozinho: se o salário atrasar, o saldo continua certo.', ir:['Abrir Renda mensal', () => abrirFinancas('renda')] },
+    t:'Cadastre em Finanças > Renda mensal, com o valor e o dia, que pode ser o 5º dia útil: o app calcula a data de cada mês. No dia ele pergunta se caiu, e um toque em Caiu lança a entrada. Ele não lança sozinho: se o salário atrasar, o saldo continua certo.', ir:['Abrir Renda mensal', () => abrirFinancas('renda')] },
   { k:'receita-precisa', ja:1, re:/(preciso|precisa|tenho que|devo|obrigad|necessario|por que|pra que|para que).*(lanc|anot|registr|inform|coloc).*(salario|receita|entrada|renda|que recebo|que recebi|que ganho)/,
     t:'Precisa, sim. O saldo é o que você já tinha, mais o que entrou, menos o que saiu. Se só os gastos forem lançados, o número fica menor do que é. Basta dizer "recebi 3000 de salário" no dia em que cair.', ir:['Lançar o que recebi', () => lancarEntrada()] },
   { k:'receita-lancar', ja:1, re:/(como|onde).*(coloc|lanc|anot|registr|inform|adicion).*(salario|receita|entrada|renda|que recebi)|(recebi|caiu).*(como|onde) (eu )?(coloc|lanc|anot|registr)/,

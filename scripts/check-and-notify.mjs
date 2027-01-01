@@ -286,6 +286,11 @@ async function processUser(uid, data, now){
       (await sendPush(tokens, { titulo: `Agenda de hoje: ${doDia.length} horário${doDia.length > 1 ? 's' : ''}`, corpo: lista }, label)).forEach(t => extras.add(t));
     }
   }
+  // Renda mensal: no dia em que deve cair.
+  if(!off.has('renda') && fonte !== data && Array.isArray(fonte.rendas) && fonte.rendas.length){
+    try{ (await avisarRendas(data.casaId, fonte, data, tokens, label, br)).forEach(t => extras.add(t)); }
+    catch(err){ console.error(`  [${label}] renda: erro`, err && err.code || ''); }
+  }
   // Lembrete das metas: a pessoa escolheu no app um dia da semana ou do mês.
   // Um aviso por meta por dia, guardado em users/{uid}.metasLembradas.
   if(!off.has('metaLembrete') && Array.isArray(fonte.objetivos) && fonte.objetivos.length){
@@ -627,6 +632,52 @@ export function casaQuitada(casa, mes){
     && (!f.desde || mes >= f.desde) && (!f.ate || mes <= f.ate) && !(Array.isArray(f.pular) && f.pular.includes(mes)));
   const pagos = ((casa.paidFixed || {})[mes]) || [];
   return ativas.length >= 2 && Array.isArray(pagos) && ativas.every(f => f.id && pagos.includes(f.id));
+}
+// ── Renda mensal ──────────────────────────────────────────────────────────
+// No dia em que o salário (ou outra renda) deve cair, e mais uma vez dois dias
+// depois se ninguém confirmou. Mesmas contas do app: testar-renda.py confere.
+// Valor e nome da renda não vão para o registro, que é público.
+export function feriadoNacional(a, m, d){
+  const md = String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  if(['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].includes(md)) return true;
+  const [pm, pd] = domingoDePascoa(a).split('-').map(Number), sx = new Date(Date.UTC(a, pm - 1, pd - 2));
+  return sx.getUTCMonth() + 1 === m && sx.getUTCDate() === d;
+}
+const somaDias = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+export function dataDaRenda(r, mes){
+  const [a, m] = mes.split('-').map(Number), ult = new Date(Date.UTC(a, m, 0)).getUTCDate(), iso = d => mes + '-' + String(d).padStart(2, '0');
+  if(!/^\d+u$/.test(String(r.dia))) return iso(Math.min(parseInt(r.dia) || 1, ult));
+  for(let d = 1, k = 0; d <= ult; d++) if(new Date(Date.UTC(a, m - 1, d)).getUTCDay() !== 0 && !feriadoNacional(a, m, d) && ++k === parseInt(r.dia)) return iso(d);
+  return iso(ult);
+}
+// As rendas que pedem aviso hoje, sem olhar ainda se já foram lançadas.
+export function rendasDoDia(rendas, hoje, pessoa){
+  const mes = hoje.slice(0, 7), ant = somaDias(mes + '-01', -1).slice(0, 7), out = [];
+  (Array.isArray(rendas) ? rendas : []).forEach(r => { if(!r || !r.id || r.ativa === false || (pessoa && r.pessoa !== pessoa)) return;
+    for(const m of [ant, mes]){
+      if((r.desde && m < r.desde) || (r.ate && m > r.ate) || (r.pulados || []).includes(m)) continue;
+      const d = dataDaRenda(r, m), sabado = /u$/.test(String(r.dia)) && new Date(d + 'T12:00:00Z').getUTCDay() === 6, pergunta = sabado ? somaDias(d, -1) : d;
+      if(hoje === pergunta || hoje === somaDias(d, 2)) out.push({ r, mes: m, primeira: hoje === pergunta });
+    } });
+  return out;
+}
+export function rendaRecebida(r, mes, itens, rendas, solo){
+  if(itens.some(t => t && t.renda === r.id && t.rendaMes === mes)) return true;
+  const v = Number(r.valor) || 0, dif = (t, x) => Math.abs((Number(t.value) || 0) - (Number(x) || 0));
+  return itens.some(t => t && t.type === 'income' && !t.renda && !/^(Saldo inicial|Repasse )/.test(t.description || '') && String(t.date || '').startsWith(mes) && (solo || t.person === r.pessoa) && dif(t, v) <= v * .2
+    && !rendas.some(o => o && o.id !== r.id && o.pessoa === r.pessoa && dif(t, o.valor) < dif(t, v)));
+}
+async function avisarRendas(casaId, casa, data, tokens, label, hoje){
+  const solo = casa.plano === 'individual', pessoa = solo ? '' : data.pessoa === 'patroa' ? 'esposa' : data.pessoa ? 'eu' : '', lista = rendasDoDia(casa.rendas, hoje, pessoa), inval = new Set();
+  if(!lista.length || casa.bloqueada) return inval;
+  const meses = [...new Set([...lista.map(x => x.mes), hoje.slice(0, 7)])];
+  const itens = (await Promise.all(meses.map(m => db.doc(`casas/${casaId}/meses/${m}`).get()))).flatMap(s => Object.values((s.exists && (s.data() || {}).itens) || {}));
+  for(const { r, mes, primeira } of lista){
+    if(rendaRecebida(r, mes, itens, casa.rendas, solo)) continue;
+    const nome = String(r.nome || 'Sua renda').slice(0, 40);
+    (await sendPush(tokens, { titulo: `💰 ${nome}: já caiu?`, corpo: primeira ? 'Deve cair hoje. Quando cair, abra o app e toque em Caiu. Sem a entrada, o saldo não mostra quanto sobra.' : 'Ainda não está no app. Se já caiu, abra e toque em Caiu, que o saldo se acerta.', tag: 'renda_' + r.id + '_' + mes }, label)).forEach(t => inval.add(t));
+  }
+  return inval;
 }
 async function avisarQuitados(){
   const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false }).format(new Date())) % 24;
