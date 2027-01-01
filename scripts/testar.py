@@ -161,10 +161,17 @@ async def rodar():
           const t0 = state.transactions[0];
           const rep = t0 ? !!lancamentoRepetido({type:t0.type, value:t0.value, date:t0.date}) : true;
           const nao = !lancamentoRepetido({type:'expense', value:987654.32, date:todayStr()});
+          // Mesmo valor no mesmo dia só é repetido se bater a categoria ou o lugar (31/12: telefonia x parque)
+          const g = state.transactions, H = todayStr(), P = (d, c, x) => !!lancamentoRepetido({type:'expense', value:7654.32, date:H, description:d, category:c, ...x});
+          state.transactions = [{id:'rp', type:'expense', value:7654.32, date:H, description:'Telefonia', category:'servicos'}];
+          const cat = [P('Parque','lazer') === false, P('Internet','servicos') === true, P('Telefonia','lazer') === true, P('telefonia','outros') === true, P('Parque','outros') === false, P('Telefonia','servicos',{date:somarMes(H.slice(0,7),-2)+'-01'}) === false];
+          state.transactions = [{id:'rp', type:'expense', value:7654.32, date:H, description:'Telefonia', category:'outros'}];
+          cat.push(P('Parque','outros') === false, P('Telefonia','outros') === true);
+          state.transactions = g;
           const val = t0 ? buscarNoHistorico(String(Math.floor(t0.value))).length > 0 : true;
-          return [n, rep, nao, val];
+          return [n, rep, nao, val, cat.every(Boolean), cat];
         }""")
-        if not (r[1] and r[2] and r[3]):
+        if not (r[1] and r[2] and r[3] and r[4]):
             falhas.append(f"busca/repetido com problema: {r}")
 
         # 6. Modo profissional: Início, Lançar e depois Clientes
